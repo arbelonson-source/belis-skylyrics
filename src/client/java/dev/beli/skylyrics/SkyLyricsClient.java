@@ -8,6 +8,7 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.fabricmc.fabric.api.event.client.player.ClientPreAttackCallback;
 //? if >=26.1 {
 /*import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityRenderLayerRegistrationCallback;
@@ -97,7 +98,8 @@ public final class SkyLyricsClient implements ClientModInitializer {
 	private LyricsRenderer renderer;
 	/** A world left on any thread, let go of on the game thread. */
 	private WorldLeave leaving;
-	private boolean attackHeld;
+	// A fresh press of the attack key in the world, from the clicks the game attacks with (see AttackPress)
+	private final AttackPress attackPress = new AttackPress();
 	// Held keys repeat their click; how each of our keys takes that (see KeyPresses.of)
 	private final java.util.Map<KeyMapping, KeyPresses> presses = new java.util.HashMap<>();
 	// Our screens close on their own key's press; held on, its repeats must not open them straight back
@@ -272,6 +274,11 @@ public final class SkyLyricsClient implements ClientModInitializer {
 			}
 		});
 		ClientTickEvents.END_CLIENT_TICK.register(this::tick);
+		// The attack key's clicks as the game is about to attack with them, before it uses them up; never cancels the attack
+		ClientPreAttackCallback.EVENT.register((client, player, clicks) -> {
+			attackPress.clicked(clicks);
+			return false;
+		});
 		// A locked view pins wherever you look first in a new world, never a stale spot from the last one. A leave the game
 		// thread hasn't applied yet goes first, so it can't clear the new world's fresh state
 		ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> leaving.joined(() -> {
@@ -460,16 +467,15 @@ public final class SkyLyricsClient implements ClientModInitializer {
 			//?}
 			narrate(client, line, false);
 		}
-		// A fresh press of the attack key in the world may knock a World word under the crosshair
+		// A fresh press of the attack key in the world may knock a World word under the crosshair, a quick click too
 		//? if >=26.2 {
-		/*boolean attack = client.gui.screen() == null && client.player != null && client.options.keyAttack.isDown();
+		/*boolean inWorld = client.gui.screen() == null && client.player != null;
 		*///?} else {
-		boolean attack = client.screen == null && client.player != null && client.options.keyAttack.isDown();
+		boolean inWorld = client.screen == null && client.player != null;
 		//?}
-		if (attack && !attackHeld) {
+		if (attackPress.pressed(inWorld, client.options.keyAttack.isDown())) {
 			renderer.swing();
 		}
-		attackHeld = attack;
 		if (!keysChecked) {
 			keysChecked = true;
 			moveOffShaderToggle(client, openLibrary, SkyLyricsConfig.get());
