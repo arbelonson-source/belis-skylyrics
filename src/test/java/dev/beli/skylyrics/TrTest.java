@@ -156,13 +156,28 @@ class TrTest {
 		}
 	}
 
+	/**
+	 * How a regional file writes its base language's file: Swiss German has no ß (it writes ss) and quotes «like this»,
+	 * Canadian French puts no space before ? ! and ; (Minecraft's own de_ch and fr_ca do the same); the others are the
+	 * same file.
+	 */
+	static String regional(String file, String base) {
+		return switch (file) {
+			case "de_ch.json" -> base.replace("ß", "ss").replace("„", "«").replace("“", "»");
+			case "fr_ca.json" -> base.replaceAll("[   ]([?!;])", "$1");
+			default -> base;
+		};
+	}
+
 	@Test
 	void regionalCopiesMatchTheirBaseLanguage() throws IOException {
-		// Minecraft falls back to en_us (not es_es) for es_mx, de_at, fr_ca etc., so the copies must be byte-identical.
+		// Minecraft falls back to en_us (not es_es) for es_mx, de_at, fr_ca etc., so each needs the whole file; it must
+		// say what its base language says, written the way the region writes it
 		List<String> files = new ArrayList<>();
 		try (Stream<Path> list = Files.list(LANG)) {
 			list.map(f -> f.getFileName().toString()).filter(f -> f.endsWith(".json")).sorted().forEach(files::add);
 		}
+		int copies = 0;
 		for (String file : files) {
 			String base = file.substring(0, 2);
 			// pt_pt is its own European Portuguese translation since 2026-11-17, so pt_br is no copy of it.
@@ -171,10 +186,25 @@ class TrTest {
 			}
 			if (file.length() == "es_es.json".length() && !file.equals(base + "_" + base + ".json")
 					&& files.contains(base + "_" + base + ".json")) {
-				assertEquals(Files.readString(LANG.resolve(base + "_" + base + ".json")),
+				copies++;
+				assertEquals(regional(file, Files.readString(LANG.resolve(base + "_" + base + ".json"))),
 						Files.readString(LANG.resolve(file)), file + " differs from " + base + "_" + base + ".json");
 			}
 		}
+		assertEquals(9, copies, "de_at, de_ch, es_ar, es_cl, es_ec, es_mx, es_uy, es_ve and fr_ca");
+	}
+
+	@Test
+	void swissGermanAndCanadianFrenchAreWrittenTheirOwnWay() throws IOException {
+		String swiss = Files.readString(LANG.resolve("de_ch.json"));
+		assertFalse(swiss.contains("ß"), "Switzerland writes ss, never ß");
+		assertFalse(swiss.contains("„") || swiss.contains("“"), "Switzerland quotes «like this»");
+		assertTrue(Files.readString(LANG.resolve("de_de.json")).contains("ß"), "Germany still writes ß");
+		assertEquals("Grösse", lang("de_ch.json").get("skylyrics.ui.size"));
+		assertFalse(Pattern.compile("[   ][?!;]").matcher(Files.readString(LANG.resolve("fr_ca.json"))).find(),
+				"Quebec puts no space before ? ! ;");
+		assertEquals("Où placer les paroles?", lang("fr_ca.json").get("skylyrics.ui.where_should_the_lyrics_go"));
+		assertEquals("Où placer les paroles ?", lang("fr_fr.json").get("skylyrics.ui.where_should_the_lyrics_go"));
 	}
 
 	@Test

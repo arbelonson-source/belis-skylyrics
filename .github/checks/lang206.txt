@@ -1,0 +1,144 @@
+# Translations, fix/lang206 (1.21.11, an 854x480 window at GUI scale 2 = 427 wide, the game's first window size): the
+# settings header subtitle on each tab, uncut, in German, Spanish and Portugal Portuguese (on main, one subtitle is cut
+# with "…" in each: German on the Lyrics tab, Spanish and Portuguese on the Search results); Swiss German with ss and «»
+# (main: ß and „…“); Hebrew's Controls button on the Display tab reads "מקשים" (main: "בקרה").
+# Run it, and with -f mod_ref=main for the old texts:
+#   gh workflow run screenshots.yml --ref fix/lang206 -f version=1.21.11 -f script=.github/checks/lang206.txt
+#   gh workflow run screenshots.yml --ref fix/lang206 -f version=1.21.11 -f mod_ref=main -f script=.github/checks/lang206.txt
+
+cmd time set noon
+look 0 -20
+sleep 6
+resize 854x480
+sleep 3
+guiscale 2
+
+lang de_de
+sleep 15
+guiscale 2
+gui 0
+sleep 3
+gui 0
+sleep 3
+shot lang206-de_de-tab0
+gui 1
+sleep 3
+shot lang206-de_de-tab1
+gui 2
+sleep 3
+shot lang206-de_de-tab2
+gui 3
+sleep 3
+shot lang206-de_de-tab3
+gui 4
+sleep 3
+shot lang206-de_de-tab4
+search Text
+sleep 3
+shot lang206-de_de-search
+close
+sleep 2
+
+lang es_es
+sleep 15
+guiscale 2
+gui 0
+sleep 3
+gui 0
+sleep 3
+shot lang206-es_es-tab0
+gui 1
+sleep 3
+shot lang206-es_es-tab1
+gui 2
+sleep 3
+shot lang206-es_es-tab2
+gui 3
+sleep 3
+shot lang206-es_es-tab3
+gui 4
+sleep 3
+shot lang206-es_es-tab4
+search luz
+sleep 3
+shot lang206-es_es-search
+close
+sleep 2
+
+lang pt_pt
+sleep 15
+guiscale 2
+gui 0
+sleep 3
+gui 0
+sleep 3
+shot lang206-pt_pt-tab0
+gui 1
+sleep 3
+shot lang206-pt_pt-tab1
+gui 2
+sleep 3
+shot lang206-pt_pt-tab2
+gui 3
+sleep 3
+shot lang206-pt_pt-tab3
+gui 4
+sleep 3
+shot lang206-pt_pt-tab4
+search luz
+sleep 3
+shot lang206-pt_pt-search
+close
+sleep 2
+
+lang de_ch
+sleep 15
+guiscale 2
+gui 0
+sleep 3
+gui 0
+sleep 3
+shot lang206-de_ch-tab0
+gui 1
+sleep 3
+shot lang206-de_ch-tab1
+gui 2
+sleep 3
+shot lang206-de_ch-tab2
+gui 3
+sleep 3
+shot lang206-de_ch-tab3
+gui 4
+sleep 3
+shot lang206-de_ch-tab4
+search Grösse
+sleep 3
+shot lang206-de_ch-search
+close
+sleep 2
+
+lang he_il
+sleep 15
+guiscale 2
+gui 0
+sleep 3
+gui 0
+sleep 3
+shot lang206-he_il-tab0
+gui 1
+sleep 3
+shot lang206-he_il-tab1
+gui 2
+sleep 3
+shot lang206-he_il-tab2
+gui 3
+sleep 3
+shot lang206-he_il-tab3
+gui 4
+sleep 3
+shot lang206-he_il-tab4
+close
+sleep 2
+
+lang en_us
+sleep 10

@@ -1,0 +1,357 @@
+package dev.beli.skylyrics;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.google.gson.Gson;
+import com.google.gson.JsonObject;
+import java.io.IOException;
+import java.io.Reader;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.IllegalFormatException;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.Test;
+
+/**
+ * What every language file keeps of the English one, whatever its words: the same blanks for the game to fill in, the
+ * same colour codes and line breaks, the keys the code asks for, Minecraft's own names for its screens, and no text
+ * written for an older English than the one shown today.
+ */
+class LangTextsTest {
+	private static final Path LANG = Path.of("src/main/resources/assets/skylyrics/lang");
+	/** The English every text that can change without changing its key was last translated from (see {@link #canChangeInPlace}). */
+	private static final Path TRANSLATED_FROM = Path.of("src/test/resources/lang/translated-from.json");
+
+	private static Map<String, String> read(Path file) throws IOException {
+		try (Reader r = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
+			Map<String, String> texts = new LinkedHashMap<>();
+			new Gson().fromJson(r, JsonObject.class).entrySet().forEach(e -> texts.put(e.getKey(), e.getValue().getAsString()));
+			return texts;
+		}
+	}
+
+	private static Map<String, String> english() throws IOException {
+		return read(LANG.resolve("en_us.json"));
+	}
+
+	/** Every language file but the English one, by name. */
+	private static Map<String, Map<String, String>> translations() throws IOException {
+		Map<String, Map<String, String>> all = new TreeMap<>();
+		try (Stream<Path> list = Files.list(LANG)) {
+			for (Path f : (Iterable<Path>) list.filter(f -> f.toString().endsWith(".json"))::iterator) {
+				String name = f.getFileName().toString();
+				if (!name.equals("en_us.json")) {
+					all.put(name, read(f));
+				}
+			}
+		}
+		assertTrue(all.size() >= 17, "only " + all.size() + " languages");
+		return all;
+	}
+
+	/** One place to fill in, at the place String.format reads it: %s, %d or %2$s (an index), or %% (a percent sign). */
+	private static final Pattern SPEC = Pattern.compile("%(?:(\\d+)\\$)?([sd%])");
+
+	/**
+	 * Which argument each blank of {@code text} takes and as what, like "1s", "2d", sorted; a "%" String.format can't read
+	 * is "bad %". An unnumbered blank takes the argument after the last unnumbered one, as String.format does.
+	 */
+	static List<String> blanks(String text) {
+		List<String> found = new ArrayList<>();
+		int next = 0;
+		for (int at = text.indexOf('%'); at >= 0; at = text.indexOf('%', at + 1)) {
+			Matcher m = SPEC.matcher(text).region(at, text.length());
+			if (!m.lookingAt()) {
+				found.add("bad %");
+				continue;
+			}
+			if (m.group(2).equals("%")) {
+				at = m.end() - 1;
+				continue;
+			}
+			int index = m.group(1) != null ? Integer.parseInt(m.group(1)) : ++next;
+			found.add(index + m.group(2));
+			at = m.end() - 1;
+		}
+		Collections.sort(found);
+		return found;
+	}
+
+	@Test
+	void blanksAreReadAsStringFormatReadsThem() {
+		assertEquals(List.of("1s", "2s"), blanks("%s of %s"));
+		assertEquals(List.of("1s", "2d"), blanks("%s: %d"));
+		assertEquals(List.of("1d", "2s"), blanks("%d: %s"), "the same blanks the other way round take other arguments");
+		assertEquals(List.of("1s", "2s"), blanks("%2$s ← %1$s"));
+		assertEquals(List.of(), blanks("100%% sure"));
+		assertEquals(List.of("bad %"), blanks("50 % de"));
+		assertEquals(List.of("bad %"), blanks("100%"));
+	}
+
+	@Test
+	void everyTextTakesTheSameArgumentsAsItsEnglish() throws IOException {
+		Map<String, String> en = english();
+		List<String> wrong = new ArrayList<>();
+		translations().forEach((file, texts) -> en.forEach((key, english) -> {
+			String text = texts.get(key);
+			if (text != null && !blanks(english).equals(blanks(text))) {
+				wrong.add(file + " " + key + ": " + blanks(text) + " where English has " + blanks(english) + " (\"" + text + "\")");
+			}
+		}));
+		assertEquals(List.of(), wrong, "the game fills these in with the wrong values or none, or can't fill them in at all");
+	}
+
+	/** Made-up values of the types the English of a text takes, the way the code passes them. */
+	private static Object[] argumentsFor(String english) {
+		List<String> blanks = blanks(english);
+		int most = blanks.stream().mapToInt(b -> Integer.parseInt(b.substring(0, b.length() - 1))).max().orElse(0);
+		Object[] args = new Object[most];
+		for (String b : blanks) {
+			args[Integer.parseInt(b.substring(0, b.length() - 1)) - 1] = b.endsWith("d") ? (Object) 7 : "Neon Skyline";
+		}
+		return args;
+	}
+
+	@Test
+	void everyTextFormatsAsTheGameFormatsIt() throws IOException {
+		// The game runs every text through String.format, with no arguments too (I18n.get, Tr.t): a stray "%" shows
+		// "Format error: ..." instead of the words
+		Map<String, String> en = english();
+		List<String> broken = new ArrayList<>();
+		Map<String, Map<String, String>> all = new TreeMap<>(translations());
+		all.put("en_us.json", en);
+		all.forEach((file, texts) -> en.forEach((key, english) -> {
+			String text = texts.get(key);
+			if (text == null) {
+				return;
+			}
+			try {
+				String shown = String.format(Locale.ROOT, text, argumentsFor(english));
+				if (shown.contains("%") && !text.contains("%%")) {
+					broken.add(file + " " + key + " shows \"" + shown + "\"");
+				}
+			} catch (IllegalFormatException e) {
+				broken.add(file + " " + key + ": " + e + " (\"" + text + "\")");
+			}
+		}));
+		assertEquals(List.of(), broken, "the game shows \"Format error\" for these");
+	}
+
+	private static final Pattern CODE = Pattern.compile("§.");
+
+	private static List<String> codes(String text) {
+		List<String> found = new ArrayList<>();
+		Matcher m = CODE.matcher(text);
+		while (m.find()) {
+			found.add(m.group());
+		}
+		return found;
+	}
+
+	private static int count(String text, String part) {
+		int n = 0;
+		for (int at = text.indexOf(part); at >= 0; at = text.indexOf(part, at + part.length())) {
+			n++;
+		}
+		return n;
+	}
+
+	@Test
+	void colourCodesLineBreaksSpacesAndEllipsesStayAsInEnglish() throws IOException {
+		Map<String, String> en = english();
+		List<String> wrong = new ArrayList<>();
+		translations().forEach((file, texts) -> en.forEach((key, english) -> {
+			String text = texts.get(key);
+			if (text == null) {
+				return;
+			}
+			String at = file + " " + key + " \"" + text + "\": ";
+			if (!codes(english).equals(codes(text))) {
+				wrong.add(at + "colour codes " + codes(text) + " where English has " + codes(english));
+			}
+			if (count(english, "\n") != count(text, "\n")) {
+				wrong.add(at + count(text, "\n") + " line breaks where English has " + count(english, "\n"));
+			}
+			if (count(english, "  ") != count(text, "  ")) {
+				wrong.add(at + "double spaces differ from English");
+			}
+			if (english.strip().equals(english) != text.strip().equals(text)) {
+				wrong.add(at + "a space at the start or end that English doesn't have, or the other way round");
+			}
+			if (text.contains("...") && !english.contains("...")) {
+				wrong.add(at + "three dots where English has the one-letter \"…\"");
+			}
+			if (english.endsWith("…") && !text.endsWith("…")) {
+				wrong.add(at + "doesn't end in \"…\" like the English (it says something is still going on)");
+			}
+			if (text.codePoints().anyMatch(c -> c != '\n' && Character.isISOControl(c))) {
+				wrong.add(at + "a control character");
+			}
+		}));
+		assertEquals(List.of(), wrong);
+	}
+
+	/** A key the mod writes out in its code: a key binding or its category, or a message above the hotbar. */
+	private static final Pattern KEY_IN_CODE = Pattern.compile(
+			"\"(key\\.skylyrics\\.[a-z_]+|key\\.category\\.skylyrics\\.[a-z_]+|skylyrics\\.(?!ui\\.)[a-z_]+\\.[a-z_]+)\"");
+	/** A key binding: {@code key("open_settings", ...)} registers "key.skylyrics.open_settings". */
+	private static final Pattern KEY_BINDING = Pattern.compile("\\bkey\\(\"([a-z_]+)\",");
+	/** Keys read by their name by someone else: Mod Menu's description of the mod. */
+	private static final Set<String> READ_BY_NAME = Set.of("modmenu.descriptionTranslation.skylyrics");
+
+	private static Set<String> keysInCode() throws IOException {
+		Set<String> keys = new TreeSet<>();
+		try (Stream<Path> files = Files.walk(Path.of("src/client/java"))) {
+			for (Path p : (Iterable<Path>) files.filter(f -> f.toString().endsWith(".java"))::iterator) {
+				String source = Files.readString(p, StandardCharsets.UTF_8);
+				Matcher m = KEY_IN_CODE.matcher(source);
+				while (m.find()) {
+					keys.add(m.group(1));
+				}
+				Matcher b = KEY_BINDING.matcher(source);
+				while (b.find()) {
+					keys.add("key.skylyrics." + b.group(1));
+				}
+			}
+		}
+		return keys;
+	}
+
+	@Test
+	void everyKeyTheCodeAsksForIsInTheEnglishFile() throws IOException {
+		Map<String, String> en = english();
+		Set<String> asked = keysInCode();
+		assertTrue(asked.contains("key.skylyrics.open_settings") && asked.contains("skylyrics.timing.song")
+				&& asked.contains("key.category.skylyrics.main"), "the keys in the code weren't found: " + asked);
+		List<String> missing = asked.stream().filter(k -> !en.containsKey(k)).toList();
+		// The game shows a missing one as the key itself, like "skylyrics.lock.on", in every language
+		assertEquals(List.of(), missing, "the game shows these as their raw key");
+	}
+
+	@Test
+	void noKeyOutsideTheUiTextsIsLeftUnused() throws IOException {
+		Set<String> asked = keysInCode();
+		List<String> unused = english().keySet().stream()
+				.filter(k -> !k.startsWith("skylyrics.ui.") && !asked.contains(k) && !READ_BY_NAME.contains(k)).toList();
+		assertEquals(List.of(), unused, "nothing asks for these any more; drop them from every language");
+	}
+
+	/** A text's key before Tr.key cuts it at 48 letters. */
+	private static String wholeSlug(String english) {
+		return english.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", "_").replaceAll("^_+|_+$", "");
+	}
+
+	/**
+	 * Whether the English of a text can change while its key stays, so a translation can be left saying the old
+	 * English: a key written out in the code, or a long text whose key Tr.key cut at 48 letters (a change past them
+	 * keeps the key). Any other change of the English gives it a new key, which every language must then get.
+	 */
+	static boolean canChangeInPlace(String key, String english) {
+		return !key.startsWith("skylyrics.ui.") || wholeSlug(english).length() > 48;
+	}
+
+	@Test
+	void theRecordOfWhatWasTranslatedKnowsWhichTextsKeepTheirKey() {
+		assertTrue(canChangeInPlace("skylyrics.timing.song", "Timing for this song: %s"));
+		assertTrue(canChangeInPlace(Tr.key("On macOS the mod asks the Spotify and Music apps what's playing."),
+				"On macOS the mod asks the Spotify and Music apps what's playing."));
+		assertTrue(!canChangeInPlace(Tr.key("Lyrics colour"), "Lyrics colour"), "a short text changes its key when its English changes");
+	}
+
+	@Test
+	void noTranslationWasWrittenForAnOlderEnglish() throws IOException {
+		Map<String, String> en = english();
+		Map<String, String> from = read(TRANSLATED_FROM);
+		List<String> stale = new ArrayList<>();
+		en.forEach((key, english) -> {
+			if (canChangeInPlace(key, english) && !english.equals(from.get(key))) {
+				stale.add(key + (from.containsKey(key) ? ": translated from \"" + from.get(key) + "\", English now \"" + english + "\"" : " (new)"));
+			}
+		});
+		from.keySet().stream().filter(k -> !en.containsKey(k)).forEach(k -> stale.add(k + " is no longer in en_us.json"));
+		assertEquals(List.of(), stale, "the English of these changed since every language was translated: translate them again in"
+				+ " every language file, then put the new English in " + TRANSLATED_FROM);
+	}
+
+	/**
+	 * What Minecraft itself calls its Controls screen and its Done button in each language (its own lang files,
+	 * options.controls and gui.done), which the settings' Controls button, the tour and the footer use too. A regional
+	 * file uses its base language's words.
+	 */
+	private static final Map<String, String[]> MINECRAFTS_WORDS = Map.of(
+			"de", new String[] {"Steuerung", "Fertig"},
+			"es", new String[] {"Controles", "Hecho"},
+			"fr", new String[] {"Contrôles", "Terminé"},
+			"he", new String[] {"מקשים", "סיום"},
+			"pt_br", new String[] {"Controles", "Concluído"},
+			"pt_pt", new String[] {"Controlos", "Concluído"},
+			"ru", new String[] {"Управление", "Готово"},
+			"uk", new String[] {"Керування", "Готово"});
+
+	@Test
+	void minecraftsScreensAreCalledByMinecraftsOwnNames() throws IOException {
+		List<String> wrong = new ArrayList<>();
+		translations().forEach((file, texts) -> {
+			String lang = file.substring(0, file.length() - ".json".length());
+			String[] words = MINECRAFTS_WORDS.getOrDefault(lang, MINECRAFTS_WORDS.get(lang.substring(0, 2)));
+			assertTrue(words != null, "no Minecraft words written down for " + file);
+			if (!words[0].equals(texts.get(Tr.key("Controls")))) {
+				wrong.add(file + " Controls button \"" + texts.get(Tr.key("Controls")) + "\", Minecraft says \"" + words[0] + "\"");
+			}
+			String where = texts.get(Tr.key("In a world, press these keys. You can change them in Minecraft's Controls settings."));
+			if (where == null || !where.contains(words[0])) {
+				wrong.add(file + " the tour sends players to \"" + where + "\", Minecraft's screen is \"" + words[0] + "\"");
+			}
+			if (!words[1].equals(texts.get(Tr.key("Done")))) {
+				wrong.add(file + " Done \"" + texts.get(Tr.key("Done")) + "\", Minecraft says \"" + words[1] + "\"");
+			}
+		});
+		assertEquals(List.of(), wrong);
+	}
+
+	private static List<String> wordsFound(Map<String, String> texts, List<String> words) {
+		List<String> found = new ArrayList<>();
+		for (String word : words) {
+			Pattern p = Pattern.compile("(?<![\\p{L}\\p{N}])" + Pattern.quote(word) + "(?![\\p{L}\\p{N}])",
+					Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+			texts.forEach((key, text) -> {
+				if (p.matcher(text).find()) {
+					found.add(word + " in " + key);
+				}
+			});
+		}
+		return found;
+	}
+
+	@Test
+	void eachPortugueseKeepsItsOwnWords() throws IOException {
+		// Words only Brazil says, and their European Portuguese counterparts (tela/ecrã, arquivo/ficheiro, você/tu ...)
+		List<String> brazilian = List.of("você", "vocês", "tela", "arquivo", "arquivos", "usuário", "celular", "mídia", "multimídia",
+				"salvar", "salvas", "baixar", "baixado", "aperte", "apertar");
+		List<String> european = List.of("ecrã", "ficheiro", "ficheiros", "utilizador", "telemóvel", "premir", "prime", "separador",
+				"transferir", "transferido", "multimédia", "definições", "teu", "tua", "teus", "tuas", "controlos");
+		assertEquals(List.of(), wordsFound(read(LANG.resolve("pt_pt.json")), brazilian), "Brazilian words in the European Portuguese file");
+		assertEquals(List.of(), wordsFound(read(LANG.resolve("pt_br.json")), european), "European Portuguese words in the Brazilian file");
+	}
+
+	@Test
+	void theSpanishEveryCountryGetsHasNoWordsOnlySpainSays() throws IOException {
+		// es_es.json is also the Spanish of Mexico, Argentina, Chile ... (see TrTest.regionalCopiesMatchTheirBaseLanguage)
+		List<String> spainOnly = List.of("ordenador", "ordenadores", "móvil", "coger", "coge", "cogido", "vosotros", "vosotras",
+				"vuestro", "vuestra", "vuestros", "vuestras", "os");
+		assertEquals(List.of(), wordsFound(read(LANG.resolve("es_es.json")), spainOnly), "words Latin America says otherwise");
+	}
+}
