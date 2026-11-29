@@ -355,6 +355,7 @@
 - **Play after Spotify sat paused a while.** With Spotify Web, when Spotify no longer counts any device as in use (the Spotify app on your computer was left paused a while), the play/pause key now starts it again on your computer, or on another device Spotify lists, as Play in the song library does. Before, the press did nothing.
 - **The song library when Spotify is busy.** When Spotify gets too many requests for a long while, or has a problem on its side, the song library now says so ("Spotify is getting too many requests, wait a moment", "Spotify is having problems right now"), as the Music tab does. Before, it said "Spotify didn't answer, try again", and trying again got the same answer.
 - **Leftover temp files next to a shared Recently heard list or sign-in.** When the **Recently heard** list or the Spotify sign-in is a link to a shared copy, a temp file that a game closed in the middle of saving leaves next to the shared copy is now cleaned up a day later, as it already was for the settings. Before, it stayed there for good.
+- **Song library covers that can't be reached.** In the song library, an album cover whose server sends the game on to an address it won't follow (on your home network, from https down to plain http, or round in a circle) is now given up after three tries, like a cover that isn't there. Before, the game asked that server again every two minutes for as long as the cover was on screen.
 
 ### Faster
 
