@@ -1,0 +1,37 @@
+# The Record card with an album cover, fix/card268 (1280x720, GUI scale 2).
+# The demo song has no cover, so this gives it one with the test hook's "songcover" command, which only the branch has:
+# run it on the branch alone (main ignores the command). Checks always play the demo song (game-check.sh refuses
+# "set demoMode false"), so the music stopping, and the card's fade after it, can't be shown here: the unit test
+# CardFadeCoverTest covers that fade and fails on main. This shows that the card still draws a cover with the change.
+# Run it: gh workflow run screenshots.yml --ref fix/card268 -f version=1.21.11 -f script=.github/checks/card268.txt
+# (and once with -f version=26.3)
+# What to look for:
+# 1. card268-cover-src: just the world with the card (plain purple label with a white dot); it becomes the cover next.
+# 2. card268-with-cover: the card's record has that picture as its turning label, and the progress line has the
+#    picture's colour instead of the usual purple.
+# 3. card268-back: the cover taken away again, the card as in 1.
+# The game log must have no "Couldn't load album art" line and no error from SkyLyrics.
+
+cmd weather clear
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+look 0 -20
+guiscale 2
+set nowPlayingHud false
+set recordCard true
+set cardCorner TOP_LEFT
+set cardLyrics true
+sleep 6
+shot card268-cover-src
+sleep 2
+songcover screenshots/card268-cover-src.png
+sleep 4
+shot card268-with-cover
+
+songcover
+sleep 5
+shot card268-back
+set nowPlayingHud true
+set recordCard false
+guiscale 0

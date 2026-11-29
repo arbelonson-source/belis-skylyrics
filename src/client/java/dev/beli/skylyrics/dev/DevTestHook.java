@@ -939,6 +939,13 @@ public final class DevTestHook {
 					SkyLyricsClient.LOG.info("Test hook: the demo song's length is now {} s",
 							String.format(java.util.Locale.ROOT, "%.1f", Math.max(0, ms) / 1000.0));
 				}
+				case "songcover" -> {
+					// "songcover screenshots/x.png": the demo song gets that picture in the game folder as its album cover
+					// (a shot taken earlier will do; the demo has none), "songcover" alone takes it away
+					String file = arg.strip();
+					DemoSource.coverForTest(file.isEmpty() ? "" : client.gameDirectory.toPath().resolve(file).toUri().toString());
+					SkyLyricsClient.LOG.info("Test hook: the demo song's cover is now '{}'", file);
+				}
 				case "where" -> where();
 				case "music" -> music(arg);
 				case "meteor" -> {
