@@ -1,0 +1,102 @@
+# The settings' own key on the mouse, the search box's copy and cut, the tab highlight after a search, and a Turkish
+# dotless i in the search, fix/screens235. Minecraft 1.21.11, 1280x720 (the default size), English, the demo song
+# playing. Run it on the branch, and with -f mod_ref=main for the old code (the script comes from --ref), and compare:
+#   gh workflow run screenshots.yml --ref fix/screens235 -f version=1.21.11 -f script=.github/checks/screens235.txt
+#   gh workflow run screenshots.yml --ref fix/screens235 -f version=1.21.11 -f mod_ref=main -f script=.github/checks/screens235.txt
+#
+# - screens235-footer-button4: Open settings on the mouse's Button 4, GUI scale 2. Both: the footer between Reset all
+#   and Done reads "Button 4 or Esc to close". (The test hook can bind a key to a mouse button, but it can only
+#   left-click on a screen, so pressing Button 4 there is not in the pictures: ScreenOwnKeyTest presses it, and a
+#   player with a five-button mouse can try it: on the branch it closes the settings, on main it does nothing.)
+# - screens235-footer-left: Open settings on the left button (GUI scale 3 from here on), then a left click in the
+#   middle of the settings. Both: the settings still open (a left click stays a click, whatever it lands on). Branch:
+#   the footer reads only "Esc to close". Main: "Left Button or Esc to close", which a left click never did.
+# - screens235-search-cut: "lazy" typed in the search, then Ctrl+X. Branch: the search box empty. Main: still "lazy".
+# - screens235-search-paste: then Ctrl+V. Both: "lazy" in the box (on main the clipboard had nothing put on it; if the
+#   runner's clipboard held something, main shows it after "lazy").
+# - screens235-search-copy: "glow" typed in the search, Ctrl+C, then Ctrl+V. Branch: "glowglow" (copied, then pasted
+#   after itself). Main: "glow" and whatever the clipboard held.
+# - screens235-highlight_00 to _05: the Music tab, "glow" typed in the search, Esc, then six frames 30 ms apart.
+#   Branch: the sidebar's highlight is on Music in every frame. Main: it slides up from under About to Music.
+# - screens235-turkish: "lyrıcs" (with the dotless ı a Turkish keyboard types) in the search. Branch: the results
+#   (the Lyrics switch and the rest that say lyrics). Main: "Nothing matches, try another word".
+
+cmd weather clear
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+look 0 -20
+guiscale 2
+sleep 8
+set demoMode true
+set lazyFollow false
+sleep 1
+
+# Open settings on Button 4: the footer names it
+bind skylyrics.open_settings key.mouse.4
+gui 0
+sleep 2
+shot screens235-footer-button4
+close
+sleep 1
+
+# Open settings on the left button: clicks stay clicks, and the footer offers only Esc
+guiscale 3
+sleep 2
+bind skylyrics.open_settings key.mouse.left
+gui 0
+sleep 2
+click 213 88
+sleep 1
+shot screens235-footer-left
+close
+sleep 1
+bind skylyrics.open_settings j
+set layout ARC
+sleep 1
+
+# Ctrl+X, then Ctrl+V, in the search box
+gui 0
+sleep 2
+search lazy
+sleep 1
+key x ctrl
+sleep 0.5
+shot screens235-search-cut
+key v ctrl
+sleep 0.5
+shot screens235-search-paste
+close
+sleep 1
+
+# Ctrl+C, then Ctrl+V
+gui 0
+sleep 2
+search glow
+sleep 1
+key c ctrl
+key v ctrl
+sleep 0.5
+shot screens235-search-copy
+close
+sleep 1
+
+# The tab highlight as a search is left
+gui 2
+sleep 2
+search glow
+sleep 1
+key escape
+burst screens235-highlight 6 30
+sleep 2
+close
+sleep 1
+
+# A Turkish dotless i
+gui 0
+sleep 2
+search lyrıcs
+sleep 1
+shot screens235-turkish
+close
+sleep 1

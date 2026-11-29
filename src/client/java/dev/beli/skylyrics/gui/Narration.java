@@ -1,10 +1,35 @@
 package dev.beli.skylyrics.gui;
 
-import dev.beli.skylyrics.Formats;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 
-/** The words the Narrator says for the settings screen, built from texts that are already translated. */
-final class Narration {
+import dev.beli.skylyrics.Formats;
+import dev.beli.skylyrics.Tr;
+
+/** The words the Narrator says for the mod's screens and messages, built from texts that are already translated. */
+public final class Narration {
 	private Narration() {
+	}
+
+	/**
+	 * A message above the hotbar as the Narrator gets it: the values filled into it said with their units as words, as
+	 * the settings' own rows say them ("Timing for this song: +0.10 seconds", "+0,10 секунды" in Russian), where the
+	 * message shows "+0.10 s" and "+0,10 сек.". Any other message is said as it shows.
+	 */
+	public static Component spoken(Component message) {
+		if (!(message.getContents() instanceof TranslatableContents words) || !message.getSiblings().isEmpty()) {
+			return message;
+		}
+		Object[] args = words.getArgs().clone();
+		boolean changed = false;
+		for (int i = 0; i < args.length; i++) {
+			if (args[i] instanceof String value) {
+				String said = speakable(value, Tr.t("percent"), Tr.t("degrees"), Tr.t("times"), Tr.t("seconds"));
+				changed |= !said.equals(value);
+				args[i] = said;
+			}
+		}
+		return changed ? Component.translatableWithFallback(words.getKey(), words.getFallback(), args) : message;
 	}
 
 	/** The parts as one phrase: blanks left out and a part that only repeats the one before it said once. */

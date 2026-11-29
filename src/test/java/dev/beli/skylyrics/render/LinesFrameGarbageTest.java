@@ -196,6 +196,63 @@ class LinesFrameGarbageTest {
 		assertTrue(frame[0] < 600, frame[0] + " bytes a frame");
 	}
 
+	/** All caps: the rows' capitals are kept with the song, not made again for every row every frame. */
+	@Test
+	void aSteadyFrameInCapitals() throws Throwable {
+		SkyLyricsConfig lines = cfg(SkyLyricsConfig.Layout.LINES, 0);
+		lines.uppercase = true;
+		long[] rows = new Frames(lines).perFrame("Lines in capitals");
+		assertTrue(rows[1] >= 5, "rows drawn: " + rows[1]);
+		assertTrue(rows[0] < 1800, rows[0] + " bytes a frame");
+		SkyLyricsConfig arc = cfg(SkyLyricsConfig.Layout.ARC, 0);
+		arc.uppercase = true;
+		long[] words = new Frames(arc).perFrame("Arc in capitals");
+		assertTrue(words[1] >= 9, "words drawn with their depth: " + words[1]);
+		assertTrue(words[0] < 600, words[0] + " bytes a frame");
+	}
+
+	private static final Lyrics OTHER = new Lyrics(List.of(new LyricLine(1000, "Quiet harbour lights"),
+			new LyricLine(5000, "Another song entirely tonight"), new LyricLine(9000, "Morning comes")), true, false);
+
+	/** The kept capitals are what a new renderer draws: in capitals, for the song shown, and gone with All caps off. */
+	@Test
+	void keptCapitalsDrawTheSameAsNewOnes() throws Throwable {
+		for (SkyLyricsConfig.Layout layout : new SkyLyricsConfig.Layout[] {SkyLyricsConfig.Layout.LINES, SkyLyricsConfig.Layout.ARC}) {
+			SkyLyricsConfig cfg = cfg(layout, 0);
+			cfg.uppercase = true;
+			Frames old = new Frames(cfg);
+			long at = NOW + 1000 * 16_000_000L;
+			for (int i = 0; i < 1000; i++) {
+				old.frame(0xFF88CC, NOW + i * 16_000_000L);
+			}
+			String kept = old.drawn(0xFF88CC, at);
+			assertTrue(kept.contains(":E,") && !kept.contains(":v,"), layout.name() + " in capitals: " + kept);
+			Frames fresh = new Frames(cfg);
+			fresh.frame(0xFF88CC, NOW);
+			assertEquals(fresh.drawn(0xFF88CC, at), kept, layout.name());
+			// Another song: its own line in capitals, not the last song's
+			old.set("shown", OTHER);
+			String other = letters(old.drawn(0xFF88CC, at + 16_000_000L));
+			assertTrue(other.contains("ANOTHER") && !other.contains("EVERY") && !other.contains("Another"), layout.name() + ": " + other);
+			// All caps off again: the lines as written
+			cfg.uppercase = false;
+			String plain = old.drawn(0xFF88CC, at + 32_000_000L);
+			assertTrue(plain.contains(":n,"), layout.name() + " as written: " + plain);
+		}
+	}
+
+	/** Only the letters of what {@link Frames#drawn} recorded, in the order drawn. */
+	private static String letters(String drawn) {
+		StringBuilder out = new StringBuilder();
+		for (String glyph : drawn.split(",")) {
+			int colon = glyph.lastIndexOf(':');
+			if (colon >= 0 && colon + 1 < glyph.length()) {
+				out.append(glyph, colon + 1, glyph.length());
+			}
+		}
+		return out.toString();
+	}
+
 	/** The kept styles change nothing: a renderer that has drawn for a while draws what a new one draws. */
 	@Test
 	void keptColoursDrawTheSameAsNewOnes() throws Throwable {

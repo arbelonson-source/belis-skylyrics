@@ -575,4 +575,18 @@ class LrclibClientTest {
 		getBody = "{\"trackName\":\"A Made-Up Song\",\"duration\":200,\"syncedLyrics\":\"" + NETEASE_CREDITS + "\",\"instrumental\":false}";
 		assertFalse(client.find(TRACK).found());
 	}
+
+	@Test
+	void creditLinesAfterAByteOrderMarkOrAnUnseenSpaceAreNotSungEither() throws Exception {
+		// A copy saved with a byte order mark (Notepad's UTF-8), or with a no-break or zero-width space before a stamp, still
+		// reads as timed lyrics (the parser looks past them), so its NetEase credits at the start showed as sung there
+		for (String before : List.of("\\uFEFF", "\\u00A0", "\\u200B")) {
+			getCode = 200;
+			getBody = "{\"trackName\":\"A Made-Up Song\",\"duration\":200,\"syncedLyrics\":\"" + before + NETEASE_CREDITS.replace("\\n[", "\\n" + before + "[")
+					+ "[00:12.00]A made-up first line\",\"plainLyrics\":\"" + before + "作词 : Somebody\\nA made-up first line\",\"instrumental\":false}";
+			LrclibClient.Result r = client.find(TRACK);
+			assertEquals("A made-up first line", LyricsService.parse(r, 200_000).lines().get(0).text(), before);
+			assertEquals("A made-up first line", r.plain(), before);
+		}
+	}
 }
