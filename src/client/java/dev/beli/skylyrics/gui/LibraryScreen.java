@@ -713,10 +713,11 @@ public final class LibraryScreen extends Screen {
 			String shown = query.isEmpty() && !typing ? Tr.t("Search songs") : query;
 			String clipped = shown.length() > 0 && font.width(shown) > SEARCH_W - 20
 					? "…" + tail(shown, SEARCH_W - 26) : shown;
-			boolean caret = typing && (clock % 1f) < 0.55f;
+			boolean blinkOn = (clock % 1f) < 0.55f;
 			g.drawString(font, "⌕", sx + 5, py + 12, Ui.DIM, false);
-			g.drawString(font, Ui.visual(clipped + (caret ? "_" : "")), sx + 15, py + 12,
-					query.isEmpty() && !typing ? Ui.DIM : Ui.TEXT, false);
+			for (SearchLine.Piece piece : SearchLine.pieces(clipped, sx + 15, typing, blinkOn, font::width)) {
+				g.drawString(font, piece.text(), piece.x(), py + 12, query.isEmpty() && !typing ? Ui.DIM : Ui.TEXT, false);
+			}
 		}
 
 		int y = py + 31;

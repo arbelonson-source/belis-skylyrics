@@ -315,6 +315,7 @@
 - **Browser songs on Linux after a slow moment.** On Linux, with a song playing in a browser (or another player that doesn't say where in the song it is), a moment where the browser is slow to answer no longer sends the lyrics back to the start of the song, and pressing Stop no longer puts them back on the first line.
 - **The Record card's note between lines.** With **Font** on **Smooth**, the ♪ the Record card shows between lines no longer looks uneven (some of its strokes wider than others). It is always one of Minecraft's own pixel letters, as the smooth fonts have no ♪, so it is now drawn at the nearest size where every pixel of it is the same width: at GUI scale 3 a little smaller than before, at GUI scale 2 a little bigger.
 - **Spotify after a garbled sign-in answer.** When Spotify's answer to a sign-in renewal comes back garbled (by a broken proxy, say) with a sign-in key that can't be sent back to Spotify, SkyLyrics now tries again a few seconds later, as for any answer it can't read. Before, it kept that key for an hour, and couldn't read what Spotify plays until the hour was over.
+- **Typing Hebrew or Arabic in a search box.** While you type a Hebrew or Arabic search in the settings or the song library, the words no longer jump sideways twice a second as the blinking "_" comes and goes; the "_" now blinks at the left end of the words, where the next letter appears. English searches look as before.
 
 ### Faster
 
