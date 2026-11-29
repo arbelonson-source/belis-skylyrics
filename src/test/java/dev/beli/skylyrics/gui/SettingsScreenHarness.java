@@ -132,6 +132,13 @@ final class SettingsScreenHarness implements AutoCloseable {
 		call("layout");
 	}
 
+	/** The window this big (in GUI units) instead, laid out again. */
+	void size(int width, int height) throws Exception {
+		setOnScreen("width", width);
+		setOnScreen("height", height);
+		call("layout");
+	}
+
 	/** Gives the mod a music tracker, for the Now playing row. */
 	void tracker(MediaTracker tracker) throws Exception {
 		Field f = SkyLyricsClient.class.getDeclaredField("tracker");

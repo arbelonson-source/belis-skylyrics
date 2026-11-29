@@ -106,9 +106,10 @@ final class Focus {
 	}
 
 	/**
-	 * The scroll that shows a row spanning {@code top} to {@code bottom} (measured from the top of the content) in a view
-	 * {@code viewH} tall, with {@code margin} of room around it. Stays put when it is already in view; a row taller than
-	 * the view shows its top.
+	 * The scroll that shows a row spanning {@code top} to {@code bottom} (measured from the view's top at scroll 0) in a
+	 * view {@code viewH} tall, with {@code margin} of room around it. Stays put when it is already in view. A row that fits
+	 * but not with that room shows whole all the same: the room below it gives way first, then the room above. A row
+	 * taller than the view shows its top.
 	 */
 	static float scrollIntoView(float scroll, int top, int bottom, int viewH, int margin, float max) {
 		float lo = top - margin;
@@ -116,6 +117,9 @@ final class Focus {
 		float s = scroll;
 		if (hi - lo >= viewH || lo < s) {
 			s = lo;
+			if (bottom - top <= viewH) {
+				s = Math.max(s, bottom - viewH);
+			}
 		} else if (hi > s + viewH) {
 			s = hi - viewH;
 		}
