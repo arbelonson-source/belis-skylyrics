@@ -1,0 +1,54 @@
+# Arabic song names stored in presentation forms, fix/glyphs228 (Minecraft 1.21.11, English game, 1280x720, GUI scale 3
+# = 426x240), played through the demo song with the test hook's "song <title> | <artist>" (made-up words: "salaam
+# qamar", "salaam qamar al-layl", "firqat an-nujum", and the line "we walk together under the moonlight", each letter
+# typed as its standing-alone presentation form U+FE70..U+FEFC, as older tag editors stored Arabic; the game joins them
+# when it draws). The bar shows the song's name all the time (Lyrics in the bar off, Only on song change off), the
+# Record card sits in the bottom right with its lyric strip. Each shot, the branch against main:
+# 1. glyphs228-plain-bar: the same title typed the usual way (Arabic block letters), then "·  Mira Vale  ·  Demo":
+#    the same on both, the "·" two spaces after the title.
+#    glyphs228-forms-bar: the presentation-form title. Main: an empty gap of about 8 GUI units (24 pixels) between the
+#    end of the Arabic title and the "·", and the bar that much wider than in the plain shot. Branch: looks exactly
+#    like glyphs228-plain-bar.
+# 2. glyphs228-forms-card: the Record card with the longer presentation-form title, artist and lyric line. Main: the
+#    title and artist may end in "…" although they fit, and the lyric line is off the middle of its strip (it is taken
+#    for wider than it is). Branch: whole title and artist, the line still in the middle, like the plain card shot
+#    glyphs228-plain-card.
+# Run it, and with -f mod_ref=main for the old code (the script comes from --ref):
+#   gh workflow run screenshots.yml --ref fix/glyphs228 -f version=1.21.11 -f script=.github/checks/glyphs228.txt
+#   gh workflow run screenshots.yml --ref fix/glyphs228 -f version=1.21.11 -f mod_ref=main -f script=.github/checks/glyphs228.txt
+# The other fix on this branch (Auto effects coming back after a slow moment despite a late frame now and then) has no
+# shot: it needs a real 60 Hz screen with VSync; FrameBudgetTest covers it.
+
+cmd time set noon
+cmd weather clear
+look 0 -20
+guiscale 3
+set barLyrics false
+set hudOnlyOnChange false
+set recordCard true
+set cardLyrics true
+set cardLines 1
+set cardCorner BOTTOM_RIGHT
+sleep 6
+
+song سلام قمر | Mira Vale
+sleep 3
+shot glyphs228-plain-bar
+
+song ﺱﻝﺍﻡ ﻕﻡﺭ | Mira Vale
+sleep 3
+shot glyphs228-forms-bar
+
+song سلام قمر الليل | فرقة النجوم
+sleep 2
+lines نمشي معا تحت ضوء القمر
+sleep 3
+shot glyphs228-plain-card
+
+song ﺱﻝﺍﻡ ﻕﻡﺭ ﺍﻝﻝﻱﻝ | ﻑﺭﻕﺓ ﺍﻝﻥﺝﻭﻡ
+sleep 2
+lines ﻥﻡﺵﻱ ﻡﻉﺍ ﺕﺡﺕ ﺽﻭﺀ ﺍﻝﻕﻡﺭ
+sleep 3
+shot glyphs228-forms-card
+
+song

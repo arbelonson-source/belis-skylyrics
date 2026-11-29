@@ -40,6 +40,7 @@ class JoinedArabicWidthTest {
 	private static final String PERSIAN = "می‌خواهم";
 
 	private static StringSplitter smooth, bold;
+	private static List<Font> lyricsFonts;
 
 	private static InputStream open(String path) {
 		InputStream in = JoinedArabicWidthTest.class.getResourceAsStream(path);
@@ -86,6 +87,7 @@ class JoinedArabicWidthTest {
 	static void readTheFonts() throws Exception {
 		System.setProperty("java.awt.headless", "true");
 		List<Font> lyrics = fonts("lyrics");
+		lyricsFonts = lyrics;
 		smooth = splitter(lyrics);
 		bold = splitter(fonts("bold"));
 		// The letters really come from the bundled fonts, joined forms too: these widths are what the game draws
@@ -143,6 +145,30 @@ class JoinedArabicWidthTest {
 		float gap = (LyricsFont.width(smooth, Style.EMPTY, TITLE) - drawn(smooth, TITLE, false)) * 0.75f;
 		assertTrue(gap > 8, "gap " + gap);
 		assertEquals(drawn(smooth, TITLE, false), LyricsFont.drawnWidth(smooth, Style.EMPTY, TITLE), 0.01f);
+	}
+
+	/**
+	 * Made up: "salaam qamar" ("peace, moon") typed in Arabic presentation forms, each letter in its standing-alone shape,
+	 * the way older tag editors and web pages stored Arabic. The game's shaping joins these too.
+	 */
+	private static final String STANDING = "ﺱﻝﺍﻡ ﻕﻡﺭ";
+	/** The same "salaam" stored already joined (initial seen, lam-alef, meem): the game shapes it again. */
+	private static final String STORED_JOINED = "ﺳﻼﻡ";
+
+	@Test
+	void aTitleInPresentationFormsIsMeasuredAsDrawn() {
+		// Its letters are all outside the Arabic block, so it was measured as stored while the game drew it joined
+		for (String text : new String[] {STANDING, STORED_JOINED, STANDING + " " + TITLE}) {
+			String drawnLetters = joined(text);
+			(text + drawnLetters).codePoints().filter(cp -> cp != ' ')
+					.forEach(cp -> assertTrue(lyricsFonts.stream().anyMatch(f -> f.canDisplay(cp)), "no bundled font has U+" + Integer.toHexString(cp)));
+		}
+		float gap = (LyricsFont.width(smooth, Style.EMPTY, STANDING) - drawn(smooth, STANDING, false)) * 0.75f;
+		assertTrue(gap > 4, "the game draws it narrower than stored, by " + gap);
+		measuredAsDrawn(smooth, STANDING, "a title in standing-alone presentation forms");
+		measuredAsDrawn(smooth, STORED_JOINED, "a title stored already joined");
+		measuredAsDrawn(smooth, "Night Drive " + STANDING, "an English title with presentation forms in it");
+		measuredAsDrawn(bold, STANDING, "the Record card's bold title in presentation forms");
 	}
 
 	@Test
