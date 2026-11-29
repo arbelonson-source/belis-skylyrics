@@ -939,6 +939,25 @@ class LyricsServiceTest {
 	}
 
 	@Test
+	void tidyingTakesASongDatedFarAheadOfTheClockFirst() throws IOException {
+		// Saved while the PC's clock was set a year ahead and not played since: it counted as the newest and stayed until that
+		// date came, while songs played last week went
+		Path dir = Files.createDirectories(cache.resolve("ahead"));
+		long now = System.currentTimeMillis();
+		long[] times = {now + 365 * DAY_MS, now - 7 * DAY_MS, now - DAY_MS, now + 60_000};
+		for (int i = 0; i < times.length; i++) {
+			Path song = Files.writeString(dir.resolve(String.format("%024x.json", i)), "{}");
+			song.toFile().setLastModified(times[i]);
+		}
+		LyricsService.tidyDisk(dir, 3);
+		assertFalse(Files.exists(dir.resolve(String.format("%024x.json", 0))), "the year-ahead song goes");
+		// A minute ahead (a FAT stick rounds times up, a network drive's clock runs a little fast) is still just saved
+		for (int i = 1; i < times.length; i++) {
+			assertTrue(Files.exists(dir.resolve(String.format("%024x.json", i))), "song " + i);
+		}
+	}
+
+	@Test
 	void aSnapshotOfTheSongBeforeShowsNothingForTheNewOne() {
 		Lyrics lines = new Lyrics(List.of(new LyricLine(1000, "old line")), true, false);
 		LyricsService.Snapshot before = new LyricsService.Snapshot(

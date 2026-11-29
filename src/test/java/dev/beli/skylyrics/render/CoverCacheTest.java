@@ -240,6 +240,22 @@ class CoverCacheTest {
 	}
 
 	@Test
+	void tidyingTakesACoverDatedFarAheadOfTheClockFirst(@org.junit.jupiter.api.io.TempDir java.nio.file.Path tmp) throws IOException {
+		// Saved while the PC's clock was set a year ahead and not seen since: it counted as the newest and stayed until that
+		// date came, while covers seen last week went. A minute ahead (a FAT stick rounds times up) is still just saved
+		long now = System.currentTimeMillis();
+		long day = 24L * 60 * 60 * 1000;
+		long[] times = {now + 365 * day, now - 7 * day, now - day, now + 60_000};
+		for (int i = 0; i < times.length; i++) {
+			java.nio.file.Path p = tmp.resolve("f" + i);
+			java.nio.file.Files.writeString(p, "x");
+			p.toFile().setLastModified(times[i]);
+		}
+		CoverCache.tidy(tmp.toFile().listFiles(), 3);
+		assertEquals(java.util.Set.of("f1", "f2", "f3"), java.util.Arrays.stream(tmp.toFile().list()).collect(java.util.stream.Collectors.toSet()));
+	}
+
+	@Test
 	void aFailedWriteLeavesNoPartFileBehind(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws IOException {
 		CoverCache.store(dir, dir.resolve("a.img"), png(8, 8), (to, bytes) -> {
 			throw new IOException("disk full");

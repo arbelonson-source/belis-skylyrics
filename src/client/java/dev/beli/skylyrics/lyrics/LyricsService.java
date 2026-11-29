@@ -617,7 +617,10 @@ public final class LyricsService {
 		return found(parsed) || !aged(savedAtMs, nowMs, NOT_FOUND_TTL_MS);
 	}
 
-	/** How far ahead of the clock a saved date may be and still count as just saved (another PC's clock on a shared folder). */
+	/**
+	 * How far ahead of the clock a saved date or a file's time may be and still count as just saved (another PC's clock on a
+	 * shared folder, a FAT stick rounding file times up).
+	 */
 	static final long AHEAD_SLACK_MS = 24L * 60 * 60 * 1000;
 
 	/**
@@ -708,8 +711,11 @@ public final class LyricsService {
 		}
 		// Read each time once: another game touching a file mid-sort would otherwise break the sort's contract and throw
 		java.util.Map<File, Long> times = new java.util.HashMap<>();
+		long now = System.currentTimeMillis();
 		for (File f : files) {
-			times.put(f, f.lastModified());
+			long time = f.lastModified();
+			// Dated far ahead of the clock (saved while it was set ahead): it would count as the newest until that date, so it goes first
+			times.put(f, time - now > AHEAD_SLACK_MS ? 0 : time);
 		}
 		Arrays.sort(files, Comparator.comparingLong(times::get));
 		for (int i = 0; i < files.length - keep; i++) {
