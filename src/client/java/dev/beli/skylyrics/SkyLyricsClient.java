@@ -188,7 +188,9 @@ public final class SkyLyricsClient implements ClientModInitializer {
 		hud = new NowPlayingHud(tracker, lyrics, art);
 		card = new RecordCard(tracker, art, hud);
 
-		listen(tracker, art::load, heard::record, lyrics::load, hud::flash);
+		// The player's name as the Now playing line gives it ("Brave"; to the Linux reader every Chromium-based browser is "chromium"),
+		// set by the tracker before it tells of the song
+		listen(tracker, art::load, track -> heard.record(track, tracker.sourceName()), lyrics::load, hud::flash);
 		tracker.start(500);
 
 		registerKeys();
