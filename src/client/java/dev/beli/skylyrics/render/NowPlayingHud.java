@@ -481,7 +481,10 @@ public final class NowPlayingHud {
 			TopBarLayout.Fit fit) {}
 
 	private Sizes sizes(Minecraft mc, SkyLyricsConfig cfg, int guiWidth) {
-		Font font = mc.font;
+		return sizes(mc.font, cfg, guiWidth);
+	}
+
+	private Sizes sizes(Font font, SkyLyricsConfig cfg, int guiWidth) {
 		Style style = LyricsFont.base(cfg);
 		float textScale = cfg.smoothFont ? TEXT_SCALE : PIXEL_FONT_SCALE;
 		Style clockStyle = cfg.smoothFont ? Style.EMPTY.withFont(LyricsFont.BOLD) : Style.EMPTY.withBold(true);
