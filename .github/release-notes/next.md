@@ -314,6 +314,7 @@
 - **Repeating a song in a browser on Linux.** On Linux, when a browser (or another player that doesn't say where in the song it is) plays the same song again on repeat, the lyrics now go back to the start with it within about 2 seconds. Before, they stayed on the song's last line.
 - **Browser songs on Linux after a slow moment.** On Linux, with a song playing in a browser (or another player that doesn't say where in the song it is), a moment where the browser is slow to answer no longer sends the lyrics back to the start of the song, and pressing Stop no longer puts them back on the first line.
 - **The Record card's note between lines.** With **Font** on **Smooth**, the ♪ the Record card shows between lines no longer looks uneven (some of its strokes wider than others). It is always one of Minecraft's own pixel letters, as the smooth fonts have no ♪, so it is now drawn at the nearest size where every pixel of it is the same width: at GUI scale 3 a little smaller than before, at GUI scale 2 a little bigger.
+- **Units in your language.** In Russian and Ukrainian, the **Timing**, **This song** and **Linger** settings and the message after a timing key now write seconds in their own letters ("+0,25 сек." in Russian, "+0,25 с" in Ukrainian, as Minecraft's own settings do) instead of an English "s". In French, German and Spanish, percentages like **Glow** and **Opacity** read "40 %", with a space as their Minecraft writes them, and in French the tour's last page reads "Paramètres : …" with a space before the colon.
 
 ### Faster
 
