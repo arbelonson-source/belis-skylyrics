@@ -1,0 +1,69 @@
+# Two night sky switches that cut in one frame, fix/sky205 (Minecraft 1.21.11, 1280x720, GUI scale 2 as the test world
+# starts, the demo song). The mod's own settings leave the sky in view, so these show while you change them there.
+# 1. sky205-colours-lyrics: the aurora recoloured to an orange lyrics colour (Sky colours Lyrics). Same on both.
+#    sky205-colours-classic burst (Sky colours switched to Classic, 12 frames 150 ms apart): on the branch the aurora
+#    turns from orange back to its own greens and violets over about 1.5 s, frame by frame; with the old code it is
+#    already green and violet in the first frame.
+#    sky205-colours-back burst (switched to Lyrics again): the same the other way round, orange coming back gradually on
+#    the branch, at once with the old code.
+# 2. sky205-meteor-off burst (a shooting star started where the camera looks, then Shooting stars switched off at once,
+#    8 frames 100 ms apart): on the branch the streak flies on across the first frames and fades out at the end of its
+#    flight; with the old code no streak shows in any frame (it vanished as the setting went off).
+#    sky205-meteor-on burst (the same with Shooting stars left on): the streak in both, as a check that the hook really
+#    starts one where the camera looks. sky205-meteor-after: later, no streak on either.
+# Run it, and with -f mod_ref=main to compare with the old code:
+#   gh workflow run screenshots.yml --ref fix/sky205 -f version=1.21.11 -f script=.github/checks/sky205.txt
+#   gh workflow run screenshots.yml --ref fix/sky205 -f version=1.21.11 -f mod_ref=main -f script=.github/checks/sky205.txt
+
+# A clear night that stays night; the lyrics pinned to the north, looking west of them where the aurora shows
+cmd weather clear
+cmd time set midnight
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+set direction NORTH
+set sky AURORA
+set skyStrength 0.7
+set skyPulse false
+set constellations false
+set shootingStars false
+set twinkle false
+set colorMode FIXED
+set color 16744448
+set skyColors LYRICS
+look 258 -34
+sleep 12
+
+# 1. Sky colours Lyrics -> Classic -> Lyrics
+shot sky205-colours-lyrics
+set skyColors CLASSIC
+burst sky205-colours-classic 12 150
+wait burst sky205-colours-classic wrote
+sleep 2
+set skyColors LYRICS
+burst sky205-colours-back 12 150
+wait burst sky205-colours-back wrote
+sleep 2
+
+# 2. A shooting star where the camera looks, high up: first with the setting left on, then switched off right away
+set sky OFF
+set shootingStars true
+look 258 -55
+sleep 4
+meteor
+burst sky205-meteor-on 8 100
+wait burst sky205-meteor-on wrote
+sleep 3
+meteor
+set shootingStars false
+burst sky205-meteor-off 8 100
+wait burst sky205-meteor-off wrote
+sleep 3
+shot sky205-meteor-after
+
+# Back as the test world starts
+set sky AURORA
+set skyColors CLASSIC
+set color 13095156
+set direction FOLLOW
+look 0 -28
+sleep 2
