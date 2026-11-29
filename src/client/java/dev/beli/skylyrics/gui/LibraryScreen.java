@@ -1714,6 +1714,14 @@ public final class LibraryScreen extends Screen {
 		if (!rescue.pressed(event.button())) {
 			return true;
 		}
+		KeyMapping key = mod.libraryKey();
+		if (ScreenKeys.closesOnMouse(key, event.button())) {
+			// The library key on a mouse button closes it as it does from the keyboard (a mouse button types nothing, so
+			// also while typing); the press must not open the library again once it is closed
+			mod.closedWithKey(key);
+			onClose();
+			return true;
+		}
 		double mx = event.x();
 		double my = event.y();
 		if (event.button() != ClickRescue.left()) {
@@ -2023,18 +2031,10 @@ public final class LibraryScreen extends Screen {
 				edit(event.hasControlDownWithQuirk() ? "" : query.substring(0, query.offsetByCodePoints(query.length(), -1)));
 				return true;
 			}
-			//? if >=26.3 {
-			/*int letter = event.shortcutKey();
-			*///?} else {
-			int letter = event.key();
-			//?}
-			int copy = ScreenKeys.copyOrCut(letter, event.hasControlDownWithQuirk(), event.hasShiftDown(), event.hasAltDown());
-			if (copy >= 0) {
-				if (!query.isEmpty()) {
-					minecraft.keyboardHandler.setClipboard(query);
-					if (copy == 1) {
-						edit("");
-					}
+			String kept = ScreenKeys.copyOrCut(event, query, text -> minecraft.keyboardHandler.setClipboard(text));
+			if (kept != null) {
+				if (!kept.equals(query)) {
+					edit(kept);
 				}
 				return true;
 			}

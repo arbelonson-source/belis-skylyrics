@@ -1,6 +1,10 @@
 package dev.beli.skylyrics.gui;
 
+import java.util.function.Consumer;
+
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.input.KeyEvent;
+import org.jspecify.annotations.Nullable;
 
 /** Key decisions of the settings and library screens, kept free of the screens so they can be tested. */
 final class ScreenKeys {
@@ -113,6 +117,54 @@ final class ScreenKeys {
 	static int copyOrCut(int letter, boolean ctrl, boolean shift, boolean alt) {
 		// Like vanilla: Ctrl+Alt is AltGr (and Option on a Mac is Alt), which types letters
 		return !ctrl || shift || alt ? -1 : letter == LETTER_C ? 0 : letter == LETTER_X ? 1 : -1;
+	}
+
+	/** The letter a shortcut compares, as {@link #LETTER_C} is: the layout's letter on 26.3, the key code before it. */
+	static int shortcutLetter(KeyEvent event) {
+		//? if >=26.3 {
+		/*return event.shortcutKey();
+		*///?} else {
+		return event.key();
+		//?}
+	}
+
+	/**
+	 * Ctrl+C or Ctrl+X (Cmd on a Mac) in a search box (settings and song library) holding {@code query}: puts the text on
+	 * {@code clipboard} and returns what the box holds after it (nothing after a cut); null for any other key. An empty
+	 * box leaves the clipboard as it was.
+	 */
+	static @Nullable String copyOrCut(KeyEvent event, String query, Consumer<String> clipboard) {
+		int copy = copyOrCut(shortcutLetter(event), event.hasControlDownWithQuirk(), event.hasShiftDown(), event.hasAltDown());
+		if (copy < 0) {
+			return null;
+		}
+		if (query.isEmpty()) {
+			return query;
+		}
+		clipboard.accept(query);
+		return copy == 1 ? "" : query;
+	}
+
+	/**
+	 * Whether a press of mouse button {@code button} is the screen's own key (Open settings, Open song library) bound to
+	 * that button, so that it closes the screen as the key does from the keyboard: the settings footer says "Button 4 or
+	 * Esc to close". The left button never is: every control on the screens is clicked with it, so a key bound to it (odd,
+	 * as it attacks too) leaves the clicks as clicks. The screens give the right button no job, so a key there closes them.
+	 */
+	static boolean closesOnMouse(@Nullable KeyMapping key, int button) {
+		return button != ClickRescue.left() && onMouseButton(key, button);
+	}
+
+	/** Whether {@code key} is bound to mouse button {@code button}. */
+	static boolean onMouseButton(@Nullable KeyMapping key, int button) {
+		if (key == null) {
+			return false;
+		}
+		//? if >=1.21.9 {
+		return key.matchesMouse(new net.minecraft.client.input.MouseButtonEvent(0, 0, new net.minecraft.client.input.MouseButtonInfo(button, 0)));
+		//?} else {
+		/*return key.matchesMouse(button);
+		*///?}
 	}
 
 	/** Whether the key is Ctrl+F, the settings search. {@code letter} is as for {@link #LETTER_C}. */

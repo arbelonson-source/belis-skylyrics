@@ -344,6 +344,10 @@
 - **Double-click on Preview.** A double-click on **Preview** in the settings now shows the preview, instead of hiding the settings for a blink and bringing them straight back.
 - **Enter after a click in the settings.** After a click on **Reset all**, **Preview** or the **Lyrics** switch at the bottom of the side bar, Enter or Space presses that one, as after a click on a setting. Before, Enter after a click on Reset all (for its "Click again to reset") changed the setting you had clicked before instead, which may have been out of sight.
 - **The Narrator after a click on a tab.** Clicking a tab in the settings (or the song name at the top, which opens the Music tab) now has the Narrator say which tab opened, as Ctrl+Tab does. Before, it said nothing.
+- **Closing with a mouse button.** With **Open settings** or **Open song library** set to a mouse button (like the side button, "Button 4"), pressing that button now closes the settings or the song library again, as the settings' footer says. Before, it did nothing there. On the left button, which every click uses, clicks stay clicks and the footer says only "Esc to close".
+- **Copy and cut in the settings search.** Ctrl+C and Ctrl+X (Cmd+C and Cmd+X on a Mac) now copy and cut what you typed in the settings' search box, as in the song library's.
+- **The tab highlight after a search.** Leaving a search in the settings now shows the tab's highlight in its place at once, instead of sliding up to it from under **About**.
+- **Turkish ı in the search.** A dotless ı, as a Turkish keyboard types, now finds settings (and songs in **Recently heard**) with an i, as letters with accents already did.
 
 ### Faster
 
