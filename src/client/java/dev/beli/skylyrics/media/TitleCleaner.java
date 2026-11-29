@@ -268,11 +268,12 @@ public final class TitleCleaner {
 		return a.length() <= SHOWN_ARTIST_MAX ? a : CREDIT_SPLIT.split(a, 2)[0].trim();
 	}
 
-	private static final Pattern CREDIT_JOIN = Pattern.compile("\\s*(,|&|\\bfeat\\.?|\\bft\\.?|\\bx\\b)\\s*");
+	private static final Pattern CREDIT_JOIN = Pattern.compile("\\s*(,(?!\\s*(?i:the)\\s)|&|\\bfeat\\.?|\\bft\\.?|\\bx\\b)\\s*");
 
 	/**
 	 * First artist only: "A, B & C" -> "A". A name that starts with one of the joining signs ("&Nova") keeps it: cut there
-	 * it would be empty, and a lookup by an empty artist takes any band's song of that title.
+	 * it would be empty, and a lookup by an empty artist takes any band's song of that title. A comma before "The" is part
+	 * of the name ("Tyler, The Creator"), as on the title card: cut there, the lookups took any "Tyler"'s song of that title.
 	 */
 	public static String mainArtist(String artist) {
 		String a = artist.trim();
