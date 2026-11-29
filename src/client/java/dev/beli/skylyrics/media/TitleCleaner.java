@@ -24,9 +24,14 @@ public final class TitleCleaner {
 		return BROWSERS.contains(player.toLowerCase(Locale.ROOT)) || BROWSER_NAMED.matcher(player).find();
 	}
 
-	/** "(Official Video)", "[Lyrics]", "(4K Remaster)" …, also in the full-width brackets and 【】 of Japanese, Chinese and Korean uploads. */
+	/**
+	 * "(Official Video)", "[Lyrics]", "(4K Remaster)", "(PV)" …, also in the full-width brackets and 【】 of Japanese, Chinese and
+	 * Korean uploads, with their own words: 公式 and 官方 (official), 歌詞 and 歌词 (lyrics), 字幕 and 中字 (subtitles), 高音質 and
+	 * 高音质 (high quality), 뮤직비디오 (music video), 가사 (lyrics). Those have no word edges to look for, so they count anywhere in a bracket.
+	 */
 	private static final Pattern NOISE = Pattern.compile(
-			"\\s*[(\\[（［【〔][^)\\]）］】〕]*\\b(official|video|lyrics?|audio|visuali[sz]er|hd|hq|4k|mv|m/v|clip|explicit)\\b"
+			"\\s*[(\\[（［【〔][^)\\]）］】〕]*"
+					+ "(?:\\b(official|video|lyrics?|audio|visuali[sz]er|hd|hq|4k|mv|m/v|pv|clip|explicit)\\b|公式|官方|歌詞|歌词|字幕|中字|高音質|高音质|뮤직비디오|가사)"
 					+ "[^)\\]）］】〕]*[)\\]）］】〕]",
 			Pattern.CASE_INSENSITIVE);
 	private static final Pattern ARTIST_NOISE = Pattern.compile("(?i)(\\s*-\\s*topic|vevo|\\s+official)$");
@@ -142,9 +147,9 @@ public final class TitleCleaner {
 	/** Quote marks a video title may put around its song's name: each opening one, and at the same place its closing one. */
 	private static final String OPEN_QUOTES = "\u300C\u300E'\u2018\"\u201C";
 	private static final String CLOSE_QUOTES = "\u300D\u300F'\u2019\"\u201D";
-	/** What follows a video's quoted song name: "Official MV", "Music Video", "M/V". */
+	/** What follows a video's quoted song name: "Official MV", "Music Video", "M/V", "公式MV" (official MV). */
 	private static final Pattern VIDEO_WORDS = Pattern.compile(
-			"(?i)(?:(?:official|music|video|audio|lyrics?|mv|m/v|pv|clip|hd|4k|visuali[sz]er|performance)\\s*)+");
+			"(?i)(?:(?:official|music|video|audio|lyrics?|mv|m/v|pv|clip|hd|4k|visuali[sz]er|performance|公式|官方)\\s*)+");
 	/** "MV" between the artist and the quoted song ("Artist MV\u300CSong\u300D"). */
 	private static final Pattern MV_BEFORE = Pattern.compile("(?i)\\s+(?:mv|m/v|pv)$");
 

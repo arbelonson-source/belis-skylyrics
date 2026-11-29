@@ -567,6 +567,27 @@ class TitleCleanerTest {
 	}
 
 	@Test
+	void japaneseChineseAndKoreanNoiseWordsAreDroppedToo() {
+		// "【公式】" (official), "【歌詞付き】" (with lyrics), "(PV)", "【中文字幕】" (Chinese subtitles), "(가사)" (lyrics): they stayed in
+		// the song's name, and the song had no lyrics
+		Track official = TitleCleaner.clean(track("Some Band - Cool Song【公式】", "SomeBandChannel", "firefox"));
+		assertEquals("Some Band", official.artist());
+		assertEquals("Cool Song", official.title());
+		Track lyrics = TitleCleaner.clean(track("【歌詞付き】Some Band - Cool Song", "SomeBandChannel", "firefox"));
+		assertEquals("Some Band", lyrics.artist());
+		assertEquals("Cool Song", lyrics.title());
+		for (String noise : new String[] {"(PV)", "【PV】", "【中文字幕】", "（官方版）", "【動態歌詞】", "[高音質]", "(가사)", "[뮤직비디오]", "【公式MV】"}) {
+			assertEquals("Cool Song", TitleCleaner.forSearch("Cool Song " + noise), noise);
+		}
+		// "Artist「Song」公式MV" is a video title like "Artist「Song」Official MV"
+		Track quoted = TitleCleaner.clean(track("Some Band「Cool Song」公式MV", "Label Channel", "firefox"));
+		assertEquals("Some Band", quoted.artist());
+		assertEquals("Cool Song", quoted.title());
+		// a bracket of other words stays
+		assertEquals("Cool Song (歌)", TitleCleaner.forSearch("Cool Song (歌)"));
+	}
+
+	@Test
 	void anEmojiStyleSelectorNeverMakesItAnotherSong() {
 		// The player's title loses its selector (Track drops it, it draws as a box); a lyrics site's may still have it
 		same("Paper Hearts \u2764", "Paper Hearts \u2764\uFE0F");
