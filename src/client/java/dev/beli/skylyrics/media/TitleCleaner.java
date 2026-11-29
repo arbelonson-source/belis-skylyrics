@@ -101,8 +101,8 @@ public final class TitleCleaner {
 
 	/** A web stream's address (a radio station's), not a file's ("file://"), a music app's ("spotify:") or none. */
 	private static final Pattern STREAM = Pattern.compile("(?i)(https?|mms[htu]?|rtsp|rtmp|icyx?)://");
-	/** "Artist - Song" in a stream's title. */
-	private static final Pattern STREAM_DASH = Pattern.compile("\\s+[-\u2013\u2014]\\s+");
+	/** A spaced dash: "Artist - Song" in a stream's title, "Song - Instrumental" in Spotify's. */
+	private static final Pattern SPACED_DASH = Pattern.compile("\\s+[-\u2013\u2014]\\s+");
 
 	public static Track clean(Track track) {
 		String title = track.title();
@@ -131,7 +131,7 @@ public final class TitleCleaner {
 			}
 		} else if (artist.isEmpty() && STREAM.matcher(track.uri()).lookingAt()) {
 			// A web radio stream in VLC or mpv: the title is what the station plays, "Artist - Song", and there is no artist
-			String[] parts = STREAM_DASH.split(title, 2);
+			String[] parts = SPACED_DASH.split(title, 2);
 			if (parts.length == 2 && !parts[0].isBlank() && !parts[1].isBlank() && !VERSION_TAG.matcher(parts[1].strip()).matches()
 					&& !versionEnd(parts[1].strip())) {
 				artist = parts[0].strip();
@@ -242,8 +242,8 @@ public final class TitleCleaner {
 
 	/**
 	 * A version tag after a dash, as Spotify names its versions ("Song - Remastered 2011", "Song - Album Version", "Song -
-	 * Acoustic", "Song - Recorded at ..."): a version of the same song, like those in brackets. Not "Instrumental": that
-	 * recording has no words.
+	 * Acoustic", "Song - Recorded at ..."): a version of the same song, like those in brackets. Not "Instrumental", nor
+	 * "Acoustic Instrumental" or "Live Instrumental": that recording has no words, and the tag says so.
 	 */
 	private static final Pattern DASH_VERSION = Pattern.compile("(?i)\\s+[-\u2013\u2014]\\s+(\\d{4}\\s*)?(remaster(ed)?|mono|stereo|single|radio edit"
 			+ "|live|version|edit|from .*|album version|acoustic|demo|bonus track|recorded\\s+(live\\s+)?(at|in|from|for|on))\\b.*$");
@@ -252,7 +252,10 @@ public final class TitleCleaner {
 	public static String forSearch(String title) {
 		String t = withoutNoise(capped(title));
 		t = NOISE_TAIL.matcher(t.trim()).replaceFirst("");
-		t = DASH_VERSION.matcher(t).replaceAll("");
+		Matcher version = DASH_VERSION.matcher(t);
+		if (version.find() && !NO_VOCALS.matcher(version.group()).find()) {
+			t = t.substring(0, version.start());
+		}
 		String bracketed = GUEST_BRACKETS.matcher(t).replaceAll("");
 		// A title that is only a credit ("(feat. X)") is all there is to search for.
 		t = bracketed.isBlank() ? t : bracketed;
@@ -337,13 +340,16 @@ public final class TitleCleaner {
 			+ "|伴奏|纯音乐|カラオケ|オフボーカル|インスト");
 
 	private static boolean noVocals(String title) {
-		Matcher m = ANY_BRACKET.matcher(capped(title));
+		String t = capped(title);
+		Matcher m = ANY_BRACKET.matcher(t);
 		while (m.find()) {
 			if (NO_VOCALS.matcher(m.group(1)).find()) {
 				return true;
 			}
 		}
-		return false;
+		// Or after the dash, as Spotify names it: "Song - Instrumental", "Song - Acoustic Instrumental", "Song - Karaoke Version"
+		Matcher dash = SPACED_DASH.matcher(t);
+		return dash.find() && NO_VOCALS.matcher(t.substring(dash.end())).find();
 	}
 
 	/** A version played faster or slower than the song ("Sped Up", "Slowed + Reverb", "Nightcore"). */

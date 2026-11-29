@@ -635,4 +635,14 @@ class LrclibClientTest {
 		String inst = "{\"trackName\":\"A Made-Up Song\",\"artistName\":\"" + BAND + "\",\"duration\":210,\"instrumental\":true}";
 		assertFalse(findWith(TRACK, inst).found());
 	}
+	@Test
+	void anInstrumentalNamedAfterADashGetsItsInstrumentalCopyNotTheSungOne() throws Exception {
+		// Spotify's "Song - Acoustic Instrumental": searched as "Song", it got the sung song's lyrics; "Song - Instrumental"
+		// didn't take LRCLIB's "Song (Instrumental)"
+		String inst = "{\"trackName\":\"Paper Lanterns (Instrumental)\",\"artistName\":\"" + BAND + "\",\"duration\":200,\"instrumental\":true}";
+		assertFalse(findWith(song("Paper Lanterns - Acoustic Instrumental", BAND, 200), hit("Paper Lanterns", BAND, 200, "[00:01.00]sung")).found());
+		LrclibClient.Result r = findWith(song("Paper Lanterns - Instrumental", BAND, 200), hit("Paper Lanterns", BAND, 200, "[00:01.00]sung"), inst);
+		assertTrue(r.instrumental());
+		assertEquals(null, r.synced());
+	}
 }

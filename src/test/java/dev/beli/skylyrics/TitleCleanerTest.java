@@ -588,6 +588,26 @@ class TitleCleanerTest {
 	}
 
 	@Test
+	void anInstrumentalAfterTheDashIsNotTheSungSong() {
+		// Spotify names an instrumental "Song - Instrumental", "Song - Acoustic Instrumental" or "Song - Live Instrumental": the
+		// version word went for the search and the sung song's lyrics were shown over it, and its own instrumental copy
+		// "Song (Instrumental)" didn't count
+		different("Song - Acoustic Instrumental", "Song");
+		different("Song - Live Instrumental", "Song");
+		different("Song - Remastered 2011 Instrumental", "Song");
+		different("Song - Instrumental", "Song");
+		different("Song - Karaoke Version", "Song");
+		same("Song - Instrumental", "Song (Instrumental)");
+		same("Song - Inst.", "Song (Inst.)");
+		// it is searched for (and shown) with its instrumental tag, as "Song (Instrumental)" is
+		assertEquals("Song - Acoustic Instrumental", TitleCleaner.forSearch("Song - Acoustic Instrumental"));
+		assertEquals("Song - Live Instrumental", TitleCleaner.forSearch("Song - Live Instrumental"));
+		// the sung song's versions still match
+		same("Song - Acoustic", "Song");
+		assertEquals("Song", TitleCleaner.forSearch("Song - Live at the Glass Hall"));
+	}
+
+	@Test
 	void anEmojiStyleSelectorNeverMakesItAnotherSong() {
 		// The player's title loses its selector (Track drops it, it draws as a box); a lyrics site's may still have it
 		same("Paper Hearts \u2764", "Paper Hearts \u2764\uFE0F");
