@@ -142,9 +142,9 @@ public final class LyricsRenderer {
 	private static final int SALT_SIDE = 101, SALT_UP = 102;
 	/**
 	 * A line further than this many degrees left/right or up/down from where you look (near the screen's edge or
-	 * past it), for this long, moves to where you look now.
+	 * past it; less in a narrower view, see {@link #arcLost}), for this long, moves to where you look now.
 	 */
-	private static final float ARC_LOST_YAW = 35f, ARC_LOST_PITCH = 25f;
+	static final float ARC_LOST_YAW = 35f, ARC_LOST_PITCH = 25f;
 	private static final long ARC_LOST_NS = 1_000_000_000L;
 	/** A line that moved to a new spot fades in there over this long. */
 	private static final long ARC_ARRIVE_NS = 300_000_000L;
@@ -208,6 +208,8 @@ public final class LyricsRenderer {
 	private float arcFitRoom = Float.POSITIVE_INFINITY;
 	/** How tall the screen is where an Arc line sits this frame (see {@link #arcView}); a taller line scrolls. */
 	private float arcViewTall = Float.POSITIVE_INFINITY;
+	/** The view this frame, for when an Arc line counts as lost from it (see {@link #arcLost}): {@link #tanHalfWide} and the FOV slider. */
+	private double arcTanHalf = tanHalfWide(70, 16, 9), arcFov = 70;
 	private Style wrapCacheStyle = Style.EMPTY;
 	/** Width of a few letters when the caches were filled; changes when fonts are reloaded. */
 	private float wrapCacheProbe;
@@ -464,6 +466,8 @@ public final class LyricsRenderer {
 			}
 			// And a line taller than the screen scrolls to the words being sung
 			arcViewTall = arcView(sky, cfg.size, mc.options.fov().get());
+			arcTanHalf = tanHalf;
+			arcFov = mc.options.fov().get();
 		}
 		float distance = sky
 				? skyDistance(cfg.distance, mc.options.getEffectiveRenderDistance(),
@@ -924,8 +928,7 @@ public final class LyricsRenderer {
 		}
 		ArcAnchor anchor = arcAnchors.get(index);
 		if (anchor != null && !fixed && follow) {
-			if (Math.abs(Mth.wrapDegrees(anchor.yaw - camera.yRot())) > ARC_LOST_YAW
-					|| Math.abs(anchor.pitch - camera.xRot()) > ARC_LOST_PITCH) {
+			if (arcLost(anchor.yaw - camera.yRot(), anchor.pitch - camera.xRot(), arcTanHalf, arcFov)) {
 				if (anchor.lostSince < 0) {
 					anchor.lostSince = now;
 				} else if (now - anchor.lostSince > ARC_LOST_NS) {
@@ -953,6 +956,31 @@ public final class LyricsRenderer {
 			anchor.yaw = camera.yRot() + anchor.side; // turns with you, no waiting
 		}
 		return anchor;
+	}
+
+	/**
+	 * Whether an Arc line {@code yawGap} and {@code pitchGap} degrees from where you look counts as lost from view (see
+	 * {@link #ARC_LOST_YAW}): the usual limits, or for a view so narrow (a low FOV, a tall window) that a line past them
+	 * would already be off the screen, a little inside its edges. {@code tanHalfWide} is from {@link #tanHalfWide} and
+	 * {@code fovDeg} is the FOV slider (vertical). The default 70 FOV in a wide window is unchanged.
+	 */
+	static boolean arcLost(float yawGap, float pitchGap, double tanHalfWide, double fovDeg) {
+		return Math.abs(Mth.wrapDegrees(yawGap)) > arcLostYaw(tanHalfWide) || Math.abs(pitchGap) > arcLostPitch(fovDeg);
+	}
+
+	/** How far inside the screen's edge a line already counts as lost when the usual limits are past it. */
+	static final float ARC_LOST_EDGE = 4f;
+
+	/** {@link #ARC_LOST_YAW} for a view {@code tanHalfWide} wide: never past its side less a margin, nor so near that a new line is lost at once. */
+	static float arcLostYaw(double tanHalfWide) {
+		double half = Math.toDegrees(Math.atan(tanHalfWide));
+		return Double.isNaN(half) ? ARC_LOST_YAW : (float) Math.max(ARC_SIDE + ARC_LOST_EDGE, Math.min(ARC_LOST_YAW, half - ARC_LOST_EDGE));
+	}
+
+	/** {@link #ARC_LOST_PITCH} for a view {@code fovDeg} tall, the same way: a new line sits up to {@link #ARC_ABOVE_MAX} above where you look. */
+	static float arcLostPitch(double fovDeg) {
+		return Double.isNaN(fovDeg) ? ARC_LOST_PITCH
+				: (float) Math.max(ARC_ABOVE_MAX + ARC_LOST_EDGE, Math.min(ARC_LOST_PITCH, fovDeg / 2 - ARC_LOST_EDGE));
 	}
 
 	/** Puts the anchor where its side and height say, for the settings and the view right now. */

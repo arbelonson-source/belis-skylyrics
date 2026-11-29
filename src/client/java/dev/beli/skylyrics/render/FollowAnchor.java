@@ -1,6 +1,7 @@
 package dev.beli.skylyrics.render;
 
 import dev.beli.skylyrics.config.SkyLyricsConfig;
+import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
 
 /**
@@ -34,19 +35,53 @@ final class FollowAnchor {
 		return placement == SkyLyricsConfig.Placement.FLOATING && (layout != SkyLyricsConfig.Layout.WORLD || instrumental);
 	}
 
-	/** Whether the anchor is chasing the camera this frame, given whether it was and the yaw gap in degrees. */
+	/**
+	 * Whether the anchor is chasing the camera this frame, given whether it was and the yaw gap in degrees. Lazy follow
+	 * starts at {@link #lazyStart} for the view the game has now (the FOV slider and the window).
+	 */
 	static boolean following(boolean was, boolean lazy, float yawGap) {
+		return following(was, lazy, yawGap, lazy ? lazyStart(viewTanHalfWide()) : LAZY_START);
+	}
+
+	/** {@link #following(boolean, boolean, float)} with lazy follow starting once the gap is past {@code start} degrees. */
+	static boolean following(boolean was, boolean lazy, float yawGap, float start) {
 		if (!lazy) {
 			return true;
 		}
 		float gap = Math.abs(Mth.wrapDegrees(yawGap));
-		if (gap > LAZY_START) {
+		if (gap > start) {
 			return true;
 		}
 		if (gap < LAZY_STOP) {
 			return false;
 		}
 		return was;
+	}
+
+	/** How far inside the side of the view lazy follow starts, when {@link #LAZY_START} would be past it. */
+	static final float EDGE = 4f;
+
+	/**
+	 * How far you turn before lazy follow catches up, for a view with {@code tanHalfWide} (see
+	 * {@link LyricsRenderer#tanHalfWide}): {@link #LAZY_START}, or a little less than half the view's width when that is
+	 * narrower (a low FOV, a tall window), so the lyrics don't sit off the side of the screen without following. The
+	 * default 70 FOV in a wide window is unchanged.
+	 */
+	static float lazyStart(double tanHalfWide) {
+		double half = Math.toDegrees(Math.atan(tanHalfWide));
+		if (!(half > 0)) {
+			return LAZY_START;
+		}
+		return (float) Math.max(LAZY_STOP + 2, Math.min(LAZY_START, half - EDGE));
+	}
+
+	/** {@link LyricsRenderer#tanHalfWide} for the game's FOV slider and window, or a 70 degree 16:9 view where there is no game (tests). */
+	static double viewTanHalfWide() {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc == null || mc.options == null || mc.getWindow() == null) {
+			return LyricsRenderer.tanHalfWide(70, 16, 9);
+		}
+		return LyricsRenderer.tanHalfWide(mc.options.fov().get(), mc.getWindow().getWidth(), mc.getWindow().getHeight());
 	}
 
 	/** How fast the anchor moves per second; infinite means snap. */
