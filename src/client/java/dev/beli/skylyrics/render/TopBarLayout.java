@@ -473,6 +473,25 @@ final class TopBarLayout {
 		return showing || shown == null ? now : shown;
 	}
 
+	/** A frame's time step counts for this long at most, so a stall can't make the bar or the card jump. */
+	static final float MAX_STEP_S = 0.1f;
+
+	/** The time step of a frame drawn {@code gapNs} after the one before it (0 for the first): at most {@link #MAX_STEP_S} seconds. */
+	static float frameStep(long gapNs) {
+		return Math.min(MAX_STEP_S, gapNs / 1e9f);
+	}
+
+	/**
+	 * How far the top bar or the Record card is faded in (0 to 1) in a frame drawn {@code gapNs} after its last one: towards
+	 * shown ({@code want}) in a quarter of a second, towards hidden in a third.
+	 *
+	 * @param gameFrameNs how long the game's own last frame took (see {@link NowPlayingHud#gameFrameNs})
+	 */
+	static float fade(float alpha, boolean want, long gapNs, long gameFrameNs) {
+		float dt = frameStep(gapNs);
+		return want ? Math.min(1, alpha + dt * 4) : Math.max(0, alpha - dt * 3);
+	}
+
 	/** A song longer than this is a bogus length (a player's garbage value), treated as unknown. */
 	static final long MAX_LENGTH_MS = 24L * 60 * 60 * 1000;
 

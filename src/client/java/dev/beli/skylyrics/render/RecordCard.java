@@ -114,7 +114,8 @@ public final class RecordCard {
 		Minecraft mc = Minecraft.getInstance();
 		SkyLyricsConfig cfg = SkyLyricsConfig.get();
 		long now = System.nanoTime();
-		float dt = lastFrame == 0 ? 0 : Math.min(0.1f, (now - lastFrame) / 1e9f);
+		long gap = lastFrame == 0 ? 0 : now - lastFrame;
+		float dt = TopBarLayout.frameStep(gap);
 		lastFrame = now;
 
 		Snapshot reading = tracker.snapshot();
@@ -150,7 +151,7 @@ public final class RecordCard {
 				at = null;
 			}
 		}
-		alpha = want ? Math.min(1, alpha + dt * 4) : Math.max(0, alpha - dt * 3);
+		alpha = TopBarLayout.fade(alpha, want, gap, NowPlayingHud.gameFrameNs(delta));
 		if (alpha <= 0.01f) {
 			cardY = Float.NaN;
 			shown = null;

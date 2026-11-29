@@ -357,7 +357,8 @@ public final class NowPlayingHud {
 		wasLoading = loading;
 		LyricsFont.checkFonts(mc.font);
 		guiScale = mc.getWindow().getGuiScale();
-		float dt = lastFrame == 0 ? 0 : Math.min(0.1f, (now - lastFrame) / 1e9f);
+		long gap = lastFrame == 0 ? 0 : now - lastFrame;
+		float dt = TopBarLayout.frameStep(gap);
 		lastFrame = now;
 
 		Track track = tracker.track();
@@ -384,7 +385,7 @@ public final class NowPlayingHud {
 				*///?} else {
 				&& !(mc.screen instanceof SkyLyricsScreen settings && settings.coversTopBar());
 				//?}
-		alpha = want ? Math.min(1, alpha + dt * 4) : Math.max(0, alpha - dt * 3);
+		alpha = TopBarLayout.fade(alpha, want, gap, gameFrameNs(delta));
 		if (alpha <= 0.01f) {
 			bottomBox = null;
 			topBox = null;
@@ -657,6 +658,15 @@ public final class NowPlayingHud {
 	 */
 	static boolean pinnedHides(boolean atBottom, float[] barBox, float[][] pinned, int guiHeight) {
 		return atBottom ? DebugText.covers(barBox, pinned) : Float.isNaN(topBelowPinned(barBox[1], barBox, pinned, guiHeight));
+	}
+
+	/**
+	 * How long the game's last frame took, from its real-time delta. The bar and the card are only asked in frames the HUD
+	 * is drawn in, so a longer gap between their own frames means the game drew frames without them. The delta says 25 ms
+	 * for any frame over 350 ms, so a stall that long counts as such a gap too.
+	 */
+	static long gameFrameNs(DeltaTracker delta) {
+		return (long) (delta.getRealtimeDeltaTicks() * 50_000_000L);
 	}
 
 	/** Whether the resource loading screen is up. */
