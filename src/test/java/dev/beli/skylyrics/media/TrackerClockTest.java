@@ -231,4 +231,69 @@ class TrackerClockTest {
 			tracker.shutdown();
 		}
 	}
+
+	/** The position of {@code tracker} now should be {@code expectedMs}, give or take how long this machine took since {@code now}. */
+	private static void assertAbout(long expectedMs, MediaTracker tracker, long now) {
+		long pos = tracker.positionMs();
+		long hi = expectedMs + (System.nanoTime() - now) / 1_000_000 + 50;
+		assertTrue(pos >= expectedMs - 50 && pos <= hi, "position " + pos + " not in " + (expectedMs - 50) + ".." + hi);
+	}
+
+	/**
+	 * Repeat-one in a player that never says where it is: it still says the same song plays, at 0, when the song starts
+	 * over. The clock went on to the song's end and the lyrics sat on the last line for the rest of the game.
+	 */
+	@Test
+	void aPlayerThatNeverSaysWhereItIsShowsTheSongStartingOver() throws InterruptedException {
+		long now = System.nanoTime();
+		// A 30 s song that appeared 40 s ago and still plays: it started over 10 s ago
+		Snapshot zero = new Snapshot(song(30_000), 0, true, now - 5 * SEC);
+		MediaTracker tracker = feed(new Snapshot(song(30_000), 0, true, now - 40 * SEC), zero, zero, zero, zero,
+				new Snapshot(song(30_000), 0, true, now - SEC));
+		try {
+			assertTrue(tracker.playing());
+			assertAbout(10_000, tracker, now);
+		} finally {
+			tracker.shutdown();
+		}
+	}
+
+	@Test
+	void aPlayerThatNeverSaysWhereItIsCountsEveryTimeTheSongStartsOver() throws InterruptedException {
+		long now = System.nanoTime();
+		Snapshot zero = new Snapshot(song(30_000), 0, true, now - SEC);
+		// Appeared 75 s ago: played through twice, 15 s into the third time
+		MediaTracker tracker = feed(new Snapshot(song(30_000), 0, true, now - 75 * SEC), zero, zero, zero, zero);
+		try {
+			assertAbout(15_000, tracker, now);
+		} finally {
+			tracker.shutdown();
+		}
+	}
+
+	/** Just past the end, the next song may still be on its way (it shows a poll or two later): the last line stays till then. */
+	@Test
+	void aPlayerThatNeverSaysWhereItIsWaitsAMomentPastTheEndBeforeStartingOver() throws InterruptedException {
+		long now = System.nanoTime();
+		Snapshot zero = new Snapshot(song(30_000), 0, true, now);
+		MediaTracker tracker = feed(new Snapshot(song(30_000), 0, true, now - 31 * SEC), zero, zero, zero, zero);
+		try {
+			assertEquals(30_000, tracker.positionMs());
+		} finally {
+			tracker.shutdown();
+		}
+	}
+
+	/** A player that does say where it is shows repeat-one itself (its position goes back to 0): its end is not guessed at. */
+	@Test
+	void aPlayerThatSaysItIsAtTheEndStaysThere() throws InterruptedException {
+		long now = System.nanoTime();
+		Snapshot end = new Snapshot(song(30_000), 30_000, true, now - 5 * SEC);
+		MediaTracker tracker = feed(new Snapshot(song(30_000), 29_000, true, now - 40 * SEC), end, end, end, end);
+		try {
+			assertEquals(30_000, tracker.positionMs());
+		} finally {
+			tracker.shutdown();
+		}
+	}
 }
