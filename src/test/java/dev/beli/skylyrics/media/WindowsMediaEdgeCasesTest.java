@@ -131,6 +131,32 @@ class WindowsMediaEdgeCasesTest {
 	}
 
 	/**
+	 * A song whose length changes a while into it (an ad before a video in a browser, or a player that makes its estimate
+	 * better), after which the player writes nothing until the next title comes on that timeline. The changed length is the
+	 * last song's own, not the next one's: a timeline comes a moment before its title, not minutes.
+	 */
+	@Test
+	void aLengthThatChangedLongBeforeTheNextTitleIsNotTheNextSongs() {
+		long[][] r = read(
+				reply("First", "Playing", 0, 15_000, 5_000), 5_000L, // an ad's length under the video's title
+				reply("First", "Playing", 0, 200_000, 20_000), 20_000L, // the video's own
+				reply("First", "Playing", 0, 200_000, 20_000), 200_000L, // nothing written since
+				reply("Second", "Playing", 0, 200_000, 20_000), 220_500L); // the next title on that timeline
+		assertEquals(200_000, r[2][0]);
+		assertEquals(0, r[3][0], "the next song is given the last one's length");
+	}
+
+	/** While nobody looks the title can come at the next ask, 15 s after the timeline it was written for: still its own. */
+	@Test
+	void aTimelineBeforeItsTitleIsTheNewSongsAlsoWhileNobodyLooks() {
+		long[][] r = read(
+				reply("First", "Playing", 60_000, 200_000, 5_000), 10_000L,
+				reply("First", "Playing", 0, 180_000, 10_400), 10_500L, // the new song's timeline, the last title
+				reply("Second", "Playing", 0, 180_000, 10_400), 25_500L); // its title, at the next ask
+		assertEquals(180_000, r[2][0]);
+	}
+
+	/**
 	 * A player that writes where it paused a moment BEFORE Windows passes on its Paused: the Paused poll then carries the
 	 * same report as the poll before, and is believed rather than counted on from.
 	 */

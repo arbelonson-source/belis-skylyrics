@@ -73,6 +73,12 @@ public final class WindowsMediaSource implements MediaSource {
 	 * some players write that a moment before they say Paused (about one poll while the song is shown).
 	 */
 	private static final long JUST_WRITTEN_MS = 1_000;
+	/**
+	 * A length other than the one the last title came with is the next song's for this long after a poll first saw it: its
+	 * title comes a moment later (a poll or two, or the next ask while nobody looks). After that it is the last song's own,
+	 * made better (an estimate, or an ad before a video in a browser).
+	 */
+	private static final long NEXT_TIMELINE_MS = 20_000;
 	/** Firefox shows up under a hash of its install folder instead of a name. */
 	private static final Pattern HASH_ID = Pattern.compile("[0-9A-Fa-f]{16}");
 	/** Put in the queue when the helper's output ends. Compared by identity. */
@@ -304,17 +310,22 @@ public final class WindowsMediaSource implements MediaSource {
 	 * What a poll said about one player: its state and reported position, when we asked, and the time its
 	 * position counts from (see {@link #countFrom}).
 	 *
-	 * @param baseMs      the position that count starts from: the reported one, or for a player that wrote no new position
-	 *                    when it paused, where the count had got to then
+	 * @param baseMs        the position that count starts from: the reported one, or for a player that wrote no new position
+	 *                      when it paused, where the count had got to then
 	 * @param oldTimeline   the timeline is still the last song's (a song change Windows passed on before the player wrote the
 	 *                      new song's timeline), so this song was given no length
-	 * @param nextTimeline  the length is not the one this title came with: the player wrote the next song's timeline before
-	 *                      Windows passed on its title, so a new title on it is the song it was written for
 	 * @param justWritten   this poll first saw this report, less than {@link #JUST_WRITTEN_MS} after the player wrote it
 	 * @param titleLengthMs the length this title came with (its first one that is not the last song's), 0 for none yet
+	 * @param nextSinceMs   when a poll first saw this length, if it is not the one this title came with ({@link #NO_TIME}
+	 *                      when it is): the player may have written the next song's timeline before Windows passed on its title
 	 */
 	record Seen(String title, long lengthMs, boolean playing, long reportedMs, long polledMs, long countFromMs, long updatedRawMs, long baseMs,
-			boolean oldTimeline, boolean nextTimeline, boolean justWritten, long titleLengthMs) {
+			boolean oldTimeline, boolean justWritten, long titleLengthMs, long nextSinceMs) {
+
+		/** Whether a new title on this timeline at {@code nowMs} is the song it was written for (see {@link #NEXT_TIMELINE_MS}). */
+		boolean nextTimeline(long nowMs) {
+			return nextSinceMs != NO_TIME && nowMs - nextSinceMs < NEXT_TIMELINE_MS;
+		}
 
 		/** Whether this is still the same song, so its count can go on. */
 		boolean sameSong(String title, long lengthMs) {
@@ -399,13 +410,15 @@ public final class WindowsMediaSource implements MediaSource {
 			// A timeline nothing in which moved since the last song's is still that song's: its length is not this one's (the
 			// lyrics would be looked up with it), so the song goes without one until the player writes its own. The other way
 			// round, the player can write the next song's timeline before Windows passes on its title: a length other than the
-			// one the last title came with is that song's, also some polls later. A timeline merely written again (a seek, a
-			// pause, a player that writes while playing) is still the last song's, and so is one just as long as it: when
-			// unsure, the song goes without a length rather than with a wrong one, which would never be looked up again
+			// one the last title came with, seen a moment before the new title, is that song's. A timeline merely written again
+			// (a seek, a pause, a player that writes while playing) is still the last song's, and so is one just as long as it,
+			// or one whose length changed long before: when unsure, the song goes without a length rather than with a wrong
+			// one, which would never be looked up again
 			boolean sameTitle = prev != null && prev.title().equals(title);
-			boolean nextTimeline = sameTitle && length > 0 && prev.titleLengthMs() > 0 && length != prev.titleLengthMs();
+			boolean otherLength = sameTitle && length > 0 && prev.titleLengthMs() > 0 && length != prev.titleLengthMs();
+			long nextSince = !otherLength ? NO_TIME : prev.nextSinceMs() != NO_TIME && prev.lengthMs() == length ? prev.nextSinceMs() : nowMs;
 			boolean oldTimeline = prev != null && length > 0 && prev.sameTimeline(length, reported, updated)
-					&& (prev.oldTimeline() || !sameTitle && !prev.nextTimeline());
+					&& (prev.oldTimeline() || !sameTitle && !prev.nextTimeline(nowMs));
 			long titleLength = oldTimeline ? 0 : sameTitle && prev.titleLengthMs() > 0 ? prev.titleLengthMs() : length;
 			long shownLength = oldTimeline ? 0 : length;
 			// Another song on the same player starts its own count
@@ -436,8 +449,8 @@ public final class WindowsMediaSource implements MediaSource {
 				}
 				from = countFrom(playing, reported, updated > 0 ? monoMs - age : NO_TIME, nowMs, same);
 			}
-			after.put(key, new Seen(title, length, playing, reported, nowMs, from, updated, base, oldTimeline, nextTimeline, justWritten,
-					titleLength));
+			after.put(key, new Seen(title, length, playing, reported, nowMs, from, updated, base, oldTimeline, justWritten, titleLength,
+					nextSince));
 			long position = position(base, from, playing, shownLength, nowMs, rate);
 			Track track = new Track(title, string(o, "artist"), string(o, "album"), shownLength, coverUrl(string(o, "cover")), playerKey(id));
 			out.add(new Session((int) number(o, "index"), id, TitleCleaner.clean(track), position, playing, rate));
