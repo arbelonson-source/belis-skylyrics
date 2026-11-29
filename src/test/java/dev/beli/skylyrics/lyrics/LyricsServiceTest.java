@@ -539,6 +539,44 @@ class LyricsServiceTest {
 	}
 
 	@Test
+	void anAnswerSavedWhileTheClockWasAheadIsAskedAboutAgain() throws Exception {
+		// Saved while the PC's clock was set a year ahead, then put right: "no lyrics" stood until that date came, and plain
+		// words were never asked about again, as their age came out below zero
+		long now = System.currentTimeMillis();
+		Lyrics none = LyricsService.parse(LrclibClient.Result.NOT_FOUND, 0);
+		assertFalse(LyricsService.keepCached(none, now + 365 * DAY_MS, now));
+		assertFalse(LyricsService.keepCached(none, Long.MIN_VALUE, now), "a stamp so far back its age runs over");
+		// A little ahead (another PC's clock on a shared folder, a start before the clock is set) is just recent
+		assertTrue(LyricsService.keepCached(none, now + 3_600_000, now));
+		for (LrclibClient.Result saved : new LrclibClient.Result[] {LrclibClient.Result.NOT_FOUND, PLAIN}) {
+			Path dir = Files.createDirectories(cache.resolve(saved == PLAIN ? "plain" : "none"));
+			service.shutdown();
+			service = new LyricsService(x -> saved, dir);
+			service.load(OLD_SONG);
+			waitFor(() -> service.state() == LyricsService.State.READY || service.state() == LyricsService.State.NOT_FOUND);
+			service.shutdownAndWait(5, TimeUnit.SECONDS);
+			Path file;
+			try (var files = Files.list(dir)) {
+				file = files.filter(f -> f.toString().endsWith(".json")).findFirst().orElseThrow();
+			}
+			stampFile(file, System.currentTimeMillis() + 365 * DAY_MS);
+			AtomicInteger asks = new AtomicInteger();
+			service = new LyricsService(x -> {
+				asks.incrementAndGet();
+				return BETTER;
+			}, dir);
+			service.load(OLD_SONG);
+			waitFor(() -> service.state() == LyricsService.State.READY || service.state() == LyricsService.State.NOT_FOUND);
+			settle(); // the second look at the plain words, if one runs, has run by the time the worker is idle
+			service.shutdownAndWait(5, TimeUnit.SECONDS);
+			String what = saved == PLAIN ? "plain words" : "no lyrics";
+			assertEquals(1, asks.get(), what);
+			assertTrue(readFile(file).contains("Main version"), what);
+			assertTrue(savedAt(file) <= System.currentTimeMillis(), what + ": saved again with the right date");
+		}
+	}
+
+	@Test
 	void aSavedCopyOfOnlyTimeStampsIsAskedAboutAgainLikePlainLyrics() throws Exception {
 		// Time stamps with no words show the plain words (or "instrumental"): a weak answer, asked about again after a week
 		// in case timed words have come in. It counted as synced lyrics and was kept as it was for ever.
