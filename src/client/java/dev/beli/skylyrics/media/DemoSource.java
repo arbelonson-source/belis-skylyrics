@@ -58,6 +58,16 @@ public final class DemoSource implements MediaSource {
 		playing = new Track(p.title(), p.artist(), p.album(), Math.max(0, lengthMs), p.artUrl(), PLAYER);
 	}
 
+	/**
+	 * Test checks only (the test hook's {@code songcover} command): the demo song is reported with this album cover address
+	 * ("" for none, as {@link #TRACK} has), so a check can show the top bar and the Record card with a cover. It keeps the
+	 * title, artist, length, lyrics and player.
+	 */
+	public static void coverForTest(String artUrl) {
+		Track p = playing;
+		playing = new Track(p.title(), p.artist(), p.album(), p.lengthMs(), artUrl, PLAYER);
+	}
+
 	private long startNanos = System.nanoTime();
 	private long pausedAtMs = -1;
 
