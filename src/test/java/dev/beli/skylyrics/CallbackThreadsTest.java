@@ -54,7 +54,8 @@ class CallbackThreadsTest {
 			Map.entry("HudLayerRegistrationCallback.EVENT", new Fired(true, "the Gui's construction (1.21.2 to 1.21.5)")),
 			Map.entry("HudRenderCallback.EVENT", new Fired(true, "Gui.render (1.21.1)")),
 			Map.entry("HudElementRegistry.addFirst", new Fired(true, "Gui.render (1.21.6 and later)")),
-			Map.entry("HudElementRegistry.attachElementAfter", new Fired(true, "Gui.render (1.21.6 and later)")));
+			Map.entry("HudElementRegistry.attachElementAfter", new Fired(true, "Gui.render (1.21.6 and later)")),
+			Map.entry("ClientPreAttackCallback.EVENT", new Fired(true, "Minecraft.handleKeybinds, from Minecraft.tick")));
 
 	/** An event holder's member being registered to ("ScreenEvents.afterRender(screen).register(" too), and the HUD registry's calls. */
 	private static final Pattern REGISTER = Pattern.compile(

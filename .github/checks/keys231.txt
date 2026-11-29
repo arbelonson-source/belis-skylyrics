@@ -1,0 +1,46 @@
+# A quick click knocks a World word, fix/keys231. Run it once on the branch and once on main (the same version):
+#   gh workflow run screenshots.yml --ref fix/keys231 -f version=1.21.11 -f script=.github/checks/keys231.txt
+#   gh workflow run screenshots.yml --ref fix/keys231 -f version=1.21.11 -f mod_ref=main -f script=.github/checks/keys231.txt
+# The player stands on a stone floor 40 blocks up, looking level and south, with World lyrics (Keep the middle clear off,
+# so the words come in where you look) and a made-up line of many short words, one every 6 seconds.
+# - keys231-before: the line's words in front of you, some of them under the crosshair (the same on both). If no word
+#   is under the crosshair, the rest says nothing: change "look 0 0" (e.g. look 0 -4) and run it again.
+# - keys231-long_00..11 (Attack held for 0.4 s, as a normal click): the word under the crosshair flies up and off to one
+#   side, spinning, then springs back (the same on both). This shows a word is there to hit.
+# - keys231-quick_00..11 (Attack pressed and let go before the next game tick, as a quick click does, or any click at a
+#   low frame rate): branch, the word under the crosshair is knocked again just as in -long; main, nothing moves (main
+#   only looked at whether the key was down when a tick came). The hook's "hold key.attack 1" clicks the key and lets
+#   it go at the next frame; "uncap" keeps the frame rate high, so no second tick runs in that frame.
+# Not in this script: an Open song library key set to no key staying on no key (KeyMigrationTest). It needs a game
+# started with both that key and Iris's Toggle Shaders on no key in options.txt and a skylyrics.json without
+# "keysMigrated"; the test hook's unbind comes after the start, where the one-time move has already run.
+
+cmd weather clear
+cmd time set midnight
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+uncap
+set layout WORLD
+set worldClearMiddle false
+set worldKnock true
+set worldBig true
+guiscale 0
+cmd execute as @p at @p run fill ~-14 ~40 ~-14 ~14 ~40 ~14 minecraft:smooth_stone
+cmd execute as @p at @p run tp @s ~ ~41 ~
+sleep 3
+look 0 0
+fastlines 6000 sun and moon and stars and sea and sky and you and me and all the little lights | glow on glow on glow on through the night and on and on
+seek 0
+sleep 3
+shot keys231-before
+
+# A normal click (0.4 s): knocked on both
+hold key.attack 400
+burst keys231-long 12 80
+wait burst keys231-long wrote
+sleep 3
+
+# A quick click (pressed and let go between two ticks): knocked on the branch only
+hold key.attack 1
+burst keys231-quick 12 80
+wait burst keys231-quick wrote
