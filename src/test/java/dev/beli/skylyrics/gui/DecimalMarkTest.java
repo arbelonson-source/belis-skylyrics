@@ -37,12 +37,15 @@ class DecimalMarkTest {
 		for (String code : codes) {
 			// German, French, Russian and the rest read "1.25×" and "+0.25 s", with an English point, among their own words
 			String m = COMMA.contains(code) ? "," : ".";
+			// Russian and Ukrainian write seconds in their own letters (UnitsInLanguageTest)
+			String s = code.equals("ru_ru") ? " сек." : code.equals("uk_ua") ? " с" : " s";
 			try (InLanguage game = InLanguage.of(code)) {
 				assertEquals("1" + m + "25×", SkyLyricsScreen.times(1.25), code);
 				assertEquals("0" + m + "50×", SkyLyricsScreen.times(0.5), code);
-				assertEquals("+0" + m + "25 s", SkyLyricsScreen.seconds(250), code);
-				assertEquals("-1" + m + "50 s", SkyLyricsScreen.seconds(-1500), code);
-				assertEquals("0 s", SkyLyricsScreen.seconds(0), code);
+				assertEquals("+0" + m + "25" + s, SkyLyricsScreen.seconds(250), code);
+				assertEquals("-1" + m + "50" + s, SkyLyricsScreen.seconds(-1500), code);
+				assertEquals("0" + s, SkyLyricsScreen.seconds(0), code);
+				assertEquals("2" + m + "5" + s, SkyLyricsScreen.linger(2.5), code);
 				assertEquals("10" + m + "7", SkyLyricsScreen.distanceBlocks(Placement.FLOATING, 64, 12, LINES), code);
 				assertEquals("16" + m + "00", SkyLyricsScreen.distanceBlocks(Placement.FLOATING, 160, 12, LINES), code);
 				// Whole numbers have no mark to change
