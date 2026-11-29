@@ -257,7 +257,7 @@ public final class TitleCleaner {
 		String t = withoutNoise(capped(title));
 		t = NOISE_TAIL.matcher(t.trim()).replaceFirst("");
 		Matcher version = DASH_VERSION.matcher(t);
-		if (version.find() && !NO_VOCALS.matcher(version.group()).find()) {
+		if (version.find() && !noVocals(version.group())) {
 			t = t.substring(0, version.start());
 		}
 		String bracketed = GUEST_BRACKETS.matcher(t).replaceAll("");
@@ -340,8 +340,31 @@ public final class TitleCleaner {
 	 * is how K-pop and J-pop releases name the instrumental; NetEase uploads say 伴奏 (backing track) or 纯音乐 (pure music),
 	 * Japanese ones カラオケ, オフボーカル or インスト. Those words have no word edges to look for, so they count anywhere in a bracket.
 	 */
+	private static final String NO_VOCALS_CJK_WORDS = "伴奏|纯音乐|カラオケ|オフボーカル|インスト";
 	private static final Pattern NO_VOCALS = Pattern.compile("(?i)\\b(instrumental|inst|karaoke|backing track|a ?cap+ella|off[ -]vocal)\\b"
-			+ "|伴奏|纯音乐|カラオケ|オフボーカル|インスト");
+			+ "|" + NO_VOCALS_CJK_WORDS);
+	/**
+	 * A dash part that is itself such a tag, as Spotify names one: "Instrumental", "Acoustic Instrumental", "Remastered 2011
+	 * Instrumental", "Karaoke Version", "Inst.". Not "Live at the Karaoke Club" or 'From "Karaoke Nights"': those are sung.
+	 * The Japanese and Chinese words have no word edges, so they count anywhere in the part, as in a bracket.
+	 */
+	private static final Pattern NO_VOCALS_TAG = Pattern.compile("(?i)(?:(?:\\d{4}|digital|remaster(?:ed)?|live|acoustic|studio|album|single"
+			+ "|radio|demo|stripped|unplugged|mono|stereo|original|edit|version|piano|guitar|orchestral|extended|short|tv|size|sped|up"
+			+ "|slowed|reverb|karaoke)\\s+)*(?:instrumental|inst\\.?|karaoke|backing track|a ?cap+ella|off[ -]vocal)"
+			+ "(?:\\s+(?:version|ver\\.?|track|mix|edit))?");
+	private static final Pattern NO_VOCALS_CJK = Pattern.compile(NO_VOCALS_CJK_WORDS);
+
+	/** Whether a part of {@code title} after one of its spaced dashes (not the first part) is a {@link #NO_VOCALS_TAG}. */
+	private static boolean noVocalsTag(String title) {
+		String[] parts = SPACED_DASH.split(title);
+		for (int i = 1; i < parts.length; i++) {
+			String part = ANY_BRACKET.matcher(parts[i]).replaceAll(" ").strip();
+			if (NO_VOCALS_TAG.matcher(part).matches() || NO_VOCALS_CJK.matcher(part).find()) {
+				return true;
+			}
+		}
+		return false;
+	}
 
 	private static boolean noVocals(String title) {
 		String t = capped(title);
@@ -352,8 +375,7 @@ public final class TitleCleaner {
 			}
 		}
 		// Or after the dash, as Spotify names it: "Song - Instrumental", "Song - Acoustic Instrumental", "Song - Karaoke Version"
-		Matcher dash = SPACED_DASH.matcher(t);
-		return dash.find() && NO_VOCALS.matcher(t.substring(dash.end())).find();
+		return noVocalsTag(t);
 	}
 
 	/** A version played faster or slower than the song ("Sped Up", "Slowed + Reverb", "Nightcore"). */

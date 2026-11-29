@@ -608,6 +608,25 @@ class TitleCleanerTest {
 	}
 
 	@Test
+	void onlyADashPartThatIsItselfTheTagMakesAnInstrumental() {
+		// "Song - Live at the Karaoke Club" is sung live, "Song - From \"Karaoke Nights\"" is a film's song: the word anywhere after
+		// the dash made them instrumentals, so the sung song's lyrics were refused, and they were searched with the tag
+		same("Paper Lanterns - Live at the Karaoke Club", "Paper Lanterns");
+		same("Paper Lanterns - From \"Karaoke Nights\"", "Paper Lanterns");
+		same("Paper Lanterns - Recorded Live at the Karaoke Club", "Paper Lanterns");
+		assertEquals("Paper Lanterns", TitleCleaner.forSearch("Paper Lanterns - Live at the Karaoke Club"));
+		// a tag in brackets after the version still keeps it, as it did
+		assertEquals("Paper Lanterns - Album Version (Instrumental)", TitleCleaner.forSearch("Paper Lanterns - Album Version (Instrumental)"));
+		// the tags themselves, also after a second dash, are still instrumentals
+		for (String tag : new String[] {"Karaoke", "Karaoke Version", "Instrumental", "Instrumental Version", "Acoustic Instrumental",
+				"Live Instrumental", "Piano Instrumental", "Remastered 2011 Instrumental", "Inst.", "Off Vocal", "Backing Track",
+				"Album Version - Instrumental", "Radio Edit - Karaoke", "Instrumental (Remastered)"}) {
+			different("Paper Lanterns - " + tag, "Paper Lanterns");
+			assertEquals("Paper Lanterns - " + tag, TitleCleaner.forSearch("Paper Lanterns - " + tag), tag);
+		}
+	}
+
+	@Test
 	void spotifysStrippedAndUnpluggedVersionsAreTheSong() {
 		// Spotify's Web Player in a browser: "Song - Stripped" was split as if "Song" were the artist and "Stripped" the song
 		for (String tail : new String[] {"Stripped", "Unplugged", "MTV Unplugged", "Stripped Version"}) {
