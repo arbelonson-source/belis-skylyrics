@@ -1,0 +1,106 @@
+# The top bar and the Record card when you arrive somewhere after the world-loading screen, fix/hud244. From 1.21.6 on
+# the game draws no HUD at all while that screen is up (and from 1.21.2 on none while F1 hides it), so the bar and the
+# card came back with the fade they had before it. Compare the branch with main by running it twice (the same version
+# both times; 1.21.11 and 26.3 both show it, 1.21.1 to 1.21.5 draw the HUD under the loading screen and show no change):
+#   gh workflow run screenshots.yml --ref fix/hud244 -f version=1.21.11 -f script=.github/checks/hud244.txt
+#   gh workflow run screenshots.yml --ref fix/hud244 -f version=1.21.11 -f mod_ref=main -f script=.github/checks/hud244.txt
+# The bar stays up at the top (Song name only on change off) with the Record card bottom right; Hide in the Nether and
+# Hide in the End on. The bursts run from the moment the move is asked for: a few Overworld frames, the loading screen,
+# then where you arrive. "~70% fading" below means the first frames after the loading screen show the bar and the card
+# see-through, fainter each frame, gone after about a quarter of a second (4-6 frames at 50 ms).
+#
+# 1 (hud244-overworld, hud244-nether_00 ... _59, hud244-nether-later): through to the Nether. Branch: no bar and no card
+#   in any Nether frame. Main: ~70% fading.
+# 2 (hud244-back_00 ... _59): back to the Overworld: after the loading screen the bar and the card fade in (both).
+# 3 (hud244-end_00 ... _59, hud244-end-later): to the End, Hide in the End: as 1 (branch: none; main: ~70% fading).
+# 4 (hud244-dead, hud244-respawn_00 ... _59): the spawn point is in the Nether, killed in the Overworld: the bar and the
+#   card under the death screen (both). After Respawn, back in the Nether: none (branch); ~70% fading (main).
+# 5 (hud244-before-quit, hud244-join_00 ... _59): Hide in the Nether off, quit from the Nether with the bar up, Hide in
+#   the Nether turned on on the title screen, join again (100 ms apart, from the server's "joined the game"): in the
+#   Nether none (branch); main ~70% fading (2-3 frames at 100 ms).
+# 6 (hud244-f1-before, hud244-f1_00 ... _19, hud244-f1-later): Song name only on change on, no lyrics in the bar. The
+#   new song's name up ("Paper Lanterns"), F1, the song changes again ("Silver Rivers") and its name's few seconds run
+#   out under F1, F1 let go, every frame: no bar (branch); main shows the bar with the OLD song's name ("Paper Lanterns")
+#   at ~70% fading. hud244-f1-later: no bar (both).
+
+cmd weather clear
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+cmd effect give @p minecraft:resistance 900 255 true
+cmd effect give @p minecraft:fire_resistance 900 0 true
+set nowPlayingHud true
+set hudOnlyOnChange false
+set recordCard true
+set hideInNether true
+set hideInEnd true
+look 0 -10
+sleep 6
+seek 21
+sleep 2
+shot hud244-overworld
+
+# 1: into the Nether, then a cleared pocket on an obsidian floor, the spawn point there for 4
+cmd execute in minecraft:the_nether run tp @p 0 100 0
+burst hud244-nether 60 50
+sleep 5
+cmd execute as @p at @p run fill ~-3 ~ ~-3 ~3 ~3 ~3 minecraft:air
+cmd execute as @p at @p run fill ~-3 ~-1 ~-3 ~3 ~-1 ~3 minecraft:obsidian
+cmd spawnpoint @p ~ ~ ~
+look 0 -10
+sleep 2
+shot hud244-nether-later
+
+# 2: back to the Overworld
+cmd execute in minecraft:overworld run tp @p 0 100 0
+burst hud244-back 60 50
+sleep 5
+
+# 3: the End, onto the main island, then back
+cmd execute in minecraft:the_end run tp @p 0 90 40
+burst hud244-end 60 50
+sleep 5
+shot hud244-end-later
+cmd execute in minecraft:overworld run tp @p 0 100 0
+sleep 6
+
+# 4: killed in the Overworld, respawned at the spawn point in the Nether
+cmd kill @p
+sleep 1.5
+shot hud244-dead
+press Respawn
+burst hud244-respawn 60 50
+sleep 5
+cmd effect give @p minecraft:resistance 900 255 true
+cmd effect give @p minecraft:fire_resistance 900 0 true
+look 0 -10
+
+# 5: shown in the Nether, quit, Hide in the Nether on the title screen, join again in the Nether
+set hideInNether false
+sleep 3
+shot hud244-before-quit
+quit
+sleep 4
+set hideInNether true
+join SkyTest
+wait joined the game
+burst hud244-join 60 100
+sleep 8
+look 0 -10
+
+# 6: back to the Overworld; F1 held over a song change with Song name only on change
+cmd execute in minecraft:overworld run tp @p 0 100 0
+sleep 6
+set hudOnlyOnChange true
+set barLyrics false
+song Paper Lanterns | Night Drive
+sleep 1
+shot hud244-f1-before
+hud off
+sleep 0.5
+song Silver Rivers | Night Drive
+sleep 9
+hud on
+burst hud244-f1 20 0
+sleep 3
+shot hud244-f1-later

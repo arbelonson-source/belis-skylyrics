@@ -482,12 +482,28 @@ final class TopBarLayout {
 	}
 
 	/**
+	 * A gap between two of the bar's frames this much longer than the game's own last frame took means the game drew
+	 * frames without the HUD in between, not one slow frame. Frames differ by a few milliseconds in where the HUD comes in
+	 * them; one that came late by more than this while the bar was fading out only ends its fade a little early.
+	 */
+	static final long OFF_SCREEN_SLACK_NS = 50_000_000L;
+
+	/**
 	 * How far the top bar or the Record card is faded in (0 to 1) in a frame drawn {@code gapNs} after its last one: towards
 	 * shown ({@code want}) in a quarter of a second, towards hidden in a third.
+	 * <p>
+	 * Both are only asked in frames the HUD is drawn in. From 1.21.6 on the game draws none while the world-loading screen
+	 * is up (a dimension change, a respawn, joining a world or a server), from 1.21.2 on none under F1, and none without a
+	 * world. Arriving where it is hidden (Hide in the Nether, a song name whose time ran out under F1), it was seen at 70%
+	 * fading out, since a frame's step is cut to {@link #MAX_STEP_S}: it wasn't on screen in that gap, so it is gone at
+	 * once. Arriving where it shows it goes on as after any gap: as it was, or fading in from where it was.
 	 *
 	 * @param gameFrameNs how long the game's own last frame took (see {@link NowPlayingHud#gameFrameNs})
 	 */
 	static float fade(float alpha, boolean want, long gapNs, long gameFrameNs) {
+		if (!want && gapNs > gameFrameNs + OFF_SCREEN_SLACK_NS) {
+			return 0;
+		}
 		float dt = frameStep(gapNs);
 		return want ? Math.min(1, alpha + dt * 4) : Math.max(0, alpha - dt * 3);
 	}
