@@ -24,12 +24,12 @@ class PickInViewTest {
 		}
 
 		float maxScroll() {
-			return Math.max(0, LibraryGrid.contentHeight(SONGS, cols, cellH, 3, false, false) - viewH);
+			return Math.max(0, LibraryGrid.contentHeight(SONGS, cols, cellH, LibraryGrid.PAD, false, false) - viewH);
 		}
 
-		/** Whether card {@code i} is wholly in view with the grid scrolled to {@code scroll}. */
+		/** Whether card {@code i} is wholly in view with the grid scrolled to {@code scroll} (the grid is drawn {@link LibraryGrid#PAD} below the view's top). */
 		boolean shows(int i, float scroll) {
-			int y = (i / cols) * (cellH + LibraryGrid.GAP);
+			int y = LibraryGrid.PAD + (i / cols) * (cellH + LibraryGrid.GAP);
 			return y >= scroll && y + cellH <= scroll + viewH;
 		}
 	}
@@ -38,7 +38,7 @@ class PickInViewTest {
 	private static float frame(PickInView picks, int screenW, int screenH, float target, int picked) {
 		Grid grid = Grid.at(screenW, screenH);
 		if (picks.follow(screenW, screenH)) {
-			target = LibraryGrid.reveal(target, picked, grid.cols(), grid.cellH(), grid.viewH());
+			target = LibraryGrid.reveal(target, picked, grid.cols(), grid.cellH(), grid.viewH(), LibraryGrid.PAD);
 		}
 		return Mth.clamp(target, 0, grid.maxScroll());
 	}
@@ -52,7 +52,7 @@ class PickInViewTest {
 		int picked = 14;
 		float target = frame(picks, 960, 540, 0, picked);
 		picks.keyPicked();
-		target = LibraryGrid.reveal(target, picked, big.cols(), big.cellH(), big.viewH());
+		target = LibraryGrid.reveal(target, picked, big.cols(), big.cellH(), big.viewH(), LibraryGrid.PAD);
 		target = frame(picks, 960, 540, target, picked);
 		assertTrue(big.shows(picked, target), "in view before the resize");
 

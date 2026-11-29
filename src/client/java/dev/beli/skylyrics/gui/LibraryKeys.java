@@ -1,5 +1,10 @@
 package dev.beli.skylyrics.gui;
 
+import com.mojang.blaze3d.platform.InputConstants;
+import org.jspecify.annotations.Nullable;
+
+import dev.beli.skylyrics.config.SkyLyricsConfig.LibraryView;
+
 /** Small keyboard and hover decisions of the song library, kept free of the screen so they can be tested. */
 final class LibraryKeys {
 	private LibraryKeys() {
@@ -113,8 +118,8 @@ final class LibraryKeys {
 
 	/**
 	 * Whether an arrow takes the keyboard onto the line under the songs that says why the next page failed (where Enter
-	 * tries again, as a click does): the arrow toward that line ({@code towardIt}: Down under the grid, Right after the
-	 * shelf's last column), from a card it can't move past ({@code stuck}), while the line shows ({@code failed}).
+	 * tries again, as a click does): the arrow toward that line ({@code towardIt}, see {@link #towardFooter}), from a card
+	 * it can't move past ({@code stuck}), while the line shows ({@code failed}).
 	 */
 	static boolean ontoFooter(boolean towardIt, boolean stuck, boolean failed) {
 		return towardIt && stuck && failed;
@@ -123,5 +128,84 @@ final class LibraryKeys {
 	/** Whether Enter (or Space) presses Try again: on the line under the songs, or in an empty list that failed to load. */
 	static boolean triesAgain(boolean onFooter, boolean emptyAndFailed) {
 		return onFooter || emptyAndFailed;
+	}
+
+	/**
+	 * The arrow that goes past the last card onto the line after the songs: Down under the grid, Right after the shelf's
+	 * last column, and Right (or Down, which also goes on to the next cover there) after the carousel's last cover.
+	 */
+	static boolean towardFooter(LibraryView view, boolean right, boolean down) {
+		return switch (view) {
+			case GRID -> down;
+			case SHELF -> right;
+			case CAROUSEL -> right || down;
+		};
+	}
+
+	/**
+	 * Where the arrow that reached the line after the songs takes the keyboard once the page tried again has come: on
+	 * from card {@code selected} the way it went, onto the first new card (a row down in a grid {@code cols} wide, a column
+	 * on along a shelf {@code shelfRows} high, the next cover in the carousel).
+	 */
+	static int pastCard(LibraryView view, int selected, int cols, int shelfRows, int count) {
+		return switch (view) {
+			case GRID -> LibraryGrid.move(selected, cols, count);
+			case SHELF -> LibraryViews.shelfMove(selected, 1, 0, shelfRows, count);
+			case CAROUSEL -> LibraryGrid.move(selected, 1, count);
+		};
+	}
+
+	/** Backspace takes the last letter off the search: with the keyboard in the search box, and something in it. */
+	static boolean backspaceEdits(boolean typing, String query) {
+		return typing && !query.isEmpty();
+	}
+
+	/**
+	 * Whether the keyboard is in the search box after a recent search is picked (a click on it, or Enter with the keyboard
+	 * on it): it is, as if the search had been typed there, so Backspace takes a letter off at once as typed letters go on.
+	 */
+	static boolean typingAfterRecentSearch() {
+		return true;
+	}
+
+	/** Home, End, Page Up and Page Down among the songs. */
+	enum Jump { HOME, END, PAGE_UP, PAGE_DOWN }
+
+	/** The jump a key makes among the songs, or null for any other key. */
+	static @Nullable Jump jumpOf(int key) {
+		return switch (key) {
+			case InputConstants.KEY_HOME -> Jump.HOME;
+			case InputConstants.KEY_END -> Jump.END;
+			case InputConstants.KEY_PAGEUP -> Jump.PAGE_UP;
+			case InputConstants.KEY_PAGEDOWN -> Jump.PAGE_DOWN;
+			default -> null;
+		};
+	}
+
+	/**
+	 * Home and End stay in the search box while it is being typed in, as Left and Right do (they are a text box's keys);
+	 * Page Up and Page Down leave it for the songs, as Up and Down do.
+	 */
+	static boolean jumpsWhileTyping(Jump jump) {
+		return jump == Jump.PAGE_UP || jump == Jump.PAGE_DOWN;
+	}
+
+	/**
+	 * Where a jump takes the keyboard among {@code count} cards from {@code selected} (-1 for none): Home to the first,
+	 * End to the last one loaded (the next page then loads, as after an arrow there), Page Up and Page Down {@code page}
+	 * cards back or on (a screenful: whole rows of the grid, columns of the shelf, the covers the carousel shows), never
+	 * past either end. With no card chosen yet they start at the first, as the arrows do; End still goes to the last.
+	 */
+	static int jump(Jump jump, int selected, int count, int page) {
+		if (count <= 0) {
+			return -1;
+		}
+		int from = Math.min(selected, count - 1);
+		return switch (jump) {
+			case HOME -> 0;
+			case END -> count - 1;
+			case PAGE_UP -> from < 0 ? 0 : Math.max(0, from - page);
+			case PAGE_DOWN -> from < 0 ? 0 : Math.min(count - 1, from + page);
+		};
 	}
 }

@@ -49,16 +49,28 @@ final class LibraryGrid {
 		return next < 0 ? loaded : loaded + Math.max(0, total - next);
 	}
 
-	/** Scrolls the least that brings card {@code selected} of a grid {@code cols} wide wholly into a view {@code viewH} tall. */
-	static float reveal(float scrollTarget, int selected, int cols, int cellH, int viewH) {
+	/** Room above and below the grid, so a hovered card's glow isn't cut off at the edge. */
+	static final int PAD = 3;
+
+	/**
+	 * Scrolls the least that brings card {@code selected} of a grid {@code cols} wide wholly into a view {@code viewH} tall,
+	 * the grid being drawn {@code pad} below the view's top: with that room kept above and below the card, as at the grid's
+	 * two ends. Without the room below, Down left the chosen card {@code pad} past the view's bottom, its artist line cut.
+	 */
+	static float reveal(float scrollTarget, int selected, int cols, int cellH, int viewH, int pad) {
 		int y = (selected / cols) * (cellH + GAP);
 		if (y < scrollTarget) {
 			return y;
 		}
-		if (y + cellH > scrollTarget + viewH) {
-			return y + cellH - viewH;
+		if (y + cellH + 2 * pad > scrollTarget + viewH) {
+			return y + cellH + 2 * pad - viewH;
 		}
 		return scrollTarget;
+	}
+
+	/** How many whole rows of cards {@code cellH} tall fit in a view {@code viewH} tall with {@code pad} above and below, at least one. */
+	static int pageRows(int viewH, int cellH, int pad) {
+		return Math.max(1, (viewH - 2 * pad + GAP) / (cellH + GAP));
 	}
 
 	/** Room under the last row for one line: "Loading…" while the next page comes, or why it failed (a click on it, or Enter with the keyboard on it, tries again). */
