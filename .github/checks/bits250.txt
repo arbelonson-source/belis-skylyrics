@@ -1,0 +1,137 @@
+# The keyboard's row in small windows (fix/bits250). Run it once on the branch and once on main (the same version):
+#   gh workflow run screenshots.yml --ref fix/bits250 -f version=1.21.11 -f script=.github/checks/bits250.txt
+#   gh workflow run screenshots.yml --ref fix/bits250 -f version=1.21.11 -f mod_ref=main -f script=.github/checks/bits250.txt
+# A 1280x720 window. GUI scale 3 is 426x240; Force Unicode Font turns it into 4, 320x180.
+#
+# 1. bits250-look-ring (426x240, Look tab, Tab once): the keyboard on Pick a look, the first setting, 140 px tall in a
+#    list 152 px tall. Branch: the white ring round it whole, its bottom edge just above the list's bottom (the list has
+#    moved up 2 px, the THEMES heading still above it). Main: the list at its top, the ring's bottom edge (and the bottom
+#    of its rounded corners) cut off by the list's bottom.
+# 2. bits250-flash (Crosshair on Heart, Shift+Tab three times: Done, Reset all, then the last setting): the ring on
+#    Flash with the lyrics at the bottom of the Look tab (both the same).
+#    bits250-flash-back: Ctrl+Tab to Music, the Crosshair set back to Normal there (a player does it with Reset all,
+#    clicked), which hides Flash with the lyrics; then Ctrl+Shift+Tab back to Look. The keyboard goes round to the
+#    first setting, Pick a look. Branch: the list scrolled back to its top, the ring on Pick a look. Main: the list still
+#    at its bottom (the Crosshair card), no ring anywhere in sight.
+# 3. bits250-resize-before (426x240, Look tab, Tab eight times): the ring on a setting near the list's bottom (both).
+#    bits250-resize-after: Ctrl+Tab to Music, Force Unicode Font on there (320x180: a list 92 px tall, narrower rows),
+#    then Ctrl+Shift+Tab back to Look. Branch: the same setting as in -before, with its ring, in view. Main: no ring in
+#    sight (that setting is below the list's bottom).
+# 4. bits250-about (320x180, About tab, Tab three times): the keyboard on the long "How it works" text (on Linux: "The
+#    song comes from your music app through MPRIS..."). Worked out with the game's own letter widths it is 8 lines,
+#    92 px, as tall as the list. Branch: the whole text and its ring, from "The song" to "next time." Main: it starts
+#    16 px down and its last 16 px are cut off (the last line, "next time.", and the ring's bottom edge). If the text
+#    comes out at 9 lines or more it can't fit, and both show its top the same way; at 7 lines main loses only the
+#    ring's bottom edge.
+# 5. bits250-library-first, bits250-library-second (a 640x334 window with Force Unicode Font: GUI scale 2, 320x167; a
+#    grid view 87 px tall for cards 86 px tall): Down once (the first song), Down again (the first of the second row).
+#    Branch: the chosen card whole with its ring: the cover starts 1 px under the view's top, the ring's top edge on
+#    the view's top row, the artist line whole at the bottom. Main: the view's top cuts off the top 2 px of the chosen
+#    card's cover, and its ring's top edge with them.
+# Not in this script: the update pop-up and "can't read your music player" coming at once (both now show, one under
+# the other). The test game can't fail to read a music player for 10 seconds while an update is found; PopUpsTest
+# shows both pop-ups in the game's own pop-up list.
+
+cmd time set noon
+cmd weather clear
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+look 0 -20
+sleep 6
+resize 1280x720
+unicode off
+guiscale 3
+sleep 2
+
+# 1: Pick a look in a list 152 px tall
+gui 1
+sleep 3
+key tab
+sleep 1.5
+shot bits250-look-ring
+close
+sleep 1
+
+# 2: Ctrl+Tab back to a tab whose setting was hidden meanwhile
+set crosshair HEART
+gui 1
+sleep 3
+key tab shift
+sleep 0.3
+key tab shift
+sleep 0.3
+key tab shift
+sleep 1.5
+shot bits250-flash
+key tab ctrl
+sleep 1
+set crosshair NORMAL
+sleep 1
+key tab ctrl shift
+sleep 1.5
+shot bits250-flash-back
+close
+sleep 1
+
+# 3: Ctrl+Tab back after the window changed size on another tab
+gui 1
+sleep 3
+key tab
+sleep 0.3
+key tab
+sleep 0.3
+key tab
+sleep 0.3
+key tab
+sleep 0.3
+key tab
+sleep 0.3
+key tab
+sleep 0.3
+key tab
+sleep 0.3
+key tab
+sleep 1.5
+shot bits250-resize-before
+key tab ctrl
+sleep 1
+unicode on
+guiscale 3
+sleep 2
+key tab ctrl shift
+sleep 1.5
+shot bits250-resize-after
+close
+sleep 1
+
+# 4: the long About text in a list 92 px tall (still 320x180)
+gui 4
+sleep 3
+key tab
+sleep 0.3
+key tab
+sleep 0.3
+key tab
+sleep 1.5
+shot bits250-about
+close
+sleep 1
+
+# 5: the song library's grid in a view one pixel taller than its cards
+resize 640x334
+guiscale 0
+sleep 3
+set libraryView GRID
+screen dev.beli.skylyrics.gui.LibraryScreen
+sleep 3
+key down
+sleep 1.5
+shot bits250-library-first
+key down
+sleep 1.5
+shot bits250-library-second
+close
+unicode off
+resize 1280x720
+guiscale 3
+sleep 2
