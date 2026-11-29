@@ -383,6 +383,10 @@
 - **Going back to a look's own font.** Trying another **Font** and picking the look's own font again (Minimal or Retro, then Bold, then Minecraft; Dreamy, then Bold, then Handwritten) now shows that look as picked again under **Pick a look**, instead of Custom. The same goes for **Flowing line** or **Depth** changed in another layout: back in a layout that doesn't use them, they no longer make the look Custom.
 - **Leftover temp files next to a shared Recently heard list or sign-in.** When the **Recently heard** list or the Spotify sign-in is a link to a shared copy, a temp file that a game closed in the middle of saving leaves next to the shared copy is now cleaned up a day later, as it already was for the settings. Before, it stayed there for good.
 - **Song library covers that can't be reached.** In the song library, an album cover whose server sends the game on to an address it won't follow (on your home network, from https down to plain http, or round in a circle) is now given up after three tries, like a cover that isn't there. Before, the game asked that server again every two minutes for as long as the cover was on screen.
+- **Closing with a mouse button.** With **Open settings** or **Open song library** set to a mouse button (like the side button, "Button 4"), pressing that button now closes the settings or the song library again, as the settings' footer says. Before, it did nothing there. On the left button, which every click uses, clicks stay clicks and the footer says only "Esc to close".
+- **Copy and cut in the settings search.** Ctrl+C and Ctrl+X (Cmd+C and Cmd+X on a Mac) now copy and cut what you typed in the settings' search box, as in the song library's.
+- **The tab highlight after a search.** Leaving a search in the settings now shows the tab's highlight in its place at once, instead of sliding up to it from under **About**.
+- **Turkish ı in the search.** A dotless ı, as a Turkish keyboard types, now finds settings (and songs in **Recently heard**) with an i, as letters with accents already did.
 
 ### Faster
 
