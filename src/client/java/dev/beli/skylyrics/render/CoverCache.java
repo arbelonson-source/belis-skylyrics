@@ -673,14 +673,23 @@ public final class CoverCache {
 		tidy(dir.toFile().listFiles(), DISK_FILES);
 	}
 
-	/** Deletes the oldest files beyond {@code keep}. Times are read once up front: other threads touch them while we sort. */
+	/** How far ahead of the clock a file's time may be and still count as just saved (a FAT stick rounds times up). */
+	private static final long AHEAD_SLACK_MS = 24L * 60 * 60 * 1000;
+
+	/**
+	 * Deletes the oldest files beyond {@code keep}. Times are read once up front: other threads touch them while we sort. A file
+	 * dated more than {@link #AHEAD_SLACK_MS} ahead of the clock (saved while it was set ahead) goes first: it would count as the
+	 * newest until that date came.
+	 */
 	static void tidy(File @Nullable [] files, int keep) {
 		if (files == null || files.length <= keep) {
 			return;
 		}
 		Map<File, Long> times = new java.util.HashMap<>();
+		long now = System.currentTimeMillis();
 		for (File f : files) {
-			times.put(f, f.lastModified());
+			long time = f.lastModified();
+			times.put(f, time - now > AHEAD_SLACK_MS ? 0 : time);
 		}
 		Arrays.sort(files, Comparator.comparingLong(times::get));
 		for (int i = 0; i < files.length - keep; i++) {
