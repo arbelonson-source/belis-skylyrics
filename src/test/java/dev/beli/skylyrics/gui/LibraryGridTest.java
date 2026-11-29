@@ -178,6 +178,47 @@ class LibraryGridTest {
 	}
 
 	@Test
+	void aCardThatFitsShowsWholeWhenThePaddingAroundItDoesNot() {
+		// A view just a few pixels taller than a card: room for the card but not for the 3 px kept above and below it as
+		// well. Down kept the room below and cut the card's top (its cover and the ring round it), Up the other way round
+		List<String> cut = new ArrayList<>();
+		int seen = 0;
+		for (int width = 200; width <= 480; width++) {
+			for (int height = 150; height <= 330; height++) {
+				for (int strip : new int[] {0, LibraryViews.BANNER_ONE, LibraryViews.BANNER_TWO}) {
+					int viewW = LibraryScreen.viewWidth(LibraryScreen.panelW(width));
+					int viewH = LibraryScreen.viewHeight(height, strip);
+					int cols = LibraryGrid.columns(viewW), cellH = LibraryScreen.cellHeight(viewW);
+					if (cellH > viewH || cellH + 2 * LibraryGrid.PAD <= viewH) {
+						continue; // no card fits, or one fits with its padding too (the test above)
+					}
+					seen++;
+					int songs = 24;
+					float max = Math.max(0, LibraryGrid.contentHeight(songs, cols, cellH, LibraryGrid.PAD, false, false) - viewH);
+					float target = 0;
+					List<Integer> picks = new ArrayList<>();
+					for (int i = 0; i < songs; i += cols) {
+						picks.add(i);
+					}
+					for (int i = songs - 1 - (songs - 1) % cols; i >= 0; i -= cols) {
+						picks.add(i);
+					}
+					for (int picked : picks) {
+						target = Mth.clamp(LibraryGrid.reveal(target, picked, cols, cellH, viewH, LibraryGrid.PAD), 0, max);
+						int top = LibraryGrid.PAD + (picked / cols) * (cellH + LibraryGrid.GAP) - Math.round(target);
+						if (top < 0 || top + cellH > viewH) {
+							cut.add(width + "x" + height + " strip " + strip + ": card " + picked + " drawn " + top + " to " + (top + cellH)
+									+ " in a view " + viewH + " high");
+						}
+					}
+				}
+			}
+		}
+		assertTrue(seen > 0, "no window size has a view this tight");
+		assertTrue(cut.isEmpty(), cut.size() + " cut cards, the first: " + cut.subList(0, Math.min(10, cut.size())));
+	}
+
+	@Test
 	void pageUpAndPageDownMoveByTheRowsTheViewShows() {
 		// 1920x1080 at GUI scale 2: two rows of six cards 88 high in a view 236 high
 		int viewW = LibraryScreen.viewWidth(LibraryScreen.panelW(960));
