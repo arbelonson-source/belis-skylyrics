@@ -96,14 +96,17 @@ public final class ScreenLayer {
 		}
 		// Hide in caves wins over Show underground: they'd contradict, and hidden lyrics aren't drawn anyway.
 		boolean showUnderground = cfg.showUnderground && !cfg.hideInCaves;
-		return wanted(cfg.layer, cfg.seeThroughBlocks, shadersOn(), raining(),
-				showUnderground && Visibility.underground(Minecraft.getInstance()), showUnderground);
+		boolean rain = raining();
+		// Under cover matters to Show underground and to rain (whose fog doesn't reach you there); asked only then
+		boolean underground = (showUnderground || rain) && Visibility.underground(Minecraft.getInstance());
+		return wanted(cfg.layer, cfg.seeThroughBlocks, shadersOn(), rain, underground, showUnderground);
 	}
 
 	/**
 	 * Whether the lyrics are drawn on the screen layer, from everything that bears on it. One answer per frame, so a
 	 * frame draws the world copy or the screen copy, never both and never neither.
 	 *
+	 * @param rain            raining in this world, as {@link #raining(float, boolean, boolean)} says
 	 * @param underground     under cover, as {@link Visibility#underground(Minecraft)} says (with its hysteresis)
 	 * @param showUnderground the Show underground too setting, already off when Hide in caves is on
 	 */
@@ -118,15 +121,27 @@ public final class ScreenLayer {
 			case WORLD -> false;
 			// See-through text in the world gets painted over by clouds, so only keep it there
 			// when blocks are meant to hide it and nothing would wash it out.
+			// Rain's fog never reaches under a roof (the game thins it with the sky light where you are): there the blocks
+			// hide the lyrics, unless Show underground too says otherwise.
 			// Under rock the sky is behind it, so the screen is the only place to see it
-			case AUTO -> seeThrough || shaders || rain || underground && showUnderground;
+			case AUTO -> seeThrough || shaders || rain && !underground || underground && showUnderground;
 		};
 	}
 
 	/** Rain pulls the fog in close enough to swallow the sky text, so it goes on screen too. */
 	static boolean raining() {
 		ClientLevel level = Minecraft.getInstance().level;
-		return level != null && level.getRainLevel(1f) > 0f;
+		return level != null && raining(level.getRainLevel(1f), level.dimensionType().hasSkyLight(), level.dimensionType().hasCeiling());
+	}
+
+	/**
+	 * Whether rain at {@code rainLevel} counts in a world with or without sky light and a ceiling: only where weather can
+	 * be at all, as the game has it. The server tells every player when the Overworld's rain starts or stops, in the Nether
+	 * and the End too, and there the rain level it leaves stays put although no rain falls and no fog comes: in the End,
+	 * with blocks meant to hide the lyrics, a shower in the Overworld put them on top of every block until you left.
+	 */
+	static boolean raining(float rainLevel, boolean hasSkyLight, boolean hasCeiling) {
+		return rainLevel > 0f && hasSkyLight && !hasCeiling;
 	}
 
 	/**

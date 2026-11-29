@@ -366,6 +366,7 @@
 - **The Narrator after a click on a tab.** Clicking a tab in the settings (or the song name at the top, which opens the Music tab) now has the Narrator say which tab opened, as Ctrl+Tab does. Before, it said nothing.
 - **World words looking down.** In the World layout (with **Flowing line** off, as it starts), looking steeply down (diving with an elytra, flying or swimming down, standing at a cliff edge) now brings each new word up in the upper part of the screen, as at the horizon. Before, looking down past about 80 degrees put every new word above the top edge of the screen, out of sight.
 - **A flowing line after a teleport.** In the World layout with **Flowing line** on, teleporting in the middle of a line (an ender pearl, a /tp command) now starts the rest of the line on a fresh row where you are. Before, it carried on half way along its row, with the start of that row empty because its first words were left behind, and a line coming just after a teleport started lower, under where the left-behind line had been.
+- **Rain and blocks.** With **See through blocks** off and **Draw on top** on **Auto**, rain no longer puts the lyrics on top of your roof or the cave rock over you when **Show underground too** is off: under cover, where the rain's fog doesn't reach, the blocks hide them as they do in dry weather. In the End (and in the Nether), rain starting or stopping in the Overworld no longer puts the lyrics on top of every block for the rest of your stay there.
 
 ### Faster
 

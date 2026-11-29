@@ -1,0 +1,86 @@
+# Lyrics while something else is on screen, fix/menus237. Compare the branch with main by running it twice (the same
+# version both times):
+#   gh workflow run screenshots.yml --ref fix/menus237 -f version=1.21.11 -f script=.github/checks/menus237.txt
+#   gh workflow run screenshots.yml --ref fix/menus237 -f version=1.21.11 -f mod_ref=main -f script=.github/checks/menus237.txt
+# Lines layout in the sky, See through blocks off, Show underground too off, Draw on top Auto: blocks are meant to hide
+# the lyrics. A clear night, looking ahead and a little up, where the lyrics are.
+#
+# 1 (m237-roof-*): in a sealed stone room 30 blocks up (no sky light inside).
+#   -dry: clear weather: stone walls only, no lyrics (both).
+#   -rain: raining: stone walls only (branch); main draws the lyrics on top of the walls, as if the room weren't there.
+#   -open: the roof taken off, still raining: the lyrics show (both), drawn on top as rain asks.
+# 2 (m237-end-*): in the End, in a sealed obsidian box (nothing in the End counts as under cover).
+#   -dry: obsidian walls only, no lyrics (both).
+#   -rain: after it starts raining in the Overworld (none falls in the End): obsidian only (branch); main draws the
+#   lyrics on top of the obsidian, and keeps doing so until you leave the End.
+# 3 (m237-title_00 ... _09): Main menu (lyrics on the title screen) off, quit to the title screen with the lyrics up in
+#   the world, every frame from the first: no lyrics under the buttons (branch); main shows the last line fading out
+#   under the buttons for about a quarter of a second (the first few frames).
+#   m237-title-later: a second later, no lyrics (both).
+
+cmd weather clear
+cmd time set midnight
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+cmd effect give @p minecraft:resistance 900 255 true
+set layout LINES
+set placement SKY
+set layer AUTO
+set seeThroughBlocks false
+set showUnderground false
+set hideInCaves false
+look 0 -20
+sleep 6
+
+# 1: a dark room, then rain, then rain with the roof off
+cmd execute as @p at @p run fill ~-3 ~29 ~-3 ~3 ~35 ~3 minecraft:stone hollow
+cmd execute as @p at @p run tp @s ~ ~30 ~
+look 0 -20
+sleep 3
+seek 21
+sleep 2
+shot m237-roof-dry
+cmd weather rain
+sleep 6
+seek 21
+sleep 2
+shot m237-roof-rain
+cmd execute as @p at @p run fill ~-2 ~5 ~-2 ~2 ~5 ~2 minecraft:air
+sleep 3
+seek 21
+sleep 2
+shot m237-roof-open
+cmd execute as @p at @p run tp @s ~ ~-30 ~
+cmd weather clear
+sleep 8
+
+# 2: the End, clear weather in the Overworld, then rain starts there. Onto the main island (the dragon can't break
+# obsidian), then a box round where you landed
+cmd execute in minecraft:the_end run tp @p 0 90 40
+sleep 4
+cmd execute as @p at @p run fill ~-3 ~-1 ~-3 ~3 ~5 ~3 minecraft:obsidian hollow
+look 0 -20
+sleep 3
+seek 21
+sleep 2
+shot m237-end-dry
+cmd weather rain
+sleep 4
+seek 21
+sleep 2
+shot m237-end-rain
+cmd weather clear
+cmd execute in minecraft:overworld run tp @p 0 100 0
+sleep 8
+look 0 -20
+sleep 3
+
+# 3: Main menu off, then quit to the title screen with the lyrics up
+set titleScreenLyrics false
+seek 21
+sleep 2
+shot m237-before-quit
+quit
+burst m237-title 10 0
+sleep 2
+shot m237-title-later
