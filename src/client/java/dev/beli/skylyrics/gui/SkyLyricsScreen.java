@@ -233,9 +233,11 @@ public final class SkyLyricsScreen extends Screen {
 	/** Width of the Lyrics switch under the tabs: room for a 40px name (the French "Paroles" is 39) beside the switch. */
 	static final int MASTER_TOGGLE_W = SIDEBAR_W - 6;
 	private static final int TAB_H = 20;
-	private static final int SEARCH_Y = 35;
-	private static final int SEARCH_H = 15;
-	private static final int TABS_Y = 56;
+	static final int SEARCH_Y = 35;
+	static final int SEARCH_H = 15;
+	static final int TABS_Y = 56;
+	/** The line over the Lyrics switch, this far up from the panel's bottom; the switch is under it. */
+	static final int SWITCH_LINE = 36;
 	private static final int HEADER_H = 40;
 	private static final int FOOTER_H = 32;
 	private static final long SOLO_DELAY_NS = 180_000_000L;
@@ -1391,6 +1393,25 @@ public final class SkyLyricsScreen extends Screen {
 		return Focus.ringShows(focusVisible, typing);
 	}
 
+	/** The least a sidebar tab shrinks to: its 8 px name and a pixel above and below. */
+	private static final int LEAST_TAB_H = 10;
+
+	/**
+	 * The step from one sidebar tab to the next in a panel {@code ph} tall: 22 (tabs 20 tall, 2 apart) when the five fit
+	 * above the line over the Lyrics switch, else closer together, then lower, so the last one ends above that line. A
+	 * panel less than 200 tall (320x180, Force Unicode Font at 1280x720) had them run under the switch.
+	 */
+	static int tabStep(int ph) {
+		int room = ph - SWITCH_LINE - TABS_Y;
+		int step = (room - TAB_H) / (TAB_COUNT - 1);
+		return step >= TAB_H ? Math.min(TAB_H + 2, step) : Math.max(LEAST_TAB_H, room / TAB_COUNT);
+	}
+
+	/** A sidebar tab's height in a panel {@code ph} tall: 20, less once the tabs have closed up (see {@link #tabStep}). */
+	static int tabHeight(int ph) {
+		return Math.min(TAB_H, tabStep(ph));
+	}
+
 	private void renderSidebar(GuiGraphics g, Frame f) {
 		Ui.rect(g, px, py, SIDEBAR_W, ph, 8, Ui.SIDEBAR);
 		g.fill(px + SIDEBAR_W - 8, py, px + SIDEBAR_W, py + ph, Ui.SIDEBAR);
@@ -1402,24 +1423,25 @@ public final class SkyLyricsScreen extends Screen {
 		g.drawString(font, Ui.visual(Tr.t("by Beli")), px + 31, py + 20, Ui.DIM, false);
 
 		int tabsY = py + TABS_Y;
+		int step = tabStep(ph), tabH = tabHeight(ph);
 		renderSearch(g, f);
 		int iy = indicatorAt(f.dt());
 		if (tab != SEARCH_TAB) {
-			Ui.rect(g, px + 6, iy, SIDEBAR_W - 12, TAB_H, 5, Ui.ACCENT_SOFT);
-			Ui.rect(g, px + 6, iy + 5, 2, TAB_H - 10, 1, Ui.ACCENT);
+			Ui.rect(g, px + 6, iy, SIDEBAR_W - 12, tabH, 5, Ui.ACCENT_SOFT);
+			Ui.rect(g, px + 6, iy + tabH / 4, 2, tabH - 2 * (tabH / 4), 1, Ui.ACCENT);
 		}
 		for (int i = 0; i < TAB_COUNT; i++) {
-			int ty = tabsY + i * (TAB_H + 2);
-			boolean hover = f.hoverAllowed() && Ui.inside(f.mx(), f.my(), px + 6, ty, SIDEBAR_W - 12, TAB_H);
+			int ty = tabsY + i * step;
+			boolean hover = f.hoverAllowed() && Ui.inside(f.mx(), f.my(), px + 6, ty, SIDEBAR_W - 12, tabH);
 			if (hover && i != tab) {
-				Ui.rect(g, px + 6, ty, SIDEBAR_W - 12, TAB_H, 5, 0x14FFFFFF);
+				Ui.rect(g, px + 6, ty, SIDEBAR_W - 12, tabH, 5, 0x14FFFFFF);
 			}
 			int color = i == tab ? 0xFFFFFFFF : hover ? Ui.TEXT : Ui.MUTED;
-			g.drawString(font, Ui.visual(TAB_ICONS[i]), px + 14, ty + 6, i == tab ? Ui.ACCENT : color, false);
-			g.drawString(font, Ui.visual(tabName(i)), px + 28, ty + 6, color, false);
+			g.drawString(font, Ui.visual(TAB_ICONS[i]), px + 14, ty + (tabH - 8) / 2, i == tab ? Ui.ACCENT : color, false);
+			g.drawString(font, Ui.visual(tabName(i)), px + 28, ty + (tabH - 8) / 2, color, false);
 		}
 
-		g.fill(px + 10, py + ph - 36, px + SIDEBAR_W - 10, py + ph - 35, Ui.DIVIDER);
+		g.fill(px + 10, py + ph - SWITCH_LINE, px + SIDEBAR_W - 10, py + ph - SWITCH_LINE + 1, Ui.DIVIDER);
 		masterToggle.render(f);
 		if (ringShows() && focus == masterToggle) {
 			masterToggle.renderFocus(f);
@@ -1433,7 +1455,7 @@ public final class SkyLyricsScreen extends Screen {
 	 */
 	private int indicatorAt(float dt) {
 		int at = tab == SEARCH_TAB ? searchFrom : tab;
-		float target = py + TABS_Y + at * (TAB_H + 2);
+		float target = py + TABS_Y + at * tabStep(ph);
 		indicatorY = Float.isNaN(indicatorY) ? target : Ui.approach(indicatorY, target, dt, 16);
 		return Math.round(indicatorY);
 	}
@@ -1829,7 +1851,7 @@ public final class SkyLyricsScreen extends Screen {
 		focusVisible = false;
 		int tabsY = py + TABS_Y;
 		for (int i = 0; i < TAB_COUNT; i++) {
-			if (Ui.inside(mx, my, px + 6, tabsY + i * (TAB_H + 2), SIDEBAR_W - 12, TAB_H)) {
+			if (Ui.inside(mx, my, px + 6, tabsY + i * tabStep(ph), SIDEBAR_W - 12, tabHeight(ph))) {
 				selectTab(i);
 				// as after Ctrl+Tab, the Narrator names the tab: the click leaves the keyboard on nothing there, so it said nothing
 				announcement = tabSaid(i, "");
