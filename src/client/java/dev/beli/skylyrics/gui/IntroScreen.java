@@ -53,6 +53,10 @@ public final class IntroScreen extends Screen {
 	 * opens by itself each time the title screen shows, so a tour that fails as it opens would go round and round.
 	 */
 	static boolean broken;
+	/** A look, a layout or the demo song was picked here and isn't saved yet (the tour saves when it is done or closed). */
+	private boolean unsaved;
+	/** Writes the settings; a seam so tests can see what the tour keeps without a game folder. */
+	static java.util.function.Consumer<SkyLyricsConfig> save = SkyLyricsConfig::save;
 
 	public IntroScreen(@Nullable Screen parent) {
 		super(Component.literal("Beli's SkyLyrics"));
@@ -254,7 +258,7 @@ public final class IntroScreen extends Screen {
 					String name = layoutName(layout);
 					add("layout" + layout.ordinal(), cfg.layout == layout ? "> " + name + " <" : name,
 							Narration.join(name, cfg.layout == layout ? Tr.t("selected") : ""), x, mid - 24, w3, () -> {
-						cfg.layout = layout;
+						pickLayout(layout);
 						rebuild();
 					});
 					x += w3 + 8;
@@ -262,6 +266,7 @@ public final class IntroScreen extends Screen {
 			}
 			case 3 -> add("demo", cfg.demoMode ? Tr.t("Demo song: on") : Tr.t("Demo song: off"), null, px + 70 * pw / PANEL_W, demoY(py, ph), pw - 140 * pw / PANEL_W, () -> {
 				cfg.demoMode = !cfg.demoMode;
+				unsaved = true;
 				SkyLyricsClient mod = SkyLyricsClient.get();
 				if (mod != null) {
 					mod.tracker().refresh();
@@ -319,9 +324,17 @@ public final class IntroScreen extends Screen {
 		rebuild();
 	}
 
-	private void pickTheme(int step) {
+	/** The look button {@code step} on (1) or back (-1): that look is put on at once, so the lyrics behind show it. */
+	void pickTheme(int step) {
 		theme = stepLook(theme, step);
 		Themes.apply(Themes.ALL.get(theme), cfg);
+		unsaved = true;
+	}
+
+	/** A layout button: the lyrics take that layout at once. */
+	void pickLayout(Layout layout) {
+		cfg.layout = layout;
+		unsaved = true;
 	}
 
 	static String layoutName(Layout layout) {
@@ -364,7 +377,7 @@ public final class IntroScreen extends Screen {
 	@Override
 	public Component getNarrationMessage() {
 		try {
-			return fault.hasFailed() ? CommonComponents.EMPTY : Component.literal(Narration.join(getTitle().getString(), content().spoken()));
+			return fault.hasFailed() ? CommonComponents.EMPTY : Component.literal(content().spokenOn(getTitle().getString()));
 		} catch (RuntimeException | LinkageError e) {
 			fault.failed("its narration", e);
 			return CommonComponents.EMPTY;
@@ -400,11 +413,33 @@ public final class IntroScreen extends Screen {
 	}
 
 
-	/** Remembers that the tour was seen, so it never opens again. */
+	/** Remembers that the tour was seen, so it never opens again, and keeps what was picked in it. */
 	private void finish() {
 		cfg.introSeen = true;
-		cfg.save();
+		unsaved = false;
+		save.accept(cfg);
 		setScreen(parent);
+	}
+
+	/**
+	 * The tour goes away some other way than Done, Skip, All settings or Esc: the game is closed while it shows (Minecraft
+	 * closes the open screen as it stops) or it hit an error. The look, layout and demo song picked in it are kept, as the
+	 * settings screen keeps its changes; it isn't counted as seen, so it opens again at the next start.
+	 */
+	@Override
+	public void removed() {
+		try {
+			keepPicks();
+		} catch (RuntimeException | LinkageError e) {
+			fault.failedClosing(e);
+		}
+	}
+
+	private void keepPicks() {
+		if (unsaved) {
+			unsaved = false;
+			save.accept(cfg);
+		}
 	}
 
 	@Override
