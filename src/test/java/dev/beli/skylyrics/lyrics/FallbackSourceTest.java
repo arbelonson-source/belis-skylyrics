@@ -303,4 +303,25 @@ class FallbackSourceTest {
 		assertSame(stamps, fallback(t -> stamps, t -> PLAIN_BACKUP).find(TRACK));
 		assertSame(stamps, fallback(t -> stamps, t -> new LrclibClient.Result("[00:02.00]\n[00:40.00]", null, false)).find(TRACK));
 	}
+
+	@Test
+	void aSlowDownAnswerStillSaysSoWhileMainIsSkipped() {
+		// LRCLIB says "too many requests, come back in 25 s" and the backup has nothing. The next try, made while LRCLIB is
+		// skipped, threw a plain "main is down" instead: the lyrics service then tried again at its usual quick pace, past
+		// the site's Retry-After, every few seconds while the song played
+		FallbackSource source = fallback(t -> {
+			throw new LrclibClient.StatusException(429, 25_000);
+		}, t -> LrclibClient.Result.NOT_FOUND);
+		for (int i = 1; i <= 3; i++) {
+			IOException e = assertThrows(IOException.class, () -> source.find(TRACK));
+			assertEquals(25_000, LyricsService.delayFor(e, 2_000), "try " + i);
+		}
+		// and a backup that failed too is still in the report
+		FallbackSource bothDown = fallback(down(503), t -> {
+			throw new IOException("backup down");
+		});
+		assertThrows(IOException.class, () -> bothDown.find(TRACK));
+		IOException e = assertThrows(IOException.class, () -> bothDown.find(TRACK));
+		assertEquals(1, e.getSuppressed().length);
+	}
 }
