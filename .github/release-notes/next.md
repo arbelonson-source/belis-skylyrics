@@ -384,6 +384,7 @@
 - **Untimed lyrics of another edit.** When LRCLIB only has a song's words without timing, saved from a version 10 to 20 seconds longer or shorter than the one playing (the album version of a radio edit, say), those words now show. Before, they were turned away as another recording, though a timed copy that far off was taken, and the song had no lyrics.
 - **Lyrics from the backup site.** NetEase, the backup lyrics site, often lists a song several times (the single, the album, a compilation), and some of those copies have no lyrics. When the closest one has none, the next two are now asked too. Before, the song had no lyrics from there although another copy had them.
 - **Videos in Floorp, Waterfox and GNOME Web.** A video playing in Floorp, Waterfox, GNOME Web, or a Firefox build like Firefox ESR or Nightly now has its title read like Firefox's ("Artist - Song (Official Video)" shows the song and the artist, without the "(Official Video)"), and its lyrics are found. Before, the whole video title was taken for the song's name, by the channel.
+- **Web radio in VLC and mpv.** A radio stream playing in VLC or mpv, which sends what the station plays as the title ("Artist - Song") with no artist, now shows that song by that artist and finds its lyrics. Before, the whole line was taken for the song's name and the song never had lyrics. Song files keep their own names.
 
 ### Faster
 

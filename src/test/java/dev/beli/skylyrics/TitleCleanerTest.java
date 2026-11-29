@@ -544,6 +544,29 @@ class TitleCleanerTest {
 	}
 
 	@Test
+	void aRadioStreamsArtistDashSongTitleIsSplit() {
+		// VLC and mpv playing a web radio stream send what the station is playing as the title, "Artist - Song", with no artist:
+		// it was looked up as a song of that whole name and never got lyrics
+		Track vlc = TitleCleaner.clean(new Track("Mira Vale - Paper Lanterns", "", "", 0, "", "vlc", "http://radio.example/stream"));
+		assertEquals("Mira Vale", vlc.artist());
+		assertEquals("Paper Lanterns", vlc.title());
+		Track mpv = TitleCleaner.clean(new Track("Mira Vale - Paper Lanterns - Radio Edit", "", "", 0, "", "mpv", "https://radio.example/live.mp3"));
+		assertEquals("Mira Vale", mpv.artist());
+		assertEquals("Paper Lanterns - Radio Edit", mpv.title());
+		// A version tag after the dash is the song's, not an artist's
+		Track live = new Track("Paper Lanterns - Live", "", "", 0, "", "vlc", "http://radio.example/stream");
+		assertSame(live, TitleCleaner.clean(live));
+		// A stream that names its artist, a local file (the Linux reader names it from its file), a song with no address and a
+		// Spotify song stay as they are
+		for (Track t : new Track[] {new Track("Mira Vale - Paper Lanterns", "Station FM", "", 0, "", "vlc", "http://radio.example/stream"),
+				new Track("Mira Vale - Paper Lanterns", "", "", 200_000, "", "vlc", "file:///music/Paper%20Lanterns.flac"),
+				new Track("Mira Vale - Paper Lanterns", "", "", 200_000, "", "vlc"),
+				new Track("Mira Vale - Paper Lanterns", "", "", 200_000, "", "spotify", "spotify:track:abc")}) {
+			assertSame(t, TitleCleaner.clean(t), t.toString());
+		}
+	}
+
+	@Test
 	void anEmojiStyleSelectorNeverMakesItAnotherSong() {
 		// The player's title loses its selector (Track drops it, it draws as a box); a lyrics site's may still have it
 		same("Paper Hearts \u2764", "Paper Hearts \u2764\uFE0F");

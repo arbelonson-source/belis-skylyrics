@@ -94,6 +94,11 @@ public final class TitleCleaner {
 		return (artist.substring(0, head) + ARTIST_NOISE.matcher(artist.substring(head)).replaceAll("")).trim();
 	}
 
+	/** A web stream's address (a radio station's), not a file's ("file://"), a music app's ("spotify:") or none. */
+	private static final Pattern STREAM = Pattern.compile("(?i)(https?|mms[htu]?|rtsp|rtmp|icyx?)://");
+	/** "Artist - Song" in a stream's title. */
+	private static final Pattern STREAM_DASH = Pattern.compile("\\s+[-\u2013\u2014]\\s+");
+
 	public static Track clean(Track track) {
 		String title = track.title();
 		String artist = withoutArtistNoise(track.artist());
@@ -118,6 +123,14 @@ public final class TitleCleaner {
 					artist = quoted[0];
 					title = quoted[1];
 				}
+			}
+		} else if (artist.isEmpty() && STREAM.matcher(track.uri()).lookingAt()) {
+			// A web radio stream in VLC or mpv: the title is what the station plays, "Artist - Song", and there is no artist
+			String[] parts = STREAM_DASH.split(title, 2);
+			if (parts.length == 2 && !parts[0].isBlank() && !parts[1].isBlank() && !VERSION_TAG.matcher(parts[1].strip()).matches()
+					&& !versionEnd(parts[1].strip())) {
+				artist = parts[0].strip();
+				title = parts[1].strip();
 			}
 		}
 		if (title.equals(track.title()) && artist.equals(track.artist())) {
