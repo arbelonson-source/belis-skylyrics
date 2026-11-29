@@ -146,8 +146,11 @@ public final class TitleCleaner {
 		String artist = withoutArtistNoise(track.artist());
 
 		if (browser(track.player())) {
-			title = withoutNoise(capped(title)).trim();
+			String raw = capped(title).trim();
+			title = withoutNoise(raw).trim();
 			title = NOISE_TAIL.matcher(title).replaceFirst("").trim();
+			// video words in brackets or after a "|" ("Artist 'Song' (Official Video)") say a quoted song is the video's
+			boolean videoTag = !title.equals(raw);
 			title = TAKE_SHOW.matcher(title).replaceFirst("").trim();
 			String[] parts = DASH.split(title, 2);
 			// "Artist - Song" video titles; the channel name is usually not the real artist.
@@ -169,7 +172,7 @@ public final class TitleCleaner {
 				artist = parts[songFirst ? 1 : 0].trim();
 				title = unquoted(parts[songFirst ? 0 : 1].trim());
 			} else if (!topic) {
-				String[] quoted = quotedSong(title);
+				String[] quoted = quotedSong(title, videoTag);
 				// "Song / Artist" from a video only: a music site names an album, and its "Love / Hate" is a song's own name
 				if (quoted == null && track.album().isBlank()) {
 					quoted = slashSong(title, channel);
@@ -234,9 +237,10 @@ public final class TitleCleaner {
 	/**
 	 * A video title that quotes its song, as K-pop and J-pop videos do: "Artist 'Song' Official MV", "Artist\u300CSong\u300D Music
 	 * Video", "Artist MV\u300CSong\u300D". The artist comes before the quotes, and only video words and brackets after them; a
-	 * video word must be there (or "MV" before the quotes), so "Song 'Subtitle'" stays a song's name. {artist, song}, or null.
+	 * video word must be there (or "MV" before the quotes, or {@code videoTag}: video words in brackets the title had, as in
+	 * "Artist 'Song' (Official MV)"), so "Song 'Subtitle'" stays a song's name. {artist, song}, or null.
 	 */
-	private static String @Nullable [] quotedSong(String title) {
+	private static String @Nullable [] quotedSong(String title, boolean videoTag) {
 		for (int open = 1; open < title.length(); open++) {
 			int kind = OPEN_QUOTES.indexOf(title.charAt(open));
 			// a quote mark opens only after a space: in "N'" or "Don't" it is an apostrophe
@@ -256,7 +260,7 @@ public final class TitleCleaner {
 				artist = artist.substring(0, mv.start()).strip();
 			}
 			boolean videoWord = !ANY_BRACKET.matcher(rest).replaceAll(" ").isBlank();
-			if (!artist.isEmpty() && !song.isEmpty() && onlyVideoWords(rest) && (videoWord || mvBefore)) {
+			if (!artist.isEmpty() && !song.isEmpty() && onlyVideoWords(rest) && (videoWord || mvBefore || videoTag)) {
 				return new String[] {artist, song};
 			}
 		}

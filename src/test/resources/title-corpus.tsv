@@ -490,3 +490,14 @@ clean	firefox	[MV] 10CM _ Phonecert(폰서트)	1theK (원더케이)			Phonecert(
 clean	firefox	[MV] 볼빨간사춘기 - 우주를 줄게	1theK (원더케이)			우주를 줄게	볼빨간사춘기	우주를 줄게
 clean	firefox	[MV] BIBI - 밤양갱(Bam Yang Gang)	BIBI			밤양갱(Bam Yang Gang)	BIBI	밤양갱(Bam Yang Gang)
 clean	firefox	[Special Clip] SEVENTEEN - 아주 NICE	SEVENTEEN			아주 NICE	SEVENTEEN	아주 NICE
+# A quoted song with its video words in brackets: "Artist "Song" (Official Video)"
+clean	firefox	Some Band "Cool Song" (Official Video)	SomeBandVEVO			Cool Song	Some Band	Cool Song
+clean	firefox	Some Band "Cool Song" (Official Lyric Video)	Some Band			Cool Song	Some Band	Cool Song
+clean	firefox	Some Kpop Band 'Mystery' (Official MV)	Some Kpop Band			Mystery	Some Kpop Band	Mystery
+clean	firefox	Some Kpop Band 'Mystery' | Official Music Video	Some Kpop Band			Mystery	Some Kpop Band	Mystery
+clean	firefox	【MV】Some Band「Song」	Some Channel			Song	Some Band	Song
+clean	firefox	Some Band "Cool Song"	Some Band			Some Band "Cool Song"	Some Band	Some Band "Cool Song"
+clean	firefox	Sweet Child O' Mine (Official Music Video)	GunsNRosesVEVO			Sweet Child O' Mine	GunsNRoses	Sweet Child O' Mine
+clean	firefox	Rock 'n' Roll Music (Official Audio)	Chuck Berry			Rock 'n' Roll Music	Chuck Berry	Rock 'n' Roll Music
+clean	firefox	Don't Stop 'Til You Get Enough (Official Video)	michaeljacksonVEVO			Don't Stop 'Til You Get Enough	michaeljackson	Don't Stop 'Til You Get Enough
+clean	firefox	"Heroes" (Official Video)	David Bowie			"Heroes"	David Bowie	"Heroes"
