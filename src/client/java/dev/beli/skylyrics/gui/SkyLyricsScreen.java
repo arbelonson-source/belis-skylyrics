@@ -290,6 +290,8 @@ public final class SkyLyricsScreen extends Screen {
 	};
 	private boolean dirty;
 	private boolean preview;
+	/** When a click on Preview last showed the preview: the second click of that double-click must not go straight back. */
+	private long previewClickedAt = Long.MIN_VALUE / 2;
 	private long resetArmedUntil;
 	private @Nullable Row active;
 	private long activeSince;
@@ -1100,9 +1102,13 @@ public final class SkyLyricsScreen extends Screen {
 		// A new tab starts from the keyboard: the mouse has to move again before it picks a row
 		mouseMovedYet = false;
 		mouseFromX = Double.NaN;
-		announcement = Narration.tab(tabName(to), Tr.t("tab"), Tr.t("%s of %s", to + 1, TAB_COUNT),
-				focus instanceof Row row ? landing(row) : "");
+		announcement = tabSaid(to, focus instanceof Row row ? landing(row) : "");
 		afterKeyboardAction();
+	}
+
+	/** What the Narrator says as tab {@code i} opens: its name, "tab", its place, then {@code row}, where the keyboard landed. */
+	private String tabSaid(int i, String row) {
+		return Narration.tab(tabName(i), Tr.t("tab"), Tr.t("%s of %s", i + 1, TAB_COUNT), row);
 	}
 
 	/** The row the keyboard goes back to on this tab: {@code remembered} while it shows, else the next row that does (see {@link Focus#backOnTab}). */
@@ -1123,7 +1129,10 @@ public final class SkyLyricsScreen extends Screen {
 
 	private void press(Chrome button) {
 		switch (button) {
-			case PREVIEW -> preview = true;
+			case PREVIEW -> {
+				preview = true;
+				previewClickedAt = Long.MIN_VALUE / 2;
+			}
 			case RESET -> pressReset();
 			case DONE -> onClose();
 		}
@@ -1525,7 +1534,7 @@ public final class SkyLyricsScreen extends Screen {
 		validateFocus(); // a result from another tab lets go of the keyboard, one hidden on this tab hands it on
 		String where = focus instanceof Row row ? landing(row) : focusedNarration();
 		announcement = Narration.searchCleared(typed, Tr.t("Search cleared"), where,
-				Narration.tab(tabName(tab), Tr.t("tab"), Tr.t("%s of %s", tab + 1, TAB_COUNT), ""));
+				tabSaid(tab, ""));
 		afterKeyboardAction();
 	}
 
@@ -1765,7 +1774,11 @@ public final class SkyLyricsScreen extends Screen {
 		double mx = event.x();
 		double my = event.y();
 		if (preview) {
-			preview = false;
+			// The second click of the double-click on Preview that showed it lands here too: it went straight back, and the
+			// panel was gone only for a blink
+			if (!LibraryKeys.tooSoonAfterOpen(System.nanoTime() - previewClickedAt)) {
+				preview = false;
+			}
 			return true;
 		}
 		if (event.button() != ClickRescue.left()) {
@@ -1786,21 +1799,29 @@ public final class SkyLyricsScreen extends Screen {
 		for (int i = 0; i < TAB_COUNT; i++) {
 			if (Ui.inside(mx, my, px + 6, tabsY + i * (TAB_H + 2), SIDEBAR_W - 12, TAB_H)) {
 				selectTab(i);
+				// as after Ctrl+Tab, the Narrator names the tab: the click leaves the keyboard on nothing there, so it said nothing
+				announcement = tabSaid(i, "");
 				return true;
 			}
 		}
+		// A click on the Lyrics switch, Preview or Reset all puts the keyboard on it (without a ring), as a click on a row
+		// does: Enter after a click on Reset all for its "Click again" flipped the switch clicked before, out of sight
 		if (Ui.inside(mx, my, masterToggle.x, masterToggle.y, masterToggle.w, masterToggle.height())) {
 			masterToggle.click(mx, my);
+			focus = masterToggle;
 			dirty = true;
 			return true;
 		}
 
 		if (Ui.inside(mx, my, previewX, py + 12, previewW, 16)) {
 			preview = true;
+			previewClickedAt = System.nanoTime();
+			focus = Chrome.PREVIEW;
 			return true;
 		}
 		if (pillW > 0 && Ui.inside(mx, my, pillX, py + 12, pillW, 16)) {
 			selectTab(MUSIC_TAB);
+			announcement = tabSaid(MUSIC_TAB, "");
 			return true;
 		}
 
@@ -1808,6 +1829,7 @@ public final class SkyLyricsScreen extends Screen {
 		boolean armed = System.nanoTime() < resetArmedUntil;
 		int rw = footerButtons(pw, font.width(armed ? Tr.t("Click again to reset") : Tr.t("Reset all")), doneW())[1];
 		if (Ui.inside(mx, my, viewX, fy, rw, 16)) {
+			focus = Chrome.RESET;
 			pressReset();
 			return true;
 		}
@@ -2007,10 +2029,12 @@ public final class SkyLyricsScreen extends Screen {
 	private boolean onKey(KeyEvent event) {
 		announcement = null; // a tab switch (set again below) is said once; after that the focused row speaks
 		picks.keyPicked();
+		heldKey.shownAt(shownAtNs);
 		if (heldKey.isRepeat(event.key())) {
-			// A key held after it pressed Reset all or Preview, or went back from the preview: the computer repeats it from its
-			// repeat delay on, and Reset all took a repeat for the second press it asks for, the preview hid and showed over
-			// and over, and Esc held to leave the preview closed the settings
+			// A key held after it pressed something once (Reset all, Preview, a switch, a button, Play), went back from the
+			// preview or left the search box: the computer repeats it from its repeat delay on, and Reset all took a repeat for
+			// the second press it asks for, the preview hid and showed over and over, a switch flipped on and off, and Esc
+			// held to leave the preview or the search closed the settings
 			return true;
 		}
 		if (preview) {
@@ -2021,11 +2045,19 @@ public final class SkyLyricsScreen extends Screen {
 		if (typing) {
 			if (event.isEscape()) {
 				escapeSearch();
+				// held, its repeats went on to close the settings
+				heldKey.hold(event.key());
 			} else if (event.isConfirmation()) {
 				typing = false;
 				if (!tabs.get(SEARCH_TAB).isEmpty()) {
 					moveFocus(1, true);
 				}
+				// held, its repeats pressed the first result: flipped it on and off
+				heldKey.hold(event.key());
+			} else if (ScreenKeys.tabStep(event) != 0) {
+				// Ctrl+Tab and the rest change tab from the box too, as the keys hint says, instead of going to a result
+				typing = false;
+				switchTab(ScreenKeys.tabStep(event));
 			} else if (event.isCycleFocus() || event.isDown() || event.isUp()) {
 				// Tab or the arrows leave the box for the results
 				typing = false;
@@ -2050,6 +2082,7 @@ public final class SkyLyricsScreen extends Screen {
 		}
 		if (tab == SEARCH_TAB && event.isEscape()) {
 			escapeSearch();
+			heldKey.hold(event.key());
 			return true;
 		}
 		KeyMapping open = mod.openSettingsKey();
@@ -2060,11 +2093,8 @@ public final class SkyLyricsScreen extends Screen {
 			}
 			return true;
 		}
-		if ((ScreenKeys.realCtrl(event) || event.hasControlDownWithQuirk()) && (event.isCycleFocus() || event.key() == InputConstants.KEY_PAGEUP
-				|| event.key() == InputConstants.KEY_PAGEDOWN)) {
-			// Ctrl+Tab, Ctrl+Shift+Tab and Ctrl+Page Up/Down change tab, like tabs in a browser
-			boolean back = event.isCycleFocus() ? event.hasShiftDown() : event.key() == InputConstants.KEY_PAGEUP;
-			switchTab(back ? -1 : 1);
+		if (ScreenKeys.tabStep(event) != 0) {
+			switchTab(ScreenKeys.tabStep(event));
 			return true;
 		}
 		if (event.isCycleFocus() || event.isUp() || event.isDown()) {
@@ -2090,6 +2120,7 @@ public final class SkyLyricsScreen extends Screen {
 			if (focus instanceof Chrome button && event.isSelection()) {
 				press(button);
 				heldKey.hold(event.key());
+				focusVisible = true; // after a click on it, the ring shows once a key presses it, as on a row
 				afterKeyboardAction();
 				return true;
 			}
@@ -2098,12 +2129,17 @@ public final class SkyLyricsScreen extends Screen {
 			Focus.KeyTarget target = Focus.keyTarget(focus != null, mouseMovedYet);
 			if (target == Focus.KeyTarget.FIRST_ROW && (event.isLeft() || event.isRight() || event.isSelection())) {
 				moveFocus(1);
+				// it only chose the row: held, its repeats changed that row over and over
+				heldKey.hold(event.key());
 				return true;
 			}
-			double mx = minecraft.mouseHandler.getScaledXPos(minecraft.getWindow());
-			double my = minecraft.mouseHandler.getScaledYPos(minecraft.getWindow());
-			Row row = focus instanceof Row focused ? focused : target == Focus.KeyTarget.MOUSE_ROW ? rowAt(mx, my) : null;
+			Row row = focus instanceof Row focused ? focused : target == Focus.KeyTarget.MOUSE_ROW ? rowUnderMouse() : null;
 			if (row != null && row.key(event)) {
+				if (row.presses(event)) {
+					// a switch, a button or Play is pressed once: held, the repeats flipped it on and off, or signed out of
+					// Spotify and then started a new sign-in
+					heldKey.hold(event.key());
+				}
 				dirty = true;
 				if (row == focus) {
 					focusVisible = true;
@@ -2116,6 +2152,10 @@ public final class SkyLyricsScreen extends Screen {
 			}
 		}
 		return super.keyPressed(event);
+	}
+
+	private @Nullable Row rowUnderMouse() {
+		return rowAt(minecraft.mouseHandler.getScaledXPos(minecraft.getWindow()), minecraft.mouseHandler.getScaledYPos(minecraft.getWindow()));
 	}
 
 	//? if >=1.21.9 {
@@ -2366,6 +2406,12 @@ public final class SkyLyricsScreen extends Screen {
 		String narration() {
 			MediaTracker tracker = mod.tracker();
 			return nowPlayingNarration(tracker.track(), tracker.playing(), idleHint());
+		}
+
+		/** Its arrows are Previous and Next, pressed once like Play: held, they skipped a song with every repeat. */
+		@Override
+		boolean presses(KeyEvent event) {
+			return super.presses(event) || event.isLeft() || event.isRight();
 		}
 
 		@Override

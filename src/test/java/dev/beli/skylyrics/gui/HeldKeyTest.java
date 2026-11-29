@@ -56,4 +56,17 @@ class HeldKeyTest {
 		assertFalse(keys.isRepeat(TAB));
 		assertFalse(keys.isRepeat(SPACE));
 	}
+
+	@Test
+	void aKeyHeldBeforeTheScreenWasShownAgainCountsAsLetGo() {
+		// Enter on Open (the song library) put another screen in front, and that one got Enter's release
+		HeldKey keys = new HeldKey();
+		keys.shownAt(100);
+		keys.hold(ENTER);
+		keys.shownAt(100);
+		assertTrue(keys.isRepeat(ENTER), "still the same showing: a repeat");
+		keys.hold(ENTER);
+		keys.shownAt(200);
+		assertFalse(keys.isRepeat(ENTER), "shown again since: a new press");
+	}
 }
