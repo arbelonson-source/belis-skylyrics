@@ -1,6 +1,9 @@
 package dev.beli.skylyrics.render;
 
 import dev.beli.skylyrics.render.SkyCanvas.SkyFrame;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 
 /**
  * Points on the sky in rows and columns, with their colours; directions are for lyrics facing south.
@@ -14,8 +17,15 @@ final class SkyMesh {
 	}
 
 	final int rows, cols;
+	/** The grid's points, row by row; a mesh {@link #cut} by a nearer layer has the corners of its cut pieces after them. */
 	final float[] x, y, z;
 	final int[] rgb;
+	/**
+	 * For a mesh {@link #cut} by a nearer layer, the quads of the cell between rows i and i + 1 and columns j and j + 1 (cell
+	 * {@code i * (cols - 1) + j}) are {@code first[cell]} up to {@code first[cell + 1]}, and {@link #corners} holds four points
+	 * of each quad. Null for a whole mesh, where every cell is one quad between its own four grid points.
+	 */
+	private int[] first, corners;
 	/** For domes: each column's yaw (degrees, lyrics facing south) and each row's height; null for other shapes. */
 	private float[] columnYaw, rowHeight;
 	/** For round patches: the unit direction of the middle and the angular radius (radians) that holds every point. */
@@ -29,13 +39,155 @@ final class SkyMesh {
 	private float keptCos = Float.NaN, keptSin = Float.NaN, keptR = Float.NaN;
 
 	SkyMesh(int rows, int cols) {
+		this(rows, cols, rows * cols, (rows - 1) * (cols - 1));
+	}
+
+	private SkyMesh(int rows, int cols, int points, int quads) {
 		this.rows = rows;
 		this.cols = cols;
-		x = new float[rows * cols];
-		y = new float[rows * cols];
-		z = new float[rows * cols];
-		rgb = new int[rows * cols];
-		kept = new KeptQuads((rows - 1) * (cols - 1));
+		x = new float[points];
+		y = new float[points];
+		z = new float[points];
+		rgb = new int[points];
+		kept = new KeptQuads(quads);
+	}
+
+	/** How many quads the mesh hands on when the whole of it is in view. */
+	int quads() {
+		return corners == null ? (rows - 1) * (cols - 1) : corners.length / 4;
+	}
+
+	/** The first quad of cell {@code cell} (see {@link #first}); the cell's quads run up to the next cell's first. */
+	int firstQuad(int cell) {
+		return first == null ? cell : first[cell];
+	}
+
+	/** The point (an index into {@link #x}, {@link #y}, {@link #z} and {@link #rgb}) at corner {@code m} (0 to 3) of quad {@code q}. */
+	int corner(int q, int m) {
+		if (corners != null) {
+			return corners[q * 4 + m];
+		}
+		int k = q / (cols - 1) * cols + q % (cols - 1);
+		return m == 0 ? k : m == 1 ? k + 1 : m == 2 ? k + cols + 1 : k + cols;
+	}
+
+	/**
+	 * This mesh without what {@code covers} paint over: the nearer layers drawn after it that hide it completely at full
+	 * strength. Below full strength every layer is as see-through as the sky is faded, and where two lay on top of each other
+	 * the sky there was more opaque than round it, with a hard edge where the nearer one ended. Cut away, each direction has
+	 * one layer, so the sky fades evenly, and at full strength nothing changes (what is cut was hidden). The cells' quads
+	 * that are cut get pieces in their place, whose new corners take the colours the quad had there; these are worked out
+	 * now, so the mesh's colours must stay as they are. The culling by rows, columns, segments or the round patch is kept:
+	 * every piece lies in its own cell.
+	 */
+	@SuppressWarnings("unchecked")
+	SkyMesh cut(SkyCut.Cover... covers) {
+		int cells = (rows - 1) * (cols - 1);
+		List<float[]> extraPlace = new ArrayList<>();
+		List<Integer> extraColour = new ArrayList<>();
+		int[] starts = new int[cells + 1];
+		int[] quadCorners = new int[cells * 4];
+		int quads = 0;
+		for (int cell = 0; cell < cells; cell++) {
+			starts[cell] = quads;
+			int a = corner(cell, 0), b = corner(cell, 1), c = corner(cell, 2), d = corner(cell, 3);
+			// The two triangles the GPU makes of a quad handed on in this order
+			int[][] tris = {{a, b, c}, {c, d, a}};
+			List<SkyCut.Piece>[] left = new List[2];
+			boolean cutAny = false;
+			for (int t = 0; t < 2; t++) {
+				left[t] = SkyCut.uncovered(SkyCut.Piece.triangle(point(tris[t][0]), point(tris[t][1]), point(tris[t][2])), covers);
+				cutAny |= left[t] != null;
+			}
+			if (!cutAny) {
+				quadCorners = room(quadCorners, quads + 1);
+				System.arraycopy(new int[] {a, b, c, d}, 0, quadCorners, quads * 4, 4);
+				quads++;
+				continue;
+			}
+			for (int t = 0; t < 2; t++) {
+				int[] tri = tris[t];
+				if (left[t] == null) {
+					// This half is whole: a quad whose last corner repeats
+					quadCorners = room(quadCorners, quads + 1);
+					System.arraycopy(new int[] {tri[0], tri[1], tri[2], tri[2]}, 0, quadCorners, quads * 4, 4);
+					quads++;
+					continue;
+				}
+				for (SkyCut.Piece p : left[t]) {
+					int[] at = new int[p.n];
+					for (int v = 0; v < p.n; v++) {
+						at[v] = rows * cols + extraPlace.size();
+						extraPlace.add(new float[] {(float) p.x[v], (float) p.y[v], (float) p.z[v]});
+						// The colour the triangle had there
+						extraColour.add(blend(rgb[tri[0]], rgb[tri[1]], rgb[tri[2]], p.wa[v], p.wb[v], p.wc[v]));
+					}
+					// A fan of quads from the first corner; an odd triangle left at the end repeats its last corner
+					for (int v = 1; v + 1 < p.n; v += 2) {
+						quadCorners = room(quadCorners, quads + 1);
+						System.arraycopy(new int[] {at[0], at[v], at[v + 1], at[Math.min(v + 2, p.n - 1)]}, 0, quadCorners, quads * 4, 4);
+						quads++;
+					}
+				}
+			}
+		}
+		starts[cells] = quads;
+		SkyMesh out = new SkyMesh(rows, cols, rows * cols + extraPlace.size(), quads);
+		System.arraycopy(x, 0, out.x, 0, rows * cols);
+		System.arraycopy(y, 0, out.y, 0, rows * cols);
+		System.arraycopy(z, 0, out.z, 0, rows * cols);
+		System.arraycopy(rgb, 0, out.rgb, 0, rows * cols);
+		for (int e = 0; e < extraPlace.size(); e++) {
+			float[] p = extraPlace.get(e);
+			out.x[rows * cols + e] = p[0];
+			out.y[rows * cols + e] = p[1];
+			out.z[rows * cols + e] = p[2];
+			out.rgb[rows * cols + e] = extraColour.get(e);
+		}
+		out.first = starts;
+		out.corners = Arrays.copyOf(quadCorners, quads * 4);
+		out.columnYaw = columnYaw;
+		out.rowHeight = rowHeight;
+		out.columnShown = columnShown == null ? null : new boolean[columnShown.length];
+		out.wedgeX = wedgeX;
+		out.wedgeY = wedgeY;
+		out.wedgeZ = wedgeZ;
+		out.wedgeRadius = wedgeRadius;
+		out.capX = capX;
+		out.capY = capY;
+		out.capZ = capZ;
+		out.capRadius = capRadius;
+		return out;
+	}
+
+	/** What this round patch (see {@link #polar}) paints over: everything inside its outer ring, as the camera sees it. */
+	SkyCut.Cover outline() {
+		int n = cols - 1, last = (rows - 1) * cols;
+		return SkyCut.round(Arrays.copyOfRange(x, last, last + n), Arrays.copyOfRange(y, last, last + n),
+				Arrays.copyOfRange(z, last, last + n), capX, capY, capZ);
+	}
+
+	/** What this band round the horizon (see {@link #dome}) paints over: everything below its top row, as the camera sees it. */
+	SkyCut.Cover belowTop() {
+		int n = cols - 1, last = (rows - 1) * cols;
+		return SkyCut.below(Arrays.copyOfRange(x, last, last + n), Arrays.copyOfRange(y, last, last + n),
+				Arrays.copyOfRange(z, last, last + n));
+	}
+
+	private float[] point(int k) {
+		return new float[] {x[k], y[k], z[k]};
+	}
+
+	private static int[] room(int[] a, int quads) {
+		return quads * 4 <= a.length ? a : Arrays.copyOf(a, Math.max(quads * 4, a.length * 2));
+	}
+
+	/** Each channel of three colours blended by the weights. */
+	private static int blend(int a, int b, int c, double wa, double wb, double wc) {
+		int r = (int) Math.round((a >> 16 & 255) * wa + (b >> 16 & 255) * wb + (c >> 16 & 255) * wc);
+		int g = (int) Math.round((a >> 8 & 255) * wa + (b >> 8 & 255) * wb + (c >> 8 & 255) * wc);
+		int bl = (int) Math.round((a & 255) * wa + (b & 255) * wb + (c & 255) * wc);
+		return Math.clamp(r, 0, 255) << 16 | Math.clamp(g, 0, 255) << 8 | Math.clamp(bl, 0, 255);
 	}
 
 	/** How many times the quads have been turned and kept; tests check that a steady frame turns none. */
@@ -79,7 +231,14 @@ final class SkyMesh {
 				if (column != null && !column[j]) {
 					continue;
 				}
-				kept.draw(c, i * (cols - 1) + j, alpha, rgb);
+				int cell = i * (cols - 1) + j;
+				if (first == null) {
+					kept.draw(c, cell, alpha, rgb);
+					continue;
+				}
+				for (int q = first[cell]; q < first[cell + 1]; q++) {
+					kept.draw(c, q, alpha, rgb);
+				}
 			}
 		}
 	}
@@ -87,7 +246,12 @@ final class SkyMesh {
 	/** Turns every quad's corners by the yaw (cosine and sine), pushes them out to {@code r} and keeps them, faded as a canvas with {@code horizonFade} fades them. */
 	private void turn(float cos, float sin, float r, float horizonFade) {
 		kept.begin(horizonFade);
-		for (int i = 0; i + 1 < rows; i++) {
+		if (corners != null) {
+			for (int k : corners) {
+				turnCorner(k, cos, sin, r);
+			}
+		}
+		for (int i = 0; corners == null && i + 1 < rows; i++) {
 			for (int j = 0; j + 1 < cols; j++) {
 				int k = i * cols + j;
 				turnCorner(k, cos, sin, r);

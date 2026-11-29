@@ -22,9 +22,13 @@ final class OldSkyDraw {
 				if (column != null && !column[j]) {
 					continue;
 				}
-				int k = i * m.cols + j;
-				for (int p : new int[] {k, k + 1, k + m.cols + 1, k + m.cols}) {
-					c.vertex((m.x[p] * cos - m.z[p] * sin) * r, m.y[p] * r, (m.z[p] * cos + m.x[p] * sin) * r, alpha | m.rgb[p] & 0xFFFFFF);
+				// A cut mesh's cell may hold several quads, or none
+				int cell = i * (m.cols - 1) + j;
+				for (int q = m.firstQuad(cell); q < m.firstQuad(cell + 1); q++) {
+					for (int corner = 0; corner < 4; corner++) {
+						int p = m.corner(q, corner);
+						c.vertex((m.x[p] * cos - m.z[p] * sin) * r, m.y[p] * r, (m.z[p] * cos + m.x[p] * sin) * r, alpha | m.rgb[p] & 0xFFFFFF);
+					}
 				}
 			}
 		}
