@@ -751,7 +751,11 @@ public final class SkyEffects {
 		meteorsAlive = 0;
 		int free = -1;
 		for (int i = 0; i < METEORS; i++) {
-			meteorAge[i] = cfg.shootingStars ? meteorAge[i] + dt : meteorLife[i];
+			// One already in flight finishes it and fades out as always, also when Shooting stars was just turned off: the
+			// settings leave the sky in view, and it vanished in one frame. Only a new one needs the setting on
+			if (meteorAge[i] < meteorLife[i]) {
+				meteorAge[i] += dt;
+			}
 			if (meteorAge[i] < meteorLife[i]) {
 				meteorsAlive++;
 			} else {
