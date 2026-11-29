@@ -428,3 +428,86 @@ clean	firefox	1/3の純情な感情	SIAM SHADE Official			1/3の純情な感情	
 clean	firefox	夜に駆ける / Live	Some Channel			夜に駆ける / Live	Some Channel	夜に駆ける / Live
 clean	firefox	AC/DC - Back In Black (Official 4K Video)	acdcVEVO			Back In Black	AC/DC	Back In Black
 clean	spotify	Love / Hate	Some Band		Some Album	Love / Hate	Some Band	Love / Hate
+# Covers ("歌ってみた", "I tried singing it"): the singer, on their own channel, is not the song's artist; the song is
+# looked up by its name, or by its artist when the title names one
+clean	firefox	【歌ってみた】シャルル / Some Singer	Some Singer Ch.			シャルル		シャルル
+clean	firefox	シャルル 歌ってみた【Some Singer】	Some Singer Ch.			シャルル		シャルル
+clean	firefox	シャルル 歌ってみた【Some Singer】	Utaite Uploads			シャルル		シャルル
+clean	firefox	「シャルル」を歌ってみた【Some Singer】	Some Singer			シャルル		シャルル
+clean	firefox	【cover】Lemon - Some Singer	Some Singer			Lemon		Lemon
+clean	firefox	Lemon (Cover) / Some Singer	Some Singer			Lemon		Lemon
+clean	firefox	Lemon (Cover)	Some Singer			Lemon		Lemon
+clean	firefox	Some Singer - Lemon (Cover)	Some Singer			Lemon		Lemon
+clean	firefox	【歌ってみた】KING / Kanaria【Some Singer】	Some Singer Ch.			KING	Kanaria	KING
+clean	firefox	【歌ってみた】KING / Kanaria	Some Singer Ch.			KING	Kanaria	KING
+clean	firefox	KING / Kanaria covered by Some Singer	Some Singer			KING	Kanaria	KING
+clean	firefox	Lemon / 米津玄師 (Covered by Some Singer)	Some Singer			Lemon	米津玄師	Lemon
+clean	firefox	Billie Eilish - lovely (Cover)	Some Singer			lovely	Billie Eilish	lovely
+clean	firefox	Lemon (Cover)	Some Singer - Topic			Lemon (Cover)	Some Singer	Lemon (Cover)
+clean	firefox	Lemon (Cover)	Some Singer		Covers	Lemon (Cover)	Some Singer	Lemon (Cover)
+clean	firefox	Song (Piano Cover)	Some Pianist			Song (Piano Cover)	Some Pianist	Song (Piano Cover)
+clean	firefox	Bruce Springsteen - Cover Me	BruceSpringsteenVEVO			Cover Me	Bruce Springsteen	Cover Me
+clean	firefox	The Strokes - Under Cover of Darkness (Official Video)	TheStrokesVEVO			Under Cover of Darkness	The Strokes	Under Cover of Darkness
+clean	firefox	Some Band - Covered by Roses	Some Band			Covered by Roses	Some Band	Covered by Roses
+# THE FIRST TAKE: "Artist - Song / THE FIRST TAKE", the show's name after the song's
+clean	firefox	Aimer - 残響散歌 / THE FIRST TAKE	THE FIRST TAKE			残響散歌	Aimer	残響散歌
+clean	firefox	YOASOBI - 夜に駆ける / THE FIRST TAKE	THE FIRST TAKE			夜に駆ける	YOASOBI	夜に駆ける
+clean	firefox	Creepy Nuts - Bling-Bang-Bang-Born / THE FIRST TAKE	THE FIRST TAKE			Bling-Bang-Bang-Born	Creepy Nuts	Bling-Bang-Bang-Born
+clean	firefox	LiSA – 紅蓮華 / THE FIRST TAKE FES	THE FIRST TAKE			紅蓮華	LiSA	紅蓮華
+clean	firefox	Ado - 唱 / THE HOME TAKE	THE FIRST TAKE			唱	Ado	唱
+clean	firefox	優里 - ドライフラワー ／ THE FIRST TAKE	THE FIRST TAKE			ドライフラワー	優里	ドライフラワー
+clean	firefox	The First Take	Some Band			The First Take	Some Band	The First Take
+clean	firefox	Some Band - The First Take	Some Band			The First Take	Some Band	The First Take
+# A slash in a name, not between song and artist: "AC/DC", "1／3", "Fate／stay night", duets, remixes
+clean	firefox	Fate/stay night	Some Channel			Fate/stay night	Some Channel	Fate/stay night
+clean	firefox	Fate／stay night 主題歌「This Illusion」	Some Channel			Fate／stay night 主題歌「This Illusion」	Some Channel	Fate／stay night 主題歌「This Illusion」
+clean	firefox	1／3の純情な感情	SIAM SHADE Official			1／3の純情な感情	SIAM SHADE	1／3の純情な感情
+clean	firefox	1／3の純情な感情 / SIAM SHADE	J-Pop Uploads			1／3の純情な感情	SIAM SHADE	1／3の純情な感情
+clean	firefox	Bling-Bang-Bang-Born／Creepy Nuts	Creepy Nuts			Bling-Bang-Bang-Born	Creepy Nuts	Bling-Bang-Bang-Born
+clean	firefox	Thunderstruck / AC/DC	acdcVEVO			Thunderstruck	AC/DC	Thunderstruck
+clean	firefox	Thunderstruck / AC/DC	Some Channel			Thunderstruck / AC/DC	Some Channel	Thunderstruck / AC/DC
+clean	firefox	ハルジオン／Remix	Some Channel			ハルジオン／Remix	Some Channel	ハルジオン／Remix
+clean	firefox	Song／Remix	Some Band			Song／Remix	Some Band	Song／Remix
+clean	firefox	夜に駆ける (Some DJ Remix) / YOASOBI	Some DJ			夜に駆ける (Some DJ Remix)	YOASOBI	夜に駆ける (Some DJ Remix)
+clean	firefox	ロウワー (feat. Some Singer) / ぬゆり	Some Singer			ロウワー (feat. Some Singer)	ぬゆり	ロウワー
+clean	firefox	米津玄師 / 菅田将暉 - 灰色と青	J-Pop Uploads			灰色と青	米津玄師 / 菅田将暉	灰色と青
+clean	firefox	残響散歌 / Aimer × LiSA	Aimer			残響散歌	Aimer × LiSA	残響散歌
+clean	firefox	Song / Artist / Guest	Artist			Song	Artist / Guest	Song
+# Vocaloid songs: the singing voice is credited with "feat.", often with no space after it
+clean	firefox	DECO*27 - ヴァンパイア feat. 初音ミク	DECO*27			ヴァンパイア feat. 初音ミク	DECO*27	ヴァンパイア
+clean	firefox	ハチ MV「砂の惑星 feat.初音ミク」	ハチ			砂の惑星 feat.初音ミク	ハチ	砂の惑星
+clean	firefox	砂の惑星 feat.初音ミク / ハチ	ハチ			砂の惑星 feat.初音ミク	ハチ	砂の惑星
+clean	firefox	Kanaria - KING feat. GUMI	Kanaria			KING feat. GUMI	Kanaria	KING
+search	メルト (feat.初音ミク)	メルト	メルト
+search	メルト［feat.初音ミク］	メルト	メルト
+search	Song ft.Guest	Song	Song
+search	Feat.Song	Feat.Song	Feat.Song
+search	Song Featherweight	Song Featherweight	Song Featherweight
+same	砂の惑星 feat.初音ミク	砂の惑星	true
+# Korean "[MV]" and "[Special Clip]" videos; 1theK (원더케이) writes "Artist _ Song"
+clean	firefox	[MV] IU(아이유) _ Palette(팔레트) (Feat. G-DRAGON)	1theK (원더케이)			Palette(팔레트) (Feat. G-DRAGON)	IU(아이유)	Palette(팔레트)
+clean	firefox	[MV] 10CM _ Phonecert(폰서트)	1theK (원더케이)			Phonecert(폰서트)	10CM	Phonecert(폰서트)
+clean	firefox	[MV] 볼빨간사춘기 - 우주를 줄게	1theK (원더케이)			우주를 줄게	볼빨간사춘기	우주를 줄게
+clean	firefox	[MV] BIBI - 밤양갱(Bam Yang Gang)	BIBI			밤양갱(Bam Yang Gang)	BIBI	밤양갱(Bam Yang Gang)
+clean	firefox	[Special Clip] SEVENTEEN - 아주 NICE	SEVENTEEN			아주 NICE	SEVENTEEN	아주 NICE
+# A quoted song with its video words in brackets: "Artist "Song" (Official Video)"
+clean	firefox	Some Band "Cool Song" (Official Video)	SomeBandVEVO			Cool Song	Some Band	Cool Song
+clean	firefox	Some Band "Cool Song" (Official Lyric Video)	Some Band			Cool Song	Some Band	Cool Song
+clean	firefox	Some Kpop Band 'Mystery' (Official MV)	Some Kpop Band			Mystery	Some Kpop Band	Mystery
+clean	firefox	Some Kpop Band 'Mystery' | Official Music Video	Some Kpop Band			Mystery	Some Kpop Band	Mystery
+clean	firefox	【MV】Some Band「Song」	Some Channel			Song	Some Band	Song
+clean	firefox	Some Band "Cool Song"	Some Band			Some Band "Cool Song"	Some Band	Some Band "Cool Song"
+clean	firefox	Sweet Child O' Mine (Official Music Video)	GunsNRosesVEVO			Sweet Child O' Mine	GunsNRoses	Sweet Child O' Mine
+clean	firefox	Rock 'n' Roll Music (Official Audio)	Chuck Berry			Rock 'n' Roll Music	Chuck Berry	Rock 'n' Roll Music
+clean	firefox	Don't Stop 'Til You Get Enough (Official Video)	michaeljacksonVEVO			Don't Stop 'Til You Get Enough	michaeljackson	Don't Stop 'Til You Get Enough
+clean	firefox	"Heroes" (Official Video)	David Bowie			"Heroes"	David Bowie	"Heroes"
+# Lyric videos, visualizers and producer credits
+clean	firefox	Dua Lipa - Levitating (Official Lyric Video)	Dua Lipa			Levitating	Dua Lipa	Levitating
+clean	firefox	Olivia Rodrigo - vampire (Official Lyric Video)	OliviaRodrigoVEVO			vampire	Olivia Rodrigo	vampire
+clean	firefox	Some Band - Cool Song | Official Lyric Video	Some Band			Cool Song	Some Band	Cool Song
+clean	firefox	Some Band - Cool Song [Lyric Video]	Some Band			Cool Song	Some Band	Cool Song
+clean	firefox	The Weeknd - Blinding Lights (Official Visualizer)	TheWeekndVEVO			Blinding Lights	The Weeknd	Blinding Lights
+clean	firefox	Doja Cat - Paint The Town Red (Visualizer)	DojaCatVEVO			Paint The Town Red	Doja Cat	Paint The Town Red
+clean	firefox	Some Band - Cool Song (Official Audio Visualizer)	Some Band			Cool Song	Some Band	Cool Song
+clean	firefox	Young Thug - Hot (Prod. Wheezy)	Young Thug			Hot (Prod. Wheezy)	Young Thug	Hot
+clean	firefox	Lil Uzi Vert - XO Tour Llif3 (Prod. By TM88)	Lil Uzi Vert			XO Tour Llif3 (Prod. By TM88)	Lil Uzi Vert	XO Tour Llif3
