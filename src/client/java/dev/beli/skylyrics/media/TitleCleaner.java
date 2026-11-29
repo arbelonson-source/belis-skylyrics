@@ -13,9 +13,10 @@ public final class TitleCleaner {
 	private static final Set<String> BROWSERS = Set.of(
 			"firefox", "chromium", "chrome", "google-chrome", "brave", "vivaldi", "opera", "edge", "msedge", "zen", "librewolf", "plasma-browser-integration");
 
-	/** "(Official Video)", "[Lyrics]", "(4K Remaster)" … */
+	/** "(Official Video)", "[Lyrics]", "(4K Remaster)" …, also in the full-width brackets and 【】 of Japanese, Chinese and Korean uploads. */
 	private static final Pattern NOISE = Pattern.compile(
-			"\\s*[(\\[][^)\\]]*\\b(official|video|lyrics?|audio|visuali[sz]er|hd|hq|4k|mv|m/v|clip|explicit)\\b[^)\\]]*[)\\]]",
+			"\\s*[(\\[（［【〔][^)\\]）］】〕]*\\b(official|video|lyrics?|audio|visuali[sz]er|hd|hq|4k|mv|m/v|clip|explicit)\\b"
+					+ "[^)\\]）］】〕]*[)\\]）］】〕]",
 			Pattern.CASE_INSENSITIVE);
 	private static final Pattern ARTIST_NOISE = Pattern.compile("(?i)(\\s*-\\s*topic|vevo|\\s+official)$");
 	private static final Pattern DASH = Pattern.compile("\\s+[-\u2013\u2014|]\\s+");

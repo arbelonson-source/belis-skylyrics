@@ -423,6 +423,24 @@ class TitleCleanerTest {
 	}
 
 	@Test
+	void noiseInFullWidthOrLenticularBracketsIsDropped() {
+		// Japanese, Chinese and Korean uploads put the noise in ［］, （） or 【】: "Artist - Song［Official Video］",
+		// "【MV】Artist - Song". It stayed in the song's name (no lyrics found), or in the artist's
+		Track wide = TitleCleaner.clean(track("Some Band - Cool Song［Official Video］", "SomeBandChannel", "firefox"));
+		assertEquals("Some Band", wide.artist());
+		assertEquals("Cool Song", wide.title());
+		Track mv = TitleCleaner.clean(track("【MV】Some Band - Cool Song", "SomeBandChannel", "firefox"));
+		assertEquals("Some Band", mv.artist());
+		assertEquals("Cool Song", mv.title());
+		assertEquals("Cool Song", TitleCleaner.clean(track("Some Band - Cool Song（Official Audio）", "x", "chromium")).title());
+		assertEquals("Cool Song", TitleCleaner.clean(track("Some Band - Cool Song 【Official Music Video】", "x", "firefox")).title());
+		assertEquals("Cool Song", TitleCleaner.forSearch("Cool Song〔Lyric Video〕"));
+		// An instrumental keeps its word, as in plain brackets; a bracket with no noise word stays
+		assertEquals("Cool Song (Instrumental)", TitleCleaner.forSearch("Cool Song【Official Instrumental】"));
+		assertEquals("Cool Song（Part 2）", TitleCleaner.forSearch("Cool Song（Part 2）"));
+	}
+
+	@Test
 	void anEmojiStyleSelectorNeverMakesItAnotherSong() {
 		// The player's title loses its selector (Track drops it, it draws as a box); a lyrics site's may still have it
 		same("Paper Hearts \u2764", "Paper Hearts \u2764\uFE0F");
