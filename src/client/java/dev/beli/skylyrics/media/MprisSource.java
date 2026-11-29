@@ -350,10 +350,15 @@ public final class MprisSource implements MediaSource {
 		return Tr.t("Can't reach your music players (no D-Bus session). Start the game from your desktop session.");
 	}
 
-	record Reading(String busName, Track track, long positionMs, boolean playing, String trackId, double rate) {
+	/** @param ad a Spotify ad: no song to show, but the player plays it (see {@link #spotifyAd}) */
+	record Reading(String busName, Track track, long positionMs, boolean playing, String trackId, double rate, boolean ad) {
 		/** The speed as the song clock takes it, so a reading moved on by hand and a relative seek agree with the lyrics. */
 		Reading {
 			rate = Snapshot.usableRate(rate);
+		}
+
+		Reading(String busName, Track track, long positionMs, boolean playing, String trackId, double rate) {
+			this(busName, track, positionMs, playing, trackId, rate, false);
 		}
 
 		Reading(String busName, Track track, long positionMs, boolean playing, String trackId) {
@@ -362,7 +367,7 @@ public final class MprisSource implements MediaSource {
 
 		/** The same reading, not playing. */
 		Reading halted() {
-			return new Reading(busName, track, positionMs, false, trackId, rate);
+			return new Reading(busName, track, positionMs, false, trackId, rate, ad);
 		}
 
 		/** The same reading {@code ms} later (a playing song has moved on). */
@@ -371,7 +376,7 @@ public final class MprisSource implements MediaSource {
 			if (track.lengthMs() > 0) {
 				pos = Math.min(pos, track.lengthMs());
 			}
-			return new Reading(busName, track, pos, playing, trackId, rate);
+			return new Reading(busName, track, pos, playing, trackId, rate, ad);
 		}
 	}
 
@@ -493,6 +498,8 @@ public final class MprisSource implements MediaSource {
 		long deadline = System.nanoTime() + answerWaitMs * 1_000_000;
 
 		List<Reading> readings = new ArrayList<>();
+		// A Spotify ad comes after the songs: it keeps Spotify followed (or picked), it never beats a song that plays
+		List<Reading> ads = new ArrayList<>();
 		// When each reading's position was true: the moment its answer came in (a read that was pending from an
 		// earlier poll may have answered a while ago; a reading kept from an earlier answer keeps that one's time)
 		Map<Reading, Long> readAt = new IdentityHashMap<>();
@@ -516,7 +523,7 @@ public final class MprisSource implements MediaSource {
 				asked.remove(name);
 			}
 			if (answered) {
-				if (reading == null || reading.track.isNone()) {
+				if (reading == null || reading.track.isNone() && !reading.ad) {
 					// The followed player, still on the bus, may blink between songs: for a couple of polls keep
 					// what it said last, so a muted browser tab doesn't take over and then keep the lyrics
 					if (!(name.equals(current) && lastGood.containsKey(name) && ++emptyPolls <= EMPTY_GRACE_POLLS)) {
@@ -538,7 +545,7 @@ public final class MprisSource implements MediaSource {
 						emptyPolls = 0;
 					}
 					lastGood.put(name, new Remembered(reading, answeredAt));
-					readings.add(reading);
+					(reading.ad ? ads : readings).add(reading);
 					readAt.put(reading, answeredAt);
 					continue;
 				}
@@ -550,7 +557,7 @@ public final class MprisSource implements MediaSource {
 			if (kept != null) {
 				long ageMs = (nanos.getAsLong() - kept.atNanos) / 1_000_000;
 				if (ageMs <= KEEP_READING_MS) {
-					readings.add(kept.reading);
+					(kept.reading.ad ? ads : readings).add(kept.reading);
 					readAt.put(kept.reading, kept.atNanos);
 				} else {
 					lastGood.remove(name);
@@ -561,6 +568,7 @@ public final class MprisSource implements MediaSource {
 		// The followed player's song kept through a blink still counts as playing here, also when the blink said Stopped or
 		// Paused with no song (kept standing still): else a browser tab that plays too took over and kept the lyrics
 		String held = emptyPolls > 0 ? current : null;
+		readings.addAll(ads);
 		Reading chosen = PlayerPicker.choose(readings, Reading::busName, r -> r.track.player(), r -> r.playing || r.busName.equals(held),
 				preferredPlayer.get(), current);
 		if (chosen == null) {
@@ -580,6 +588,9 @@ public final class MprisSource implements MediaSource {
 		lastPlaying = chosen.playing;
 		lastRate = chosen.rate;
 		currentDisplayName = prettyName(chosen.track.player());
+		if (chosen.ad) {
+			return Snapshot.NOTHING; // no song to show, but the buttons reach Spotify, which plays the ad
+		}
 		return new Snapshot(chosen.track, chosen.positionMs, chosen.playing, readAt.get(chosen), chosen.rate);
 	}
 
@@ -627,12 +638,66 @@ public final class MprisSource implements MediaSource {
 		String art = string(meta.get("mpris:artUrl"));
 		String trackId = string(meta.get("mpris:trackid"));
 		String url = string(meta.get("xesam:url"));
+		String file = fileName(url);
+		if (!file.isEmpty() && (title.isEmpty() || title.equals(file))) {
+			// No title tag: mpv and VLC name the song after its file ("Band - Song.mp3"), and some players send only the
+			// address. Shown so it had ".mp3" in it, and looked up so it never got lyrics; with no title it showed nothing
+			title = MEDIA_ENDING.matcher(file).replaceFirst("").strip();
+			String[] parts = FILE_DASH.split(title, 2);
+			if (artist.isEmpty() && parts.length == 2 && !parts[0].isBlank() && !parts[1].isBlank()) {
+				title = parts[1].strip();
+				if (!TRACK_NUMBER.matcher(parts[0].strip()).matches()) {
+					artist = parts[0].strip();
+				}
+			}
+		}
 
 		String player = playerId(busName);
+		double rate = value(all.get("Rate")) instanceof Number n ? n.doubleValue() : 1.0;
+		if (spotifyAd(trackId, url)) {
+			return new Reading(busName, new Track("", "", "", 0, "", player), Math.max(0, positionUs / 1000), playing, trackId, rate, true);
+		}
 
 		Track track = TitleCleaner.clean(new Track(title, artist, album, lengthUs / 1000, art, player, url.length() > 1000 ? "" : songUri(player, url)));
-		double rate = value(all.get("Rate")) instanceof Number n ? n.doubleValue() : 1.0;
 		return new Reading(busName, track, Math.max(0, positionUs / 1000), playing, trackId, rate);
+	}
+
+	/**
+	 * Whether the Spotify app plays an ad: its track id is "/com/spotify/ad/..." (once "spotify:ad:..."), its address
+	 * "https://open.spotify.com/ad/...". The title is the advertiser's: shown as a song, it got a lyrics lookup and a place
+	 * in Recently heard. The Mac and Spotify Web readers already take an ad for no song.
+	 */
+	static boolean spotifyAd(String trackId, String url) {
+		return trackId.startsWith("/com/spotify/ad/") || trackId.startsWith("spotify:ad:")
+				|| url.startsWith("https://open.spotify.com/ad/") || url.startsWith("spotify:ad:");
+	}
+
+	/** The ending of a sound or video file's name ("Song.flac"). */
+	private static final Pattern MEDIA_ENDING = Pattern.compile("(?i)\\.(mp3|flac|ogg|oga|opus|m4a|m4b|aac|alac|wav|wave|wma|ape|wv|mpc|spx|tta"
+			+ "|aif|aiff|aifc|dsf|dff|ac3|dts|mka|mkv|mp4|m4v|webm|mov|avi|wmv|flv|mpg|mpeg|ts|3gp)$");
+	/** "Band - Song" in a file name. */
+	private static final Pattern FILE_DASH = Pattern.compile("\\s+[-\u2013\u2014]\\s+");
+	/** "07" in "07 - Song.mp3": a track number, not a band. */
+	private static final Pattern TRACK_NUMBER = Pattern.compile("\\d{1,3}");
+
+	/**
+	 * The file name in a local file's address ("file:///a/Band%20-%20Song.mp3", or a bare path "/a/Band - Song.mp3" as some
+	 * mpv scripts send it), "" for anything else (a web stream's title is its own).
+	 */
+	static String fileName(String url) {
+		String path;
+		if (url.startsWith("file://")) {
+			try {
+				path = new java.net.URI(url).getPath();
+			} catch (java.net.URISyntaxException e) {
+				path = url.substring("file://".length()); // a player that didn't escape the spaces
+			}
+		} else if (url.startsWith("/")) {
+			path = url;
+		} else {
+			return "";
+		}
+		return path == null ? "" : path.substring(path.lastIndexOf('/') + 1).strip();
 	}
 
 	private static final Pattern SPOTIFY_SONG_URL = Pattern.compile("https://open\\.spotify\\.com/(track|episode)/([A-Za-z0-9]+)(?:[?#].*)?");
