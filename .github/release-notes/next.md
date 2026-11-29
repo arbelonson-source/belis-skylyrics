@@ -308,6 +308,7 @@
 - **Holding Enter on Reset all.** Holding Enter or Space a little long on **Reset all** in the settings no longer resets every setting by itself. The first press asks to be pressed again, and the repeats your computer sends while a key is held down counted as that second press. Holding the key that leaves the **Preview** no longer hides and shows it over and over, and holding Esc there no longer closes the settings too.
 - **Short artist names on the top bar.** When a song's artist has a very short name (one or two narrow letters), the top bar now shows it after the song's name. Before, the bar left the artist out but kept room for it, so the song's name was followed by an empty stretch.
 - **Big Arc lyrics and the words being sung.** In the Arc layout with a big **Size** or a lower FOV (from a Size of about 2 at the usual FOV, or 1.5 at an FOV of 50), a long line cut into rows that fit across the screen could be taller than the screen: its first words were sung above the top edge, out of sight. Now such a line scrolls to keep the words being sung in view, as a line of more than about nine rows already did. At the usual sizes nothing changes.
+- **Spotify after a garbled sign-in answer.** When Spotify's answer to a sign-in renewal comes back garbled (by a broken proxy, say) with a sign-in key that can't be sent back to Spotify, SkyLyrics now tries again a few seconds later, as for any answer it can't read. Before, it kept that key for an hour, and couldn't read what Spotify plays until the hour was over.
 
 ### Faster
 
