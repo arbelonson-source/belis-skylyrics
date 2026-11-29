@@ -115,17 +115,33 @@ final class SkyMesh {
 					continue;
 				}
 				for (SkyCut.Piece p : left[t]) {
-					int[] at = new int[p.n];
+					// Corners a hair apart (two cuts meeting where a corner was rounded off one of them) are taken as one: a triangle
+					// between them and a third would have all but no width, and the camera could not tell which way it faces
+					int[] kept = new int[p.n];
+					int n = 0;
 					for (int v = 0; v < p.n; v++) {
-						at[v] = rows * cols + extraPlace.size();
+						if (n == 0 || apart(p, kept[n - 1], v)) {
+							kept[n++] = v;
+						}
+					}
+					while (n > 1 && !apart(p, kept[n - 1], kept[0])) {
+						n--;
+					}
+					if (n < 3) {
+						continue;
+					}
+					int[] at = new int[n];
+					for (int k = 0; k < n; k++) {
+						int v = kept[k];
+						at[k] = rows * cols + extraPlace.size();
 						extraPlace.add(new float[] {(float) p.x[v], (float) p.y[v], (float) p.z[v]});
 						// The colour the triangle had there
 						extraColour.add(blend(rgb[tri[0]], rgb[tri[1]], rgb[tri[2]], p.wa[v], p.wb[v], p.wc[v]));
 					}
 					// A fan of quads from the first corner; an odd triangle left at the end repeats its last corner
-					for (int v = 1; v + 1 < p.n; v += 2) {
+					for (int v = 1; v + 1 < n; v += 2) {
 						quadCorners = room(quadCorners, quads + 1);
-						System.arraycopy(new int[] {at[0], at[v], at[v + 1], at[Math.min(v + 2, p.n - 1)]}, 0, quadCorners, quads * 4, 4);
+						System.arraycopy(new int[] {at[0], at[v], at[v + 1], at[Math.min(v + 2, n - 1)]}, 0, quadCorners, quads * 4, 4);
 						quads++;
 					}
 				}
@@ -176,6 +192,12 @@ final class SkyMesh {
 	SkyCut.Cover belowRow(int i) {
 		int n = cols - 1, at = i * cols;
 		return SkyCut.below(Arrays.copyOfRange(x, at, at + n), Arrays.copyOfRange(y, at, at + n), Arrays.copyOfRange(z, at, at + n));
+	}
+
+	/** Whether corners {@code i} and {@code j} of {@code p} are more than a millionth of the sky's radius apart. */
+	private static boolean apart(SkyCut.Piece p, int i, int j) {
+		double dx = p.x[i] - p.x[j], dy = p.y[i] - p.y[j], dz = p.z[i] - p.z[j];
+		return dx * dx + dy * dy + dz * dz > 1e-12;
 	}
 
 	private float[] point(int k) {

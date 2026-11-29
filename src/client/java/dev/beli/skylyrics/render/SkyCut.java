@@ -12,8 +12,13 @@ import java.util.List;
 final class SkyCut {
 	private SkyCut() {}
 
-	/** How near a plane a corner may be and still count as on it. */
-	private static final double ON = 1e-12;
+	/**
+	 * How near a plane a corner may be and still count as on it, as a share of the sky's radius (the corners are directions
+	 * on the unit sphere). A little more than a float holds of them: a corner that lies on a plane (one of the dome's corners
+	 * on a band's side, say) but was rounded off it is taken as on it, so no crossing is put a hair from it, which would leave
+	 * a sliver of a triangle with all but no width.
+	 */
+	private static final double ON = 1e-6;
 
 	/**
 	 * A flat convex polygon cut from a mesh's triangle: each corner's place, and its weights of the triangle's three corners
@@ -67,10 +72,11 @@ final class SkyCut {
 		 */
 		Piece keep(double nx, double ny, double nz, boolean front) {
 			double[] d = new double[n];
+			double on = ON * Math.sqrt(nx * nx + ny * ny + nz * nz);
 			int kept = 0, strictly = 0;
 			for (int i = 0; i < n; i++) {
 				double s = nx * x[i] + ny * y[i] + nz * z[i];
-				d[i] = Math.abs(s) < ON ? 0 : s;
+				d[i] = Math.abs(s) < on ? 0 : s;
 				if (front ? d[i] >= 0 : d[i] <= 0) {
 					kept++;
 					strictly += d[i] != 0 ? 1 : 0;
@@ -267,9 +273,10 @@ final class SkyCut {
 
 	/** Whether every corner of {@code p} lies on the front of the plane ({@code front}, above 0) or behind it (below 0). */
 	private static boolean wholly(Piece p, double[] pl, boolean front) {
+		double on = ON * Math.sqrt(pl[0] * pl[0] + pl[1] * pl[1] + pl[2] * pl[2]);
 		for (int i = 0; i < p.n; i++) {
 			double s = pl[0] * p.x[i] + pl[1] * p.y[i] + pl[2] * p.z[i];
-			if (front ? s <= ON : s >= -ON) {
+			if (front ? s <= on : s >= -on) {
 				return false;
 			}
 		}
