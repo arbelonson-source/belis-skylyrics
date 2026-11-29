@@ -314,6 +314,7 @@
 - **Repeating a song in a browser on Linux.** On Linux, when a browser (or another player that doesn't say where in the song it is) plays the same song again on repeat, the lyrics now go back to the start with it within about 2 seconds. Before, they stayed on the song's last line.
 - **Browser songs on Linux after a slow moment.** On Linux, with a song playing in a browser (or another player that doesn't say where in the song it is), a moment where the browser is slow to answer no longer sends the lyrics back to the start of the song, and pressing Stop no longer puts them back on the first line.
 - **The Record card's note between lines.** With **Font** on **Smooth**, the ♪ the Record card shows between lines no longer looks uneven (some of its strokes wider than others). It is always one of Minecraft's own pixel letters, as the smooth fonts have no ♪, so it is now drawn at the nearest size where every pixel of it is the same width: at GUI scale 3 a little smaller than before, at GUI scale 2 a little bigger.
+- **A Recently heard song whose player is closed.** On Linux, clicking a **Recently heard** song whose player isn't running now names the player the way the Now playing line does: "Spotify isn't open, so it can't play this". Before, it used the player's inside name, like "spotify isn't open" or "io.bassi.Amberol isn't open".
 
 ### Faster
 

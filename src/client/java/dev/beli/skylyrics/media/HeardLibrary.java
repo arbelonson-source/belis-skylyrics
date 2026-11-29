@@ -557,7 +557,8 @@ public final class HeardLibrary implements Library {
 		Entry chosen = entry;
 		return CompletableFuture.supplyAsync(() -> switch (start(chosen)) {
 			case STARTED -> "";
-			case NOT_RUNNING -> Tr.t("%s isn't open, so it can't play this", chosen.player);
+			// By the name the Now playing line gives it ("Spotify", "Amberol"), not its inside one ("spotify", "io.bassi.Amberol")
+			case NOT_RUNNING -> Tr.t("%s isn't open, so it can't play this", MprisSource.prettyName(chosen.player));
 			case CANT -> Tr.t("This player can't start songs from here");
 		});
 	}
