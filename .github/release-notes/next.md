@@ -308,6 +308,7 @@
 - **Holding Enter on Reset all.** Holding Enter or Space a little long on **Reset all** in the settings no longer resets every setting by itself. The first press asks to be pressed again, and the repeats your computer sends while a key is held down counted as that second press. Holding the key that leaves the **Preview** no longer hides and shows it over and over, and holding Esc there no longer closes the settings too.
 - **Short artist names on the top bar.** When a song's artist has a very short name (one or two narrow letters), the top bar now shows it after the song's name. Before, the bar left the artist out but kept room for it, so the song's name was followed by an empty stretch.
 - **Big Arc lyrics and the words being sung.** In the Arc layout with a big **Size** or a lower FOV (from a Size of about 2 at the usual FOV, or 1.5 at an FOV of 50), a long line cut into rows that fit across the screen could be taller than the screen: its first words were sung above the top edge, out of sight. Now such a line scrolls to keep the words being sung in view, as a line of more than about nine rows already did. At the usual sizes nothing changes.
+- **Typing Hebrew or Arabic in a search box.** While you type a Hebrew or Arabic search in the settings or the song library, the words no longer jump sideways twice a second as the blinking "_" comes and goes; the "_" now blinks at the left end of the words, where the next letter appears. English searches look as before.
 
 ### Faster
 
