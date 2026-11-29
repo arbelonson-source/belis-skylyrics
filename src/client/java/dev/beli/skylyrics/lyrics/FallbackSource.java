@@ -85,18 +85,18 @@ public final class FallbackSource implements LyricsSource {
 	}
 
 	/**
-	 * Main had nothing, or only plain text: the backup may do better. Its answer replaces a plain-only one only
-	 * when it is synced; a backup that fails never loses the main answer.
+	 * Main had nothing, or no timed words (plain text, or time stamps with no words): the backup may do better. Its answer
+	 * replaces such a weak one only when it has timed words; a backup that fails never loses the main answer.
 	 */
 	private LrclibClient.Result withBackup(Track track, LrclibClient.Result result) throws InterruptedException {
-		boolean plainOnly = result.found() && !result.hasSynced() && !result.instrumental();
+		boolean plainOnly = result.found() && !result.hasTimedLines() && !result.instrumental();
 		if (result.found() && !plainOnly) {
 			return result;
 		}
 		try {
 			LrclibClient.Result other = backup.find(track);
 			if (plainOnly) {
-				return other.hasSynced() ? other.asFromBackup() : result;
+				return other.hasTimedLines() ? other.asFromBackup() : result;
 			}
 			return other.found() ? other.asFromBackup() : other;
 		} catch (IOException | RuntimeException backupDown) {

@@ -72,9 +72,12 @@ public final class LyricsService {
 			return new LrclibClient.Result(synced, plain, instrumental, false, backup);
 		}
 
-		/** Whether this answer is worth asking about again after {@link #WEAK_TTL_MS}: plain text only, or the backup's. */
+		/**
+		 * Whether this answer is worth asking about again after {@link #WEAK_TTL_MS}: no timed words (plain text only, or time
+		 * stamps with no words), or the backup's.
+		 */
 		boolean weak() {
-			return backup || !result().hasSynced() && !instrumental;
+			return backup || !result().hasTimedLines() && !instrumental;
 		}
 	}
 
@@ -475,9 +478,9 @@ public final class LyricsService {
 			if (result.stopgap()) {
 				return;
 			}
-			boolean oldSynced = old.result().hasSynced();
+			boolean oldSynced = old.result().hasTimedLines();
 			boolean better = found(parse(result, t.lengthMs()))
-					&& (result.hasSynced() ? !oldSynced || !result.fromBackup() : !oldSynced && old.backup && !result.fromBackup());
+					&& (result.hasTimedLines() ? !oldSynced || !result.fromBackup() : !oldSynced && old.backup && !result.fromBackup());
 			if (better) {
 				writeCache(file, CacheEntry.of(result));
 				apply(t, gen, result);

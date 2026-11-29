@@ -290,4 +290,17 @@ class FallbackSourceTest {
 		source.find(TRACK);
 		assertEquals(1, mainAsked.get());
 	}
+
+	@Test
+	void mainLyricsOfOnlyTimeStampsGiveWayToTimedBackupLyrics() throws Exception {
+		// The main site's copy has time stamps with no words and the words as plain text: shown as plain lines, so the backup's
+		// timed words are better, as for any plain-only answer. It counted as synced, and the backup was never asked.
+		LrclibClient.Result stamps = new LrclibClient.Result("[00:01.00]\n[00:30.00]", "Plain made-up words", false);
+		LrclibClient.Result r = fallback(t -> stamps, t -> BACKUP).find(TRACK);
+		assertEquals(BACKUP.synced(), r.synced());
+		assertTrue(r.fromBackup());
+		// A backup with only plain words, or only stamps itself, doesn't replace it
+		assertSame(stamps, fallback(t -> stamps, t -> PLAIN_BACKUP).find(TRACK));
+		assertSame(stamps, fallback(t -> stamps, t -> new LrclibClient.Result("[00:02.00]\n[00:40.00]", null, false)).find(TRACK));
+	}
 }
