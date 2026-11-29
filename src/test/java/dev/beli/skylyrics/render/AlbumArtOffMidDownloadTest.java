@@ -23,8 +23,10 @@ import dev.beli.skylyrics.media.Track;
 /**
  * Lyrics turned off while a cover is downloading: the download stops at the next game tick, as the lyrics lookup does, so
  * nothing more goes to a cover server (a redirect's next request, the rest of the picture). With Lyrics back on the cover
- * is loaded again. The stand-in server answers the first request with a redirect after a moment; the fake waits for it
- * the way java.net.http does, where an interrupt stops the wait and the request.
+ * is loaded again. The stand-in server answers the first request with a redirect after a moment; the fake asks the way
+ * java.net.http does: an interrupt ends the wait for an answer, and no request starts on an interrupted thread (send()
+ * refuses it). The second is what stops a redirect whose answer comes in together with the stop: then the wait may end
+ * either way, as java.net.http's own wait for the answer may.
  */
 class AlbumArtOffMidDownloadTest {
 	private final AtomicBoolean on = new AtomicBoolean(true);
@@ -38,20 +40,53 @@ class AlbumArtOffMidDownloadTest {
 	private final AtomicBoolean stall = new AtomicBoolean(true);
 	private final CountDownLatch waiting = new CountDownLatch(1);
 	private final CountDownLatch answer = new CountDownLatch(1);
+	/**
+	 * Whether the redirect's answer is already in when the stop comes: the worker is past the wait an interrupt ends (checking
+	 * where the redirect leads, a name lookup nothing interrupts), so only the interrupt it keeps can stop the next request.
+	 */
+	private final AtomicBoolean answerAlreadyIn = new AtomicBoolean();
 
 	private AlbumArt art() {
 		AlbumArt art = new AlbumArt(worker, (task, delayMs) -> new FutureTask<>(task, null), on::get);
 		art.toImage = image -> BlankImages.blank(); // no native memory in unit tests
 		art.fetcher = url -> {
-			asked.add(url);
+			send(url);
 			if (url.contains("slow") && stall.getAndSet(false)) {
 				waiting.countDown();
-				answer.await(); // the redirect's answer
-				asked.add("https://cdn.example/moved.jpg"); // following it
+				if (answerAlreadyIn.get()) {
+					awaitNotInterrupted(answer);
+				} else {
+					answer.await(); // the redirect's answer
+				}
+				send("https://cdn.example/moved.jpg"); // following it
 			}
 			return new BufferedImage(8, 8, BufferedImage.TYPE_INT_RGB);
 		};
 		return art;
+	}
+
+	/** One request, started as java.net.http's HttpClient.send() starts it: never on an interrupted thread. */
+	private void send(String url) throws InterruptedException {
+		if (Thread.interrupted()) {
+			throw new InterruptedException();
+		}
+		asked.add(url);
+	}
+
+	/** Waits the way code an interrupt doesn't stop does: to the end, keeping the interrupt for what comes next. */
+	private static void awaitNotInterrupted(CountDownLatch latch) {
+		boolean interrupted = false;
+		while (true) {
+			try {
+				latch.await();
+				break;
+			} catch (InterruptedException e) {
+				interrupted = true;
+			}
+		}
+		if (interrupted) {
+			Thread.currentThread().interrupt();
+		}
 	}
 
 	/** Waits until the worker has done everything handed to it so far. */
@@ -97,6 +132,29 @@ class AlbumArtOffMidDownloadTest {
 				"Lyrics back on: the cover of the song playing is loaded again");
 		upload(art);
 		assertTrue(art.hasTexture());
+	}
+
+	/**
+	 * GitHub's Windows machine once had the redirect's answer and the stop come together, and the answer won the wait. The
+	 * worker here is always past the wait when the stop comes: the next request must still not go.
+	 */
+	@Test
+	void aRedirectWhoseAnswerIsAlreadyInWhenLyricsGoOffIsNotFollowed() throws Exception {
+		answerAlreadyIn.set(true);
+		AlbumArt art = art();
+		art.load(song("T", "https://img.example/t-slow.jpg"));
+		assertTrue(waiting.await(10, TimeUnit.SECONDS));
+		on.set(false);
+		art.wake();
+		answer.countDown();
+		settle();
+		assertEquals(List.of("https://img.example/t-slow.jpg"), asked, "the redirect is not followed once Lyrics are off");
+		assertNull(art.takeIfCurrent(), "nor a cover handed over");
+		on.set(true);
+		art.wake();
+		settle();
+		assertEquals(List.of("https://img.example/t-slow.jpg", "https://img.example/t-slow.jpg"), asked,
+				"Lyrics back on: the cover is loaded again");
 	}
 
 	@Test
