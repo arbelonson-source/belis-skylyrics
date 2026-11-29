@@ -106,12 +106,13 @@ public final class LyricsFont {
 
 	/**
 	 * The text with its Arabic letters joined the way the game joins them before drawing (the same shaping, a lam-alef
-	 * becoming one letter); the same instance when there is no Arabic letter in it.
+	 * becoming one letter); the same instance when there is no Arabic letter in it. Letters stored as presentation forms
+	 * (U+FE70 to U+FEFC, as older tag editors and web pages wrote Arabic) count too: the game's shaping joins them again.
 	 */
 	static String joined(String text) {
 		for (int i = 0; i < text.length(); i++) {
 			char c = text.charAt(i);
-			if (c >= 0x0600 && c <= 0x06FF || c >= 0x0750 && c <= 0x077F || c >= 0x08A0 && c <= 0x08FF) {
+			if (c >= 0x0600 && c <= 0x06FF || c >= 0x0750 && c <= 0x077F || c >= 0x08A0 && c <= 0x08FF || c >= 0xFE70 && c <= 0xFEFC) {
 				try {
 					return new ArabicShaping(ArabicShaping.LETTERS_SHAPE).shape(text);
 				} catch (ArabicShapingException e) {

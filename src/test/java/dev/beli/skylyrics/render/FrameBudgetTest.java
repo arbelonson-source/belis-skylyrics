@@ -98,6 +98,34 @@ class FrameBudgetTest {
 	}
 
 	@Test
+	void aLateFrameNowAndThenStillBringsTheFullEffectsBack() {
+		// VSync on a 60 Hz screen (Minecraft's default): every frame takes a sixtieth of a second, and now and then one
+		// misses the screen's refresh and takes two. Each such frame takes the average under 58 for a third of a second,
+		// which started the smooth time over, so after one slow moment the full effects never came back
+		FrameBudget budget = new FrameBudget();
+		run(budget, 60, 5, 120);
+		run(budget, 30, 3, 120); // a slow moment: chunks loading
+		assertTrue(budget.light());
+		for (int i = 0; i < 20; i++) { // a minute of 60 frames a second with one late frame every 3 seconds
+			run(budget, 60, 3, 120);
+			budget.update(1 / 30f, 120);
+		}
+		assertFalse(budget.light());
+	}
+
+	@Test
+	void aLongerDipStillStartsTheSmoothTimeOver() {
+		FrameBudget budget = new FrameBudget();
+		run(budget, 30, 3, UNCAPPED);
+		assertTrue(budget.light());
+		for (int i = 0; i < 30; i++) { // never smooth for the whole wait: most of a second slow every 4 seconds
+			run(budget, 80, FrameBudget.FIRST_WAIT - 1, UNCAPPED);
+			run(budget, 30, 0.8f, UNCAPPED);
+		}
+		assertTrue(budget.light());
+	}
+
+	@Test
 	void forgiveClearsTheRelapseDoubling() {
 		FrameBudget budget = new FrameBudget();
 		run(budget, 30, 3, UNCAPPED);
