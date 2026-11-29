@@ -110,6 +110,23 @@ public final class TitleCleaner {
 	 */
 	private static final Pattern TRACK_NUMBER = Pattern.compile("0\\d{0,2}|\\d{1,2}");
 
+	/** The fewest letters and digits of a station's name looked for in its server's: "Live" is in many a "live.example.com". */
+	private static final int STATION_NAME_MIN = 5;
+
+	/**
+	 * Whether the stream's server is named for {@code name}, as "stream.radioparadise.com" is for "Radio Paradise": a title "Radio
+	 * Paradise - Commercial-free" is then the station's, not a song by an artist of that name. Only the server's name counts: a
+	 * file's path names its artist ("/music/Daft Punk/...", Spotify's own "/local/Daft Punk/...").
+	 */
+	private static boolean serverNamed(String name, String uri) {
+		String k = key(name);
+		if (k.length() < STATION_NAME_MIN) {
+			return false;
+		}
+		String server = capped(uri.substring(uri.indexOf("://") + 3)).split("[/?#]", 2)[0];
+		return key(server).contains(k);
+	}
+
 	public static Track clean(Track track) {
 		String title = track.title();
 		String artist = withoutArtistNoise(track.artist());
@@ -139,15 +156,18 @@ public final class TitleCleaner {
 				}
 			}
 		} else if (artist.isEmpty() && STREAM.matcher(track.uri()).lookingAt()) {
-			// A web radio stream in VLC or mpv: the title is what the station plays, "Artist - Song", and there is no artist
+			// A web radio stream in VLC or mpv: the title is what the station plays, "Artist - Song", and there is no artist. A
+			// station its server is named for ("Radio Paradise - Commercial-free") is no artist
 			String[] parts = SPACED_DASH.split(title, 2);
 			if (parts.length == 2 && !parts[0].isBlank() && !parts[1].isBlank() && !VERSION_TAG.matcher(parts[1].strip()).matches()
 					&& !versionEnd(parts[1].strip())) {
 				// a track number goes, as from the Linux reader's file names, and names no artist
-				if (!TRACK_NUMBER.matcher(parts[0].strip()).matches()) {
+				if (TRACK_NUMBER.matcher(parts[0].strip()).matches()) {
+					title = parts[1].strip();
+				} else if (!serverNamed(parts[0], track.uri())) {
 					artist = parts[0].strip();
+					title = parts[1].strip();
 				}
-				title = parts[1].strip();
 			}
 		}
 		if (title.equals(track.title()) && artist.equals(track.artist())) {

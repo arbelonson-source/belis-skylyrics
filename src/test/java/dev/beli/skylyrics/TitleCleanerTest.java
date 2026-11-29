@@ -582,6 +582,25 @@ class TitleCleanerTest {
 	}
 
 	@Test
+	void aStationWhoseServerHasItsNameIsNoArtist() {
+		// Stations that name themselves before the show ("Glass Tide Radio - Morning Show") were shown as the show by the station.
+		// Where the stream's server has the station's name, that first part is the station's, and the title stays whole
+		Track station = new Track("Glass Tide Radio - Morning Show", "", "", 0, "", "vlc", "http://stream.glasstideradio.example:8000/live.mp3");
+		assertSame(station, TitleCleaner.clean(station));
+		// What the station plays is still split, and so is a short name found there by chance ("Live" in "live.example")
+		Track song = TitleCleaner.clean(new Track("Mira Vale - Paper Lanterns", "", "", 0, "", "vlc", "http://stream.glasstideradio.example/live.mp3"));
+		assertEquals("Mira Vale", song.artist());
+		assertEquals("Paper Lanterns", song.title());
+		Track live = TitleCleaner.clean(new Track("Live - Paper Lanterns", "", "", 0, "", "vlc", "http://live.glasstideradio.example/live.mp3"));
+		assertEquals("Live", live.artist());
+		// and a file whose path names its artist (a music server's folders, Spotify's own files)
+		Track file = TitleCleaner.clean(new Track("Mira Vale - Paper Lanterns", "", "", 0, "", "mpv", "http://nas.example/music/Mira%20Vale/Paper%20Lanterns.mp3"));
+		assertEquals("Mira Vale", file.artist());
+		Track local = TitleCleaner.clean(new Track("Mira Vale - Paper Lanterns", "", "", 0, "", "spotify", "https://open.spotify.com/local/Mira%20Vale/x/Paper%20Lanterns/200"));
+		assertEquals("Mira Vale", local.artist());
+	}
+
+	@Test
 	void japaneseChineseAndKoreanNoiseWordsAreDroppedToo() {
 		// "【公式】" (official), "【歌詞付き】" (with lyrics), "(PV)", "【中文字幕】" (Chinese subtitles), "(가사)" (lyrics): they stayed in
 		// the song's name, and the song had no lyrics
