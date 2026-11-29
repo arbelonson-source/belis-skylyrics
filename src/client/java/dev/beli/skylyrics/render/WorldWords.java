@@ -1208,6 +1208,14 @@ final class WorldWords {
 	 */
 	void glide(Vec3 eye, float yaw, float pitch, boolean flying, long now) {
 		float seconds = (now - lastGlide) / 1e9f;
+		if (teleported(lastEye, eye, seconds) && (sentence != null || last != null)) {
+			// The words stay where they were, so a flowing line under way can't write on along its row (the rest of it came
+			// up half way along an empty row, as if its first words were missing): it starts over where you are now, and
+			// the next line doesn't go under one left behind
+			startsOver(() -> "jumped: the eye moved " + Math.round(lastEye.distanceTo(eye)) + " blocks in a frame");
+			sentence = null;
+			last = null;
+		}
 		fastRun = fastRun(fastRun, lastEye, eye, seconds);
 		boolean gliding = travel && travelling(flying, fastRun);
 		Vec3 moved = carry(lastEye, eye, gliding, seconds);
@@ -1314,6 +1322,19 @@ final class WorldWords {
 			return 0; // a NaN position is no speed: it counts like a jump, not as a fast frame
 		}
 		return d2 > jump * jump || d2 <= fast * fast ? 0 : run + 1;
+	}
+
+	/**
+	 * Whether the eye jumped from {@code last} to {@code eye}, {@code seconds} after the last frame, further than any flight
+	 * goes: a teleport (an ender pearl, /tp, a respawn), which the words never travel along with (see {@link #carry}).
+	 */
+	static boolean teleported(@Nullable Vec3 last, Vec3 eye, float seconds) {
+		if (last == null) {
+			return false;
+		}
+		float jump = Math.max(GLIDE_JUMP, GLIDE_SPEED * Mth.clamp(seconds, 0, 1));
+		double d2 = last.distanceToSqr(eye);
+		return Double.isFinite(d2) && d2 > (double) jump * jump;
 	}
 
 	/**
