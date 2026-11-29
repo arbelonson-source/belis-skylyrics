@@ -387,6 +387,9 @@
 - **Copy and cut in the settings search.** Ctrl+C and Ctrl+X (Cmd+C and Cmd+X on a Mac) now copy and cut what you typed in the settings' search box, as in the song library's.
 - **The tab highlight after a search.** Leaving a search in the settings now shows the tab's highlight in its place at once, instead of sliding up to it from under **About**.
 - **Turkish ı in the search.** A dotless ı, as a Turkish keyboard types, now finds settings (and songs in **Recently heard**) with an i, as letters with accents already did.
+- **The tour after picking a look, with the keyboard.** In the welcome tour, after picking a look with the "<" or ">" button and moving on with Tab, resizing the window (or pressing F11) now keeps the keyboard on the button it had moved to. Before, it jumped back to that look button, so Enter picked another look instead of going on.
+- **Where you are in the tour, with the Narrator.** The Narrator now says which page of the welcome tour you're on ("Page 2 of 5") after each page's heading, as the dots under the page show.
+- **The timing keys with the Narrator.** Pressing **Lyrics are late** or **Lyrics are early** now has the Narrator say the song's new timing with the word for seconds ("+0.10 seconds", "+0,10 секунды" in Russian), as the **Timing** setting does. Before, it read out the short unit shown above the hotbar ("s", "сек.").
 
 ### Faster
 
