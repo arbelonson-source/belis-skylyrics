@@ -97,7 +97,7 @@ class WindowsMediaPlayerQuirksTest {
 				"in the Microsoft Store app");
 		assertTrue(read(session(0, "Spotify.exe", "Spotify", "", "", "Playing", 30_000)).track().isNone(), "Spotify's own ad: its name as the title");
 		assertTrue(read(session(0, "Spotify.exe", "advertisement", "Spotify", "", "Playing", 0)).track().isNone(), "Spotify as the artist, no length");
-		assertTrue(read(session(0, "Spotify.exe", "Made Up Advertiser", "Advertisement • 2 of 3", "", "Playing", 28_000)).track().isNone(),
+		assertTrue(read(session(0, "Spotify.exe", "Made Up Advertiser", "Advertisement \u2022 2 of 3", "", "Playing", 28_000)).track().isNone(),
 				"the advertiser's name, and Advertisement where the artist goes");
 
 		assertFalse(read(session(0, "Spotify.exe", "Advertisement", "Made Up Band", "Made Up Album", "Playing", 200_000)).track().isNone(),

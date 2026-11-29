@@ -471,7 +471,7 @@ public final class WindowsMediaSource implements MediaSource {
 	}
 
 	/** The titles of Spotify's ads in Windows' media controls: "Advertisement", or the app's own name for its own ads. */
-	private static final Pattern SPOTIFY_AD_TITLE = Pattern.compile("(?i)advertisement|spotify|spotify\\s*[-–—]\\s*advertisement");
+	private static final Pattern SPOTIFY_AD_TITLE = Pattern.compile("(?i)advertisement|spotify|spotify\\s*[-\u2013\u2014]\\s*advertisement");
 	/** "Advertisement" where the artist goes ("Advertisement • 2 of 3"), with the advertiser's name as the title. */
 	private static final Pattern SPOTIFY_AD_ARTIST = Pattern.compile("(?i)advertisement\\b.*");
 
