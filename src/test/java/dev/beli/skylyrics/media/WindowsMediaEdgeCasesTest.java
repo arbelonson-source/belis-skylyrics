@@ -101,6 +101,50 @@ class WindowsMediaEdgeCasesTest {
 	}
 
 	/**
+	 * The new title on the last song's timeline: the position on that timeline is the last song's too. The new song starts
+	 * from the top when its title comes, and counts on from there until the player writes its own timeline. Given the last
+	 * song's position, it showed one of its late lines for a moment and then jumped back to the start.
+	 */
+	@Test
+	void aNewTitleOnTheLastSongsTimelineStartsFromTheTop() {
+		long[][] r = read(
+				reply("First", "Playing", 190_000, 200_000, 5_000), 10_000L,
+				reply("Second", "Playing", 190_000, 200_000, 5_000), 10_500L, // the new title on the last song's timeline
+				reply("Second", "Playing", 190_000, 200_000, 5_000), 11_000L, // still
+				reply("Second", "Playing", 300, 180_000, 11_200), 11_500L); // its own
+		assertEquals(195_000, r[0][1]);
+		assertEquals(0, r[1][1], "the second song has just begun, not 195.5 s in");
+		assertEquals(500, r[2][1], "and counts on from there");
+		assertEquals(600, r[3][1], "then goes by its own timeline");
+	}
+
+	/** The same while paused (a song skipped to while paused): it stands at the top, not where the last song stopped. */
+	@Test
+	void aNewTitleOnTheLastSongsTimelineWhilePausedStandsAtTheTop() {
+		long[][] r = read(
+				reply("First", "Paused", 120_000, 200_000, 5_000), 10_000L,
+				reply("Second", "Paused", 120_000, 200_000, 5_000), 10_500L,
+				reply("Second", "Paused", 120_000, 200_000, 5_000), 11_000L);
+		assertEquals(120_000, r[0][1]);
+		assertEquals(0, r[1][1]);
+		assertEquals(0, r[2][1]);
+	}
+
+	/**
+	 * Paused a moment after its title came on the last song's timeline, written just before: it stands where its own count
+	 * got to. That fresh report is where the last song was, not where this one paused.
+	 */
+	@Test
+	void aNewTitleOnTheLastSongsFreshTimelinePausesWhereItsCountGotTo() {
+		long[][] r = read(
+				reply("First", "Playing", 65_400, 200_000, 10_400), 10_500L, // the first song's timeline, written just now
+				reply("Second", "Playing", 65_400, 200_000, 10_400), 11_000L, // the new title on it
+				reply("Second", "Paused", 65_400, 200_000, 10_400), 11_500L); // paused, nothing written
+		assertEquals(0, r[1][1]);
+		assertEquals(500, r[2][1]);
+	}
+
+	/**
 	 * The next song's timeline comes before its title, but the two songs are just as long: nothing tells that timeline from
 	 * the last song's own, so the new song goes without a length until the player writes its timeline again (a wrong length
 	 * would look the lyrics up wrong for good; a missing one is filled in later).
@@ -113,6 +157,7 @@ class WindowsMediaEdgeCasesTest {
 				reply("Second", "Playing", 0, 200_000, 10_400), 11_000L,
 				reply("Second", "Playing", 5_000, 200_000, 16_000), 16_500L); // written again (a seek)
 		assertEquals(0, r[2][0]);
+		assertEquals(600, r[2][1], "a count only a moment along may be this song's own: it is kept");
 		assertEquals(200_000, r[3][0], "its own, once the player writes it again");
 	}
 

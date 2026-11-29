@@ -413,6 +413,7 @@
 - **Videos in Floorp, Waterfox and GNOME Web.** A video playing in Floorp, Waterfox, GNOME Web, or a Firefox build like Firefox ESR or Nightly now has its title read like Firefox's ("Artist - Song (Official Video)" shows the song and the artist, without the "(Official Video)"), and its lyrics are found. Before, the whole video title was taken for the song's name, by the channel.
 - **Web radio in VLC and mpv.** A radio stream playing in VLC or mpv, which sends what the station plays as the title ("Artist - Song") with no artist, now shows that song by that artist and finds its lyrics. Before, the whole line was taken for the song's name and the song never had lyrics. Song files keep their own names.
 - **Instrumentals named after a dash.** An instrumental Spotify names "Song - Instrumental", "Song - Acoustic Instrumental" or "Song - Live Instrumental" no longer gets the sung song's lyrics, and "Song - Instrumental" now takes the lyrics site's "Song (Instrumental)" copy, as "Song (Instrumental)" already did.
+- **A new song's first moment on Windows.** On Windows, when the next song's name reaches SkyLyrics a moment before its player says where that song is, the new song now starts its lyrics from the top. Before, it was given the last song's place for that moment, so one of its later lines (or its last) flashed up and the lyrics then jumped back to the start.
 
 ### Faster
 
