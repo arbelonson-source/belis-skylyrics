@@ -297,10 +297,11 @@ public final class IntroScreen extends Screen {
 		// Run by the game's own click and key handling, so it catches its own errors too
 		Button.Builder builder = Button.builder(Component.literal(label), b -> {
 			try {
-				if (getFocused() == b) {
-					keepFocus = tag;
-				}
+				// The keyboard's press is followed onto the page built again; a look arrow builds nothing, so nothing is
+				// kept for later either: a resize then put the keyboard back on that arrow, wherever it had gone since
+				keepFocus = getFocused() == b ? tag : null;
 				action.run();
+				keepFocus = null;
 				afterKeyboardAction(); // say what changed
 			} catch (RuntimeException | LinkageError e) {
 				fault.failed("a button", e);
@@ -373,15 +374,23 @@ public final class IntroScreen extends Screen {
 				mod == null || mod.libraryKey() == null ? null : mod.libraryKey().getTranslatedKeyMessage().getString());
 	}
 
-	/** What the Narrator says for the screen: its name, then the page's words once when the page shows. */
+	/** What the Narrator says for the screen: its name, then the page's words and where it is in the tour, once when the page shows. */
 	@Override
 	public Component getNarrationMessage() {
 		try {
-			return fault.hasFailed() ? CommonComponents.EMPTY : Component.literal(content().spokenOn(getTitle().getString()));
+			return fault.hasFailed() ? CommonComponents.EMPTY : Component.literal(content().spokenOn(getTitle().getString(), place(page)));
 		} catch (RuntimeException | LinkageError e) {
 			fault.failed("its narration", e);
 			return CommonComponents.EMPTY;
 		}
+	}
+
+	/**
+	 * Where page {@code page} (from 0) is in the tour, as the dots under it show: "Page 2 of 5", in the words Minecraft's
+	 * books use, which every game language has.
+	 */
+	static String place(int page) {
+		return Component.translatable("book.pageIndicator", page + 1, PAGES).getString();
 	}
 
 	@Override
