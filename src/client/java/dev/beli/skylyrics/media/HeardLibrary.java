@@ -196,9 +196,17 @@ public final class HeardLibrary implements Library {
 	public void clear() {
 		synchronized (lock) {
 			songs.clear();
+			clears++;
 		}
 		save();
 	}
+
+	/** How many times the list was emptied ({@link #clear}); lists read from it before then show songs that are gone. */
+	public int clears() {
+		return clears;
+	}
+
+	private volatile int clears;
 
 	/** Waits until everything asked to be written has been written. For tests. */
 	public void flush() {

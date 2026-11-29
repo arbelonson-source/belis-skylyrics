@@ -211,9 +211,9 @@ public final class LibraryScreen extends Screen {
 		// Without Spotify the library shows the songs heard lately, unless that is switched off
 		Library next = wantDemo ? new DemoLibrary() : mod.spotify().canBrowse() ? mod.library()
 				: cfg.recentSongs ? mod.heard() : null;
-		boolean same = next instanceof DemoLibrary ? library instanceof DemoLibrary : next == library;
-		if (!same && (next != null || library != null)) {
+		if (!keepsLists(library, next, heardClears) && (next != null || library != null)) {
 			library = next;
+			heardClears = next instanceof HeardLibrary heard ? heard.clears() : 0;
 			shelves.values().forEach(Shelf::cancel);
 			shelves.clear();
 			closeOpened();
@@ -225,6 +225,19 @@ public final class LibraryScreen extends Screen {
 		if (library instanceof HeardLibrary && section == Section.PLAYLISTS) {
 			section = Section.LIKED;
 		}
+	}
+
+	/** How many times Recently heard had been emptied when the lists on show were read from it (see {@link HeardLibrary#clears}). */
+	private int heardClears;
+
+	/**
+	 * Whether the lists on show stay as the library opens again (after a resize, or back from the settings it opened): the
+	 * same library as before (any made-up one is the same), and for Recently heard not emptied since its lists were read
+	 * ({@code clearsSeen}): the Music tab its strip opens has "Forget recently heard", and the forgotten songs stayed here.
+	 */
+	static boolean keepsLists(@Nullable Library shown, @Nullable Library next, int clearsSeen) {
+		boolean same = next instanceof DemoLibrary ? shown instanceof DemoLibrary : next == shown;
+		return same && !(next instanceof HeardLibrary heard && heard.clears() != clearsSeen);
 	}
 
 	/** A list being loaded page by page as you scroll. */
