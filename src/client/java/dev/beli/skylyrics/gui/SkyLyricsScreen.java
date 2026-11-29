@@ -1396,9 +1396,7 @@ public final class SkyLyricsScreen extends Screen {
 
 		int tabsY = py + TABS_Y;
 		renderSearch(g, f);
-		float target = tabsY + tab * (TAB_H + 2);
-		indicatorY = Float.isNaN(indicatorY) ? target : Ui.approach(indicatorY, target, f.dt(), 16);
-		int iy = Math.round(indicatorY);
+		int iy = indicatorAt(f.dt());
 		if (tab != SEARCH_TAB) {
 			Ui.rect(g, px + 6, iy, SIDEBAR_W - 12, TAB_H, 5, Ui.ACCENT_SOFT);
 			Ui.rect(g, px + 6, iy + 5, 2, TAB_H - 10, 1, Ui.ACCENT);
@@ -1419,6 +1417,18 @@ public final class SkyLyricsScreen extends Screen {
 		if (ringShows() && focus == masterToggle) {
 			masterToggle.renderFocus(f);
 		}
+	}
+
+	/**
+	 * Moves the sidebar's tab highlight {@code dt} seconds on toward its tab; the y it is drawn at. While a search shows
+	 * (no highlight then) it waits at the tab the search started from: it went to where the results' tab would be, under
+	 * About, and slid up from there when the search was left.
+	 */
+	private int indicatorAt(float dt) {
+		int at = tab == SEARCH_TAB ? searchFrom : tab;
+		float target = py + TABS_Y + at * (TAB_H + 2);
+		indicatorY = Float.isNaN(indicatorY) ? target : Ui.approach(indicatorY, target, dt, 16);
+		return Math.round(indicatorY);
 	}
 
 	private void renderSearch(GuiGraphics g, Frame f) {
@@ -1702,13 +1712,20 @@ public final class SkyLyricsScreen extends Screen {
 		boolean hoverDone = f.hoverAllowed() && Ui.inside(f.mx(), f.my(), dx, fy, dw, 16);
 		Controls.drawButton(f, dx, fy, dw, 16, Tr.t("Done"), hoverDone, true, true);
 
-		KeyMapping openKey = mod.openSettingsKey();
-		// With the key unbound, "not set or Esc to close" reads wrong: say only the Esc part
-		String hint = openKey == null || openKey.isUnbound() ? Tr.t("Esc to close") : Tr.t("%s or Esc to close", keyName(openKey));
+		String hint = closeHint();
 		int hintX = (viewX + rw + dx) / 2 - font.width(hint) / 2;
 		if (hintX > viewX + rw + 6 && hintX + font.width(hint) < dx - 6) {
 			g.drawString(font, Ui.visual(hint), hintX, fy + 4, Ui.DIM, false);
 		}
+	}
+
+	/** The footer's hint between Reset all and Done: the settings key and Esc close the settings. */
+	private String closeHint() {
+		KeyMapping openKey = mod.openSettingsKey();
+		// With the key unbound, "not set or Esc to close" reads wrong: say only the Esc part. On the left button the key
+		// closes nothing here (every click on the settings is a left click), so the same
+		return openKey == null || ScreenKeys.onMouseButton(openKey, ClickRescue.left()) || openKey.isUnbound() ? Tr.t("Esc to close")
+				: Tr.t("%s or Esc to close", keyName(openKey));
 	}
 
 	/** Room the preview hint's pill takes beside its text (17 on the left with the dot, 7 on the right), and from each screen edge. */
@@ -1779,6 +1796,14 @@ public final class SkyLyricsScreen extends Screen {
 			if (!LibraryKeys.tooSoonAfterOpen(System.nanoTime() - previewClickedAt)) {
 				preview = false;
 			}
+			return true;
+		}
+		KeyMapping open = mod.openSettingsKey();
+		if (ScreenKeys.closesOnMouse(open, event.button())) {
+			// The settings key on a mouse button, as the footer offers ("Button 4 or Esc to close"): it closes them as it
+			// does from the keyboard, also from the search box (a mouse button types nothing), and doesn't open them again
+			mod.closedWithKey(open);
+			onClose();
 			return true;
 		}
 		if (event.button() != ClickRescue.left()) {
@@ -2043,6 +2068,14 @@ public final class SkyLyricsScreen extends Screen {
 			return true;
 		}
 		if (typing) {
+			// Ctrl+C and Ctrl+X (Cmd on a Mac), as in the song library's search box
+			String kept = ScreenKeys.copyOrCut(event, query, text -> minecraft.keyboardHandler.setClipboard(text));
+			if (kept != null) {
+				if (!kept.equals(query)) {
+					editSearch(kept);
+				}
+				return true;
+			}
 			if (event.isEscape()) {
 				escapeSearch();
 				// held, its repeats went on to close the settings
@@ -2070,12 +2103,7 @@ public final class SkyLyricsScreen extends Screen {
 			// Letters come in through charTyped; the rest must not close the screen or change a setting
 			return true;
 		}
-		//? if >=26.3 {
-		/*int letter = event.shortcutKey();
-		*///?} else {
-		int letter = event.key();
-		//?}
-		if (ScreenKeys.isCtrlF(letter, event.hasControlDownWithQuirk(), event.hasShiftDown(), event.hasAltDown())) {
+		if (ScreenKeys.isCtrlF(ScreenKeys.shortcutLetter(event), event.hasControlDownWithQuirk(), event.hasShiftDown(), event.hasAltDown())) {
 			typing = true;
 			afterKeyboardAction();
 			return true;

@@ -95,4 +95,14 @@ class SettingsSearchTest {
 		assertTrue(SettingsSearch.matches("\u05e9\u05dc\u05d5\u05de", "\u05e9\u05dc\u05d5\u05dd"));
 		assertTrue(SettingsSearch.matches("\u05e9\u05c1\u05b8\u05dc\u05d5\u05b9\u05dd", "\u05e9\u05dc\u05d5\u05dd"));
 	}
+
+	@Test
+	void turkishDotlessAndDottedIFindI() {
+		// A Turkish keyboard types \u0131 (and \u0130 for the capital of i): as with accents, they find the plain i
+		assertTrue(SettingsSearch.matches("Lyrics", "lyr\u0131cs"), "\u0131 finds i");
+		assertTrue(SettingsSearch.matches("Lyrics", "LYR\u0130CS"), "\u0130 finds i");
+		assertTrue(SettingsSearch.matches("Lyr\u0131cs", "lyrics"), "and i finds \u0131");
+		assertTrue(SettingsSearch.matches("Glow", "GLOW"));
+		assertFalse(SettingsSearch.matches("Lyrics", "lyr\u0131x"));
+	}
 }

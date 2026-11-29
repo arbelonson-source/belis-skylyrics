@@ -83,12 +83,12 @@ class IntroLeaveTest {
 	void theFirstPageSaysTheModsNameOnce() {
 		set(0);
 		String said = tour.getNarrationMessage().getString();
-		assertTrue(said.startsWith("Beli's SkyLyrics, The lyrics of the song"), said);
+		assertTrue(said.startsWith("Beli's SkyLyrics, Page 1 of 5, The lyrics of the song"), said);
 		assertEquals(said.indexOf("Beli's SkyLyrics"), said.lastIndexOf("Beli's SkyLyrics"), "said twice: " + said);
-		// the other pages still give the screen's name, then the page's heading
+		// the other pages still give the screen's name, then the page's heading and where it is in the tour
 		set(4);
 		String keys = tour.getNarrationMessage().getString();
-		assertTrue(keys.startsWith("Beli's SkyLyrics, You're all set, "), keys);
+		assertTrue(keys.startsWith("Beli's SkyLyrics, You're all set, Page 5 of 5, "), keys);
 	}
 
 	private void set(int page) {

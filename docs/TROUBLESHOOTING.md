@@ -139,13 +139,15 @@ Then start Minecraft and play a song. Note that this makes macOS ask again for e
 
 **Internet radio and ads.** When Music plays an internet radio station, the mod shows the song the station is playing now, not just the station's name. Spotify's ads are skipped: the mod doesn't look up lyrics for them. While an ad plays, the mod stays with Spotify, so it doesn't switch to a song paused in Music, and the play/pause key still reaches Spotify.
 
-**One app frozen.** If Spotify or Music freezes (the spinning beach ball) while both are open, the mod stops waiting for the frozen one after 2 seconds, follows the other, and asks the frozen one again every few seconds.
+**One app frozen.** If Spotify or Music freezes (the spinning beach ball) while both are open, the mod stops waiting for the frozen one after 2 seconds, follows the other, and asks the frozen one again every few seconds. If the frozen one is the app you were listening to, its song and lyrics stay on for up to about 10 seconds first, so a short freeze (a busy Mac, or one just woken from sleep) doesn't switch the lyrics to a song paused in the other app and back.
 
 **Music tab Status mentions osascript.** The mod talks to Spotify and Music with `osascript`, a tool that comes with every Mac. If it fails a few times in a row, the mod waits 15 seconds and then tries again on its own.
 
 ## The album cover is missing
 
 The top bar and **Record card** show the cover your player gives. If it is a web link that can't be downloaded (no internet, a busy server, a hotel Wi-Fi sign-in page, or a proxy that asks for a password), the mod tries again every so often for about half an hour, then stops for that song. A cover the game can't or won't read is given up on straight away: a picture format other than JPEG, PNG, GIF or BMP (WebP or TIFF, say), a BMP with a JPEG or PNG inside it (a kind made for printers), an odd colour format, a cut-off file, or a picture over 8 MB or more than 4096 pixels wide or tall. Play the song again to try once more.
+
+In the **song library**, a song without a cover shows a coloured card with its first letter. A cover that isn't there, can't be read, or sits behind a redirect the game won't follow (into your home network, or from https down to plain http) is given up after three tries; one that failed for no internet or a busy server is tried again every two minutes.
 
 ## The flashes or motion stopped, or seem gone
 
@@ -163,7 +165,7 @@ Shader packs darken the sky and draw clouds and fog over it. Open the settings, 
 
 **Draw on top** only shows with the Arc and Lines layouts. **Shadow** shows with Lines, and with Arc when **Depth** is off. The World layout always draws its words in the world itself (it has **Soft edges** instead of Shadow), so for shaders it helps to try Arc or Lines.
 
-On **Auto** (the starting setting), the mod already draws on top when a shader pack is on, when it rains, when **See through blocks** is on, or when you are in a cave or under a roof (with **Show underground too** on). **Never** keeps the lyrics inside the world, so hills and buildings can hide them.
+On **Auto** (the starting setting), the mod already draws on top when a shader pack is on, when **See through blocks** is on, when it rains and you are out in the open, or when you are in a cave or under a roof (with **Show underground too** on; with it off, the roof or the rock over you hides the lyrics, rain or not). **Never** keeps the lyrics inside the world, so hills and buildings can hide them.
 
 In bright daytime without shaders, keep **Shadow** on (Look tab, on at first). It gives the words a dark edge that makes them easier to read against a pale sky. In the Arc layout, **Shadow** only shows when **Depth** is off, because Depth already gives the letters a solid edge.
 
@@ -211,6 +213,12 @@ While you hold **Tab** on a server, the top bar and a **Record card** in a top c
 - **Spotify is busy**: when Spotify says there are too many requests, the mod waits as long as Spotify asks before trying again. Usually no message shows; if it happens while you sign in or the sign-in is renewed, it says "Spotify is getting too many requests, wait a moment". There is nothing for you to do but wait.
 - **"Spotify is having problems right now"**: Spotify's own servers are failing. The mod keeps trying by itself; to sign in, press **Sign in** again a little later.
 - **"Sign-in failed: Something went wrong, try again"**: Spotify didn't take this sign-in, or sent an answer the mod couldn't read. Press **Sign in** again. What Spotify said is in the game log, which helps if you [ask for help](#still-stuck).
+
+## Spotify Web: play/pause or the song library doesn't work
+
+- **An ad, or nothing on the bar.** Spotify doesn't tell apps the name of an ad (or of what it calls "unknown"), so the bar shows nothing while one plays. The play/pause key still pauses it, and the song after it shows within about a second.
+- **Play after Spotify sat paused a while.** Spotify then no longer counts any device as in use. The play/pause key (and **Play** in the song library) starts the music again on your computer, or on another device Spotify lists. If no Spotify app is open on any device, open one first.
+- **"Spotify is getting too many requests, wait a moment"** or **"Spotify is having problems right now"** in the song library: Spotify is busy or failing on its side. Wait a little, then press **Try again**.
 
 ## The mod says a new version is out, but won't install it
 
@@ -297,7 +305,7 @@ The **Recently heard** list does the same: a damaged `heard.json` is kept as `he
 
 A wrongly typed value is fixed the next time the mod saves, so it doesn't make a new `.bad` copy every time you start the game.
 
-If Windows, an antivirus or OneDrive holds the settings file when the game starts, the mod tries again. If it still can't read it, it leaves the file alone and doesn't save defaults over your settings. It reads the file again a few times over the next minute or so, and your settings come back as soon as it can; if the file is still held after that, closing and reopening the game once the lock is gone gets them back. A half-written `.tmp` file next to the settings (or next to the shared file your settings link to), the Spotify sign-in, the Recently heard list or the update memory, or one left by the Windows music reader's helper, when the game was killed, is cleaned up on a later start, once it is a day old.
+If Windows, an antivirus or OneDrive holds the settings file when the game starts, the mod tries again. If it still can't read it, it leaves the file alone and doesn't save defaults over your settings. It reads the file again a few times over the next minute or so, and your settings come back as soon as it can; if the file is still held after that, closing and reopening the game once the lock is gone gets them back. A half-written `.tmp` file next to the settings, the Spotify sign-in, the Recently heard list or the update memory (or next to the shared file your settings, sign-in or Recently heard list link to), or one left by the Windows music reader's helper, when the game was killed, is cleaned up on a later start, once it is a day old.
 
 To get your old values back, close Minecraft, fix the `.bad` file (or copy the values you need from it), and put it back under the original name. A damaged file is copied to `.bad`; if a `.bad` already exists it is kept and the new copy goes to `.bad.1` to `.bad.9`, and only when all ten are taken is the oldest one replaced. The same damaged file is not copied twice. A file the mod can't open at all (for example because of its permissions) is moved aside instead, as `.bad`, or `.bad.1` to `.bad.9` when that name is taken, so no earlier copy is lost.
 

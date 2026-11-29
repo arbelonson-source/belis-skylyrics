@@ -53,6 +53,7 @@ import dev.beli.skylyrics.config.SkyLyricsConfig;
 import dev.beli.skylyrics.dev.DevTestHook;
 import dev.beli.skylyrics.gui.IntroScreen;
 import dev.beli.skylyrics.gui.LibraryScreen;
+import dev.beli.skylyrics.gui.Narration;
 import dev.beli.skylyrics.gui.SkyLyricsScreen;
 import dev.beli.skylyrics.lyrics.FallbackSource;
 import dev.beli.skylyrics.lyrics.LrclibClient;
@@ -551,7 +552,7 @@ public final class SkyLyricsClient implements ClientModInitializer {
 	/**
 	 * Says {@code message} above the hotbar, and to the Narrator, as Minecraft does with its own messages there ("Press
 	 * Shift to dismount", "Saved hotbar"); written there alone, a Narrator user heard nothing when a key turned the
-	 * lyrics off or moved their timing.
+	 * lyrics off or moved their timing. The Narrator says a timing's unit as a word ("+0.10 seconds", not "+0.10 s").
 	 */
 	private static void tell(Minecraft client, Component message) {
 		//? if >=26.2 {
@@ -559,7 +560,7 @@ public final class SkyLyricsClient implements ClientModInitializer {
 		*///?} else {
 		client.gui.setOverlayMessage(message, false);
 		//?}
-		narrate(client, message, true);
+		narrate(client, Narration.spoken(message), true);
 	}
 
 	/**

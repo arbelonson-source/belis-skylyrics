@@ -74,6 +74,14 @@ public final class LrcParser {
 		return cp == '\u2669' || cp == '\u266A' || cp == '\u266B' || cp == '\u266C' || cp == 0x1F3B5 || cp == 0x1F3B6;
 	}
 
+	/**
+	 * {@code line} without what may stand before its first stamp ({@link #LEADING}): spaces of any kind, a byte order mark,
+	 * direction marks. What the parser looks past there, a check of a line's start has to look past too.
+	 */
+	static String withoutLeadingUnseen(String line) {
+		return LEADING.matcher(line).replaceFirst("");
+	}
+
 	/** A whole line that is only notes, blanks or a marker like "(Instrumental)" or "[Chorus]": it has no sung words. */
 	static boolean isMarkerOnly(String text) {
 		text = FORMAT.matcher(text).replaceAll("");
