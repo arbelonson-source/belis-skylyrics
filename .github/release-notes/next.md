@@ -370,6 +370,7 @@
 - **The Narrator after a click on a tab.** Clicking a tab in the settings (or the song name at the top, which opens the Music tab) now has the Narrator say which tab opened, as Ctrl+Tab does. Before, it said nothing.
 - **World words looking down.** In the World layout (with **Flowing line** off, as it starts), looking steeply down (diving with an elytra, flying or swimming down, standing at a cliff edge) now brings each new word up in the upper part of the screen, as at the horizon. Before, looking down past about 80 degrees put every new word above the top edge of the screen, out of sight.
 - **A flowing line after a teleport.** In the World layout with **Flowing line** on, teleporting in the middle of a line (an ender pearl, a /tp command) now starts the rest of the line on a fresh row where you are. Before, it carried on half way along its row, with the start of that row empty because its first words were left behind, and a line coming just after a teleport started lower, under where the left-behind line had been.
+- **Chinese, Japanese, Korean and Thai lyrics in the Smooth font.** With **Font** on **Smooth**, letters the smooth fonts don't have (Chinese, Japanese, Korean, Thai, symbols like ☀ and ★) still come from Minecraft's own pixel font, and they now stay as sharp in the sky and in the World layout as with **Font** on **Minecraft**. Before, they came out blurred, worst up close and at a large **Size**; on Minecraft 1.21.8 and 1.21.10 also in the top bar and on the Record card.
 
 ### Faster
 
