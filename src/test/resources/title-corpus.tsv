@@ -1,0 +1,370 @@
+# Titles from music players, browsers and lyrics sites, and what TitleCleaner makes of them. A change that makes a line fail
+# changes how a real title is read: check that the new reading is the better one before updating the line.
+# Tab-separated, one case per line:
+#   clean   player  title  artist  uri  album  ->  shown title  shown artist  search title
+#   search  title  ->  forSearch  withoutVersionBrackets
+#   same    wanted title  found title  ->  sameSong
+#   main    artist  ->  mainArtist
+# YouTube in a browser: plain Latin titles
+clean	firefox	Nirvana - Smells Like Teen Spirit (Official Music Video)	NirvanaVEVO			Smells Like Teen Spirit	Nirvana	Smells Like Teen Spirit
+clean	firefox	Paul McCartney & Wings - Live And Let Die	Paul McCartney			Live And Let Die	Paul McCartney & Wings	Live And Let Die
+clean	firefox	Wings - Live and Let Die (Official Video)	PaulMcCartneyVEVO			Live and Let Die	Wings	Live and Let Die
+clean	firefox	Oasis - Live Forever (Official HD Remastered Video)	Oasis			Live Forever	Oasis	Live Forever
+clean	firefox	Live - Lightning Crashes (Official Music Video)	LIVE			Lightning Crashes	Live	Lightning Crashes
+clean	firefox	Live - I Alone	Live			I Alone	Live	I Alone
+clean	firefox	AC/DC - Back In Black (Official 4K Video)	acdcVEVO			Back In Black	AC/DC	Back In Black
+clean	firefox	Sunn O))) - Aghartha	Southern Lord			Aghartha	Sunn O)))	Aghartha
+clean	firefox	Florence + The Machine - Dog Days Are Over	FlorenceMachineVEVO			Dog Days Are Over	Florence + The Machine	Dog Days Are Over
+clean	firefox	The Killers - Mr. Brightside (Jacques Lu Cont Remix)	The Killers			Mr. Brightside (Jacques Lu Cont Remix)	The Killers	Mr. Brightside (Jacques Lu Cont Remix)
+clean	firefox	Mr. Brightside - Jacques Lu Cont Remix	The Killers			Mr. Brightside - Jacques Lu Cont Remix	The Killers	Mr. Brightside - Jacques Lu Cont Remix
+clean	firefox	Goo Goo Dolls - Acoustic #3	Goo Goo Dolls			Acoustic #3	Goo Goo Dolls	Acoustic #3
+clean	firefox	Depeche Mode - Stripped (Official Video)	Depeche Mode			Stripped	Depeche Mode	Stripped
+clean	firefox	Christina Aguilera - Stripped Intro	CAguileraVEVO			Stripped Intro	Christina Aguilera	Stripped Intro
+clean	firefox	Madonna - Music (Official Video)	Madonna			Music	Madonna	Music
+clean	firefox	U2 - One	U2			One	U2	One
+clean	firefox	Sia - Alive	SiaVEVO			Alive	Sia	Alive
+clean	firefox	X - Y	Z			Y	X	Y
+clean	firefox	Muse - Uprising [Official Video]	Muse			Uprising	Muse	Uprising
+clean	firefox	Radiohead - Creep (Acoustic)	Radiohead			Creep (Acoustic)	Radiohead	Creep (Acoustic)
+clean	firefox	Radiohead - Creep - Acoustic	Radiohead			Creep - Acoustic	Radiohead	Creep
+clean	firefox	Numb | Linkin Park	Linkin Park			Numb	Linkin Park	Numb
+clean	firefox	Numb - Linkin Park	Linkin Park			Numb	Linkin Park	Numb
+clean	firefox	Linkin Park - Numb	Linkin Park			Numb	Linkin Park	Numb
+clean	firefox	Weezer - Weezer	Weezer			Weezer	Weezer	Weezer
+clean	firefox	Queen - Bohemian Rhapsody (Official Video Remastered)	Queen Official			Bohemian Rhapsody	Queen	Bohemian Rhapsody
+clean	firefox	Bohemian Rhapsody - Queen	Queen Official			Bohemian Rhapsody	Queen	Bohemian Rhapsody
+clean	firefox	Lose Yourself - Eminem	EminemVEVO			Lose Yourself	Eminem	Lose Yourself
+clean	firefox	Eminem - 'Till I Collapse	EminemVEVO			'Till I Collapse	Eminem	'Till I Collapse
+clean	firefox	Eminem - 'Till I Collapse (Official Audio)	Eminem			'Till I Collapse	Eminem	'Till I Collapse
+clean	firefox	David Bowie - "Heroes" (Official Video)	David Bowie			Heroes	David Bowie	Heroes
+clean	firefox	Guns N' Roses - Sweet Child O' Mine (Official Music Video)	GunsNRosesVEVO			Sweet Child O' Mine	Guns N' Roses	Sweet Child O' Mine
+clean	firefox	Rock 'n' Roll Music	Chuck Berry			Rock 'n' Roll Music	Chuck Berry	Rock 'n' Roll Music
+clean	firefox	Chuck Berry - Rock 'n' Roll Music	Chuck Berry			Rock 'n' Roll Music	Chuck Berry	Rock 'n' Roll Music
+clean	firefox	Weird Al Yankovic "Amish Paradise" Official Video	alyankovicVEVO			Amish Paradise	Weird Al Yankovic	Amish Paradise
+clean	firefox	The Buggles - Video Killed The Radio Star (Official Music Video)	TheBugglesVEVO			Video Killed The Radio Star	The Buggles	Video Killed The Radio Star
+clean	firefox	India.Arie - Video	IndiaArieVEVO			Video	India.Arie	Video
+clean	firefox	Idina Menzel - Let It Go (from "Frozen") (Official Video)	DisneyMusicVEVO			Let It Go (from "Frozen")	Idina Menzel	Let It Go (from "Frozen")
+clean	firefox	Let It Go (From "Frozen")	Idina Menzel			Let It Go (From "Frozen")	Idina Menzel	Let It Go (From "Frozen")
+clean	firefox	Avicii - Levels - Skrillex Remix	AviciiVEVO			Levels - Skrillex Remix	Avicii	Levels - Skrillex Remix
+clean	firefox	Levels - Skrillex Remix	Avicii			Levels - Skrillex Remix	Avicii	Levels - Skrillex Remix
+clean	firefox	Nightcore - Angel With A Shotgun	NightcoreReality			Angel With A Shotgun	Nightcore	Angel With A Shotgun
+clean	firefox	Angel With A Shotgun (Sped Up)	The Cab			Angel With A Shotgun (Sped Up)	The Cab	Angel With A Shotgun (Sped Up)
+clean	firefox	Sweater Weather - Slowed + Reverb	The Neighbourhood			Sweater Weather - Slowed + Reverb	The Neighbourhood	Sweater Weather - Slowed + Reverb
+clean	firefox	Sweater Weather (slowed + reverb)	slowed vibes			Sweater Weather (slowed + reverb)	slowed vibes	Sweater Weather (slowed + reverb)
+clean	firefox	Ghost - Sped Up	Justin Bieber			Ghost - Sped Up	Justin Bieber	Ghost - Sped Up
+clean	firefox	Arijit Singh - Tum Hi Ho (Lyrics)	T-Series			Tum Hi Ho	Arijit Singh	Tum Hi Ho
+clean	firefox	Kesariya | Arijit Singh	Arijit Singh			Kesariya	Arijit Singh	Kesariya
+clean	firefox	Luis Fonsi - Despacito ft. Daddy Yankee	LuisFonsiVEVO			Despacito ft. Daddy Yankee	Luis Fonsi	Despacito
+clean	firefox	Rammstein - Sonne (Official Video)	Rammstein Official			Sonne	Rammstein	Sonne
+clean	firefox	Stromae - Alors On Danse (Clip Officiel)	Stromae			Alors On Danse	Stromae	Alors On Danse
+clean	firefox	Ivete Sangalo - Sorte Grande (Ao Vivo)	Ivete Sangalo			Sorte Grande (Ao Vivo)	Ivete Sangalo	Sorte Grande (Ao Vivo)
+clean	firefox	Mon Laferte - Tu Falta De Querer (Video Oficial)	Mon Laferte			Tu Falta De Querer	Mon Laferte	Tu Falta De Querer
+clean	firefox	"Weird Al" Yankovic - White & Nerdy (Official Video)	alyankovicVEVO			White & Nerdy	"Weird Al" Yankovic	White & Nerdy
+clean	firefox	Acoustic	Some Band			Acoustic	Some Band	Acoustic
+clean	firefox	Some Band - Demo	Some Band			Demo	Some Band	Demo
+clean	firefox	Some Band - Live	Some Band			Live	Some Band	Live
+clean	firefox	Some Band - Live at Wembley 1986	Some Band			Live at Wembley 1986	Some Band	Live at Wembley 1986
+clean	firefox	Some Band - Unplugged	SomeBandVEVO			Unplugged	Some Band	Unplugged
+clean	firefox	Nirvana - MTV Unplugged In New York	Nirvana			MTV Unplugged In New York	Nirvana	MTV Unplugged In New York
+clean	firefox	Nirvana - The Man Who Sold The World (MTV Unplugged)	NirvanaVEVO			The Man Who Sold The World (MTV Unplugged)	Nirvana	The Man Who Sold The World (MTV Unplugged)
+# Spotify Web Player and other music sites in a browser (real artist, song title as the label names it, album set)
+clean	firefox	Bohemian Rhapsody - Remastered 2011	Queen		A Night At The Opera	Bohemian Rhapsody - Remastered 2011	Queen	Bohemian Rhapsody
+clean	firefox	Bad Company - 2015 Remaster	Bad Company		Bad Company	Bad Company - 2015 Remaster	Bad Company	Bad Company
+clean	firefox	Iron Maiden - 2015 Remaster	Iron Maiden		Iron Maiden	Iron Maiden - 2015 Remaster	Iron Maiden	Iron Maiden
+clean	firefox	Black Sabbath - 2009 Remastered Version	Black Sabbath		Black Sabbath	Black Sabbath - 2009 Remastered Version	Black Sabbath	Black Sabbath
+clean	firefox	Iron Maiden - Live at Long Beach Arena; 1998 Remaster	Iron Maiden		Live After Death	Iron Maiden - Live at Long Beach Arena; 1998 Remaster	Iron Maiden	Iron Maiden
+clean	firefox	Talk Talk - 1997 Remaster	Talk Talk		The Party's Over	Talk Talk - 1997 Remaster	Talk Talk	Talk Talk
+clean	firefox	Big Country - Live	Big Country		Live	Big Country - Live	Big Country	Big Country
+clean	firefox	Green Day - Demo	Green Day		Demos	Green Day - Demo	Green Day	Green Day
+clean	firefox	Motörhead - Mono	Motörhead		Motörhead	Motörhead - Mono	Motörhead	Motörhead
+clean	firefox	Bad Company - Bad Company	Bad Company			Bad Company	Bad Company	Bad Company
+clean	firefox	Stripped - Single Version	Depeche Mode		Black Celebration	Stripped - Single Version	Depeche Mode	Stripped
+clean	firefox	Hey There Delilah - Acoustic	Plain White T's		All That We Needed	Hey There Delilah - Acoustic	Plain White T's	Hey There Delilah
+clean	firefox	Paper Lanterns - Stripped	Mira Vale		x	Paper Lanterns - Stripped	Mira Vale	Paper Lanterns
+clean	firefox	Smells Like Teen Spirit - Remastered 2011	Nirvana		Nevermind	Smells Like Teen Spirit - Remastered 2011	Nirvana	Smells Like Teen Spirit
+clean	firefox	All Too Well (10 Minute Version) (Taylor's Version) (From The Vault)	Taylor Swift		Red	All Too Well (10 Minute Version) (Taylor's Version) (From The Vault)	Taylor Swift	All Too Well (10 Minute Version) (Taylor's Version) (From The Vault)
+clean	firefox	Love Story (Taylor's Version)	Taylor Swift		Fearless	Love Story (Taylor's Version)	Taylor Swift	Love Story (Taylor's Version)
+clean	firefox	Intro - Kanye West	Kanye West		x	Intro	Kanye West	Intro
+clean	firefox	Hold On - Chord Overstreet	Chord Overstreet		x	Hold On	Chord Overstreet	Hold On
+clean	firefox	Yellow - Live from Glastonbury	Coldplay		x	Yellow - Live from Glastonbury	Coldplay	Yellow
+clean	firefox	Lean On (feat. MØ & DJ Snake)	Major Lazer		Peace Is The Mission	Lean On (feat. MØ & DJ Snake)	Major Lazer	Lean On
+clean	firefox	Despacito - Remix	Luis Fonsi		x	Despacito - Remix	Luis Fonsi	Despacito - Remix
+clean	firefox	Time - Sped Up	Some Band		x	Time - Sped Up	Some Band	Time - Sped Up
+clean	firefox	Theme From "Shaft"	Isaac Hayes		Shaft	Theme From "Shaft"	Isaac Hayes	Theme From "Shaft"
+clean	firefox	"Heroes" - 2017 Remaster	David Bowie		"Heroes"	"Heroes" - 2017 Remaster	David Bowie	"Heroes"
+clean	firefox	Don't Stop 'Til You Get Enough - Single Version	Michael Jackson		Off the Wall	Don't Stop 'Til You Get Enough - Single Version	Michael Jackson	Don't Stop 'Til You Get Enough
+clean	firefox	Smells Like Teen Spirit	Nirvana		Nevermind	Smells Like Teen Spirit	Nirvana	Smells Like Teen Spirit
+# K-pop
+clean	firefox	BTS (방탄소년단) 'Dynamite' Official MV	HYBE LABELS			Dynamite	BTS (방탄소년단)	Dynamite
+clean	firefox	BLACKPINK - '뚜두뚜두 (DDU-DU DDU-DU)' M/V	BLACKPINK			뚜두뚜두 (DDU-DU DDU-DU)	BLACKPINK	뚜두뚜두 (DDU-DU DDU-DU)
+clean	firefox	TWICE "Feel Special" M/V	JYP Entertainment			Feel Special	TWICE	Feel Special
+clean	firefox	NewJeans (뉴진스) 'Super Shy' Official MV	HYBE LABELS			Super Shy	NewJeans (뉴진스)	Super Shy
+clean	firefox	aespa 에스파 'Supernova' MV	SMTOWN			Supernova	aespa 에스파	Supernova
+clean	firefox	Red Velvet 레드벨벳 '빨간 맛 (Red Flavor)' MV	SMTOWN			빨간 맛 (Red Flavor)	Red Velvet 레드벨벳	빨간 맛 (Red Flavor)
+clean	firefox	TWICE 'TT' Dance Practice	JYP Entertainment			TWICE 'TT' Dance Practice	JYP Entertainment	TWICE 'TT' Dance Practice
+clean	firefox	TWICE 'Formula of Love: O+T=<3' Album Highlight Medley	JYP Entertainment			TWICE 'Formula of Love: O+T=<3' Album Highlight Medley	JYP Entertainment	TWICE 'Formula of Love: O+T=<3' Album Highlight Medley
+clean	firefox	BTS 'Butter' Official Teaser	HYBE LABELS			BTS 'Butter' Official Teaser	HYBE LABELS	BTS 'Butter' Official Teaser
+clean	firefox	[MPD직캠] 트와이스 'TT' 직캠 (TWICE FanCam)	Mnet K-POP			[MPD직캠] 트와이스 'TT' 직캠 (TWICE FanCam)	Mnet K-POP	[MPD직캠] 트와이스 'TT' 직캠 (TWICE FanCam)
+clean	firefox	IU 'Love wins all' Live Clip	이지금 [IU Official]			IU 'Love wins all' Live Clip	이지금 [IU Official]	IU 'Love wins all' Live Clip
+clean	firefox	아이유 - 밤편지 (가사)	Lyrics Channel			밤편지	아이유	밤편지
+clean	firefox	Mystery (불가사의)	Some Kpop Band			Mystery (불가사의)	Some Kpop Band	Mystery (불가사의)
+clean	firefox	Some Kpop Band - Mystery (불가사의)	Some Kpop Band			Mystery (불가사의)	Some Kpop Band	Mystery (불가사의)
+clean	firefox	Some Kpop Band - Wonder (아가사)	Some Kpop Band			Wonder (아가사)	Some Kpop Band	Wonder (아가사)
+clean	firefox	아이유 - 밤편지 [한글 가사]	Lyrics Channel			밤편지	아이유	밤편지
+clean	firefox	IU - Through the Night (밤편지) [Han/Rom/Eng Lyrics]	Color Coded			Through the Night (밤편지)	IU	Through the Night (밤편지)
+# J-pop
+clean	firefox	YOASOBI「夜に駆ける」 Official Music Video	Ayase / YOASOBI			夜に駆ける	YOASOBI	夜に駆ける
+clean	firefox	米津玄師 MV「Lemon」	Kenshi Yonezu 米津玄師			Lemon	米津玄師	Lemon
+clean	firefox	Official髭男dism - Pretender［Official Video］	Official髭男dism			Pretender	Official髭男dism	Pretender
+clean	firefox	Official髭男dism - Subtitle [Official Video]	Official髭男dism			Subtitle	Official髭男dism	Subtitle
+clean	firefox	Official髭男dism「Pretender」	Official髭男dism			Official髭男dism「Pretender」	Official髭男dism	Official髭男dism「Pretender」
+clean	firefox	ヨルシカ - ただ君に晴れ (MUSIC VIDEO)	ヨルシカ / n-buna Official			ただ君に晴れ	ヨルシカ	ただ君に晴れ
+clean	firefox	King Gnu - 白日	King Gnu official YouTube channel			白日	King Gnu	白日
+clean	firefox	Ado 「うっせぇわ」 MV	Ado			うっせぇわ	Ado	うっせぇわ
+clean	firefox	Aimer 『残響散歌』MUSIC VIDEO（TVアニメ「鬼滅の刃」遊郭編オープニングテーマ）	Aimer Official YouTube Channel			残響散歌	Aimer	残響散歌
+clean	firefox	「」	Some Channel			「」	Some Channel	「」
+clean	firefox	「　」	Some Channel			「 」	Some Channel	「 」
+clean	firefox	Some Band「 」	Some Channel			Some Band「 」	Some Channel	Some Band「 」
+clean	firefox	ヨルシカ「言って。」	ヨルシカ / n-buna Official			ヨルシカ「言って。」	ヨルシカ / n-buna	ヨルシカ「言って。」
+clean	firefox	「僕が死のうと思ったのは」 中島美嘉	Mika Nakashima			「僕が死のうと思ったのは」 中島美嘉	Mika Nakashima	「僕が死のうと思ったのは」 中島美嘉
+clean	firefox	中島美嘉 『僕が死のうと思ったのは』	Mika Nakashima			中島美嘉 『僕が死のうと思ったのは』	Mika Nakashima	中島美嘉 『僕が死のうと思ったのは』
+clean	firefox	Mrs. GREEN APPLE - ケセラセラ	Mrs. GREEN APPLE			ケセラセラ	Mrs. GREEN APPLE	ケセラセラ
+clean	firefox	恋愛サーキュレーション (公式)	Some Channel			恋愛サーキュレーション	Some Channel	恋愛サーキュレーション
+clean	firefox	恋の方程式	Some Channel			恋の方程式	Some Channel	恋の方程式
+clean	firefox	Some Band - 愛の公式	Some Band			愛の公式	Some Band	愛の公式
+clean	firefox	Some Band - 非公式	Some Band			非公式	Some Band	非公式
+clean	firefox	Some Band - Song (TV Size)	Some Band			Song (TV Size)	Some Band	Song (TV Size)
+clean	firefox	Some Band - Song (PV)	Some Band			Song	Some Band	Song
+clean	firefox	Some Band - PVC	Some Band			PVC	Some Band	PVC
+# Chinese
+clean	firefox	【中文字幕】Taylor Swift - Anti-Hero	Some Fan			Anti-Hero	Taylor Swift	Anti-Hero
+clean	firefox	毛不易 - 消愁 (歌词版)	x			消愁	毛不易	消愁
+clean	firefox	毛不易 - 消愁【動態歌詞Lyrics】	x			消愁	毛不易	消愁
+clean	firefox	薛之謙 - 演員 (高音質)	x			演員	薛之謙	演員
+clean	firefox	周杰倫 - 稻香 (伴奏)	x			稻香 (伴奏)	周杰倫	稻香 (伴奏)
+clean	firefox	周杰倫 - 稻香 (加速版)	x			稻香 (加速版)	周杰倫	稻香 (加速版)
+clean	firefox	歌	Some Channel			歌	Some Channel	歌
+clean	firefox	字幕	Some Channel			字幕	Some Channel	字幕
+clean	firefox	Some Band - 歌詞のない歌	Some Band			歌詞のない歌	Some Band	歌詞のない歌
+# Arabic, Hebrew, others
+clean	firefox	عمرو دياب - تملي معاك	Amr Diab			تملي معاك	عمرو دياب	تملي معاك
+clean	firefox	فيروز - نسم علينا الهوى	Fairuz			نسم علينا الهوى	فيروز	نسم علينا الهوى
+clean	firefox	نسم علينا الهوى | فيروز	فيروز			نسم علينا الهوى	فيروز	نسم علينا الهوى
+clean	firefox	עומר אדם - תל אביב	Omer Adam			תל אביב	עומר אדם	תל אביב
+clean	firefox	Static & Ben El - Tudo Bom (Prod. by Jordi)	Static & Ben El			Tudo Bom (Prod. by Jordi)	Static & Ben El	Tudo Bom
+clean	firefox	Ruslana - Wild Dances (Official Video)	Ruslana			Wild Dances	Ruslana	Wild Dances
+clean	firefox	Кино - Группа крови	Kino			Группа крови	Кино	Группа крови
+clean	firefox	Tarkan - Şımarık (Official Video)	Tarkan			Şımarık	Tarkan	Şımarık
+# SoundCloud, Bandcamp in a browser
+clean	firefox	Flume - Never Be Like You feat. Kai	Flume			Never Be Like You feat. Kai	Flume	Never Be Like You
+clean	firefox	Never Be Like You (Disclosure Remix)	Flume			Never Be Like You (Disclosure Remix)	Flume	Never Be Like You (Disclosure Remix)
+# other browsers and player names
+clean	org.mozilla.firefox	Some Band - Cool Song (Official Video)	SomeBandVEVO			Cool Song	Some Band	Cool Song
+clean	org.chromium.Chromium	Some Band - Cool Song (Official Video)	SomeBandVEVO			Cool Song	Some Band	Cool Song
+clean	chromium	Smells Like Teen Spirit - Remastered 2011	Nirvana			Smells Like Teen Spirit - Remastered 2011	Nirvana	Smells Like Teen Spirit
+clean	strawberry	Song - Album Version	Some Band			Song - Album Version	Some Band	Song
+# radio streams and other http addresses, no artist
+clean	vlc	Daft Punk - One More Time		http://stream.example/radio		One More Time	Daft Punk	One More Time
+clean	vlc	DAFT PUNK - ONE MORE TIME (2000)		http://stream.example/radio		ONE MORE TIME (2000)	DAFT PUNK	ONE MORE TIME (2000)
+clean	vlc	Daft Punk feat. Romanthony - One More Time		http://stream.example/radio		One More Time	Daft Punk feat. Romanthony	One More Time
+clean	mpv	Iron Maiden - Live		http://stream.example/radio		Iron Maiden - Live		Iron Maiden
+clean	mpv	Live - Lightning Crashes		http://stream.example/radio		Lightning Crashes	Live	Lightning Crashes
+clean	mpv	Some Band - Cool Song (Official Video)		https://www.youtube.com/watch?v=abc		Cool Song (Official Video)	Some Band	Cool Song
+clean	vlc	Some Band - Song - Instrumental		http://stream.example/radio		Song - Instrumental	Some Band	Song - Instrumental
+clean	vlc	Some Band - Song	Some Band	http://stream.example/radio		Some Band - Song	Some Band	Some Band - Song
+clean	vlc	Some Band - Song		file:///music/Some%20Band%20-%20Song.flac		Some Band - Song		Some Band - Song
+clean	spotify	Some Band - Song		https://open.spotify.com/local/Some%20Band/x/Song/200		Song	Some Band	Song
+clean	spotify	Advertisement		https://open.spotify.com/ad/abc		Advertisement		Advertisement
+# music apps (titles as tag editors and labels name them)
+search	Live and Let Die - 2018 Remaster	Live and Let Die	Live and Let Die
+search	Live Forever - Remastered	Live Forever	Live Forever
+search	Hey There Delilah - Acoustic	Hey There Delilah	Hey There Delilah
+search	Hey There Delilah - Acoustic Instrumental	Hey There Delilah - Acoustic Instrumental	Hey There Delilah - Acoustic Instrumental
+search	Creep - Acoustic	Creep	Creep
+search	Creep - Acoustic Version	Creep	Creep
+search	Creep - Demo	Creep	Creep
+search	Demons - Acoustic	Demons	Demons
+search	Demons	Demons	Demons
+search	Demolition Lovers	Demolition Lovers	Demolition Lovers
+search	Pt. 2 - Demo	Pt. 2	Pt. 2
+search	Song - Album Version (Edited)	Song	Song
+search	Song - Album Version / Explicit	Song	Song
+search	Song - Bonus Track	Song	Song
+search	Song - Recorded at Spotify Studios NYC	Song	Song
+search	Song - Recorded at RAK Studios, London	Song	Song
+search	Song - Recorded Memories	Song - Recorded Memories	Song - Recorded Memories
+search	Song - Stripped	Song	Song
+search	Song - Stripped Back	Song	Song
+search	Song - Stripped Down Version	Song	Song
+search	Song - MTV Unplugged	Song	Song
+search	Song - Unplugged	Song	Song
+search	Song - Acoustic Mix	Song	Song
+search	Song - Demo Version	Song	Song
+search	Song - Demo / Remastered	Song	Song
+search	Song - Live / Remastered	Song	Song
+search	Song - Live Instrumental	Song - Live Instrumental	Song - Live Instrumental
+search	Song - Instrumental	Song - Instrumental	Song - Instrumental
+search	Song - Karaoke Version	Song - Karaoke Version	Song - Karaoke Version
+search	Song - Karaoke	Song - Karaoke	Song - Karaoke
+search	Song - Backing Track	Song - Backing Track	Song - Backing Track
+search	Song - A Cappella	Song - A Cappella	Song - A Cappella
+search	Song - Acapella	Song - Acapella	Song - Acapella
+search	Song - Inst.	Song - Inst.	Song - Inst.
+search	Karaoke - Remastered	Karaoke	Karaoke
+search	Karaoke	Karaoke	Karaoke
+search	Instrumental	Instrumental	Instrumental
+search	Inst	Inst	Inst
+search	Stripped	Stripped	Stripped
+search	Unplugged	Unplugged	Unplugged
+search	Acoustic #3	Acoustic #3	Acoustic #3
+search	Demo	Demo	Demo
+search	Live Forever	Live Forever	Live Forever
+search	Sped Up	Sped Up	Sped Up
+search	Speed Up	Speed Up	Speed Up
+search	Slowed Down	Slowed Down	Slowed Down
+search	Time Slowed Down	Time Slowed Down	Time Slowed Down
+search	Nightcore	Nightcore	Nightcore
+search	Mr. Brightside - Jacques Lu Cont Remix	Mr. Brightside - Jacques Lu Cont Remix	Mr. Brightside - Jacques Lu Cont Remix
+search	Tum Hi Ho - Arijit	Tum Hi Ho - Arijit	Tum Hi Ho - Arijit
+search	Song (Live at the Institute)	Song (Live at the Institute)	Song
+search	Song - Live at the Institute	Song	Song
+search	Song - Live at Instituto Tomie Ohtake	Song	Song
+search	Song (From "Karaoke Nights")	Song (From "Karaoke Nights")	Song (From "Karaoke Nights")
+search	Song - Pt. 1	Song - Pt. 1	Song - Pt. 1
+search	Song - 2019 Demo	Song	Song
+search	Song - 2003 Remaster	Song	Song
+search	Song - Spotify Singles	Song - Spotify Singles	Song - Spotify Singles
+search	Song - Commentary	Song - Commentary	Song - Commentary
+search	稻香 (加速版)	稻香 (加速版)	稻香 (加速版)
+search	稻香 (伴奏)	稻香 (伴奏)	稻香 (伴奏)
+search	稻香 (Live)	稻香 (Live)	稻香
+search	稻香 (官方版)	稻香	稻香
+search	稻香（官方MV版）	稻香	稻香
+search	稻香 (歌词版)	稻香	稻香
+search	Mystery (불가사의)	Mystery (불가사의)	Mystery (불가사의)
+search	Night Letter (밤편지)	Night Letter (밤편지)	Night Letter (밤편지)
+search	夜に駆ける (Yoru ni Kakeru)	夜に駆ける (Yoru ni Kakeru)	夜に駆ける (Yoru ni Kakeru)
+search	白日 (TV Size)	白日 (TV Size)	白日 (TV Size)
+search	Song【公式】	Song	Song
+search	Song (PV)	Song	Song
+search	Song (PVC Mix)	Song (PVC Mix)	Song
+search	Song (Explicit)	Song	Song
+search	Song (Clip Version)	Song	Song
+search	Song (Video Edit)	Song	Song
+search	Song (Official)	Song	Song
+search	Song (Audio)	Song	Song
+search	Song (From "Movie" Official Soundtrack)	Song	Song
+search	Song ［Remastered］	Song ［Remastered］	Song
+search	Song【Live】	Song【Live】	Song
+search	Song (HQ)	Song	Song
+search	HD	HD	HD
+search	(Official Video)		
+search	Song - Album Version (Instrumental)	Song - Album Version (Instrumental)	Song - Album Version (Instrumental)
+search	Song - Album Version - Instrumental	Song - Album Version - Instrumental	Song - Album Version - Instrumental
+search	Song - Radio Edit - Karaoke	Song - Radio Edit - Karaoke	Song - Radio Edit - Karaoke
+search	Song - Live - Instrumental	Song - Live - Instrumental	Song - Live - Instrumental
+search	Live - Lightning Crashes	Live - Lightning Crashes	Live - Lightning Crashes
+search	Some Band - Song - Acoustic	Some Band - Song	Some Band - Song
+search	Bad Company - 2015 Remaster	Bad Company	Bad Company
+search	Pi - 3.14	Pi - 3.14	Pi - 3.14
+search	A - B	A - B	A - B
+search	Ö	Ö	Ö
+search	Ö - Acoustic	Ö	Ö
+search	!!!	!!!	!!!
+search	1	1	1
+# same-song checks (wanted ‖ found)
+same	Song - Acoustic	Song	true
+same	Song	Song - Acoustic	true
+same	Song - Demo	Song	true
+same	Song	Song - Demo	true
+same	Song - Album Version	Song	true
+same	Song - Stripped	Song	true
+same	Song	Song - Stripped	true
+same	Song - Unplugged	Song (MTV Unplugged)	true
+same	Song - Acoustic Instrumental	Song	false
+same	Song - Acoustic Instrumental	Song (Instrumental)	false
+same	Song - Instrumental	Song	false
+same	Song - Instrumental	Song (Instrumental)	true
+same	Song	Song - Instrumental	false
+same	Song	Song (Instrumental)	false
+same	Song (Sped Up)	Song	false
+same	Song	Song (Sped Up)	false
+same	Song	Song - Sped Up	false
+same	Song (Sped Up)	Song (Sped Up)	true
+same	Song (Sped Up)	Song - Sped Up	true
+same	Song (Sped Up)	Song (Sped Up Version)	true
+same	Song (Slowed + Reverb)	Song (Slowed & Reverb)	true
+same	Song (Slowed + Reverb)	Song (Slowed)	true
+same	Sped Up	Sped Up	true
+same	Speed Up	Speed Up	true
+same	Speed Up	Speed Up (Remastered)	true
+same	Time Slowed Down	Time Slowed Down	true
+same	Time Slowed Down	Time Slowed Down - Remastered 2011	true
+same	Nightcore	Nightcore	true
+same	Things Slowed Down	Things Slowed Down (Live)	true
+same	稻香	稻香 (伴奏)	false
+same	稻香	稻香 (官方版)	true
+same	稻香 (官方版)	稻香	true
+same	Love Formula (愛情公式)	愛情公式	false
+same	Love Formula (愛情公式)	Love Formula	true
+same	Mystery (불가사의)	Mystery	true
+same	Mystery (불가사의)	불가사의	false
+same	Live Forever	Live Forever - Remastered	true
+same	Live and Let Die	Live and Let Die - 2018 Remaster	true
+same	Live and Let Die	Live	false
+same	Demons	Demo	false
+same	Demo	Demons	false
+same	Acoustic #3	Acoustic #3 - Remastered	true
+same	Stripped	Stripped - Single Version	true
+same	Stripped	Stripped (Highland Mix)	true
+same	Unplugged	Unplugged	true
+same	Mr. Brightside - Jacques Lu Cont Remix	Mr. Brightside	false
+same	Song - Bonus Track	Song (Bonus Track)	true
+same	Song - Live at Instituto Tomie Ohtake	Song	true
+same	Karaoke	Karaoke	true
+same	Karaoke - Remastered	Karaoke	true
+same	Instrumental	Instrumental	true
+same	A Cappella - Remastered	A Cappella	true
+same	Song - A Cappella	Song	false
+same	Song - Acapella	Song (Acapella)	true
+same	Interlude - Instrumental	Interlude	false
+same	Song - 2015 Remaster	Song	true
+same	Pi - 3.14	Pi	false
+same	Ö - Acoustic	Ö	true
+same	Song (PV)	Song	true
+same	Song【公式】	Song	true
+same	Song (Explicit)	Song	true
+same	Some Band - Song	Song	false
+same	Song - Some Band	Song	false
+same	Song - Instrumental Version	Song	false
+# artist lists
+main	AC/DC	AC/DC
+main	Sunn O)))	Sunn O)))
+main	Florence + The Machine	Florence + The Machine
+main	Bob Dylan / The Band	Bob Dylan
+main	Lindsey Buckingham / Christine McVie	Lindsey Buckingham
+main	Kanye West; Jay-Z	Kanye West
+main	Ye / Ty Dolla $ign	Ye
+main	Body/Head	Body/Head
+main	DJ Shadow / Cut Chemist	DJ Shadow
+main	米津玄師 / Kenshi Yonezu	米津玄師
+main	ヨルシカ / n-buna	ヨルシカ
+main	Coheed and Cambria	Coheed and Cambria
+main	Godspeed You! Black Emperor	Godspeed You! Black Emperor
+main	Guns N' Roses	Guns N' Roses
+main	;	;
+main	; Band	; Band
+main	/ Band	/ Band
+main	Band /	Band /
+main	A;B;C	A
+main	BTS (방탄소년단)	BTS (방탄소년단)
+main	Sigur Rós	Sigur Rós
+main	Run–D.M.C.	Run–D.M.C.
+main	Bell X1	Bell X1
+main	Matt Berry / The Maypoles	Matt Berry
+main	The Jimi Hendrix Experience	The Jimi Hendrix Experience
+main	Joey Bada$$	Joey Bada$$
+main	Chopin; Arthur Rubinstein	Chopin
+main	Beethoven / Berliner Philharmoniker / Karajan	Beethoven
+main	Various Artists	Various Artists
+main	X / Y	X

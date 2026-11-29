@@ -327,4 +327,24 @@ class NeteaseClientTest {
 		org.junit.jupiter.api.Assertions.assertFalse(NeteaseClient.isPlaceholder("[00:00.00]他说纯音乐很好听\n[00:05.00]请欣赏"));
 		org.junit.jupiter.api.Assertions.assertFalse(NeteaseClient.isPlaceholder("[00:00.00]" + "我喜欢".repeat(20) + "纯音乐，请欣赏"));
 	}
+	@Test
+	void theNextMatchingCopyIsAskedWhenTheClosestHasNoLyrics() throws Exception {
+		// NetEase lists a song several times (the single, the album, a compilation), and some copies have no lyrics: the one
+		// closest in length was asked alone, and the song got no lyrics although the next copy had them
+		songs(song(21, "A Made-Up Song", "Made Up Band", 200_000), song(22, "A Made-Up Song", "Made Up Band", 201_000),
+				song(23, "A Different Song", "Made Up Band", 200_000));
+		lyric(22, LYRIC);
+		lyric(23, "[00:01.00]another song's made-up line");
+		LrclibClient.Result r = client.find(track("A Made-Up Song", "Made Up Band", 200_000));
+		assertEquals("[00:12.50]A made-up first line\n[00:16.00]男：A made-up duet line", r.synced());
+		// a copy that doesn't match is never asked, and with none that has lyrics it is still no lyrics after a few
+		songs(song(31, "A Made-Up Song", "Made Up Band", 200_000), song(32, "A Made-Up Song", "Made Up Band", 200_500),
+				song(33, "A Made-Up Song", "Made Up Band", 201_000), song(34, "A Made-Up Song", "Made Up Band", 201_500),
+				song(35, "A Different Song", "Made Up Band", 200_000));
+		lyric(34, LYRIC);
+		lyric(35, LYRIC);
+		asked.clear();
+		assertFalse(client.find(track("A Made-Up Song", "Made Up Band", 200_000)).found());
+		assertEquals(4, asked.size(), asked.toString()); // one search, then three copies
+	}
 }

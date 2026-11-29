@@ -405,6 +405,254 @@ class TitleCleanerTest {
 	}
 
 	@Test
+	void spotifysOtherVersionTagsAfterTheDashAreLeftOutOfTheSearch() {
+		// Spotify names versions "Song - Album Version", "Song - Acoustic", "Song - Demo", "Song - Bonus Track" and "Song - Recorded
+		// at ...": those were searched for whole, and neither the site's "Song" nor its "Song (Acoustic)" counted as the song
+		for (String tail : new String[] {"Album Version", "Acoustic", "Acoustic Version", "Demo", "Demo Version", "Bonus Track",
+				"Recorded at Harbor Studios", "Recorded Live at the Glass Hall"}) {
+			assertEquals("Paper Lanterns", TitleCleaner.forSearch("Paper Lanterns - " + tail), tail);
+			same("Paper Lanterns - " + tail, "Paper Lanterns");
+		}
+		same("Paper Lanterns - Acoustic", "Paper Lanterns (Acoustic)");
+		same("Paper Lanterns - Demo", "Paper Lanterns [Demo]");
+		// A word that only starts like one, and an instrumental (another recording), stay
+		assertEquals("Paper Lanterns - Demolition", TitleCleaner.forSearch("Paper Lanterns - Demolition"));
+		assertEquals("Paper Lanterns - Recorded Memories", TitleCleaner.forSearch("Paper Lanterns - Recorded Memories"));
+		assertEquals("Paper Lanterns - Instrumental", TitleCleaner.forSearch("Paper Lanterns - Instrumental"));
+		different("Paper Lanterns - Instrumental", "Paper Lanterns");
+	}
+
+	@Test
+	void noiseInFullWidthOrLenticularBracketsIsDropped() {
+		// Japanese, Chinese and Korean uploads put the noise in ［］, （） or 【】: "Artist - Song［Official Video］",
+		// "【MV】Artist - Song". It stayed in the song's name (no lyrics found), or in the artist's
+		Track wide = TitleCleaner.clean(track("Some Band - Cool Song［Official Video］", "SomeBandChannel", "firefox"));
+		assertEquals("Some Band", wide.artist());
+		assertEquals("Cool Song", wide.title());
+		Track mv = TitleCleaner.clean(track("【MV】Some Band - Cool Song", "SomeBandChannel", "firefox"));
+		assertEquals("Some Band", mv.artist());
+		assertEquals("Cool Song", mv.title());
+		assertEquals("Cool Song", TitleCleaner.clean(track("Some Band - Cool Song（Official Audio）", "x", "chromium")).title());
+		assertEquals("Cool Song", TitleCleaner.clean(track("Some Band - Cool Song 【Official Music Video】", "x", "firefox")).title());
+		assertEquals("Cool Song", TitleCleaner.forSearch("Cool Song〔Lyric Video〕"));
+		// An instrumental keeps its word, as in plain brackets; a bracket with no noise word stays
+		assertEquals("Cool Song (Instrumental)", TitleCleaner.forSearch("Cool Song【Official Instrumental】"));
+		assertEquals("Cool Song（Part 2）", TitleCleaner.forSearch("Cool Song（Part 2）"));
+	}
+
+	@Test
+	void aSpedUpOrSlowedVersionIsNotTheSong() {
+		// "Song (Sped Up)" sings the same words faster: matched as "Song", its timed lines ran later and later behind the music
+		different("Song (Sped Up)", "Song");
+		different("Song [sped up]", "Song");
+		different("Song (Slowed + Reverb)", "Song");
+		different("Song (Slowed)", "Song");
+		different("Song (Nightcore)", "Song");
+		different("Song (Sped Up Version)", "Song");
+		different("Song - Sped Up", "Song");
+		same("Song (Sped Up)", "Song (Sped Up)");
+		same("Song (Sped Up)", "Song - Sped Up");
+		same("Song (Slowed + Reverb)", "Song (Slowed & Reverb)");
+		// and it is never searched for as the song
+		assertEquals("Song (Sped Up Version)", TitleCleaner.withoutVersionBrackets("Song (Sped Up Version)"));
+	}
+
+	@Test
+	void aVideoTitledSongThenArtistOnTheArtistsChannelIsNotSwapped() {
+		// "Cool Song | Some Band" or "Cool Song - Some Band" on the band's own channel: the song was taken for the artist and the
+		// band for the song, so the bar showed them the wrong way round and nothing was found
+		Track bar = TitleCleaner.clean(track("Cool Song | Some Band", "Some Band", "firefox"));
+		assertEquals("Some Band", bar.artist());
+		assertEquals("Cool Song", bar.title());
+		Track dash = TitleCleaner.clean(track("Cool Song - Some Band (Official Video)", "SomeBandVEVO", "firefox"));
+		assertEquals("Some Band", dash.artist());
+		assertEquals("Cool Song", dash.title());
+		// "Artist - Song" on the artist's channel, and a song named like its band, stay as they were
+		Track usual = TitleCleaner.clean(track("Some Band - Cool Song", "Some Band", "firefox"));
+		assertEquals("Some Band", usual.artist());
+		assertEquals("Cool Song", usual.title());
+		Track named = TitleCleaner.clean(track("Some Band - Some Band", "Some Band", "firefox"));
+		assertEquals("Some Band", named.artist());
+		assertEquals("Some Band", named.title());
+		// On another channel nothing tells, so the first part is the artist as before
+		Track other = TitleCleaner.clean(track("Cool Song - Some Band", "Music Uploads", "firefox"));
+		assertEquals("Cool Song", other.artist());
+		assertEquals("Some Band", other.title());
+	}
+
+	private static void split(String video, String artist, String title) {
+		Track t = TitleCleaner.clean(track(video, "Label Channel", "firefox"));
+		assertEquals(artist, t.artist(), video);
+		assertEquals(title, t.title(), video);
+	}
+
+	@Test
+	void aVideoTitleThatQuotesItsSongIsSplit() {
+		// K-pop and J-pop videos name the song in quotes or corner brackets, often with no dash: "Artist 'Song' Official MV",
+		// "Artist「Song」 Music Video". The whole title was looked up as the song, by the label's channel, and nothing was found
+		split("Mira Vale 'Paper Lanterns' Official MV", "Mira Vale", "Paper Lanterns");
+		split("Mira Vale ‘Paper Lanterns’ M/V", "Mira Vale", "Paper Lanterns");
+		split("Mira Vale \"Paper Lanterns\" Music Video", "Mira Vale", "Paper Lanterns");
+		split("Mira Vale “Paper Lanterns” MV", "Mira Vale", "Paper Lanterns");
+		split("Rock N' Rollers 'Paper Lanterns' Official Video", "Rock N' Rollers", "Paper Lanterns");
+		split("Mira Vale「Paper Lanterns」 Official Music Video", "Mira Vale", "Paper Lanterns");
+		split("Mira Vale『Paper Lanterns』MV", "Mira Vale", "Paper Lanterns");
+		split("Mira Vale MV「Paper Lanterns」", "Mira Vale", "Paper Lanterns");
+		split("Mira Vale「Paper Lanterns」MUSIC VIDEO（TV Anime「Glass Tide」 Opening）", "Mira Vale", "Paper Lanterns");
+		// The same quotes after a dash
+		split("Mira Vale - ‘Paper Lanterns’ M/V", "Mira Vale", "Paper Lanterns");
+		split("Mira Vale - 'Paper Lanterns'", "Mira Vale", "Paper Lanterns");
+		split("Mira Vale - 「Paper Lanterns」", "Mira Vale", "Paper Lanterns");
+		// Not when the quotes are part of the song's name, or nothing after them says it is a video
+		split("Paper Lanterns 'Glass Tide' Theme", "Label Channel", "Paper Lanterns 'Glass Tide' Theme");
+		split("Paper Lanterns 'Glass Tide'", "Label Channel", "Paper Lanterns 'Glass Tide'");
+		split("Rock 'n' Roll Dreams", "Label Channel", "Rock 'n' Roll Dreams");
+		split("Paper Lanterns「Glass Tide」 Theme", "Label Channel", "Paper Lanterns「Glass Tide」 Theme");
+		split("「Paper Lanterns」", "Label Channel", "「Paper Lanterns」");
+		split("Paper Lanterns「Glass Tide」", "Label Channel", "Paper Lanterns「Glass Tide」");
+		split("Mira Vale - It's 'Paper Lanterns' Again", "Mira Vale", "It's 'Paper Lanterns' Again");
+		// A topic channel and a music app say what the song is already
+		Track topic = TitleCleaner.clean(track("Mira Vale 'Paper Lanterns' MV", "Mira Vale - Topic", "firefox"));
+		assertEquals("Mira Vale 'Paper Lanterns' MV", topic.title());
+		Track app = track("Mira Vale 'Paper Lanterns' MV", "Mira Vale", "spotify");
+		assertSame(app, TitleCleaner.clean(app));
+	}
+
+	@Test
+	void anArtistListJoinedWithSemicolonsOrSlashesIsCutToTheFirstArtist() {
+		// Many taggers join a file's artists with "; " or " / "
+		assertEquals("Made Up Band", TitleCleaner.mainArtist("Made Up Band; Guest Singer"));
+		assertEquals("Made Up Band", TitleCleaner.mainArtist("Made Up Band;Guest Singer"));
+		assertEquals("Made Up Band", TitleCleaner.mainArtist("Made Up Band / Guest Singer"));
+		// a name with a slash in it stays whole
+		assertEquals("AB/CD", TitleCleaner.mainArtist("AB/CD"));
+	}
+
+	@Test
+	void otherBrowsersVideoTitlesAreSplitToo() {
+		// Firefox's relatives name their player after themselves (Floorp, Waterfox, a distribution's "firefox-esr"), and GNOME Web
+		// by its app id and window ("org.gnome.Epiphany.instance-3"): their video titles were taken for the song's name whole
+		for (String player : new String[] {"floorp", "waterfox", "firefox-esr", "firefox-nightly", "org.gnome.Epiphany.instance-3",
+				"org.gnome.Epiphany.Devel.Sandboxed.instance-1", "chromium.XYZ"}) {
+			Track t = TitleCleaner.clean(track("Some Band - Cool Song (Official Video)", "SomeBandVEVO", player));
+			assertEquals("Some Band", t.artist(), player);
+			assertEquals("Cool Song", t.title(), player);
+		}
+		// a music player is still left alone
+		Track mpv = track("Some Band - Cool Song", "", "mpv");
+		assertSame(mpv, TitleCleaner.clean(mpv));
+	}
+
+	@Test
+	void aRadioStreamsArtistDashSongTitleIsSplit() {
+		// VLC and mpv playing a web radio stream send what the station is playing as the title, "Artist - Song", with no artist:
+		// it was looked up as a song of that whole name and never got lyrics
+		Track vlc = TitleCleaner.clean(new Track("Mira Vale - Paper Lanterns", "", "", 0, "", "vlc", "http://radio.example/stream"));
+		assertEquals("Mira Vale", vlc.artist());
+		assertEquals("Paper Lanterns", vlc.title());
+		Track mpv = TitleCleaner.clean(new Track("Mira Vale - Paper Lanterns - Radio Edit", "", "", 0, "", "mpv", "https://radio.example/live.mp3"));
+		assertEquals("Mira Vale", mpv.artist());
+		assertEquals("Paper Lanterns - Radio Edit", mpv.title());
+		// A version tag after the dash is the song's, not an artist's
+		Track live = new Track("Paper Lanterns - Live", "", "", 0, "", "vlc", "http://radio.example/stream");
+		assertSame(live, TitleCleaner.clean(live));
+		// A stream that names its artist, a local file (the Linux reader names it from its file), a song with no address and a
+		// Spotify song stay as they are
+		for (Track t : new Track[] {new Track("Mira Vale - Paper Lanterns", "Station FM", "", 0, "", "vlc", "http://radio.example/stream"),
+				new Track("Mira Vale - Paper Lanterns", "", "", 200_000, "", "vlc", "file:///music/Paper%20Lanterns.flac"),
+				new Track("Mira Vale - Paper Lanterns", "", "", 200_000, "", "vlc"),
+				new Track("Mira Vale - Paper Lanterns", "", "", 200_000, "", "spotify", "spotify:track:abc")}) {
+			assertSame(t, TitleCleaner.clean(t), t.toString());
+		}
+	}
+
+	@Test
+	void japaneseChineseAndKoreanNoiseWordsAreDroppedToo() {
+		// "【公式】" (official), "【歌詞付き】" (with lyrics), "(PV)", "【中文字幕】" (Chinese subtitles), "(가사)" (lyrics): they stayed in
+		// the song's name, and the song had no lyrics
+		Track official = TitleCleaner.clean(track("Some Band - Cool Song【公式】", "SomeBandChannel", "firefox"));
+		assertEquals("Some Band", official.artist());
+		assertEquals("Cool Song", official.title());
+		Track lyrics = TitleCleaner.clean(track("【歌詞付き】Some Band - Cool Song", "SomeBandChannel", "firefox"));
+		assertEquals("Some Band", lyrics.artist());
+		assertEquals("Cool Song", lyrics.title());
+		for (String noise : new String[] {"(PV)", "【PV】", "【中文字幕】", "（官方版）", "【動態歌詞】", "[高音質]", "(가사)", "[뮤직비디오]", "【公式MV】"}) {
+			assertEquals("Cool Song", TitleCleaner.forSearch("Cool Song " + noise), noise);
+		}
+		// "Artist「Song」公式MV" is a video title like "Artist「Song」Official MV"
+		Track quoted = TitleCleaner.clean(track("Some Band「Cool Song」公式MV", "Label Channel", "firefox"));
+		assertEquals("Some Band", quoted.artist());
+		assertEquals("Cool Song", quoted.title());
+		// a bracket of other words stays
+		assertEquals("Cool Song (歌)", TitleCleaner.forSearch("Cool Song (歌)"));
+	}
+
+	@Test
+	void anInstrumentalAfterTheDashIsNotTheSungSong() {
+		// Spotify names an instrumental "Song - Instrumental", "Song - Acoustic Instrumental" or "Song - Live Instrumental": the
+		// version word went for the search and the sung song's lyrics were shown over it, and its own instrumental copy
+		// "Song (Instrumental)" didn't count
+		different("Song - Acoustic Instrumental", "Song");
+		different("Song - Live Instrumental", "Song");
+		different("Song - Remastered 2011 Instrumental", "Song");
+		different("Song - Instrumental", "Song");
+		different("Song - Karaoke Version", "Song");
+		same("Song - Instrumental", "Song (Instrumental)");
+		same("Song - Inst.", "Song (Inst.)");
+		// it is searched for (and shown) with its instrumental tag, as "Song (Instrumental)" is
+		assertEquals("Song - Acoustic Instrumental", TitleCleaner.forSearch("Song - Acoustic Instrumental"));
+		assertEquals("Song - Live Instrumental", TitleCleaner.forSearch("Song - Live Instrumental"));
+		// the sung song's versions still match
+		same("Song - Acoustic", "Song");
+		assertEquals("Song", TitleCleaner.forSearch("Song - Live at the Glass Hall"));
+	}
+
+	@Test
+	void spotifysStrippedAndUnpluggedVersionsAreTheSong() {
+		// Spotify's Web Player in a browser: "Song - Stripped" was split as if "Song" were the artist and "Stripped" the song
+		for (String tail : new String[] {"Stripped", "Unplugged", "MTV Unplugged", "Stripped Version"}) {
+			Track t = TitleCleaner.clean(track("Paper Lanterns - " + tail, "Mira Vale", "firefox"));
+			assertEquals("Mira Vale", t.artist(), tail);
+			assertEquals("Paper Lanterns - " + tail, t.title(), tail);
+			// and it is searched as the song, like "- Acoustic"
+			assertEquals("Paper Lanterns", TitleCleaner.forSearch("Paper Lanterns - " + tail), tail);
+			same("Paper Lanterns - " + tail, "Paper Lanterns");
+		}
+		same("Paper Lanterns - Stripped", "Paper Lanterns (Stripped)");
+		// A band's own video of a song called "Stripped" is still that song by that band
+		Track own = TitleCleaner.clean(track("Some Band - Stripped (Official Video)", "SomeBandVEVO", "firefox"));
+		assertEquals("Some Band", own.artist());
+		assertEquals("Stripped", own.title());
+		Track live = TitleCleaner.clean(track("Some Band - Live", "Some Band", "firefox"));
+		assertEquals("Some Band", live.artist());
+		assertEquals("Live", live.title());
+	}
+
+	@Test
+	void aBandsSelfTitledSongInAWebPlayerKeepsItsVersionTag() {
+		// Spotify's Web Player names a band's song called like the band "Mira Vale - 2015 Remaster", by "Mira Vale", from an
+		// album: taken for the band's own video of a song called "2015 Remaster", the bar showed that and no lyrics were found
+		for (String tail : new String[] {"2015 Remaster", "2009 Remastered Version", "Live", "Live at the Glass Hall", "Demo", "Mono"}) {
+			Track t = TitleCleaner.clean(new Track("Mira Vale - " + tail, "Mira Vale", "Mira Vale", 200_000, "", "firefox"));
+			assertEquals("Mira Vale", t.artist(), tail);
+			assertEquals("Mira Vale - " + tail, t.title(), tail);
+			assertEquals("Mira Vale", TitleCleaner.forSearch(t.title()), tail);
+		}
+	}
+
+	@Test
+	void aKoreanWordThatEndsInTheWordForLyricsStays() {
+		// 가사 (lyrics) also ends 불가사의 (a wonder) and the name 아가사 (Agatha): a song's Korean name in brackets was dropped as noise
+		assertEquals("Paper Lanterns (불가사의)", TitleCleaner.forSearch("Paper Lanterns (불가사의)"));
+		assertEquals("Paper Lanterns (아가사)", TitleCleaner.forSearch("Paper Lanterns (아가사)"));
+		Track t = TitleCleaner.clean(track("Mira Vale - Paper Lanterns (불가사의)", "Label Channel", "firefox"));
+		assertEquals("Paper Lanterns (불가사의)", t.title());
+		// the word itself, alone or after a space, is still noise
+		assertEquals("Paper Lanterns", TitleCleaner.forSearch("Paper Lanterns [한글 가사]"));
+		assertEquals("Paper Lanterns", TitleCleaner.forSearch("Paper Lanterns (가사포함)"));
+	}
+
+	@Test
 	void anEmojiStyleSelectorNeverMakesItAnotherSong() {
 		// The player's title loses its selector (Track drops it, it draws as a box); a lyrics site's may still have it
 		same("Paper Hearts \u2764", "Paper Hearts \u2764\uFE0F");
