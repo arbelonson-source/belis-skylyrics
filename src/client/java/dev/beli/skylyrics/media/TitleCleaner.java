@@ -276,7 +276,9 @@ public final class TitleCleaner {
 	 */
 	public static String mainArtist(String artist) {
 		String a = artist.trim();
-		Matcher m = CREDIT_JOIN.matcher(a);
+		// Only the first MAX_TEXT chars are searched, as by the other patterns: each word edge (\b) tried looks back over every
+		// mark before it for the mark's letter, so over a long run of marks the search took time in the square of its length
+		Matcher m = CREDIT_JOIN.matcher(a).region(0, capped(a).length());
 		while (m.find()) {
 			if (m.start() > 0) {
 				return a.substring(0, m.start()).trim();

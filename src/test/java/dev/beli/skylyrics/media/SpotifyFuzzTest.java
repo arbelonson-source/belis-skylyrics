@@ -149,7 +149,7 @@ class SpotifyFuzzTest {
 	}
 
 	/** Answers the sign-in server and the Web API with what the test says. */
-	private static final class FakeSpotify extends HttpClient {
+	static final class FakeSpotify extends HttpClient {
 		volatile Function<HttpRequest, Object[]> answer; // {status, body}
 		int tokenCalls;
 		int apiCalls;

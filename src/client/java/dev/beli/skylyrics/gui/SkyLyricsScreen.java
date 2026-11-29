@@ -1428,8 +1428,10 @@ public final class SkyLyricsScreen extends Screen {
 		if (font.width(shown) > textW) {
 			shown = placeholder ? Ui.clip(font, shown, textW) : "…" + tail(shown, textW - font.width("…"));
 		}
-		String caret = typing && System.currentTimeMillis() % 1000 < 550 ? "_" : "";
-		g.drawString(font, Ui.visual(shown + caret), sx + 13, sy + 4, placeholder ? Ui.DIM : Ui.TEXT, false);
+		boolean blinkOn = System.currentTimeMillis() % 1000 < 550;
+		for (SearchLine.Piece piece : SearchLine.pieces(shown, sx + 13, typing, blinkOn, font::width)) {
+			g.drawString(font, piece.text(), piece.x(), sy + 4, placeholder ? Ui.DIM : Ui.TEXT, false);
+		}
 		if (!query.isEmpty()) {
 			boolean clearHover = f.hoverAllowed() && Ui.inside(f.mx(), f.my(), sx + sw - 12, sy, 12, SEARCH_H);
 			g.drawString(font, "×", sx + sw - 9, sy + 4, clearHover ? Ui.TEXT : Ui.DIM, false);
