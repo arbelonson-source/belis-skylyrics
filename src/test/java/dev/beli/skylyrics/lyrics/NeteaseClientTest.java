@@ -218,6 +218,38 @@ class NeteaseClientTest {
 	}
 
 	@Test
+	void aLineOfThousandsOfTimeStampsIsReadWithoutRunningOutOfStack() throws Exception {
+		// The credit check's pattern repeated a group per "[…]": a reply line of a couple of thousand of them ran it out of
+		// stack, an error that got past every catch, so the song stayed on "loading" for as long as it played
+		songs(song(2, "A Made-Up Song", "Made Up Band", 200_000));
+		lyric(2, "[00:00.00]".repeat(50_000) + "\\n[00:01.00]A made-up line");
+		LrclibClient.Result r = client.find(track("A Made-Up Song", "Made Up Band", 200_000));
+		assertTrue(r.found());
+		for (String hostile : List.of("[a]".repeat(50_000), "[00:00.00] 作词 : X\n" + "[x]".repeat(50_000) + " 作曲 : Y\n[00:05.00]A made-up line")) {
+			org.junit.jupiter.api.Assertions.assertDoesNotThrow(() -> NeteaseClient.clean(hostile));
+		}
+		assertEquals("[00:05.00]A made-up line", NeteaseClient.clean("[00:00.00] 作词 : X\n" + "[x]".repeat(50_000) + " 作曲 : Y\n[00:05.00]A made-up line"));
+	}
+
+	@Test
+	void theMainSitesCreditTrimChecksAHostileCopyQuickly() {
+		// It runs on every LRCLIB copy, up to the 2 MB a reply may weigh
+		for (String hostile : List.of("[".repeat(1_000_000), "[a]".repeat(600_000), "[00:00.00] 作词 ".repeat(100_000), "\n".repeat(1_000_000) + "x")) {
+			org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(java.time.Duration.ofSeconds(15), () -> NeteaseClient.withoutLeadingCredits(hostile));
+		}
+	}
+
+	@Test
+	void theMainSitesCreditTrimLeavesTagsAndStampsAndNeedsAListedLabel() {
+		assertEquals("[ar:Somebody]\n[00:00.50]\n[00:05.00]A made-up line",
+				NeteaseClient.withoutLeadingCredits("[ar:Somebody]\n[00:00.00] 作词 : X\n[00:00.50]\n[00:00.60]作曲：Y\n[00:05.00]A made-up line"));
+		// NetEase's own clean-up also drops unlisted labels with a credit word and English labels; the main site's doesn't
+		String unlisted = "[00:00.00] 人声录音 : X\n[00:00.10] Producer : Y\n[00:05.00]A made-up line";
+		assertEquals(unlisted, NeteaseClient.withoutLeadingCredits(unlisted));
+		assertEquals("[00:05.00]A made-up line", NeteaseClient.clean(unlisted));
+	}
+
+	@Test
 	void aBadDurationMeansNoLengthMatch() throws Exception {
 		lyric(21, LYRIC);
 		String other = "{\"id\":21,\"name\":\"A Made-Up Song\",\"duration\":[1],\"artists\":[{\"name\":\"Someone Else\"}]}";

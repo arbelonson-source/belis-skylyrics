@@ -1,0 +1,65 @@
+# World words looking steeply down, and a flowing line when you teleport mid-line, fix/world227 (Minecraft 1.21.11,
+# 1280x720, the usual FOV 70, a clear night held at midnight, made-up test lines). In spectator mode 60 blocks up, so
+# nothing is in the way below, with Elytra mode off so the words stay where they land (spectators count as flying).
+# At 720 pixels tall a word d degrees above the crosshair is about 360 * tan(d) / tan(35) pixels above it.
+# Each shot, the branch against main:
+# 1. The World layout as it starts (Flowing line off), each shot 5 s after the line restarted with you looking there:
+#    - world227-ahead (looking at the horizon): the same on both, words scattered above and beside the crosshair.
+#    - world227-down80 (looking 80 down): branch: the words in the upper half of the screen, most of them in a band
+#      about 10 degrees (about 95 pixels) above the crosshair, a few higher, up to about 300 pixels. Main: the words
+#      sit on the very top edge of the screen, cut in half by it.
+#    - world227-down90 (looking straight down): branch: most words in a band about 20 degrees (about 190 pixels) above
+#      the crosshair, a few higher. Main: no new words on the screen at all (they are about 10 degrees above its top
+#      edge). On both the cards stand upright, so seen from this far above they look squashed.
+# 2. Flowing line on, looking a little above the horizon (world227-flow-before, the same on both: the line's first words
+#    written along a row or two). Then a teleport 30 blocks east, keeping where you look; world227-flow-after, 3 s later:
+#    branch: the words since the teleport start a fresh row at its left end. Main: they carry on from where the row had
+#    got to, half way along it or further, with the start of the row empty (its first words were left 30 blocks west,
+#    out of view).
+# Run it, and with -f mod_ref=main for the old code (the script comes from --ref):
+#   gh workflow run screenshots.yml --ref fix/world227 -f version=1.21.11 -f script=.github/checks/world227.txt
+#   gh workflow run screenshots.yml --ref fix/world227 -f version=1.21.11 -f mod_ref=main -f script=.github/checks/world227.txt
+
+cmd weather clear
+cmd time set midnight
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+set layout WORLD
+set worldFlow false
+set worldGlide false
+set viewLock false
+set direction FOLLOW
+set worldTitle false
+cmd gamemode spectator @p
+cmd execute as @p at @s run tp @s ~ ~60 ~ 0 0
+sleep 4
+fastlines 20000 Lanterns drifting over the sleepy town below us all night while paper boats keep sailing down the silver river past the quiet mill and every window hums along | Glow on
+
+# 1. Scattered words, looking further and further down
+look 0 0
+seek 0.5
+sleep 5
+shot world227-ahead
+look 0 80
+seek 0.5
+sleep 5
+shot world227-down80
+look 0 90
+seek 0.5
+sleep 5
+shot world227-down90
+
+# 2. A flowing line, and a teleport mid-line
+set worldFlow true
+look 0 -5
+seek 0.5
+sleep 7
+shot world227-flow-before
+cmd execute as @p at @s run tp @s ~30 ~ ~
+sleep 3
+shot world227-flow-after
+
+set worldFlow false
+set worldGlide true
+set worldTitle true
+cmd gamemode creative @p

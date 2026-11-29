@@ -524,4 +524,55 @@ class LrclibClientTest {
 		assertEquals("Plain made-up words", r.plain());
 		assertFalse(LyricsService.parse(r, 200_000).instrumental());
 	}
+
+	/** The start of an LRCLIB copy uploaded from a NetEase file, as LRCLIB has them (escaped for JSON). */
+	private static final String NETEASE_CREDITS = "[00:00.00] 作词 : Somebody\\n[00:00.21] 作曲 : Somebody\\n[00:00.42] 编曲 : Somebody\\n"
+			+ "[00:00.64] 制作人 : Somebody\\n";
+	private static final String PLAIN_CREDITS = " 作词 : Somebody\\n 作曲 : Somebody\\n 编曲 : Somebody\\n";
+
+	@Test
+	void neteaseCreditLinesAtTheStartOfAnLrclibCopyAreNotSung() throws Exception {
+		// Copies uploaded to LRCLIB from a NetEase file start with NetEase's credit lines: the sky showed "作词 : Somebody" and
+		// the rest at the song's start as if they were sung. A line with a colon after the first lyric stays.
+		getCode = 200;
+		getBody = "{\"trackName\":\"A Made-Up Song\",\"duration\":200,\"syncedLyrics\":\"" + NETEASE_CREDITS
+				+ "[00:12.00]A made-up first line\\n[00:16.00]作曲：a made-up sung line\",\"plainLyrics\":\"" + PLAIN_CREDITS
+				+ "A made-up first line\\n作曲：a made-up sung line\",\"instrumental\":false}";
+		LrclibClient.Result exact = client.find(TRACK);
+		assertEquals("[00:12.00]A made-up first line\n[00:16.00]作曲：a made-up sung line", exact.synced());
+		assertEquals("A made-up first line\n作曲：a made-up sung line", exact.plain());
+		assertEquals("A made-up first line", LyricsService.parse(exact, 200_000).lines().get(0).text());
+		// The same for a copy the search finds
+		getCode = 404;
+		LrclibClient.Result found = findWith(TRACK, hit("A Made-Up Song", BAND, 200, NETEASE_CREDITS + "[00:12.00]A made-up first line"));
+		assertEquals("[00:12.00]A made-up first line", found.synced());
+	}
+
+	@Test
+	void aFirstLyricLineWithAColonIsKept() throws Exception {
+		// Only NetEase's own credit labels go, and only before the first lyric: sung lines with a colon stay, in any language
+		for (String first : List.of("他说：我爱你", "男：A made-up duet line", "Music: a made-up line", "Lyrics: a made-up line",
+				"Chorus: a made-up line", "作词的人：a made-up line")) {
+			getCode = 200;
+			getBody = "{\"trackName\":\"A Made-Up Song\",\"duration\":200,\"syncedLyrics\":\"[00:05.00]" + first
+					+ "\\n[00:09.00]A made-up line\",\"instrumental\":false}";
+			assertEquals("[00:05.00]" + first + "\n[00:09.00]A made-up line", client.find(TRACK).synced(), first);
+		}
+	}
+
+	@Test
+	void aCopyWithALineOfThousandsOfTimeStampsIsStillRead() throws Exception {
+		// The credit check reads every copy's first lines: one of a few thousand "[…]" groups must not run it out of stack
+		getCode = 200;
+		getBody = "{\"trackName\":\"A Made-Up Song\",\"duration\":200,\"syncedLyrics\":\"" + "[00:00.00]".repeat(50_000)
+				+ "\\n[00:01.00]A made-up line\",\"instrumental\":false}";
+		assertTrue(client.find(TRACK).found());
+	}
+
+	@Test
+	void aCopyOfOnlyCreditLinesIsNoLyrics() throws Exception {
+		getCode = 200;
+		getBody = "{\"trackName\":\"A Made-Up Song\",\"duration\":200,\"syncedLyrics\":\"" + NETEASE_CREDITS + "\",\"instrumental\":false}";
+		assertFalse(client.find(TRACK).found());
+	}
 }

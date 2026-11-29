@@ -41,8 +41,9 @@ public final class FallbackSource implements LyricsSource {
 	/**
 	 * @param wanted whether the lookup is still wanted (the song still playing, Lyrics still on), asked before each site:
 	 *               a lookup stopped while one site answers goes to no other, even before the stop (an interrupt) is sent, or
-	 *               when a site loses it
+	 *               when a site loses it; each site asks it again before each of its own requests
 	 */
+	@Override
 	public LrclibClient.Result find(Track track, BooleanSupplier wanted) throws IOException, InterruptedException {
 		if (skipping && clockMs.getAsLong() - skipMainUntil < 0) {
 			return whileSkipping(track, wanted);
@@ -69,7 +70,7 @@ public final class FallbackSource implements LyricsSource {
 		if (Thread.currentThread().isInterrupted() || !wanted.getAsBoolean()) {
 			throw new InterruptedException("Lyrics lookup stopped");
 		}
-		return site.find(track);
+		return site.find(track, wanted);
 	}
 
 	private void startSkip() {
