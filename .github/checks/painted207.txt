@@ -1,0 +1,165 @@
+# The painted skies fading in at dusk, fix/painted207 (Minecraft 1.21.11, 1280x720, GUI scale 2 as the test world starts,
+# the demo song; Sky strength 0.7, render distance 12, no vanilla clouds, up on a slab at y 200, the lyrics facing north).
+# Synthwave, Moonlight and the Eclipse's black sun are drawn as see-through as they are faded, and vanilla's text
+# background shader they went out through throws away every pixel fainter than a tenth: with the old code nothing of them
+# shows until they stand at a tenth, then they come in over the whole sky in one step. The branch draws them with a copy
+# of that shader that keeps faint pixels. Levels below are for 1.21.11's dusk (star brightness / 0.5 at Sky strength 0.7).
+#
+# 1. painted207-synth-<time> (Synthwave, looking at the striped sun low in the south-west, time stepped through dusk with
+#    the day cycle off; lyrics hidden with F1, the sky stays):
+#    - 11500 (about 1%): the plain vanilla dusk sky on both (the mod itself hides the sky under 1%).
+#    - 11600, 11700, 11800, 11900, 11950 (about 2, 3, 5, 7, 9%): on the branch a faint purple-pink veil and a faint striped
+#      sun, a little stronger in each shot; with the old code every one of them looks like 11500 (no painted sky at all).
+#    - 12000, 12100 (about 11, 15%): the same on both. With the old code 11950 -> 12000 is the jump from nothing to a
+#      tenth over the whole sky; on the branch it is a step no bigger than the ones before.
+#    - 12400 (about 29%) and 13300 (full night, 100%): the same on both, pixel for pixel apart from the stars' twinkle.
+#      The look at full strength must not change.
+# 2. painted207-moon-<time> (Moonlight, looking at the moon): the same story, 11600 / 11800 / 11950 faint blue sky and a
+#    faint moon on the branch, nothing on the old code; 12000 and 13300 the same on both.
+# 3. painted207-eclipse-<time> (Eclipse, looking at the sun): at 11800 and 11950 the branch's black sun darkens the sky a
+#    little where it stands inside its glow; with the old code that spot shows the plain sky through the glow. 12000 and
+#    13300 the same on both.
+# 4. painted207-synth-on burst (full night, Synthwave switched on from Off, 12 frames 40 ms apart, the sky fading in over
+#    1.5 s): on the branch the first frames already show a faint sky that grows frame by frame; with the old code the first
+#    frames (about 0.3 s) show the plain night, then the sky stands at a tenth from one frame to the next.
+#    painted207-synth-off burst (switched off again, 16 frames 100 ms apart): the branch fades to nothing; the old code's
+#    last frames with sky still show it at a tenth, then it is gone in one frame.
+# 5. painted207-pulse burst (Sky pulse on, the lyrics showing, time 12050 where the sky stands at about 13% between
+#    lines' lifts and rests at about 10%; 10 frames 100 ms apart from the start of a lyric line): on the branch the sky
+#    shows in every frame, a little brighter as the line starts; with the old code it blinks in as the line starts and
+#    is gone again after about half a second (and comes back with the next line).
+#
+# Run it on the branch, and with -f mod_ref=main for the old code:
+#   gh workflow run screenshots.yml --ref fix/painted207 -f version=1.21.11 -f script=.github/checks/painted207.txt
+#   gh workflow run screenshots.yml --ref fix/painted207 -f version=1.21.11 -f mod_ref=main -f script=.github/checks/painted207.txt
+# Then the branch alone with -f version=1.21.1 (its shader is loaded a different way, through Fabric, the first time the
+# sky is drawn): the shots must match the branch's 1.21.11 ones in kind (1.21.1's dusk runs a few ticks apart), and the
+# game log must not say "Couldn't load the painted sky's shader". If there is time, 1.21.4 and 26.2 the same way. 26.3 had
+# no cutoff (its debug quads keep faint pixels) and should look alike on both.
+
+# A clear dusk that stays put, nothing but the sky under test
+cmd weather clear
+cmd time set 11500
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+set direction NORTH
+set skyStrength 0.7
+set skySpeed SLOW
+set shootingStars false
+set twinkle false
+set skyPulse false
+set constellations false
+set layout LINES
+set placement SKY
+option clouds off
+option renderDistance 12
+hud off
+
+# Up on a slab at y 200, so no hill stands in front of the suns or the moon (the terrain differs between runs)
+cmd execute at @p run fill ~-2 199 ~-2 ~2 199 ~2 minecraft:stone
+cmd execute as @p at @s run tp @s ~ 200 ~
+sleep 4
+
+# 1. Synthwave through dusk: the striped sun right of where the lyrics face, just above the horizon
+set sky SYNTHWAVE
+look 206 -12
+sleep 8
+shot painted207-synth-11500
+cmd time set 11600
+sleep 2
+shot painted207-synth-11600
+cmd time set 11700
+sleep 2
+shot painted207-synth-11700
+cmd time set 11800
+sleep 2
+shot painted207-synth-11800
+cmd time set 11900
+sleep 2
+shot painted207-synth-11900
+cmd time set 11950
+sleep 2
+shot painted207-synth-11950
+cmd time set 12000
+sleep 2
+shot painted207-synth-12000
+cmd time set 12100
+sleep 2
+shot painted207-synth-12100
+cmd time set 12400
+sleep 2
+shot painted207-synth-12400
+cmd time set 13300
+sleep 2
+shot painted207-synth-13300
+
+# 2. Moonlight through dusk: the moon left of where the lyrics face
+set sky MOONLIGHT
+cmd time set 11600
+look 148 -18
+sleep 6
+shot painted207-moon-11600
+cmd time set 11800
+sleep 2
+shot painted207-moon-11800
+cmd time set 11950
+sleep 2
+shot painted207-moon-11950
+cmd time set 12000
+sleep 2
+shot painted207-moon-12000
+cmd time set 13300
+sleep 2
+shot painted207-moon-13300
+
+# 3. Eclipse: the black sun just right of where the lyrics face, low
+set sky ECLIPSE
+cmd time set 11800
+look 183 -18
+sleep 6
+shot painted207-eclipse-11800
+cmd time set 11950
+sleep 2
+shot painted207-eclipse-11950
+cmd time set 12000
+sleep 2
+shot painted207-eclipse-12000
+cmd time set 13300
+sleep 2
+shot painted207-eclipse-13300
+
+# 4. Synthwave switched on and off at full night
+set sky OFF
+look 206 -12
+sleep 4
+set sky SYNTHWAVE
+burst painted207-synth-on 12 40
+wait burst painted207-synth-on wrote
+sleep 4
+set sky OFF
+burst painted207-synth-off 16 100
+wait burst painted207-synth-off wrote
+sleep 2
+
+# 5. The sky pulse at late dusk, the lyrics showing: caught as the next line ("Neon skyline, can you hear it", at 20 s) starts
+hud on
+set skyPulse true
+set sky SYNTHWAVE
+cmd time set 12050
+sleep 6
+seek 18.5
+sleep 0.5
+burstat painted207-pulse 10 100
+wait burst painted207-pulse wrote
+
+# Back as the test world starts
+option clouds fancy
+option renderDistance 6
+set skySpeed NORMAL
+set constellations true
+set sky AURORA
+set layout WORLD
+set direction FOLLOW
+cmd time set midnight
+look 0 -28
+sleep 2

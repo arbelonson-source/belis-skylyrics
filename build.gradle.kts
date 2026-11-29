@@ -128,11 +128,28 @@ val resourceProps = mapOf(
 	"java" to requiredJava.majorVersion,
 )
 
+// The painted skies' shader files, one set for each generation of Minecraft's shader code (PaintedSkyType names them).
+// From 1.21.2 on Minecraft reads every shader file of every mod as it loads its resources, and one that imports a file
+// the game doesn't have stops it loading any: the world never opens (1.21.4 and 1.21.5 have no dynamictransforms.glsl,
+// which the 1.21.6 and newer ones import). So each jar ships only its own version's. ShaderFilesLoadTest checks that
+// these are the ones PaintedSkyType draws with, and that the version's own shader loader reads them.
+val paintedSkyShaders: List<String> = when {
+	sc.current.parsed >= "26.3" -> listOf()
+	sc.current.parsed >= "1.21.9" -> listOf("painted_sky_1_21_9.fsh")
+	sc.current.parsed >= "1.21.6" -> listOf("painted_sky_1_21_6.fsh")
+	sc.current.parsed >= "1.21.5" -> listOf("painted_sky_1_21_2.fsh")
+	sc.current.parsed >= "1.21.2" -> listOf("painted_sky_1_21_2.fsh", "painted_sky_1_21_2.json")
+	else -> listOf("painted_sky_1_21_1.fsh", "painted_sky_1_21_1.json")
+}
+
 tasks.withType<ProcessResources>().configureEach {
 	val props = resourceProps
 	inputs.properties(props)
 	filesMatching("fabric.mod.json") { expand(props) }
 	filesMatching("*.mixins.json") { expand(props) }
+	val shaders = paintedSkyShaders
+	inputs.property("paintedSkyShaders", shaders)
+	filesMatching("assets/skylyrics/shaders/**") { if (name !in shaders) exclude() }
 }
 
 tasks.withType<JavaCompile>().configureEach {
