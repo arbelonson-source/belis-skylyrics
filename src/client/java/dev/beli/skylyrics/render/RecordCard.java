@@ -253,8 +253,9 @@ public final class RecordCard {
 			dimLine(g, font, style, below, x, rowTop + LYRIC_H + SIDE_H / 2 - 1.5f, side, left, room, a);
 		}
 		if (lyric.isEmpty()) {
-			float noteW = LyricsFont.cachedWidth(font, style, REST) * scale;
-			text(g, font, style, REST, x + (W - noteW) / 2, midY, scale, ARGB.color(Math.max(4, Math.round(a * 160)), SUB));
+			float note = restSize(cfg.smoothFont, (float) Minecraft.getInstance().getWindow().getGuiScale());
+			float noteW = LyricsFont.cachedWidth(font, style, REST) * note;
+			text(g, font, style, REST, x + (W - noteW) / 2, midY, note, ARGB.color(Math.max(4, Math.round(a * 160)), SUB));
 			return;
 		}
 		float lineW = LyricsFont.cachedWidth(font, style, lyric) * scale;
@@ -315,7 +316,17 @@ public final class RecordCard {
 	/** How fast a new line fades in on the strip: a quarter of a second. */
 	private static final float LYRIC_FADE_IN = 4;
 	/** What the strip shows between lines. */
-	private static final String REST = "♪";
+	static final String REST = "♪";
+
+	/**
+	 * The size the note between lines is drawn at, with the {@code smooth} letters or Minecraft's, at this GUI scale. None
+	 * of the smooth fonts the mod brings has a ♪, so it is always one of Minecraft's pixel letters: at the smooth letters'
+	 * 0.75 its pixels came out 2 or 3 screen pixels by turns at GUI scale 3. It gets the nearest size to the card's text
+	 * with a whole number of screen pixels per letter pixel, as the top bar's note does ({@link NowPlayingHud#noteSize}).
+	 */
+	static float restSize(boolean smooth, float guiScale) {
+		return smallSize(false, smooth ? TEXT_SCALE : 1, guiScale);
+	}
 
 	/** The card's height, with the lyric strip when it is on. */
 	static float height(boolean lyrics) {

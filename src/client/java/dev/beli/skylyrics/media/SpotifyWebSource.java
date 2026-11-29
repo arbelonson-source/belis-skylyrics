@@ -719,7 +719,20 @@ public final class SpotifyWebSource implements MediaSource {
 		if (tokenSeconds(json) < 0) {
 			throw new Unreadable("Spotify's token answer has an expires_in that isn't a number");
 		}
+		if (!sendable(string(json, "access_token"))) {
+			// Refused before it is kept: kept, every request for its hour failed out of Java's request builder, with no backing off
+			throw new Unreadable("Spotify's token answer has an access token no request header can carry");
+		}
 		return json;
+	}
+
+	/**
+	 * Whether a token can go back to Spotify in a request header. Spotify's are letters, digits and a few signs; one with
+	 * a space, a line break, a letter past plain ASCII or a lone surrogate isn't one of theirs (Java's request builder
+	 * refuses most of those with an IllegalArgumentException), so the answer counts as one that can't be read.
+	 */
+	static boolean sendable(String token) {
+		return !token.isEmpty() && token.chars().allMatch(c -> c > 0x20 && c < 0x7f);
 	}
 
 	/** What the player is told when Spotify's sign-in server answered {@code status} instead of a token: never the bare number. */

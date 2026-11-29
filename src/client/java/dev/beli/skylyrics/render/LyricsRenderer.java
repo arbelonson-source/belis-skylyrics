@@ -63,7 +63,8 @@ import dev.beli.skylyrics.util.TextCut;
  */
 public final class LyricsRenderer {
 	private static final float DEG = Mth.DEG_TO_RAD;
-	private static final long ANIM_NS = 450_000_000L;
+	/** How long the Lines layout's change-over to a new line takes, unless the line is over sooner (see {@link #changeProgress}). */
+	static final long ANIM_NS = 450_000_000L;
 	/** A sliding line comes in from, and leaves to, this share of the line width off to the side. */
 	static final float SLIDE_PART = 0.35f;
 	/** Lines show a little before their timestamp so the animation has finished when the singing starts. */
@@ -127,8 +128,8 @@ public final class LyricsRenderer {
 
 	/** The arc layout's letters are a bit smaller than the stacked lines': about 3 % of the screen height. */
 	private static final float ARC_SIZE = 0.7f;
-	/** A sung line leaves in this long, fading as it drifts up. */
-	private static final long ARC_LEAVE_NS = 230_000_000L;
+	/** A sung line leaves in this long, fading as it drifts up, unless the line after it is over sooner (see {@link #changeProgress}). */
+	static final long ARC_LEAVE_NS = 230_000_000L;
 	/** How far it drifts up meanwhile, and how far a new word rises as it fades in (text units, about 2 % and 0.75 % of the screen height). */
 	private static final float ARC_LEAVE_RISE = 7.4f, ARC_APPEAR_RISE = 2.6f;
 	/** A word fades in over this long once it's sung, starting this long after, so the old line is gone first. */
@@ -141,9 +142,9 @@ public final class LyricsRenderer {
 	private static final int SALT_SIDE = 101, SALT_UP = 102;
 	/**
 	 * A line further than this many degrees left/right or up/down from where you look (near the screen's edge or
-	 * past it), for this long, moves to where you look now.
+	 * past it; less in a narrower view, see {@link #arcLost}), for this long, moves to where you look now.
 	 */
-	private static final float ARC_LOST_YAW = 35f, ARC_LOST_PITCH = 25f;
+	static final float ARC_LOST_YAW = 35f, ARC_LOST_PITCH = 25f;
 	private static final long ARC_LOST_NS = 1_000_000_000L;
 	/** A line that moved to a new spot fades in there over this long. */
 	private static final long ARC_ARRIVE_NS = 300_000_000L;
@@ -207,6 +208,8 @@ public final class LyricsRenderer {
 	private float arcFitRoom = Float.POSITIVE_INFINITY;
 	/** How tall the screen is where an Arc line sits this frame (see {@link #arcView}); a taller line scrolls. */
 	private float arcViewTall = Float.POSITIVE_INFINITY;
+	/** The view this frame, for when an Arc line counts as lost from it (see {@link #arcLost}): {@link #tanHalfWide} and the FOV slider. */
+	private double arcTanHalf = tanHalfWide(70, 16, 9), arcFov = 70;
 	private Style wrapCacheStyle = Style.EMPTY;
 	/** Width of a few letters when the caches were filled; changes when fonts are reloaded. */
 	private float wrapCacheProbe;
@@ -463,6 +466,8 @@ public final class LyricsRenderer {
 			}
 			// And a line taller than the screen scrolls to the words being sung
 			arcViewTall = arcView(sky, cfg.size, mc.options.fov().get());
+			arcTanHalf = tanHalf;
+			arcFov = mc.options.fov().get();
 		}
 		float distance = sky
 				? skyDistance(cfg.distance, mc.options.getEffectiveRenderDistance(),
@@ -829,7 +834,8 @@ public final class LyricsRenderer {
 		int index = shown.indexAt(time);
 		noteIndex(index, now);
 		List<ArcShot> shots = new ArrayList<>(2);
-		float leave = (now - clock.changedAt()) / (float) ARC_LEAVE_NS;
+		// Gone before the line after it is over too, or a quick line would cut it off half faded
+		float leave = changeProgress(now - clock.changedAt(), untilNextMs(shown, index, time), ARC_LEAVE_NS);
 		int previous = clock.previous();
 		if (previous != index && leave < 1 && sungLine(previous)) {
 			shots.add(new ArcShot(previous, leave, arrival(arcAnchor(cfg, camera, previous, now, false), now)));
@@ -922,8 +928,7 @@ public final class LyricsRenderer {
 		}
 		ArcAnchor anchor = arcAnchors.get(index);
 		if (anchor != null && !fixed && follow) {
-			if (Math.abs(Mth.wrapDegrees(anchor.yaw - camera.yRot())) > ARC_LOST_YAW
-					|| Math.abs(anchor.pitch - camera.xRot()) > ARC_LOST_PITCH) {
+			if (arcLost(anchor.yaw - camera.yRot(), anchor.pitch - camera.xRot(), arcTanHalf, arcFov)) {
 				if (anchor.lostSince < 0) {
 					anchor.lostSince = now;
 				} else if (now - anchor.lostSince > ARC_LOST_NS) {
@@ -951,6 +956,31 @@ public final class LyricsRenderer {
 			anchor.yaw = camera.yRot() + anchor.side; // turns with you, no waiting
 		}
 		return anchor;
+	}
+
+	/**
+	 * Whether an Arc line {@code yawGap} and {@code pitchGap} degrees from where you look counts as lost from view (see
+	 * {@link #ARC_LOST_YAW}): the usual limits, or for a view so narrow (a low FOV, a tall window) that a line past them
+	 * would already be off the screen, a little inside its edges. {@code tanHalfWide} is from {@link #tanHalfWide} and
+	 * {@code fovDeg} is the FOV slider (vertical). The default 70 FOV in a wide window is unchanged.
+	 */
+	static boolean arcLost(float yawGap, float pitchGap, double tanHalfWide, double fovDeg) {
+		return Math.abs(Mth.wrapDegrees(yawGap)) > arcLostYaw(tanHalfWide) || Math.abs(pitchGap) > arcLostPitch(fovDeg);
+	}
+
+	/** How far inside the screen's edge a line already counts as lost when the usual limits are past it. */
+	static final float ARC_LOST_EDGE = 4f;
+
+	/** {@link #ARC_LOST_YAW} for a view {@code tanHalfWide} wide: never past its side less a margin, nor so near that a new line is lost at once. */
+	static float arcLostYaw(double tanHalfWide) {
+		double half = Math.toDegrees(Math.atan(tanHalfWide));
+		return Double.isNaN(half) ? ARC_LOST_YAW : (float) Math.max(ARC_SIDE + ARC_LOST_EDGE, Math.min(ARC_LOST_YAW, half - ARC_LOST_EDGE));
+	}
+
+	/** {@link #ARC_LOST_PITCH} for a view {@code fovDeg} tall, the same way: a new line sits up to {@link #ARC_ABOVE_MAX} above where you look. */
+	static float arcLostPitch(double fovDeg) {
+		return Double.isNaN(fovDeg) ? ARC_LOST_PITCH
+				: (float) Math.max(ARC_ABOVE_MAX + ARC_LOST_EDGE, Math.min(ARC_LOST_PITCH, fovDeg / 2 - ARC_LOST_EDGE));
 	}
 
 	/** Puts the anchor where its side and height say, for the settings and the view right now. */
@@ -1129,13 +1159,14 @@ public final class LyricsRenderer {
 	private void drawLines(Draw draw, SkyLyricsConfig cfg, long time, long now) {
 		int index = shown.indexAt(time);
 		noteIndex(index, now);
-		float p = Mth.clamp((now - clock.changedAt()) / (float) ANIM_NS, 0, 1);
+		// Over by the time the next line comes, however short this one is: cut off half way, the stack hopped and the old line vanished
+		float p = changeProgress(now - clock.changedAt(), untilNextMs(shown, index, time), ANIM_NS);
 		boolean stepForward = index == clock.previous() + 1;
 
 		switch (cfg.animation) {
 			case RISE -> {
 				if (stepForward) {
-					arrangement(draw, cfg, index, time, 1 - easeInOut(p), visibility, 1, now);
+					arrangement(draw, cfg, index, time, riseShift(p), visibility, 1, now);
 				} else {
 					crossfade(draw, cfg, index, time, p, now);
 				}
@@ -1165,6 +1196,91 @@ public final class LyricsRenderer {
 				arrangement(draw, cfg, index, time, 0, visibility, 1, now);
 			}
 		}
+	}
+
+	/**
+	 * How long until the line after line {@code index} starts, at lyrics time {@code time}: {@link Long#MAX_VALUE} for the
+	 * last line (and for no lines at all), which nothing comes after.
+	 */
+	static long untilNextMs(Lyrics lyrics, int index, long time) {
+		LyricLine next = lyrics.get(index + 1);
+		return next == null ? Long.MAX_VALUE : Math.max(0, next.timeMs() - time);
+	}
+
+	/**
+	 * How far through the change-over to the line now being sung the animation is, 0 to 1, {@code sinceNs} after that
+	 * line came in, with {@code untilNextMs} to go until the next one (see {@link #untilNextMs}): {@code animNs} long, or
+	 * as long as the line lasts if that is shorter. A quick line gets a quicker change-over, so it is over before the next
+	 * line comes instead of being cut off half way (the Rise stack hopped, a fading line vanished or flashed back in).
+	 * The time to go is in song time and the time since in real time, so at another playback speed it still ends with the
+	 * line.
+	 */
+	static float changeProgress(long sinceNs, long untilNextMs, long animNs) {
+		long since = Math.max(0, sinceNs);
+		long length = animNs;
+		if (untilNextMs < animNs / 1_000_000L) {
+			length = Math.max(1, Math.min(animNs, untilNextMs * 1_000_000L + since));
+		}
+		return Mth.clamp(since / (float) length, 0, 1);
+	}
+
+	/** How many slots down the Rise animation's stack still is, {@code p} into the change (see {@link #changeProgress}). */
+	static float riseShift(float p) {
+		return 1 - easeInOut(Mth.clamp(p, 0, 1));
+	}
+
+	/** A beat after the old line starts fading, the first word of the Words animation starts coming in. */
+	static final float WORDS_BEAT = 0.06f;
+
+	/** The time between one word of the Words animation starting to come in and the next, for a line of {@code words} words. */
+	static float wordStagger(int words) {
+		return Math.min(WORD_STAGGER, 0.7f / Math.max(1, words));
+	}
+
+	/** Seconds the Words animation takes to bring in all of a line of {@code words} words, the last one's fade included. */
+	static float wordsReveal(int words) {
+		return WORDS_BEAT + wordStagger(words) * Math.max(0, words - 1) + WORD_FADE;
+	}
+
+	/**
+	 * The Words animation's clock for a line of {@code words} words, {@code since} seconds after it came in, that lasts
+	 * {@code lineSeconds} (infinite for the last line): seconds into bringing in its words, from the first word's start. A
+	 * line too short for its words gets them quicker, all in a moment before the next line comes, since the line it
+	 * leaves is drawn whole: the words not in yet flashed in as it faded.
+	 */
+	static float wordsClock(float since, int words, float lineSeconds) {
+		return paced(since, wordsReveal(words), lineSeconds) - WORDS_BEAT;
+	}
+
+	/**
+	 * {@code since} seconds into a line that lasts {@code lineSeconds} (infinite for the last line), sped up when bringing
+	 * in its words takes {@code reveal} seconds, more than the line has: then they are all in a moment before it ends, so
+	 * the last frame before the next line has them too.
+	 */
+	static float paced(float since, float reveal, float lineSeconds) {
+		if (!Float.isFinite(lineSeconds)) {
+			return since;
+		}
+		float room = Math.max(lineSeconds * 0.5f, lineSeconds - WORDS_SLACK);
+		return since * Math.max(1, reveal / Math.max(1e-3f, room));
+	}
+
+	/** How long before the next line a quick line's words are all in, at most half the line (see {@link #paced}). */
+	static final float WORDS_SLACK = 0.05f;
+
+	/** Seconds the Arc layout takes to bring in all {@code words} of a line without word timing (Karaoke off, plain lyrics). */
+	static float arcReveal(int words) {
+		return WORD_STAGGER * Math.max(0, words - 1) + ARC_WORD_FADE_MS / 1000f;
+	}
+
+	/** How far in word {@code word} of an Arc line without word timing is, {@code since} seconds (see {@link #paced}) into it. */
+	static float arcUntimedShown(float since, int word) {
+		return Mth.clamp((since - word * WORD_STAGGER) * 1000f / ARC_WORD_FADE_MS, 0, 1);
+	}
+
+	/** How far in word {@code word} (0 for the first) of a line of {@code words} words is, at {@code wordsT} of {@link #wordsClock}. */
+	static float wordShown(float wordsT, int word, int words) {
+		return Mth.clamp((wordsT - word * wordStagger(words)) / WORD_FADE, 0, 1);
 	}
 
 	private void slid(Draw draw, SkyLyricsConfig cfg, int center, long time, float x, float alpha, long now) {
@@ -1254,14 +1370,22 @@ public final class LyricsRenderer {
 			}
 			float wordsT = Float.NaN, flareT = Float.NaN;
 			if (i == center && clock.last() == center && clock.previous() != Integer.MIN_VALUE) {
-				float since = (now - clock.changedAt()) / 1e9f;
+				long sinceNs = now - clock.changedAt();
+				float since = sinceNs / 1e9f;
+				// A quick line brings its words in quicker, so they are all in before it leaves (it leaves drawn whole)
+				float lineSeconds = Float.POSITIVE_INFINITY;
+				int words = 0;
 				if (cfg.animation == Animation.WORDS) {
-					wordsT = since - 0.06f; // a beat after the old line starts fading
+					long until = untilNextMs(shown, i, time);
+					lineSeconds = until == Long.MAX_VALUE ? Float.POSITIVE_INFINITY : until / 1e3f + since;
+					words = draw.info(text, draw.rows(text)).words;
+					wordsT = wordsClock(since, words, lineSeconds); // a beat after the old line starts fading
 				}
 				if (cfg.pulse) {
 					// The flash follows the flash clock (at most three starts a second) and is left out when flashes are hidden
 					float flash = Calm.flashSince(Calm.hideFlashes(), clock.flashSince(now));
-					flareT = cfg.animation == Animation.WORDS ? flash - 0.06f : flash;
+					// Each word flares as it comes in, at the same pace
+					flareT = cfg.animation == Animation.WORDS ? wordsClock(flash, words, lineSeconds) : flash;
 				}
 			}
 			float stale = slotFade(shown, center, i, time);
@@ -1643,6 +1767,11 @@ public final class LyricsRenderer {
 			float since = (now - clock.changedAt()) / 1e9f;
 			int dark = depthDark(color, daylight), light = depthLight(color);
 			int words = arc.words().length;
+			if (!leaving && !timed) {
+				// A quick line brings its words in quicker, so they are all in before it leaves (it leaves drawn whole)
+				long until = untilNextMs(shown, index, time);
+				since = paced(since, arcReveal(words), until == Long.MAX_VALUE ? Float.POSITIVE_INFINITY : until / 1e3f + since);
+			}
 			boolean rtl = arc.rtl();
 			// The one word after those already sung, shown faintly ahead of its time
 			int nextWord = -1;
@@ -1693,7 +1822,7 @@ public final class LyricsRenderer {
 							current = Mth.clamp((next - sungAt) / (float) ARC_CURRENT_MS, 0, 1);
 						}
 					} else if (!leaving) {
-						e = Mth.clamp((since - w * WORD_STAGGER) * 1000f / ARC_WORD_FADE_MS, 0, 1);
+						e = arcUntimedShown(since, w);
 					}
 					if (w == nextWord) {
 						long before = w > 0 ? wordAt(arc, w - 1, start, end) : start;
@@ -1782,7 +1911,7 @@ public final class LyricsRenderer {
 			int[] starts = info.starts;
 			int total = info.total, words = info.words;
 			float sungChars = sung * total;
-			float stagger = Math.min(WORD_STAGGER, 0.7f / Math.max(1, words));
+			float stagger = wordStagger(words);
 
 			float day = daylight;
 			int bright = mix(color, 0xFFFFFF, 0.55f - 0.08f * day);
@@ -1820,12 +1949,13 @@ public final class LyricsRenderer {
 				int[] rank = wordRanks(row);
 				for (int v = 0; v < n; v++) {
 					int ci = charIndex + d.logical[v];
-					float wordStart = byWord ? (wordIndex + rank[d.logical[v]]) * stagger : 0;
+					int word = wordIndex + rank[d.logical[v]];
+					float wordStart = byWord ? word * stagger : 0;
 					float f = 1;
 					if (maxChars >= 0 && ci >= maxChars) {
 						f = 0;
 					} else if (byWord) {
-						f = Mth.clamp((wordsT - wordStart) / WORD_FADE, 0, 1);
+						f = wordShown(wordsT, word, words);
 					}
 					reveal[v] = f;
 					// Each word flares as it finishes fading in; other animations flare the whole line at once
@@ -2618,7 +2748,7 @@ public final class LyricsRenderer {
 		return value < target ? Math.min(target, value + step) : Math.max(target, value - step);
 	}
 
-	private static float easeInOut(float t) {
+	static float easeInOut(float t) {
 		return t < 0.5f ? 4 * t * t * t : 1 - (float) Math.pow(-2 * t + 2, 3) / 2;
 	}
 

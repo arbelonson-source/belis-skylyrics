@@ -1,0 +1,56 @@
+# The search boxes while you type, fix/rtlcursor201 (Minecraft 1.21.11, 1280x720, GUI scale 3 = 427x240, the demo
+# song). Each burst is 4 shots 0.25 s apart, so every burst has shots with the blinking "_" on and shots with it off.
+# Compare the search box's text across the 4 shots of a burst, the branch against main:
+# - rtlcursor201-settings_00 to _03: the game in Hebrew, the settings searched for "שקיעה" (the box at the top left
+#   of the sidebar). Branch: the Hebrew word is in the same place in all 4 shots, and the "_" shows on its LEFT in
+#   some of them. Main: the word sits one "_" (about 6 px) further right in the shots with the "_" than in the ones
+#   without, so it jumps.
+# - rtlcursor201-library_00 to _03: still in Hebrew, the song library with "שמיים" typed into its search box (top
+#   right). The same as the settings: steady on the branch with the "_" on the word's left, jumping on main.
+# - rtlcursor201-library-en_00 to _03: the game in English, "sky" typed into the library's search box: the same on
+#   both, the word steady and the "_" after it on the right.
+# Run it on the branch, and with -f mod_ref=main for the old code (the script comes from --ref):
+#   gh workflow run screenshots.yml --ref fix/rtlcursor201 -f version=1.21.11 -f script=.github/checks/rtlcursor201.txt
+#   gh workflow run screenshots.yml --ref fix/rtlcursor201 -f version=1.21.11 -f mod_ref=main -f script=.github/checks/rtlcursor201.txt
+
+cmd weather clear
+cmd time set noon
+look 0 -20
+guiscale 3
+sleep 8
+
+lang he_il
+sleep 15
+
+# The settings' search box
+gui 0
+sleep 2
+search שקיעה
+sleep 1.5
+burst rtlcursor201-settings 4 250
+wait burst rtlcursor201-settings wrote
+close
+sleep 1
+
+# The song library's search box (typing anywhere in the library starts a search)
+set libraryView GRID
+screen dev.beli.skylyrics.gui.LibraryScreen
+sleep 4
+type שמיים
+sleep 1.5
+burst rtlcursor201-library 4 250
+wait burst rtlcursor201-library wrote
+close
+sleep 1
+
+# English: unchanged
+lang en_us
+sleep 15
+screen dev.beli.skylyrics.gui.LibraryScreen
+sleep 4
+type sky
+sleep 1.5
+burst rtlcursor201-library-en 4 250
+wait burst rtlcursor201-library-en wrote
+close
+sleep 1
