@@ -529,6 +529,21 @@ class TitleCleanerTest {
 	}
 
 	@Test
+	void otherBrowsersVideoTitlesAreSplitToo() {
+		// Firefox's relatives name their player after themselves (Floorp, Waterfox, a distribution's "firefox-esr"), and GNOME Web
+		// by its app id and window ("org.gnome.Epiphany.instance-3"): their video titles were taken for the song's name whole
+		for (String player : new String[] {"floorp", "waterfox", "firefox-esr", "firefox-nightly", "org.gnome.Epiphany.instance-3",
+				"org.gnome.Epiphany.Devel.Sandboxed.instance-1", "chromium.XYZ"}) {
+			Track t = TitleCleaner.clean(track("Some Band - Cool Song (Official Video)", "SomeBandVEVO", player));
+			assertEquals("Some Band", t.artist(), player);
+			assertEquals("Cool Song", t.title(), player);
+		}
+		// a music player is still left alone
+		Track mpv = track("Some Band - Cool Song", "", "mpv");
+		assertSame(mpv, TitleCleaner.clean(mpv));
+	}
+
+	@Test
 	void anEmojiStyleSelectorNeverMakesItAnotherSong() {
 		// The player's title loses its selector (Track drops it, it draws as a box); a lyrics site's may still have it
 		same("Paper Hearts \u2764", "Paper Hearts \u2764\uFE0F");

@@ -11,7 +11,18 @@ import org.jspecify.annotations.Nullable;
 /** Tidies up song info, mostly for browser players where the "title" is a YouTube video title. */
 public final class TitleCleaner {
 	private static final Set<String> BROWSERS = Set.of(
-			"firefox", "chromium", "chrome", "google-chrome", "brave", "vivaldi", "opera", "edge", "msedge", "zen", "librewolf", "plasma-browser-integration");
+			"firefox", "chromium", "chrome", "google-chrome", "brave", "vivaldi", "opera", "edge", "msedge", "zen", "librewolf", "plasma-browser-integration",
+			"floorp", "waterfox");
+	/**
+	 * Browsers whose player name says more than their name: Firefox's other builds ("firefox-esr", "firefox-nightly"), and
+	 * GNOME Web, named by its app id and window ("org.gnome.Epiphany.instance-3", "org.gnome.Epiphany.Devel.Sandboxed...").
+	 */
+	private static final Pattern BROWSER_NAMED = Pattern.compile("(?i)firefox|chromium|epiphany");
+
+	/** Whether the player is a web browser, whose "title" is the page's: a video title like "Artist - Song (Official Video)". */
+	private static boolean browser(String player) {
+		return BROWSERS.contains(player.toLowerCase(Locale.ROOT)) || BROWSER_NAMED.matcher(player).find();
+	}
 
 	/** "(Official Video)", "[Lyrics]", "(4K Remaster)" …, also in the full-width brackets and 【】 of Japanese, Chinese and Korean uploads. */
 	private static final Pattern NOISE = Pattern.compile(
@@ -87,7 +98,7 @@ public final class TitleCleaner {
 		String title = track.title();
 		String artist = withoutArtistNoise(track.artist());
 
-		if (BROWSERS.contains(track.player().toLowerCase(Locale.ROOT))) {
+		if (browser(track.player())) {
 			title = withoutNoise(capped(title)).trim();
 			title = NOISE_TAIL.matcher(title).replaceFirst("").trim();
 			String[] parts = DASH.split(title, 2);
