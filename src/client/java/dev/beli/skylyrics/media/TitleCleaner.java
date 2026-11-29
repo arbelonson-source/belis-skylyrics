@@ -67,6 +67,12 @@ public final class TitleCleaner {
 	private static final Pattern NOISE_TAIL = Pattern.compile(
 			"(?i)\\s+[|\\-\u2013\u2014]\\s+(?:" + NOISE_WORD + "(?:\\s+" + NOISE_WORD + ")+|" + NOISE_ALONE + ")$");
 
+	/**
+	 * " / THE FIRST TAKE" after the song in "Artist - Song / THE FIRST TAKE", the show's name, as are " / THE FIRST TAKE FES" and
+	 * " / THE HOME TAKE": not part of the song's name. Only after a slash: "Band - The First Take" is a song.
+	 */
+	private static final Pattern TAKE_SHOW = Pattern.compile("(?i)(?:\\s+/|\\s*\uFF0F)\\s*the\\s+(?:first|home)\\s+take\\b.*$");
+
 	/** "(feat. X)", "[ft. X]", "(with X)", "(prod. X)", also in fullwidth brackets and 【】. */
 	private static final Pattern GUEST_BRACKETS = Pattern.compile(
 			"\\s*[(\\[\uFF08\uFF3B\u3010\u3014]\\s*(feat\\.?|ft\\.?|featuring|with|prod\\.?)[\\s\uFF1A:][^)\\]\uFF09\uFF3D\u3011\u3015]*[)\\]\uFF09\uFF3D\u3011\u3015]",
@@ -136,6 +142,7 @@ public final class TitleCleaner {
 		if (browser(track.player())) {
 			title = withoutNoise(capped(title)).trim();
 			title = NOISE_TAIL.matcher(title).replaceFirst("").trim();
+			title = TAKE_SHOW.matcher(title).replaceFirst("").trim();
 			String[] parts = DASH.split(title, 2);
 			// "Artist - Song" video titles; the channel name is usually not the real artist.
 			// "Topic" channels already give the real artist and song.
