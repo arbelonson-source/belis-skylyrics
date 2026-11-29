@@ -391,7 +391,8 @@ public final class HeardLibrary implements Library {
 	static Loaded load(Path file, SafeFile.Reader reader, int tries, long pauseMs, java.util.function.Predicate<Path> readable) {
 		List<Entry> out = new ArrayList<>();
 		if (file.toAbsolutePath().getParent() != null) {
-			dev.beli.skylyrics.util.Leftovers.cleanTemps(file.toAbsolutePath().getParent(), file.getFileName().toString(), System.currentTimeMillis());
+			// A linked list's are next to the shared copy, where its saves make them
+			dev.beli.skylyrics.util.Leftovers.cleanTempsOf(file.toAbsolutePath(), System.currentTimeMillis());
 			dev.beli.skylyrics.util.Leftovers.cleanTemps(file.toAbsolutePath().getParent(), OLD_TEMP, System.currentTimeMillis());
 		}
 		if (!Files.isRegularFile(file)) {
