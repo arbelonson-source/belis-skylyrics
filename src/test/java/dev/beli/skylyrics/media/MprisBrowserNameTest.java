@@ -25,7 +25,7 @@ class MprisBrowserNameTest {
 	private static final String SPOTIFY_BUS = "org.mpris.MediaPlayer2.spotify";
 
 	/** Players on the bus; each plays a song named after its bus name and answers its org.mpris.MediaPlayer2 properties. */
-	private static final class Players implements MprisSource.Reader {
+	private static class Players implements MprisSource.Reader {
 		final List<String> names;
 		final Map<String, Map<String, Variant<?>>> app;
 		final Map<String, AtomicInteger> asked = new ConcurrentHashMap<>();
@@ -161,6 +161,50 @@ class MprisBrowserNameTest {
 			} finally {
 				source.close();
 			}
+		}
+	}
+
+	/**
+	 * GNOME Web (WebKit) takes a bus name per media session: "org.gnome.Epiphany.Sandboxed.instance-3" in WebKit's source
+	 * today, "org.gnome.Epiphany.instance-3" in an older report. Its window number stayed in the player's id, so it was
+	 * shown as "Instance-3" and was another player for every tab; a plain WebKit app's "webkit.instance4242-7" was
+	 * already "webkit".
+	 */
+	@Test
+	void gnomeWebIsOnePlayerWhateverItsSessionNumber() throws Exception {
+		String sandboxed = "org.mpris.MediaPlayer2.org.gnome.Epiphany.Sandboxed.instance-3";
+		assertEquals("org.gnome.Epiphany", MprisSource.playerId(sandboxed));
+		assertEquals("org.gnome.Epiphany", MprisSource.playerId("org.mpris.MediaPlayer2.org.gnome.Epiphany.Sandboxed.instance-12"));
+		assertEquals("org.gnome.Epiphany", MprisSource.playerId("org.mpris.MediaPlayer2.org.gnome.Epiphany.instance-3"));
+		assertEquals("webkit", MprisSource.playerId("org.mpris.MediaPlayer2.webkit.instance4242-7"));
+		assertEquals("GNOME Web", MprisSource.prettyName(MprisSource.playerId(sandboxed)));
+
+		// A Player choice typed into the settings ("epiphany") picks it, under its next session's name too
+		String next = "org.mpris.MediaPlayer2.org.gnome.Epiphany.Sandboxed.instance-4";
+		java.util.concurrent.atomic.AtomicReference<List<String>> onBus = new java.util.concurrent.atomic.AtomicReference<>(List.of(SPOTIFY_BUS, sandboxed));
+		Players players = new Players(List.of(), Map.of()) {
+			@Override
+			public List<String> names() {
+				return onBus.get();
+			}
+		};
+		MprisSource source = new MprisSource(() -> "epiphany", players);
+		source.answerWaitMs = 200;
+		try {
+			for (String bus : List.of(sandboxed, next)) {
+				onBus.set(List.of(SPOTIFY_BUS, bus));
+				long giveUp = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
+				Snapshot s;
+				while (!(s = source.poll()).track().title().equals("Song of " + bus)) {
+					if (System.nanoTime() - giveUp > 0) {
+						fail("\"epiphany\" never picked " + bus + "; the last poll: " + s.track());
+					}
+					Thread.sleep(20);
+				}
+				assertEquals("GNOME Web", source.displayName(), bus);
+			}
+		} finally {
+			source.close();
 		}
 	}
 }

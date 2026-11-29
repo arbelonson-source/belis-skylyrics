@@ -739,13 +739,15 @@ public final class MprisSource implements MediaSource {
 	}
 
 	/**
-	 * The player's id from its bus name: a trailing ".instance..." goes ("firefox.instance_1_42" -> "firefox"); then
-	 * a name with one dot after the prefix is cut there as always ("kdeconnect.mpris_000001" -> "kdeconnect"), and a
-	 * real reverse-DNS name with two or more dots stays whole ("io.bassi.Amberol").
+	 * The player's id from its bus name: a trailing ".instance..." goes ("firefox.instance_1_42" -> "firefox"), WebKit's
+	 * per-session ".instance-3" and the ".Sandboxed" before it too ("org.gnome.Epiphany.Sandboxed.instance-3" ->
+	 * "org.gnome.Epiphany", GNOME Web); then a name with one dot after the prefix is cut there as always
+	 * ("kdeconnect.mpris_000001" -> "kdeconnect"), and a real reverse-DNS name with two or more dots stays whole
+	 * ("io.bassi.Amberol").
 	 */
 	static String playerId(String busName) {
 		String id = busName.startsWith(PREFIX) ? busName.substring(PREFIX.length()) : busName;
-		id = id.replaceFirst("\\.instance[_0-9]*$", "");
+		id = id.replaceFirst("(\\.Sandboxed)?\\.instance[-_0-9]*$", "");
 		long dots = id.chars().filter(c -> c == '.').count();
 		int first = id.indexOf('.');
 		return dots == 1 && first > 0 ? id.substring(0, first) : id;
@@ -817,6 +819,7 @@ public final class MprisSource implements MediaSource {
 			case "firefox" -> "Firefox";
 			case "chromium", "chrome", "google-chrome" -> "Chrome";
 			case "brave" -> "Brave";
+			case "epiphany" -> "GNOME Web";
 			case "vlc" -> "VLC";
 			case "mpv" -> "mpv";
 			case "" -> "";
