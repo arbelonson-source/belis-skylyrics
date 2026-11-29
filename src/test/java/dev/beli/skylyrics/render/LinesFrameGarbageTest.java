@@ -102,9 +102,9 @@ class LinesFrameGarbageTest {
 			MethodHandles.Lookup lookup = MethodHandles.privateLookupIn(LyricsRenderer.class, MethodHandles.lookup());
 			Class<?> drawClass = Class.forName("dev.beli.skylyrics.render.LyricsRenderer$Draw");
 			draw = lookup.unreflectConstructor(drawClass.getDeclaredConstructor(LyricsRenderer.class, LyricsRenderer.Canvas.class,
-							Font.class, SkyLyricsConfig.class, int.class, float.class))
+							Font.class, SkyLyricsConfig.class, int.class, float.class, float.class))
 					.asType(MethodType.methodType(Object.class, LyricsRenderer.class, LyricsRenderer.Canvas.class, Font.class,
-							SkyLyricsConfig.class, int.class, float.class));
+							SkyLyricsConfig.class, int.class, float.class, float.class));
 			if (cfg.layout == SkyLyricsConfig.Layout.ARC) {
 				Class<?> shotClass = Class.forName("dev.beli.skylyrics.render.LyricsRenderer$ArcShot");
 				var make = shotClass.getDeclaredConstructor(int.class, float.class, float.class);
@@ -128,7 +128,8 @@ class LinesFrameGarbageTest {
 		}
 
 		void frame(int rgb, long now) throws Throwable {
-			Object d = draw.invokeExact(lyrics, (LyricsRenderer.Canvas) SCREEN, FONT, cfg, rgb, 190f);
+			// 200: the view at Size 1 in the sky, where the lines fit
+			Object d = draw.invokeExact(lyrics, (LyricsRenderer.Canvas) SCREEN, FONT, cfg, rgb, 190f, 200f);
 			if (shot != null) {
 				content.invokeExact(d, shot, TIME, now);
 			} else {
