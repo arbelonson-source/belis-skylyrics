@@ -148,8 +148,30 @@ class SpotifyLibraryLeftoversTest {
 		long start = System.nanoTime();
 		Throwable error = failure(lib.liked(0));
 		assertTrue(System.nanoTime() - start < 30_000_000_000L);
-		assertEquals(Tr.t("Spotify didn't answer, try again"), SpotifyLibrary.errorText(error));
+		// Said as what it is: "try again" made a press of Try again look like it would help, and it hit the same wait
+		assertEquals(Tr.t("Spotify is getting too many requests, wait a moment"), SpotifyLibrary.errorText(error));
 		assertEquals(1, net.requests.size());
+	}
+
+	@Test
+	void aRateLimitStillOnAfterItsWaitSaysTooManyRequests(@TempDir Path dir) throws Exception {
+		Net net = new Net(what -> new Reply(429, "1", ""));
+		SpotifyLibrary lib = library(dir, net);
+		assertEquals(Tr.t("Spotify is getting too many requests, wait a moment"), SpotifyLibrary.errorText(failure(lib.liked(0))));
+		assertEquals(2, net.requests.size(), "waited once and asked again");
+	}
+
+	@Test
+	void aServerProblemSaysSoLikeTheMusicTab(@TempDir Path dir) throws Exception {
+		for (int status : new int[] {500, 502, 503}) {
+			SpotifyLibrary lib = library(dir, new Net(what -> new Reply(status, null, "")));
+			assertEquals(Tr.t("Spotify is having problems right now"), SpotifyLibrary.errorText(failure(lib.liked(0))), "HTTP " + status);
+			assertEquals(Tr.t("Spotify is having problems right now"), SpotifyLibrary.errorText(failure(lib.playlists(0))), "HTTP " + status);
+		}
+		// Anything else still asks to try again (a playlist that is gone: 404)
+		SpotifyLibrary lib = library(dir, new Net(what -> new Reply(404, null, "{\"error\":{\"status\":404,\"message\":\"Not found.\"}}")));
+		LibraryPlaylist gone = new LibraryPlaylist("p", "spotify:playlist:p", "Mix", "", 3, true);
+		assertEquals(Tr.t("Spotify didn't answer, try again"), SpotifyLibrary.errorText(failure(lib.playlist(gone, 0))));
 	}
 
 	@Test
@@ -172,7 +194,7 @@ class SpotifyLibraryLeftoversTest {
 		String farAway = java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME
 				.format(java.time.ZonedDateTime.now(java.time.ZoneOffset.UTC).plusHours(1));
 		SpotifyLibrary lib = library(dir, new Net(what -> new Reply(429, farAway, "")));
-		assertEquals(Tr.t("Spotify didn't answer, try again"), SpotifyLibrary.errorText(failure(lib.liked(0))));
+		assertEquals(Tr.t("Spotify is getting too many requests, wait a moment"), SpotifyLibrary.errorText(failure(lib.liked(0))));
 	}
 
 	// 5

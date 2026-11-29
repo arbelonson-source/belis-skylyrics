@@ -735,7 +735,10 @@ public final class SpotifyWebSource implements MediaSource {
 		return !token.isEmpty() && token.chars().allMatch(c -> c > 0x20 && c < 0x7f);
 	}
 
-	/** What the player is told when Spotify's sign-in server answered {@code status} instead of a token: never the bare number. */
+	/**
+	 * What the player is told when Spotify answered {@code status} instead of what was asked for (a token at sign-in, a page of
+	 * the song library): never the bare number.
+	 */
 	static String answerText(int status) {
 		return status == 429 ? Tr.t("Spotify is getting too many requests, wait a moment")
 				: status >= 500 ? Tr.t("Spotify is having problems right now")

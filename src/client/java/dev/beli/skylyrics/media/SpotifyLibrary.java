@@ -277,7 +277,8 @@ public final class SpotifyLibrary implements Library {
 		if (response.statusCode() == 429) {
 			long wait = waitSeconds(response.headers().firstValue("Retry-After").orElse(null));
 			if (wait > MAX_WAIT_S) {
-				throw new IOException(Tr.t("Spotify didn't answer, try again")); // a long wait would hold up everything queued behind it
+				// A long wait would hold up everything queued behind it. Said as what it is: "try again" hit the same wait
+				throw new IOException(SpotifyWebSource.answerText(429));
 			}
 			pause(Math.max(1, wait) * 1000);
 			response = caller.call("GET", path, null);
@@ -289,7 +290,8 @@ public final class SpotifyLibrary implements Library {
 		if (response.statusCode() >= 300) {
 			// With the library scopes granted a 403 is Spotify refusing this app or account (development mode), and signing in
 			// again can't change that; nor can it when the app's maker has no Premium
-			throw new IOException(response.statusCode() != 403 ? Tr.t("Spotify didn't answer, try again")
+			// Busy or broken is said like on the Music tab, so Try again isn't pressed into the same answer
+			throw new IOException(response.statusCode() != 403 ? SpotifyWebSource.answerText(response.statusCode())
 					: spotify.canBrowse() || SpotifyWebSource.ownerNeedsPremium(response.body()) ? SpotifyWebSource.forbiddenText(response.body())
 					: Tr.t("Sign out and sign in again on the Music tab to use the song library"));
 		}
