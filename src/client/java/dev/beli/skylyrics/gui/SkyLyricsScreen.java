@@ -377,19 +377,19 @@ public final class SkyLyricsScreen extends Screen {
 				() -> cfg.worldWords, v -> cfg.worldWords = (int) Math.round(v), v -> String.valueOf(Math.round(v)))
 				.when(() -> cfg.layout == Layout.WORLD && !(cfg.worldFlow && cfg.worldHold));
 		Row linger = new Slider(Tr.t("Linger"), Tr.t("How slowly sung words fade"), 0.8, 6, 0.1,
-				() -> cfg.worldFade, v -> cfg.worldFade = (float) v, v -> Formats.number("%.1f s", v))
+				() -> cfg.worldFade, v -> cfg.worldFade = (float) v, SkyLyricsScreen::linger)
 				.when(() -> cfg.layout == Layout.WORLD);
 		Row tilt = new Slider(Tr.t("Tilt"), Tr.t("How much the words turn and lean, 0 faces you"), 0, 2, 0.05,
-				() -> cfg.worldTilt, v -> cfg.worldTilt = (float) v, v -> Math.round(v * 100) + "%")
+				() -> cfg.worldTilt, v -> cfg.worldTilt = (float) v, SkyLyricsScreen::percent)
 				.when(() -> cfg.layout == Layout.WORLD);
 		Row rise = new Slider(Tr.t("Float up"), Tr.t("How far the words drift up, 0 keeps them still"), 0, 2, 0.05,
-				() -> cfg.worldRise, v -> cfg.worldRise = (float) v, v -> Math.round(v * 100) + "%")
+				() -> cfg.worldRise, v -> cfg.worldRise = (float) v, SkyLyricsScreen::percent)
 				.when(() -> cfg.layout == Layout.WORLD);
 		Row flow = new Toggle(Tr.t("Flowing line"), Tr.t("Words read left to right instead of scattering"),
 				() -> cfg.worldFlow, v -> cfg.worldFlow = v)
 				.when(() -> cfg.layout == Layout.WORLD);
 		Row curve = new Slider(Tr.t("Line curve"), Tr.t("How much a flowing line slopes and bends, 0 keeps it straight"), 0, 2, 0.05,
-				() -> cfg.worldCurve, v -> cfg.worldCurve = (float) v, v -> Math.round(v * 100) + "%")
+				() -> cfg.worldCurve, v -> cfg.worldCurve = (float) v, SkyLyricsScreen::percent)
 				.when(() -> cfg.layout == Layout.WORLD && cfg.worldFlow);
 		Row hold = new Toggle(Tr.t("Keep the whole line"), Tr.t("Earlier words stay lit until the line ends"),
 				() -> cfg.worldHold, v -> cfg.worldHold = v)
@@ -734,6 +734,11 @@ public final class SkyLyricsScreen extends Screen {
 		return Math.abs(ms) < 5 ? "0 s" : Formats.number("%+.2f s", ms / 1000);
 	}
 
+	/** How long World words take to fade, as the Linger slider shows it: "2.5 s" (with a comma in German). */
+	static String linger(double seconds) {
+		return Formats.number("%.1f s", seconds);
+	}
+
 	/** A Size or World distance setting: "1.25×" (with a comma in German). */
 	static String times(double value) {
 		return Formats.number("%.2f×", value);
@@ -894,7 +899,8 @@ public final class SkyLyricsScreen extends Screen {
 		};
 	}
 
-	private static String percent(double v) {
+	/** A share as the sliders show it: 0.4 is "40%". */
+	static String percent(double v) {
 		return Math.round(v * 100) + "%";
 	}
 
