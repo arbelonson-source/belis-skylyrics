@@ -344,6 +344,8 @@
 - **Backspace after picking a recent search.** After you pick one of the recent searches under the song library's empty search box (with a click, or Enter), Backspace now takes letters off it right away, as typing adds them. Before, it did nothing until you typed a letter or clicked the box.
 - **More songs failing to load in the carousel.** In the song library's carousel view, when more of a long list fails to load, why now shows after the last cover, and a click on it (or Right, then Enter) tries again, as in the grid and shelf views. Before, the carousel just ended at its last cover with nothing on screen to say why (only the Narrator said it). "Loading…" also shows there now while more songs come, instead of under the covers.
 - **Home, End, Page Up and Page Down in the song library.** These keys now work in the song library's grid, shelf and carousel: Home goes to the first song, End to the last one loaded so far (press it again once more have come), and Page Up and Page Down move a screenful. Before, they did nothing.
+- **Turning Lyrics off while a cover downloads.** Turning **Lyrics** off while the song's album cover is still downloading now stops that download within a moment, so nothing more is asked of the cover's server, or of another server it points the game to; the cover is downloaded when you turn Lyrics back on. Before, the download went on to the end.
+- **Album covers that are an odd kind of BMP.** An album cover that is a BMP picture with a JPEG or PNG picture inside it (a kind made for printers) is no longer opened: a tiny file of that kind could make the game set aside over a gigabyte of memory at once, enough to stall or even crash it. Ordinary BMP covers still show.
 
 ### Faster
 

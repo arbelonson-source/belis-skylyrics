@@ -86,6 +86,51 @@ class CoverDecoderLimitsTest {
 		assertTrue(allocatedHere() - before < 32L << 20);
 	}
 
+	/**
+	 * A 16 x 16 BMP of 72 bytes whose pixels are said to be a whole PNG ({@code compression} 5) or JPEG (4) inside it, of
+	 * {@code innerBytes} bytes: Java's BMP decoder makes room for all of them before it reads one.
+	 */
+	static byte[] bmpHolding(int compression, int innerBytes) {
+		ByteBuffer b = ByteBuffer.allocate(14 + 40 + 18).order(ByteOrder.LITTLE_ENDIAN);
+		b.put((byte) 'B').put((byte) 'M').putInt(b.capacity()).putInt(0).putInt(14 + 40);
+		b.putInt(40).putInt(16).putInt(16).putShort((short) 1).putShort((short) 0).putInt(compression)
+				.putInt(innerBytes).putInt(2835).putInt(2835).putInt(0).putInt(0);
+		return b.array();
+	}
+
+	@Test
+	void aTinyBmpThatSaysItHoldsAPngOrJpegIsNeverDecoded() {
+		for (int compression : new int[] {4, 5}) {
+			byte[] bmp = bmpHolding(compression, 1_500_000_000);
+			long before = allocatedHere();
+			BufferedImage image = null;
+			Throwable failure = null;
+			try {
+				image = AlbumArt.decode(bmp);
+			} catch (IOException e) {
+				// giving up on a broken picture is fine; making room for 1.5 GB first is not
+			} catch (OutOfMemoryError e) {
+				failure = e; // the room asked for was more than the test's memory: in the game it may not be
+			}
+			long used = allocatedHere() - before;
+			assertNull(failure, "decoding a " + bmp.length + "-byte cover ran out of memory");
+			assertTrue(used < 32L << 20, "decoding a " + bmp.length + "-byte cover took " + used / 1_000_000 + " MB");
+			assertNull(image);
+			assertFalse(CoverCache.dimensionsOk(bmp), "compression " + compression);
+		}
+	}
+
+	@Test
+	void aSavedCoverThatIsSuchABmpIsNotDecodedEither() throws IOException {
+		long before = allocatedHere();
+		try {
+			assertNull(CoverCache.decodeSmall(bmpHolding(5, 1_500_000_000), CoverCache.SIZE));
+		} catch (OutOfMemoryError e) {
+			throw new AssertionError("ran out of memory", e);
+		}
+		assertTrue(allocatedHere() - before < 32L << 20);
+	}
+
 	@Test
 	void theFormatsCoversComeInStillDecode() throws IOException {
 		BufferedImage src = new BufferedImage(300, 200, BufferedImage.TYPE_INT_RGB);

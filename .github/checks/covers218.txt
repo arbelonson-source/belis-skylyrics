@@ -1,0 +1,35 @@
+# Album covers with Lyrics turned off and on, fix/covers218 (1280x720, 1.21.11, the demo song, defaults otherwise).
+# The demo song has no album cover, so the two fixes themselves (a cover download stopped when Lyrics go off, then made
+# again when they come back; a BMP cover holding a JPEG or PNG never opened) can't show here: tests only
+# (AlbumArtOffMidDownloadTest, CoverDecoderLimitsTest). This checks that a song without a cover looks as before while
+# Lyrics go off and on, as the new check runs on every game tick while they are off. Each shot, the same on main:
+# 1. covers218-on: the world with the lyrics up and the top bar showing the note in place of a cover.
+# 2. covers218-off-music: Lyrics off, the Music tab: the Now playing card shows the demo song with its no-cover tile.
+# 3. covers218-back: Lyrics on again, the world: the lyrics and the top bar (with its note) come back.
+# 4. covers218-back-music: the Music tab again: the same card as in 2.
+# The game log must have no "Couldn't load album art" line and no error from SkyLyrics.
+# Run it: gh workflow run screenshots.yml --ref main -f version=1.21.11 -f mod_ref=fix/covers218 -f script=.github/checks/covers218.txt
+
+cmd weather clear
+cmd time set midnight
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+look 0 -20
+sleep 8
+shot covers218-on
+
+set enabled false
+sleep 2
+gui 2
+sleep 3
+shot covers218-off-music
+close
+sleep 1
+
+set enabled true
+sleep 6
+shot covers218-back
+gui 2
+sleep 3
+shot covers218-back-music
+close
