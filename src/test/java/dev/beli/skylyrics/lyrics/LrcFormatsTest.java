@@ -30,4 +30,14 @@ class LrcFormatsTest {
 	void syllableTagsInsideAWordAddNoSpace() {
 		assertEquals("Hello world", LrcParser.parseSynced("[00:01.00]<00:01.00>Hel<00:01.20>lo <00:01.50>world").get(0).text());
 	}
+
+	@Test
+	void anHourStampWithACommaBeforeTheFractionIsRead() {
+		// Subtitle converters write the hour and a comma, "00:01:02,500"; with a dot it was read, with a comma the line was left out
+		assertEquals("62500=hello|3600000=world|", dump(LrcParser.parseSynced("[00:01:02,500]hello\n[01:00:00,00]world")));
+		assertEquals("62500=hello|", dump(LrcParser.parseSynced("[00:01:02.500]hello")));
+		// Three numbers and no fraction stay minutes, seconds and hundredths
+		assertEquals("62030=x|", dump(LrcParser.parseSynced("[01:02:03]x")));
+		assertEquals("62500=x|", dump(LrcParser.parseSynced("[01:02,50]x")));
+	}
 }

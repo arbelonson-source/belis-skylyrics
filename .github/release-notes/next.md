@@ -321,6 +321,7 @@
 - **Turning Lyrics off during a lookup.** Turning **Lyrics** off while a song's lyrics are still being looked up now stops that lookup, so the song goes to no other lyrics site after that; it is looked up when you turn Lyrics back on. Before, the rest of the searches went out, and the backup site was still asked.
 - **Right-to-left lyrics files with hidden marks.** A Hebrew, Arabic or Persian lyrics file that puts an invisible direction mark in front of each line (as some editors and websites do) no longer loses those lines. A line holding only such a mark, or a mark and a ♪ or "(Instrumental)", is now a pause in the singing. Before, it counted as words: next to a translation stamped at the same time the sky showed "/ Hello", and the ♪ floated by as a lyric.
 - **Repeated lyrics lines with odd spaces between their times.** A lyrics line with several times in front, for a chorus that comes back (`[00:05.00] [00:30.00]`), now shows at each of them also when a no-break space, a zero-width space or a direction mark stands between the times, as in copies from websites. Before, it showed only at the first.
+- **Lyrics times with an hour and a comma.** Lyrics files that write the hour and a comma in their times, as subtitle converters do (`[00:01:02,500]`), now load. Before, those lines were left out.
 
 ### Faster
 
