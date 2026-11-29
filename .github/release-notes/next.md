@@ -401,6 +401,7 @@
 - **GNOME Web on Linux.** On Linux, music playing in GNOME Web (Epiphany) is now shown as coming from "GNOME Web". Before, it was shown under a name like "Instance-3" that changed with each new video, and a song heard in it was "Instance-3" in the song library's "… isn't open" message too.
 - **Spotify ads on Windows.** On Windows, while the Spotify app plays an ad, SkyLyrics now shows no song, as it already did on a Mac and with Spotify Web, instead of showing "Advertisement" as a song, looking up lyrics for it and adding it to **Recently heard**. Spotify stays the player followed during the ad, so another player's paused song doesn't take over, and the next song shows as soon as the ad ends.
 - **Music files without tags on Windows.** On Windows, a music file whose tags give no song name, played in VLC (which then names the song after the file), now shows the song and band from the file name: "Band - Song.mp3" shows as "Song" by "Band", and its lyrics are looked up that way. Before, the bar showed the whole file name with ".mp3" in it, no artist, and no lyrics were found.
+- **The settings' sidebar in a short window.** In a window less than 216 tall at your GUI scale (with Force Unicode Font at 1280x720, 1366x768 or 1280x800), the sidebar's tabs now close up a little so they all stay above the **Lyrics** switch. Before, **About** lay under the switch and the line above it crossed **Display**, and clicking the switch opened **About** or **Display** instead of turning the lyrics on or off.
 
 ### Faster
 

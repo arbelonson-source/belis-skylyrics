@@ -1,0 +1,66 @@
+# The settings' sidebar in a short window (fix/sidebar260). Run it once on the branch and once on main (the same
+# version):
+#   gh workflow run screenshots.yml --ref fix/sidebar260 -f version=1.21.11 -f script=.github/checks/sidebar260.txt
+#   gh workflow run screenshots.yml --ref fix/sidebar260 -f version=1.21.11 -f mod_ref=main -f script=.github/checks/sidebar260.txt
+# The sidebar: "SkyLyrics by Beli", the search box, the five tabs (Lyrics, Look, Music, Display, About), a line, and
+# under it the Lyrics switch. Any window less than 216 tall at its GUI scale is too short for the tabs at full size.
+#
+# 1. sidebar260-320x180 (1280x720, Force Unicode Font turns GUI scale 3 into 4), the Lyrics tab: Branch: the tabs closer
+#    together and less tall (14 px instead of 20, no gap), About ending just above the line, the switch alone under it.
+#    Main: About under the switch's name and the switch, the line across Display (as in the bits250 shots).
+#    sidebar260-320x180-about: the About tab opened: its highlight above the line (branch); under the switch (main).
+# 2. sidebar260-320x180-click: back on the Lyrics tab, a click on the switch's knob (87,154 in GUI pixels). Branch: the
+#    switch turns off (knob at the left), still the Lyrics tab. Main: the click lands on About, which opens; the switch
+#    stays on.
+# 3. sidebar260-341x192 (1366x768 with Force Unicode Font): branch: tabs 16 px tall, About above the line; main: About
+#    under the switch.
+# 4. sidebar260-426x240 (1280x720 at GUI scale 3, no Force Unicode Font): the same on both: tabs 20 px tall, 2 apart,
+#    the line well under About.
+
+cmd time set noon
+cmd weather clear
+look 0 -20
+sleep 6
+set enabled true
+
+# 1 and 2: 320x180
+resize 1280x720
+unicode on
+guiscale 3
+sleep 3
+gui 0
+sleep 3
+shot sidebar260-320x180
+close
+gui 4
+sleep 3
+shot sidebar260-320x180-about
+close
+gui 0
+sleep 3
+click 87 154
+sleep 1.5
+shot sidebar260-320x180-click
+close
+set enabled true
+sleep 1
+
+# 3: 341x192
+resize 1366x768
+guiscale 3
+sleep 3
+gui 0
+sleep 3
+shot sidebar260-341x192
+close
+sleep 1
+
+# 4: 426x240
+unicode off
+resize 1280x720
+guiscale 3
+sleep 3
+gui 0
+sleep 3
+shot sidebar260-426x240
+close
