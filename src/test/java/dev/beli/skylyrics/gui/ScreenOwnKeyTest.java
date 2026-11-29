@@ -329,14 +329,20 @@ class ScreenOwnKeyTest {
 	}
 
 	/**
-	 * The edit-shortcut key and a letter: Ctrl, or Cmd on a Mac (GLFW's Super bit, 8), whichever the game's own text boxes
-	 * take for copy and cut here. {@code key} is where it is on the keyboard, {@code letter} the letter it types there
-	 * (26.3 tells both).
+	 * The edit-shortcut key and a letter: Ctrl, or Cmd on a Mac, whichever the game's own text boxes take for copy and cut
+	 * here. {@code key} is where it is on the keyboard, {@code letter} the letter it types there (26.3 tells both).
 	 */
 	private static KeyEvent ctrl(int key, int letter) {
 		KeyEvent event = withModifiers(key, letter, CTRL);
-		return event.hasControlDownWithQuirk() ? event : withModifiers(key, letter, 8);
+		return event.hasControlDownWithQuirk() ? event : withModifiers(key, letter, CMD);
 	}
+
+	/** The Cmd key's modifier bits: GLFW's Super bit before 26.3, SDL's two GUI keys from 26.3 on (InputConstants.MOD_SUPER). */
+	//? if >=26.3 {
+	/*private static final int CMD = InputConstants.MOD_SUPER;
+	*///?} else {
+	private static final int CMD = 8;
+	//?}
 
 	private static KeyEvent withModifiers(int key, int letter, int modifiers) {
 		//? if >=26.3 {
