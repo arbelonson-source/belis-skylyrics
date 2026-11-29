@@ -61,7 +61,7 @@ public final class LibraryScreen extends Screen {
 	/** How many of the following songs are queued after the one clicked. */
 	private static final int QUEUE = 50;
 
-	private enum Section { SEARCH, LIKED, PLAYLISTS }
+	enum Section { SEARCH, LIKED, PLAYLISTS }
 
 	private static Section lastSection = Section.LIKED;
 
@@ -243,7 +243,10 @@ public final class LibraryScreen extends Screen {
 	/** A list being loaded page by page as you scroll. */
 	static final class Shelf {
 		final IntFunction<CompletableFuture<? extends Page<?>>> loader;
-		/** Liked songs and Recently heard shift while you scroll, so a song can come round again on a later page. */
+		/**
+		 * Liked songs, Recently heard and search results shift while you scroll (a song heard or liked between two pages
+		 * pushes the rest one place on), so a song can come round again on a later page: it is left out there.
+		 */
 		final boolean noRepeats;
 		/** The screen's clock, in seconds: when the covers of a page that came pop in, and when a failed one is tried again. */
 		private final DoubleSupplier clock;
@@ -344,21 +347,23 @@ public final class LibraryScreen extends Screen {
 			return opened;
 		}
 		Library lib = library;
-		return shelves.computeIfAbsent(section, s -> {
-			String q = query.strip();
-			Shelf shelf = new Shelf(switch (s) {
-				case SEARCH -> offset -> lib.search(q, offset);
-				case LIKED -> lib::liked;
-				case PLAYLISTS -> lib::playlists;
-			}, s == Section.LIKED, () -> clock);
-			if (s != Section.SEARCH || !q.isEmpty()) {
-				shelf.more();
-			} else {
-				shelf.next = -1;
-				shelf.loaded = true;
-			}
-			return shelf;
-		});
+		return shelves.computeIfAbsent(section, s -> sectionShelf(lib, s, query.strip(), () -> clock));
+	}
+
+	/** A section's list from {@code lib}, its first page asked for at once: for the search, the results for {@code q} (none while it is empty). */
+	static Shelf sectionShelf(Library lib, Section s, String q, DoubleSupplier clock) {
+		Shelf shelf = new Shelf(switch (s) {
+			case SEARCH -> offset -> lib.search(q, offset);
+			case LIKED -> lib::liked;
+			case PLAYLISTS -> lib::playlists;
+		}, s != Section.PLAYLISTS, clock);
+		if (s != Section.SEARCH || !q.isEmpty()) {
+			shelf.more();
+		} else {
+			shelf.next = -1;
+			shelf.loaded = true;
+		}
+		return shelf;
 	}
 
 	private static String message(@Nullable Throwable error) {

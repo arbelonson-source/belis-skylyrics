@@ -317,6 +317,7 @@
 - **Forgetting Recently heard from the song library.** When the song library shows **Recently heard** and you press **Clear** under **Forget recently heard** on the Music tab its **Open Music tab** button opens, the library is now empty when you come back to it. Before, it still listed the forgotten songs until you closed it and opened it again, and clicking one said "This player can't start songs from here".
 - **A Recently heard song whose player is closed.** On Linux, clicking a **Recently heard** song whose player isn't running now names the player the way the Now playing line does: "Spotify isn't open, so it can't play this". Before, it used the player's inside name, like "spotify isn't open" or "io.bassi.Amberol isn't open".
 - **Long recent searches in a small window.** The recent searches under the song library's empty search box now always fit two side by side, and in a window too short for all of them (a 1280x720 window with **Force Unicode Font** on) the older ones stay out instead of being drawn below the library. Before, six long searches (a song's whole name each) in the smallest window (320x240) took a line each, and with **Recently heard** showing the last ones hung out below the library.
+- **Searching Recently heard while songs play.** A search of **Recently heard** that finds more than 50 songs no longer shows one of them twice when a new song is heard before you scroll to the next 50.
 
 ### Faster
 
