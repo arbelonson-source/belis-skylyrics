@@ -175,7 +175,8 @@ public final class SafeFile {
 	 * Where a save of {@code file} has to go. A file that is a link (players share one settings file or sign-in between
 	 * game folders that way) is saved where the link points, so it stays a link: moving a temp file over the link itself
 	 * would put a plain file in its place, and the other game folders would stop seeing changes. The temp file belongs next
-	 * to what this returns, so the move stays on one drive. A link that leads nowhere, and any other file, is itself.
+	 * to what this returns, so the move stays on one drive. A link to a file not made yet gives where it will be made; a
+	 * link that leads nowhere, and any other file, is itself.
 	 */
 	public static Path writeTarget(Path file) {
 		if (!Files.isSymbolicLink(file)) {
@@ -184,8 +185,30 @@ public final class SafeFile {
 		try {
 			return file.toRealPath();
 		} catch (IOException | RuntimeException e) {
-			return file; // a link to nothing (a drive that isn't there): the save makes a plain file, as before
+			return notYetMade(file);
 		}
+	}
+
+	/**
+	 * Where a link to a file that isn't there yet points (the links were made first and the game started after, or the
+	 * shared file was deleted to start over): the save makes the file there, in the folder the link names. A link into a
+	 * folder that isn't there (a drive not plugged in), or a loop of links, is itself: the save makes a plain file, as before.
+	 */
+	private static Path notYetMade(Path link) {
+		try {
+			Path at = link;
+			for (int hops = 0; hops < 40 && Files.isSymbolicLink(at); hops++) {
+				at = at.resolveSibling(Files.readSymbolicLink(at)); // a relative link is read from its own folder
+			}
+			Path folder = at.getParent();
+			if (folder != null && at.getFileName() != null && !Files.isSymbolicLink(at) && Files.isDirectory(folder)
+					&& Files.notExists(at, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
+				return folder.toRealPath().resolve(at.getFileName());
+			}
+		} catch (IOException | RuntimeException e) {
+			// can't be followed: as before
+		}
+		return link;
 	}
 
 	/** Replaces target with tmp. If it can't be done, tmp is deleted and the last error is thrown. */

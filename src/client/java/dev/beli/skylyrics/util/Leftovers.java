@@ -21,6 +21,24 @@ public final class Leftovers {
 		return cleanTemps(dir, Pattern.compile(Pattern.quote(base) + "\\.\\d+\\.tmp"), nowMs);
 	}
 
+	/**
+	 * {@link #cleanTemps(Path, String, long)} for the temp files of saving {@code file}: next to it, and, for a file linked
+	 * to a shared copy, next to that copy, where its saves make them ({@link SafeFile#writeTarget}). Never throws.
+	 */
+	public static int cleanTempsOf(Path file, long nowMs) {
+		Path dir = file.getParent();
+		if (dir == null || file.getFileName() == null) {
+			return 0;
+		}
+		String base = file.getFileName().toString();
+		int deleted = cleanTemps(dir, base, nowMs);
+		Path shared = SafeFile.writeTarget(file).getParent();
+		if (shared != null && !shared.equals(dir)) {
+			deleted += cleanTemps(shared, base, nowMs);
+		}
+		return deleted;
+	}
+
 	/** {@link #cleanTemps(Path, String, long)} for files whose whole name matches {@code name}, for temp names used before. */
 	public static int cleanTemps(Path dir, Pattern name, long nowMs) {
 		int deleted = 0;

@@ -473,9 +473,7 @@ public final class SkyLyricsConfig {
 	}
 
 	static SkyLyricsConfig load(Path file, dev.beli.skylyrics.util.SafeFile.Reader reader, int tries, long pauseMs) {
-		if (file.getParent() != null) {
-			dev.beli.skylyrics.util.Leftovers.cleanTemps(file.getParent(), file.getFileName().toString(), System.currentTimeMillis());
-		}
+		dev.beli.skylyrics.util.Leftovers.cleanTempsOf(file, System.currentTimeMillis()); // a linked file's are next to the shared copy
 		if (!Files.isRegularFile(file)) {
 			return new SkyLyricsConfig();
 		}
