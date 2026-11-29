@@ -11,6 +11,7 @@ import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.StringJoiner;
+import java.util.function.BooleanSupplier;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -140,6 +141,15 @@ public final class LrclibClient implements LyricsSource {
 
 	@Override
 	public Result find(Track track) throws IOException, InterruptedException {
+		return find(track, () -> true);
+	}
+
+	/**
+	 * @param wanted asked before each request (the exact lookup, then each search): once Lyrics are off or the song changed,
+	 *               no more searches go out, also before the stop (an interrupt) reaches this thread
+	 */
+	@Override
+	public Result find(Track track, BooleanSupplier wanted) throws IOException, InterruptedException {
 		String title = TitleCleaner.forSearch(track.title());
 		String artist = track.artist();
 		double seconds = track.lengthMs() / 1000.0;
@@ -158,7 +168,7 @@ public final class LrclibClient implements LyricsSource {
 			q.put("duration", Long.toString(Math.round(seconds)));
 			JsonElement exact = null;
 			try {
-				exact = get("/get", q);
+				exact = get("/get", q, wanted);
 			} catch (StatusException busy) {
 				// LRCLIB often answers 5xx on /get for songs it hasn't cached while /search works.
 				// A quick 5xx reply (503 included: issue #1) means the site is reachable, so go on to search;
@@ -186,21 +196,21 @@ public final class LrclibClient implements LyricsSource {
 		String main = TitleCleaner.mainArtist(artist);
 
 		// 2. Search with title + artist, then title + main artist, then free text (which also checks the artist)
-		Result best = searchBest(Map.of("track_name", title, "artist_name", artist), seconds, title, null, titleOnly);
+		Result best = searchBest(Map.of("track_name", title, "artist_name", artist), seconds, title, null, titleOnly, wanted);
 		if (best == null && !artist.isEmpty() && !main.equals(artist)) {
-			best = searchBest(Map.of("track_name", title, "artist_name", main), seconds, title, null, false);
+			best = searchBest(Map.of("track_name", title, "artist_name", main), seconds, title, null, false, wanted);
 		}
 		if (best == null) {
-			best = searchBest(Map.of("q", (title + " " + main).trim()), seconds, title, main, titleOnly);
+			best = searchBest(Map.of("q", (title + " " + main).trim()), seconds, title, main, titleOnly, wanted);
 		}
 		if (best == null && weakExact == null) {
 			// "Song (2011 Remaster)" can find nothing although LRCLIB has "Song": ask once more without the version tag.
 			// The result check still uses the full title, so the same length limit and version rules apply.
 			String bare = TitleCleaner.withoutVersionBrackets(track.title());
 			if (!bare.isBlank() && !bare.equals(title)) {
-				best = searchBest(Map.of("track_name", bare, "artist_name", artist), seconds, title, null, titleOnly);
+				best = searchBest(Map.of("track_name", bare, "artist_name", artist), seconds, title, null, titleOnly, wanted);
 				if (best == null) {
-					best = searchBest(Map.of("q", (bare + " " + main).trim()), seconds, title, main, titleOnly);
+					best = searchBest(Map.of("q", (bare + " " + main).trim()), seconds, title, main, titleOnly, wanted);
 				}
 			}
 		}
@@ -228,11 +238,12 @@ public final class LrclibClient implements LyricsSource {
 	 * @param titleOnly no artist is known: several artists sharing the title means no match, and a known length
 	 *                  must match closely
 	 */
-	private @Nullable Result searchBest(Map<String, String> query, double seconds, String title, @Nullable String mainArtist, boolean titleOnly) throws IOException, InterruptedException {
+	private @Nullable Result searchBest(Map<String, String> query, double seconds, String title, @Nullable String mainArtist, boolean titleOnly,
+			BooleanSupplier wanted) throws IOException, InterruptedException {
 		if (query.values().stream().allMatch(String::isBlank)) {
 			return null;
 		}
-		JsonElement json = get("/search", query);
+		JsonElement json = get("/search", query, wanted);
 		if (json == null || !json.isJsonArray()) {
 			return null;
 		}
@@ -343,7 +354,8 @@ public final class LrclibClient implements LyricsSource {
 		return o.has(key) && o.get(key).isJsonPrimitive() && o.get(key).getAsBoolean();
 	}
 
-	private @Nullable JsonElement get(String path, Map<String, String> query) throws IOException, InterruptedException {
+	private @Nullable JsonElement get(String path, Map<String, String> query, BooleanSupplier wanted) throws IOException, InterruptedException {
+		LyricsSource.stopUnlessWanted(wanted);
 		StringJoiner qs = new StringJoiner("&");
 		query.forEach((k, v) -> {
 			if (!v.isBlank()) {

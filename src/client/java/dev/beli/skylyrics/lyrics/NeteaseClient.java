@@ -10,6 +10,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Locale;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -99,23 +100,32 @@ public final class NeteaseClient implements LyricsSource {
 
 	@Override
 	public LrclibClient.Result find(Track track) throws IOException, InterruptedException {
+		return find(track, () -> true);
+	}
+
+	/**
+	 * @param wanted asked before each request (each search, then the lyrics): once Lyrics are off or the song changed,
+	 *               nothing more goes out, also before the stop (an interrupt) reaches this thread
+	 */
+	@Override
+	public LrclibClient.Result find(Track track, BooleanSupplier wanted) throws IOException, InterruptedException {
 		String title = TitleCleaner.forSearch(track.title());
 		if (title.isBlank()) {
 			return LrclibClient.Result.NOT_FOUND;
 		}
 		String artist = TitleCleaner.mainArtist(track.artist());
-		long id = bestMatch(title + " " + artist, track);
+		long id = bestMatch(title + " " + artist, track, wanted);
 		if (id < 0 && !artist.isBlank()) {
-			id = bestMatch(title, track);
+			id = bestMatch(title, track, wanted);
 		}
-		return id < 0 ? LrclibClient.Result.NOT_FOUND : lyrics(id);
+		return id < 0 ? LrclibClient.Result.NOT_FOUND : lyrics(id, wanted);
 	}
 
 	/** Added to the rank (seconds off) of a song whose title only matches through its version brackets. */
 	private static final double EXACT_TITLE_RANK = 0.25;
 
-	private long bestMatch(String query, Track track) throws IOException, InterruptedException {
-		JsonObject answer = get("/search/get?type=1&limit=20&s=" + URLEncoder.encode(query.strip(), StandardCharsets.UTF_8));
+	private long bestMatch(String query, Track track, BooleanSupplier wanted) throws IOException, InterruptedException {
+		JsonObject answer = get("/search/get?type=1&limit=20&s=" + URLEncoder.encode(query.strip(), StandardCharsets.UTF_8), wanted);
 		JsonObject result = object(answer, "result");
 		if (result == null || !(result.get("songs") instanceof JsonArray songs)) {
 			return -1;
@@ -194,8 +204,8 @@ public final class NeteaseClient implements LyricsSource {
 		return any;
 	}
 
-	private LrclibClient.Result lyrics(long id) throws IOException, InterruptedException {
-		JsonObject answer = get("/song/lyric?lv=1&tv=-1&id=" + id);
+	private LrclibClient.Result lyrics(long id, BooleanSupplier wanted) throws IOException, InterruptedException {
+		JsonObject answer = get("/song/lyric?lv=1&tv=-1&id=" + id, wanted);
 		JsonObject lrc = object(answer, "lrc");
 		String text = lrc == null ? "" : clean(string(lrc, "lyric"));
 		if (bool(answer, "pureMusic") || isPlaceholder(text)) {
@@ -268,7 +278,8 @@ public final class NeteaseClient implements LyricsSource {
 		return o.get(key) instanceof JsonObject child ? child : null;
 	}
 
-	private JsonObject get(String pathAndQuery) throws IOException, InterruptedException {
+	private JsonObject get(String pathAndQuery, BooleanSupplier wanted) throws IOException, InterruptedException {
+		LyricsSource.stopUnlessWanted(wanted);
 		HttpRequest request = HttpRequest.newBuilder(URI.create(base + pathAndQuery))
 				.timeout(Duration.ofSeconds(10))
 				.header("User-Agent", userAgent)
