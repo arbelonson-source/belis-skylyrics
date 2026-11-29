@@ -17,6 +17,11 @@
 #   the world, every frame from the first: no lyrics under the buttons (branch); main shows the last line fading out
 #   under the buttons for about a quarter of a second (the first few frames).
 #   m237-title-later: a second later, no lyrics (both).
+# 4 (m237-title-on, m237-reload_00 ... _59, m237-reload-after): Main menu on: the lyrics under the buttons (both). Then a
+#   resource reload, 10 frames a second: the loading screen, then the title screen showing through as it fades away
+#   (no lyrics there, both). The first frames with the title screen alone: branch: the lyrics fade in over about a third
+#   of a second (the first frame without them, then fainter than full for 2-3 frames); main: at full from the first
+#   frame, a pop. m237-reload-after: the lyrics under the buttons (both).
 
 cmd weather clear
 cmd time set midnight
@@ -84,3 +89,13 @@ quit
 burst m237-title 10 0
 sleep 2
 shot m237-title-later
+
+# 4: Main menu on, then a resource reload (F3 + T) on the title screen
+set titleScreenLyrics true
+sleep 3
+shot m237-title-on
+reload
+burst m237-reload 60 100
+wait resources reloaded
+sleep 2
+shot m237-reload-after
