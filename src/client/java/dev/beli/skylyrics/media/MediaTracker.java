@@ -64,6 +64,11 @@ public final class MediaTracker {
 	private static final int ARTISTLESS_POLLS_HELD = 1;
 	/** A song that says it is playing but reports position 0 this many polls in a row has no position to trust. */
 	private static final int ZERO_POLLS_TRUSTED = 3;
+	/**
+	 * How long past its end a song read as still playing by a player that never says where it is counts as started over
+	 * (repeat-one): longer than a new song takes to show (the Linux reader's blink grace, about a second, and a poll).
+	 */
+	static final long START_OVER_AFTER_END_MS = 2000;
 	private int emptyPolls;
 	private int zeroPolls;
 	private @Nullable Snapshot zeroRunBase;
@@ -358,6 +363,32 @@ public final class MediaTracker {
 			noPosition = true;
 			Snapshot base = zeroRunBase;
 			snapshot = new Snapshot(freshTrack, base.positionMs(), base.playing(), base.readAtNanos(), base.rate());
+		}
+		if (noPosition) {
+			startOverIfPastTheEnd(fresh);
+		}
+	}
+
+	/**
+	 * Repeat-one in a player that never says where it is: it still says the same song plays (at 0) when the song starts
+	 * over, so the clock ran on to the song's end and the lyrics sat on the last line. A reading of the same song still
+	 * playing well past its end means it began again; the clock goes on from the top by the time since the end (every
+	 * time round, should it have gone round more than once). Just past the end it waits {@link #START_OVER_AFTER_END_MS},
+	 * as the next song may still be on its way. A player that does say where it is shows repeat-one by itself.
+	 */
+	private void startOverIfPastTheEnd(Snapshot fresh) {
+		Snapshot s = snapshot;
+		long length = s.track().lengthMs();
+		if (!s.playing() || length <= 0) {
+			return;
+		}
+		long ran = s.positionMs() + (long) ((fresh.readAtNanos() - s.readAtNanos()) / 1_000_000.0 * s.rate());
+		if (ran < length + START_OVER_AFTER_END_MS) {
+			return;
+		}
+		snapshot = new Snapshot(s.track(), (ran - length) % length, true, fresh.readAtNanos(), s.rate());
+		if (zeroRunBase != null) {
+			zeroRunBase = snapshot; // the next zeros count on from the new start
 		}
 	}
 

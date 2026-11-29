@@ -114,6 +114,12 @@ public final class MprisSource implements MediaSource {
 		this.flatpak = flatpak;
 	}
 
+	/** For tests: the players' state and the clock their readings are timed by (the waits for an answer stay real). */
+	MprisSource(Supplier<String> preferredPlayer, Reader reader, LongSupplier nanos) {
+		this(preferredPlayer, reader, () -> false);
+		this.nanos = nanos;
+	}
+
 	/** Opens the session bus connection; replaced in tests. */
 	interface Connector {
 		DBusConnection connect() throws Exception;
@@ -379,8 +385,13 @@ public final class MprisSource implements MediaSource {
 	private record Remembered(Reading reading, long atNanos) {
 	}
 
-	/** What a read answered and when it asked, so a slow answer is not mistaken for a fresh one. */
-	private record Answered(@Nullable Reading reading, long askedAtNanos) {
+	/**
+	 * What a read answered and when the answer came in. A slow player (busy, a browser with a heavy page) tells where its
+	 * song is when it gets to the question, at the end of the wait, so that is when the reading is true: timed from the
+	 * ask, the lyrics ran ahead by however long it took. A quick player answers within a millisecond, so both agree. The
+	 * time is taken by the read itself, so an answer picked up by a later poll is not mistaken for a fresh one either.
+	 */
+	private record Answered(@Nullable Reading reading, long atNanos) {
 	}
 
 	private final ExecutorService readers = Executors.newCachedThreadPool(r -> {
@@ -457,8 +468,8 @@ public final class MprisSource implements MediaSource {
 		for (String name : names) {
 			if (!asked.containsKey(name)) {
 				asked.put(name, readers.submit(() -> {
-					long askedAt = System.nanoTime();
-					return new Answered(reader.read(name), askedAt);
+					Reading answer = reader.read(name);
+					return new Answered(answer, nanos.getAsLong());
 				}));
 				fresh.add(name);
 			}
@@ -466,19 +477,19 @@ public final class MprisSource implements MediaSource {
 		long deadline = System.nanoTime() + answerWaitMs * 1_000_000;
 
 		List<Reading> readings = new ArrayList<>();
-		// When each reading's position was true: the moment its read asked (a read that was pending from an
-		// earlier poll is old by now), or now for one moved on by hand
+		// When each reading's position was true: the moment its answer came in (a read that was pending from an
+		// earlier poll may have answered a while ago; a reading kept from an earlier answer keeps that one's time)
 		Map<Reading, Long> readAt = new IdentityHashMap<>();
 		for (String name : names) {
 			Future<Answered> future = asked.get(name);
 			Reading reading = null;
-			long askedAt = 0;
+			long answeredAt = 0;
 			boolean answered = false;
 			try {
 				long wait = fresh.contains(name) ? Math.max(0, deadline - System.nanoTime()) : 0;
 				Answered a = future.get(wait, TimeUnit.NANOSECONDS);
 				reading = a.reading();
-				askedAt = a.askedAtNanos();
+				answeredAt = a.atNanos();
 				answered = true;
 			} catch (TimeoutException e) {
 				// Still thinking: keep waiting for it in the background
@@ -498,29 +509,33 @@ public final class MprisSource implements MediaSource {
 					}
 					if (reading != null && !reading.playing) {
 						// It said it stopped (or paused with no song): the song kept for the blink stands still where
-						// it got to instead of running on
+						// it got to instead of running on. A 0 stays 0: that player never says where its song is, and
+						// the song clock, which knows, stops it there (a count from 0 sent the lyrics to the top)
 						Remembered kept = lastGood.get(name);
-						long ageMs = (System.nanoTime() - kept.atNanos) / 1_000_000;
-						lastGood.put(name, new Remembered(kept.reading.advancedBy(ageMs).halted(), System.nanoTime()));
+						long now = nanos.getAsLong();
+						long ageMs = (now - kept.atNanos) / 1_000_000;
+						Reading got = kept.reading.positionMs == 0 ? kept.reading : kept.reading.advancedBy(ageMs);
+						lastGood.put(name, new Remembered(got.halted(), now));
 					}
 				} else {
 					if (name.equals(current)) {
 						emptyPolls = 0;
 					}
-					lastGood.put(name, new Remembered(reading, askedAt));
+					lastGood.put(name, new Remembered(reading, answeredAt));
 					readings.add(reading);
-					readAt.put(reading, askedAt);
+					readAt.put(reading, answeredAt);
 					continue;
 				}
 			}
-			// No answer this time: go on with what it said last, moved along by the time since
+			// No answer this time: go on with what it said last, timed from when it said it, so the song clock moves it
+			// on. (Moved on here by hand, the 0 of a player that never says where its song is looked like a moment into
+			// the song, and the lyrics went back to the top.)
 			Remembered kept = lastGood.get(name);
 			if (kept != null) {
-				long ageMs = (System.nanoTime() - kept.atNanos) / 1_000_000;
+				long ageMs = (nanos.getAsLong() - kept.atNanos) / 1_000_000;
 				if (ageMs <= KEEP_READING_MS) {
-					Reading moved = kept.reading.advancedBy(ageMs);
-					readings.add(moved);
-					readAt.put(moved, System.nanoTime());
+					readings.add(kept.reading);
+					readAt.put(kept.reading, kept.atNanos);
 				} else {
 					lastGood.remove(name);
 				}
@@ -545,7 +560,7 @@ public final class MprisSource implements MediaSource {
 		currentTrackId = chosen.trackId;
 		lastPositionMs = chosen.positionMs;
 		Long at = readAt.get(chosen);
-		lastPositionAtNs = at != null ? at : System.nanoTime();
+		lastPositionAtNs = at != null ? at : nanos.getAsLong();
 		lastPlaying = chosen.playing;
 		lastRate = chosen.rate;
 		currentDisplayName = prettyName(chosen.track.player());
@@ -754,7 +769,7 @@ public final class MprisSource implements MediaSource {
 		if (p != null) {
 			long known = lastPositionMs;
 			if (lastPlaying) {
-				known += (long) ((System.nanoTime() - lastPositionAtNs) / 1_000_000 * lastRate);
+				known += (long) ((nanos.getAsLong() - lastPositionAtNs) / 1_000_000 * lastRate);
 			}
 			seekIfTrack(p, currentTrackId, positionMs, known);
 		}
