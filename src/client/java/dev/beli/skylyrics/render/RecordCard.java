@@ -210,10 +210,8 @@ public final class RecordCard {
 			NowPlayingHud.roundRectGui(g, tx, lineY, Math.max(2, lineW * done), 2, 1,
 					ARGB.color(Math.round(alpha * 255), accent));
 			float small = smallSize(cfg.smoothFont, scale * TIME_SCALE, s);
-			String[] times = timesShown(played, length);
-			text(g, font, style, times[0], tx, lineY + 7, small, fade(SUB));
-			// Kept left to right in a Hebrew or Arabic game, where "-2:35" would read "2:35-"
-			String left = LyricsFont.ltr(times[1]);
+			text(g, font, style, timesShown(played, length)[0], tx, lineY + 7, small, fade(SUB));
+			String left = timeLeftShown(played, length);
 			float leftW = LyricsFont.cachedWidth(font, style, left) * small;
 			text(g, font, style, left, tx + lineW - leftW, lineY + 7, small, fade(SUB));
 		}
@@ -230,15 +228,7 @@ public final class RecordCard {
 	private void drawLyric(GuiGraphics g, Font font, Style style, SkyLyricsConfig cfg, float x, float top, float scale, float dt, int lines,
 			boolean showing) {
 		if (showing) {
-			String now = hud.singingNow(cfg);
-			String want = now == null ? "" : now;
-			if (!want.equals(lyric)) {
-				lyric = want;
-				lyricIn = 0;
-			}
-			above = hud.singingNeighbour(cfg, -1);
-			below = hud.singingNeighbour(cfg, 1);
-			through = hud.singingThrough(cfg);
+			follow(cfg);
 		}
 		lyricIn = Math.min(1, lyricIn + dt * LYRIC_FADE_IN);
 		float rowTop = top + currentRowTop(lines);
@@ -275,6 +265,19 @@ public final class RecordCard {
 		} finally {
 			g.disableScissor();
 		}
+	}
+
+	/** Takes the line being sung, the ones before and after it, and how far through it the song is, from the bar. */
+	void follow(SkyLyricsConfig cfg) {
+		String now = hud.singingNow(cfg);
+		String want = now == null ? "" : now;
+		if (!want.equals(lyric)) {
+			lyric = want;
+			lyricIn = 0;
+		}
+		above = hud.singingNeighbour(cfg, -1);
+		below = hud.singingNeighbour(cfg, 1);
+		through = hud.singingThrough(cfg);
 	}
 
 	/**
@@ -791,12 +794,22 @@ public final class RecordCard {
 	private long timesPlayedSec = -1, timesLengthSec = -1;
 	private String[] timesShown = new String[0];
 
+	/** The time left as drawn: kept left to right in a Hebrew or Arabic game, where "-2:35" would read "2:35-". */
+	String timeLeftShown(long playedMs, long lengthMs) {
+		return timesShown(playedMs, lengthMs)[2];
+	}
+
+	/**
+	 * The time played, the time left, and the time left as drawn ({@link #timeLeftShown}). All three are made again only
+	 * when a whole second changes, not every frame.
+	 */
 	private String[] timesShown(long playedMs, long lengthMs) {
 		long playedSec = Math.max(0, playedMs) / 1000, lengthSec = Math.round(Math.max(0, lengthMs) / 1000.0);
 		if (playedSec != timesPlayedSec || lengthSec != timesLengthSec) {
 			timesPlayedSec = playedSec;
 			timesLengthSec = lengthSec;
-			timesShown = times(playedMs, lengthMs);
+			String[] made = times(playedMs, lengthMs);
+			timesShown = new String[] {made[0], made[1], LyricsFont.ltr(made[1])};
 		}
 		return timesShown;
 	}

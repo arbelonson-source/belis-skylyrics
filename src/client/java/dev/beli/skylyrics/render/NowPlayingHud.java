@@ -481,15 +481,49 @@ public final class NowPlayingHud {
 			TopBarLayout.Fit fit) {}
 
 	private Sizes sizes(Minecraft mc, SkyLyricsConfig cfg, int guiWidth) {
-		Font font = mc.font;
+		return sizes(mc.font, cfg, guiWidth);
+	}
+
+	/** The clock's bold style per letter kind, made once instead of every frame. */
+	private static final Style CLOCK_SMOOTH = Style.EMPTY.withFont(LyricsFont.BOLD), CLOCK_PIXEL = Style.EMPTY.withBold(true);
+
+	/** The last {@link Sizes} and everything they were worked out from, so a frame like the one before builds none. */
+	private @Nullable Sizes sized;
+	private @Nullable Object sizedFont, sizedLanguage;
+	private @Nullable String sizedClock;
+	private boolean sizedSmooth, sizedPing, sizedStats;
+	private int sizedGuiWidth;
+	private float sizedBarSize;
+	private long sizedReloads;
+
+	private Sizes sizes(Font font, SkyLyricsConfig cfg, int guiWidth) {
+		String clock = cfg.barClock ? clock() : "";
+		Object language = Language.getInstance();
+		long reloads = LyricsFont.reloadCount();
+		Sizes kept = sized;
+		if (kept != null && font == sizedFont && language == sizedLanguage && reloads == sizedReloads && clock.equals(sizedClock)
+				&& cfg.smoothFont == sizedSmooth && cfg.barPing == sizedPing && cfg.barStats == sizedStats && guiWidth == sizedGuiWidth
+				&& Float.compare(cfg.barSize, sizedBarSize) == 0) {
+			return kept;
+		}
 		Style style = LyricsFont.base(cfg);
 		float textScale = cfg.smoothFont ? TEXT_SCALE : PIXEL_FONT_SCALE;
-		Style clockStyle = cfg.smoothFont ? Style.EMPTY.withFont(LyricsFont.BOLD) : Style.EMPTY.withBold(true);
+		Style clockStyle = cfg.smoothFont ? CLOCK_SMOOTH : CLOCK_PIXEL;
 		float clockScale = cfg.smoothFont ? CLOCK_SCALE : PIXEL_FONT_SCALE;
-		String clock = cfg.barClock ? clock() : "";
 		float clockW = clock.isEmpty() ? 0 : LyricsFont.cachedWidth(font, clockStyle, clock) * clockScale;
 		float statsW = statsWidth(cfg, font, style, textScale);
-		return new Sizes(style, textScale, clockStyle, clockScale, clock, clockW, statsW, TopBarLayout.fit(guiWidth, cfg.barSize, clockW, statsW));
+		Sizes made = new Sizes(style, textScale, clockStyle, clockScale, clock, clockW, statsW, TopBarLayout.fit(guiWidth, cfg.barSize, clockW, statsW));
+		sized = made;
+		sizedFont = font;
+		sizedLanguage = language;
+		sizedReloads = reloads;
+		sizedClock = clock;
+		sizedSmooth = cfg.smoothFont;
+		sizedPing = cfg.barPing;
+		sizedStats = cfg.barStats;
+		sizedGuiWidth = guiWidth;
+		sizedBarSize = cfg.barSize;
+		return made;
 	}
 
 	/** Where a bar at the bottom heads for: above the hotbar, the hearts and armour, and any action bar message. */
@@ -1275,23 +1309,70 @@ public final class NowPlayingHud {
 	 * text that fit before still does; the drawing is clipped to the pill anyway.
 	 */
 	private static TitleCut titleCut(Font font, Style style, String title, String sub, float limit) {
-		TitleKey key = new TitleKey(font, style, title, sub, titleRoom(limit), clipRoom(limit), Language.getInstance(), LyricsFont.reloadCount());
-		return TITLES.get(key, k -> {
-			Font f = (Font) k.font();
-			float room = k.limit();
-			// A title that fits the rounded-up room is kept whole; a longer one is cut to the rounded-down room
-			String t = LyricsFont.cachedWidth(f, k.style(), k.title()) <= room ? k.title() : clip(f, k.style(), k.title(), k.floor());
-			float used = LyricsFont.cachedWidth(f, k.style(), t);
-			String s = null;
-			if (!k.sub().isEmpty()) {
-				String dotted = dotted(k.sub());
-				if (subFits(used, room, LyricsFont.cachedWidth(f, k.style(), dotted))) {
-					s = clip(f, k.style(), dotted, room - used);
-				}
-			}
-			return new TitleCut(t, used, s);
-		});
+		Language language = Language.getInstance();
+		long reloads = LyricsFont.reloadCount();
+		TitleProbe probe = TITLE_PROBE;
+		probe.set(font, style, title, sub, titleRoom(limit), clipRoom(limit), language, reloads);
+		TitleCut known = TITLES.find(probe);
+		if (known != null) {
+			return known;
+		}
+		TitleKey key = new TitleKey(font, style, title, sub, titleRoom(limit), clipRoom(limit), language, reloads);
+		TitleCut made = cutTitle(key);
+		TITLES.put(key, made);
+		return made;
 	}
+
+	private static TitleCut cutTitle(TitleKey k) {
+		Font f = (Font) k.font();
+		float room = k.limit();
+		// A title that fits the rounded-up room is kept whole; a longer one is cut to the rounded-down room
+		String t = LyricsFont.cachedWidth(f, k.style(), k.title()) <= room ? k.title() : clip(f, k.style(), k.title(), k.floor());
+		float used = LyricsFont.cachedWidth(f, k.style(), t);
+		String s = null;
+		if (!k.sub().isEmpty()) {
+			String dotted = dotted(k.sub());
+			if (subFits(used, room, LyricsFont.cachedWidth(f, k.style(), dotted))) {
+				s = clip(f, k.style(), dotted, room - used);
+			}
+		}
+		return new TitleCut(t, used, s);
+	}
+
+	/** Equal to a {@link TitleKey} with the same parts, refilled for every lookup so a hit builds no key. Never stored. */
+	private static final class TitleProbe {
+		private Object font, style, language;
+		private String title = "", sub = "";
+		private int limit, floor;
+		private long reloads;
+
+		void set(Object font, Style style, String title, String sub, int limit, int floor, Object language, long reloads) {
+			this.font = font;
+			this.style = style;
+			this.title = title;
+			this.sub = sub;
+			this.limit = limit;
+			this.floor = floor;
+			this.language = language;
+			this.reloads = reloads;
+		}
+
+		/** As {@link TitleKey}'s own equals compares its parts. */
+		@Override
+		public boolean equals(Object o) {
+			return o instanceof TitleKey k && Objects.equals(font, k.font()) && Objects.equals(style, k.style()) && title.equals(k.title())
+					&& sub.equals(k.sub()) && limit == k.limit() && floor == k.floor() && Objects.equals(language, k.language())
+					&& reloads == k.reloads();
+		}
+
+		@Override
+		public int hashCode() {
+			return title.hashCode();
+		}
+	}
+
+	/** Render thread only, like {@link #TITLES}. */
+	private static final TitleProbe TITLE_PROBE = new TitleProbe();
 
 	/** Room a cut sub text needs beyond the title: "  ·  " and a few characters, so it never ends up as a lone ellipsis. */
 	static final float SUB_MIN = 30;
@@ -1336,9 +1417,57 @@ public final class NowPlayingHud {
 	 * only changes with its {@link LineKey}, so it is kept while the line is on screen.
 	 */
 	private Laid laid(Font font, Style style, float scale, String text) {
-		LineKey key = new LineKey(text, font, style, scale, Language.getInstance(), guiScale, LyricsFont.reloadCount());
-		return laid.get(key, NowPlayingHud::lay);
+		Language language = Language.getInstance();
+		long reloads = LyricsFont.reloadCount();
+		LineProbe probe = lineProbe;
+		probe.set(text, font, style, scale, language, guiScale, reloads);
+		Laid known = laid.find(probe);
+		if (known != null) {
+			return known;
+		}
+		LineKey key = new LineKey(text, font, style, scale, language, guiScale, reloads);
+		Laid made = lay(key);
+		laid.put(key, made);
+		return made;
 	}
+
+	/**
+	 * Equal to a {@link LineKey} with the same parts, refilled for every lookup so a hit builds no key (the bar looks its
+	 * line up two or three times a frame). Only ever the probe of {@link SmallCache#find}, never stored.
+	 */
+	private static final class LineProbe {
+		private String text = "";
+		private Object font, style, language;
+		private float scale;
+		private double guiScale;
+		private long reloads;
+
+		void set(String text, Object font, Object style, float scale, Object language, double guiScale, long reloads) {
+			this.text = text;
+			this.font = font;
+			this.style = style;
+			this.scale = scale;
+			this.language = language;
+			this.guiScale = guiScale;
+			this.reloads = reloads;
+		}
+
+		/** As {@link LineKey}'s own equals compares its parts (a record's: floats and doubles by their bits). */
+		@Override
+		public boolean equals(Object o) {
+			return o instanceof LineKey k && text.equals(k.text()) && Objects.equals(font, k.font()) && Objects.equals(style, k.style())
+					&& Float.compare(scale, k.scale()) == 0 && Objects.equals(language, k.language())
+					&& Double.compare(guiScale, k.guiScale()) == 0 && reloads == k.reloads();
+		}
+
+		@Override
+		public int hashCode() {
+			return text.hashCode();
+		}
+	}
+
+	/** Render thread only, like the cache it looks into. */
+	private final LineProbe lineProbe = new LineProbe();
 
 	private static Laid lay(LineKey k) {
 		Font font = (Font) k.font();
@@ -1473,6 +1602,25 @@ public final class NowPlayingHud {
 			return null;
 		}
 		LyricLine line = lyrics.get(j);
+		// The card asks for the line before and after every frame: each one's text is kept while it stays the same line
+		int slot = delta < 0 ? 0 : 1;
+		if (line == neighbourLine[slot] && cfg.uppercase == neighbourUpper[slot]) {
+			return neighbourText[slot];
+		}
+		String made = neighbourText(line, cfg.uppercase);
+		neighbourLine[slot] = line;
+		neighbourUpper[slot] = cfg.uppercase;
+		neighbourText[slot] = made;
+		return made;
+	}
+
+	/** The last line the card was given before and after the one being sung (slots 0 and 1), in capitals or not, and its text. */
+	private final @Nullable LyricLine[] neighbourLine = new LyricLine[2];
+	private final boolean[] neighbourUpper = new boolean[2];
+	private final @Nullable String[] neighbourText = new String[2];
+
+	/** A neighbouring line's text as the card shows it: null for a break or a blank line. */
+	private static @Nullable String neighbourText(LyricLine line, boolean uppercase) {
 		//? if >=26.1 {
 		/*String raw = line.drawString();
 		*///?} else {
@@ -1481,7 +1629,7 @@ public final class NowPlayingHud {
 		if (line.isBreak() || raw.isBlank()) {
 			return null;
 		}
-		return (cfg.uppercase ? WorldWords.capitals(raw) : raw).strip();
+		return (uppercase ? WorldWords.capitals(raw) : raw).strip();
 	}
 
 	private long lyricsTime(SkyLyricsConfig cfg) {
@@ -1511,6 +1659,28 @@ public final class NowPlayingHud {
 			return null;
 		}
 		long time = lyricsTime(cfg);
+		// The bar and the card ask up to three times a frame, mostly in the same millisecond, and a paused song every frame
+		if (lineKept && lyrics == lineLyrics && time == lineTime && cfg.karaoke == lineKaraoke && cfg.uppercase == lineUpper) {
+			return lineMade;
+		}
+		Content made = lineAt(cfg, lyrics, time);
+		lineKept = true;
+		lineLyrics = lyrics;
+		lineTime = time;
+		lineKaraoke = cfg.karaoke;
+		lineUpper = cfg.uppercase;
+		lineMade = made;
+		return made;
+	}
+
+	/** The last {@link #currentLine} answer (null between lines) and what it was worked out from. */
+	private boolean lineKept;
+	private @Nullable Lyrics lineLyrics;
+	private long lineTime;
+	private boolean lineKaraoke, lineUpper;
+	private @Nullable Content lineMade;
+
+	private @Nullable Content lineAt(SkyLyricsConfig cfg, Lyrics lyrics, long time) {
 		int i = lyrics.indexAt(time);
 		if (i < 0 || i >= lyrics.lines().size()) {
 			return null;
@@ -1543,12 +1713,18 @@ public final class NowPlayingHud {
 	}
 
 	private Content songInfo(Track track, LyricsService.State state) {
-		// Worked out from the song, its state and the language, so it is only built again when one of them changes
-		SongSource source = new SongSource(track.title(), track.artist(), tracker.sourceName(), state, Language.getInstance(), SkyLyricsConfig.get().demoMode);
+		// Worked out from the song, its state and the language, so it is only built again when one of them changes; the
+		// kept source is compared part by part, so a frame like the one before builds no new one to compare
+		String player = tracker.sourceName();
+		Object language = Language.getInstance();
+		boolean demo = SkyLyricsConfig.get().demoMode;
 		Content kept = songContent;
-		if (kept != null && source.equals(songSource)) {
+		SongSource was = songSource;
+		if (kept != null && was != null && Objects.equals(was.title(), track.title()) && Objects.equals(was.artist(), track.artist())
+				&& Objects.equals(was.source(), player) && was.state() == state && Objects.equals(was.language(), language) && was.demo() == demo) {
 			return kept;
 		}
+		SongSource source = new SongSource(track.title(), track.artist(), player, state, language, demo);
 		Content made = buildSongInfo(track, state, source.demo());
 		songSource = source;
 		songContent = made;
