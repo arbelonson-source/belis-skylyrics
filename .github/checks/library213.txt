@@ -1,0 +1,128 @@
+# Recent search chips in small windows (fix/library213), with the demo's made-up library. Compare each shot with the
+# same script on main.
+# Six long searches are made first (each typed in, then Down and Enter on its song, which is how a search is remembered);
+# then the library opens on its Search section with the box empty, which lists them as chips under "Recent searches",
+# newest first ("last light at spawn night shift choir" first, "deepslate lullaby night shift choir" last).
+# - library213-chips-320x240: a 1280x960 window at GUI scale 4 (320x240, the smallest the game gives). On the branch the
+#   six chips sit two by two in three rows; the long ones end in "…". On main each chip takes a line of its own, six
+#   lines, the last one down at the panel's bottom edge.
+# - library213-chips-key-320x240: Up from there, then Right five times: the keyboard on the last (oldest) chip. On the
+#   branch its white ring is round the chip at the bottom right of the three rows. On main it is round the sixth line,
+#   at the panel's bottom edge.
+# - library213-chips-320x180: Force Unicode Font on in the 1280x720 window, which makes GUI scale 3 into 4 (320x180).
+#   On the branch three rows of two again, inside the panel. On main six lines: the lower ones hang out below the panel,
+#   the last ones off the bottom of the screen.
+# - library213-chips-640x360: 1920x1080 at GUI scale 3, for comparison: two chips a row, three rows, the same on both.
+# The other two fixes on the branch are about Recently heard, which a test game can't show (it always plays the demo
+# song, so the library always shows the made-up songs): unit tests cover them.
+# Run it: gh workflow run screenshots.yml --ref main -f version=1.21.11 -f mod_ref=fix/library213 -f script=.github/checks/library213.txt
+# and on main: gh workflow run screenshots.yml --ref fix/library213 -f version=1.21.11 -f mod_ref=main -f script=.github/checks/library213.txt
+
+cmd weather clear
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+look 0 -20
+sleep 6
+set libraryView GRID
+guiscale 2
+
+# Six searches, oldest first; each is remembered when a song is picked from its results
+screen dev.beli.skylyrics.gui.LibraryScreen
+sleep 2
+type deepslate lullaby night shift choir
+sleep 1.5
+key down
+sleep 0.5
+key enter
+sleep 1
+close
+screen dev.beli.skylyrics.gui.LibraryScreen
+sleep 2
+type cherry grove waltz the quiet biomes
+sleep 1.5
+key down
+sleep 0.5
+key enter
+sleep 1
+close
+screen dev.beli.skylyrics.gui.LibraryScreen
+sleep 2
+type snowy taiga morning the quiet biomes
+sleep 1.5
+key down
+sleep 0.5
+key enter
+sleep 1
+close
+screen dev.beli.skylyrics.gui.LibraryScreen
+sleep 2
+type warped forest radio void orchard
+sleep 1.5
+key down
+sleep 0.5
+key enter
+sleep 1
+close
+screen dev.beli.skylyrics.gui.LibraryScreen
+sleep 2
+type soul fire slowdance void orchard
+sleep 1.5
+key down
+sleep 0.5
+key enter
+sleep 1
+close
+screen dev.beli.skylyrics.gui.LibraryScreen
+sleep 2
+type last light at spawn night shift choir
+sleep 1.5
+key down
+sleep 0.5
+key enter
+sleep 1
+close
+
+# 320x240; the library opens again on Search with the box empty
+resize 1280x960
+guiscale 4
+sleep 2
+screen dev.beli.skylyrics.gui.LibraryScreen
+sleep 3
+shot library213-chips-320x240
+key up
+sleep 0.3
+key right
+sleep 0.3
+key right
+sleep 0.3
+key right
+sleep 0.3
+key right
+sleep 0.3
+key right
+sleep 1
+shot library213-chips-key-320x240
+close
+
+# 320x180: Force Unicode Font turns GUI scale 3 into 4 in a 1280x720 window
+resize 1280x720
+unicode on
+guiscale 3
+sleep 3
+screen dev.beli.skylyrics.gui.LibraryScreen
+sleep 3
+shot library213-chips-320x180
+close
+unicode off
+
+# 640x360
+resize 1920x1080
+guiscale 3
+sleep 2
+screen dev.beli.skylyrics.gui.LibraryScreen
+sleep 3
+shot library213-chips-640x360
+close
+resize 1280x720
+guiscale 0

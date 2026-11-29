@@ -10,7 +10,16 @@ import java.util.List;
 record IntroPage(String heading, List<String> paragraphs, List<String> keys, String chosen) {
 	/** Everything the page says that stays while the page does: heading, paragraphs and keys. The Narrator reads it once, when the page shows. */
 	String spoken() {
+		return spokenOn("");
+	}
+
+	/**
+	 * What the Narrator says as the page shows on the screen named {@code screen}: that name, then the page. A heading that
+	 * is the screen's own name (the first page's "Beli's SkyLyrics") is said once, not twice in a row.
+	 */
+	String spokenOn(String screen) {
 		List<String> parts = new ArrayList<>();
+		parts.add(screen);
 		parts.add(heading);
 		parts.addAll(paragraphs);
 		parts.addAll(keys);

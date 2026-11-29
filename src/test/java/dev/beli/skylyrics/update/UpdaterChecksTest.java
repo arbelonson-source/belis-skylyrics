@@ -260,7 +260,28 @@ class UpdaterChecksTest {
 	}
 
 	@Test
-	void aSwapThatFailsAtTheSecondStepKeepsTheOldJarAndLeavesNoSecondOne() throws Exception {
+	void aSwapThatFailsAtTheFirstStepKeepsTheOldJarAndLeavesNoSecondOne() throws Exception {
+		Assumptions.assumeFalse(System.getProperty("os.name", "").toLowerCase().contains("win"));
+		byte[] data = jarBytes();
+		Path old = Files.writeString(dir.resolve("belis-skylyrics-0.1.0+1.21.11.jar"), "old");
+		dev.beli.skylyrics.util.SafeFile.Mover mover = (from, to, options) -> {
+			throw new IOException("read-only folder");
+		};
+		var asset = new UpdateCheck.Asset(NAME, URL, sha(data));
+		assertThrows(IOException.class, () -> Updater.install(new Net(data), old, asset, id -> null, mover));
+		assertEquals("old", Files.readString(old), "the old jar is untouched");
+		try (var files = Files.list(dir)) {
+			assertEquals(List.of(old.getFileName().toString()), files.map(f -> f.getFileName().toString()).toList());
+		}
+	}
+
+	/**
+	 * The old jar has already taken the new name when the second step fails: it stays there, working (its own name is not
+	 * given back: a second game swapping at that moment could then make the new name next to it, two jars), and the next
+	 * start's update check finishes the job (UpdaterSwapStepsTest).
+	 */
+	@Test
+	void aSwapThatFailsAtTheSecondStepKeepsTheOldJarWorkingAndLeavesNoSecondOne() throws Exception {
 		Assumptions.assumeFalse(System.getProperty("os.name", "").toLowerCase().contains("win"));
 		byte[] data = jarBytes();
 		Path old = Files.writeString(dir.resolve("belis-skylyrics-0.1.0+1.21.11.jar"), "old");
@@ -273,28 +294,34 @@ class UpdaterChecksTest {
 		};
 		var asset = new UpdateCheck.Asset(NAME, URL, sha(data));
 		assertThrows(IOException.class, () -> Updater.install(new Net(data), old, asset, id -> null, mover));
-		assertEquals("old", Files.readString(old), "the old jar is back");
 		try (var files = Files.list(dir)) {
-			assertEquals(List.of(old.getFileName().toString()), files.map(f -> f.getFileName().toString()).toList());
+			assertEquals(List.of(NAME), files.map(f -> f.getFileName().toString()).toList(), "one jar, and no download left");
 		}
+		assertEquals("old", Files.readString(dir.resolve(NAME)), "the old jar, still there to load");
 	}
 
 	@Test
 	void anotherGameInstallingTheSameUpdateFirstLeavesOnlyTheNewJar() throws Exception {
 		Assumptions.assumeFalse(System.getProperty("os.name", "").toLowerCase().contains("win"));
 		byte[] data = jarBytes();
+		// The other game's copy of the release: a valid jar of the same version, with other bytes, so the test can tell whose is left
+		byte[] theirs = UpdaterSwapStepsTest.jarOf("0.2.0+1.21.11", "theirs.txt");
+		assertTrue(Updater.valid(Files.write(dir.resolve("theirs.check"), theirs), null, "0.2.0+1.21.11"));
+		Files.delete(dir.resolve("theirs.check"));
 		Path old = Files.writeString(dir.resolve("belis-skylyrics-0.1.0+1.21.11.jar"), "old");
 		Path target = dir.resolve(NAME);
 		int[] calls = {0};
 		dev.beli.skylyrics.util.SafeFile.Mover mover = (from, to, options) -> {
 			if (++calls[0] == 2) {
-				// The other game's install lands between our two moves (its own set-aside found nothing to move)
-				Files.writeString(target, "theirs");
+				// The other game's install lands between our two moves: its download takes the new name over our old jar
+				Path part = Files.write(dir.resolve(NAME + ".theirs.part"), theirs);
+				Files.move(part, target, java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
 			}
 			Files.move(from, to, options);
 		};
-		assertFalse(Updater.install(new Net(data), old, new UpdateCheck.Asset(NAME, URL, sha(data)), id -> null, mover));
-		assertEquals("theirs", Files.readString(target));
+		// Ours goes over it in one step (the same checked release): the update is in, and it says so
+		assertTrue(Updater.install(new Net(data), old, new UpdateCheck.Asset(NAME, URL, sha(data)), id -> null, mover));
+		org.junit.jupiter.api.Assertions.assertArrayEquals(data, Files.readAllBytes(target), "our download went over theirs");
 		try (var files = Files.list(dir)) {
 			assertEquals(List.of(NAME), files.map(f -> f.getFileName().toString()).toList(), "no old jar next to the new one");
 		}
@@ -315,17 +342,19 @@ class UpdaterChecksTest {
 	}
 
 	@Test
-	void theOldJarIsSetAsideBeforeTheNewOneTakesItsName() throws Exception {
+	void theOldJarTakesTheNewNameBeforeTheNewBytesTakeItsPlaceEachInOneRename() throws Exception {
 		Assumptions.assumeFalse(System.getProperty("os.name", "").toLowerCase().contains("win"));
 		byte[] data = jarBytes();
 		Path old = Files.writeString(dir.resolve("belis-skylyrics-0.1.0+1.21.11.jar"), "old");
 		List<String> seen = new java.util.ArrayList<>();
 		dev.beli.skylyrics.util.SafeFile.Mover mover = (from, to, options) -> {
-			seen.add(to.getFileName().toString());
+			String name = from.getFileName().toString();
+			seen.add((name.endsWith(".part") ? "download" : name) + " -> " + to.getFileName()
+					+ (List.of(options).contains(java.nio.file.StandardCopyOption.ATOMIC_MOVE) ? " (atomic)" : ""));
 			Files.move(from, to, options);
 		};
 		assertTrue(Updater.install(new Net(data), old, new UpdateCheck.Asset(NAME, URL, sha(data)), id -> null, mover));
-		assertEquals(List.of(old.getFileName() + ".skylyrics-old", NAME), seen);
+		assertEquals(List.of(old.getFileName() + " -> " + NAME + " (atomic)", "download -> " + NAME + " (atomic)"), seen);
 		try (var files = Files.list(dir)) {
 			assertEquals(List.of(NAME), files.map(f -> f.getFileName().toString()).toList());
 		}
