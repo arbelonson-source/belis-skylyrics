@@ -1,6 +1,7 @@
 package dev.beli.skylyrics.lyrics;
 
 import java.io.IOException;
+import java.util.function.BooleanSupplier;
 import java.util.function.LongSupplier;
 
 import dev.beli.skylyrics.media.Track;
@@ -34,20 +35,41 @@ public final class FallbackSource implements LyricsSource {
 
 	@Override
 	public LrclibClient.Result find(Track track) throws IOException, InterruptedException {
+		return find(track, () -> true);
+	}
+
+	/**
+	 * @param wanted whether the lookup is still wanted (the song still playing, Lyrics still on), asked before each site:
+	 *               a lookup stopped while one site answers goes to no other, even before the stop (an interrupt) is sent, or
+	 *               when a site loses it
+	 */
+	public LrclibClient.Result find(Track track, BooleanSupplier wanted) throws IOException, InterruptedException {
 		if (skipping && clockMs.getAsLong() - skipMainUntil < 0) {
-			return whileSkipping(track);
+			return whileSkipping(track, wanted);
 		}
 		LrclibClient.Result result;
 		try {
-			result = main.find(track);
+			result = ask(main, track, wanted);
 		} catch (IOException | RuntimeException mainDown) {
 			cancelledOrThrow(mainDown); // a skipped song's interrupt isn't the site being down
 			if (saysSiteIsDown(mainDown)) {
 				startSkip();
 			}
-			return fromBackup(track, mainDown instanceof IOException io ? io : new IOException(mainDown));
+			return fromBackup(track, mainDown instanceof IOException io ? io : new IOException(mainDown), wanted);
 		}
-		return withBackup(track, result);
+		return withBackup(track, result, wanted);
+	}
+
+	/**
+	 * Asks one site, unless the lookup was stopped: by a song skip or Lyrics turned off (both interrupt it), or as
+	 * {@code wanted} says. A site whose answer was already in when it was stopped still returns it, so this check is what
+	 * keeps the song from going on to the next site.
+	 */
+	private static LrclibClient.Result ask(LyricsSource site, Track track, BooleanSupplier wanted) throws IOException, InterruptedException {
+		if (Thread.currentThread().isInterrupted() || !wanted.getAsBoolean()) {
+			throw new InterruptedException("Lyrics lookup stopped");
+		}
+		return site.find(track);
 	}
 
 	private void startSkip() {
@@ -59,10 +81,10 @@ public final class FallbackSource implements LyricsSource {
 	 * Main lyrics site is being skipped: use the backup, and ask main once anyway for a song the backup lacks. Main's own
 	 * failure is what is thrown, so a "too many requests" still makes the next try wait as long as the site asked.
 	 */
-	private LrclibClient.Result whileSkipping(Track track) throws IOException, InterruptedException {
+	private LrclibClient.Result whileSkipping(Track track, BooleanSupplier wanted) throws IOException, InterruptedException {
 		Exception backupFailure = null;
 		try {
-			LrclibClient.Result result = backup.find(track);
+			LrclibClient.Result result = ask(backup, track, wanted);
 			if (result.found()) {
 				return result.asStopgap();
 			}
@@ -72,7 +94,7 @@ public final class FallbackSource implements LyricsSource {
 		}
 		LrclibClient.Result result;
 		try {
-			result = main.find(track);
+			result = ask(main, track, wanted);
 		} catch (IOException | RuntimeException mainDown) {
 			cancelledOrThrow(mainDown);
 			if (saysSiteIsDown(mainDown)) {
@@ -93,13 +115,13 @@ public final class FallbackSource implements LyricsSource {
 	 * Main had nothing, or no timed words (plain text, or time stamps with no words): the backup may do better. Its answer
 	 * replaces such a weak one only when it has timed words; a backup that fails never loses the main answer.
 	 */
-	private LrclibClient.Result withBackup(Track track, LrclibClient.Result result) throws InterruptedException {
+	private LrclibClient.Result withBackup(Track track, LrclibClient.Result result, BooleanSupplier wanted) throws InterruptedException {
 		boolean plainOnly = result.found() && !result.hasTimedLines() && !result.instrumental();
 		if (result.found() && !plainOnly) {
 			return result;
 		}
 		try {
-			LrclibClient.Result other = backup.find(track);
+			LrclibClient.Result other = ask(backup, track, wanted);
 			if (plainOnly) {
 				return other.hasTimedLines() ? other.asFromBackup() : result;
 			}
@@ -123,9 +145,9 @@ public final class FallbackSource implements LyricsSource {
 	}
 
 	/** The backup's lyrics, or the main error when the backup has none, so the song is retried. */
-	private LrclibClient.Result fromBackup(Track track, IOException mainDown) throws IOException, InterruptedException {
+	private LrclibClient.Result fromBackup(Track track, IOException mainDown, BooleanSupplier wanted) throws IOException, InterruptedException {
 		try {
-			LrclibClient.Result result = backup.find(track);
+			LrclibClient.Result result = ask(backup, track, wanted);
 			if (result.found()) {
 				return result.asStopgap();
 			}

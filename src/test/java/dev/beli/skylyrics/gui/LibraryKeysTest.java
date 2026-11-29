@@ -2,9 +2,13 @@ package dev.beli.skylyrics.gui;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import org.junit.jupiter.api.Test;
+
+import dev.beli.skylyrics.config.SkyLyricsConfig;
 
 class LibraryKeysTest {
 	@Test
@@ -175,5 +179,78 @@ class LibraryKeysTest {
 		// hasn't moved doesn't take the choice
 		assertEquals(2, LibraryKeys.afterShelfFrame(2, 5, false));
 		assertEquals(-1, LibraryKeys.afterShelfFrame(-1, 5, false));
+	}
+
+	@Test
+	void rightPastTheCarouselsLastCoverGoesOntoTheLineThatSaysWhyTheNextPageFailed() {
+		// The carousel just ended at its last cover when the next page failed: nothing on screen said why (only the
+		// Narrator did) and no key tried again. Right (or Down, which also goes on to the next cover there) now reaches the
+		// line after the last cover, as Down does under the grid and Right after the shelf's last column
+		var carousel = SkyLyricsConfig.LibraryView.CAROUSEL;
+		assertTrue(LibraryKeys.towardFooter(carousel, true, false), "Right, the way the carousel runs");
+		assertTrue(LibraryKeys.towardFooter(carousel, false, true), "Down, which goes on to the next cover there too");
+		assertFalse(LibraryKeys.towardFooter(carousel, false, false), "Left and Up go back to the cover");
+		assertTrue(LibraryKeys.towardFooter(SkyLyricsConfig.LibraryView.GRID, false, true));
+		assertFalse(LibraryKeys.towardFooter(SkyLyricsConfig.LibraryView.GRID, true, false));
+		assertTrue(LibraryKeys.towardFooter(SkyLyricsConfig.LibraryView.SHELF, true, false));
+		assertFalse(LibraryKeys.towardFooter(SkyLyricsConfig.LibraryView.SHELF, false, true));
+	}
+
+	@Test
+	void onceThePageTriedAgainComesTheKeyboardGoesOnToItsFirstCover() {
+		// The keyboard is on the line after cover 11 and Enter tried again: 12 more came. It goes on the way the arrow went,
+		// to cover 12 in the carousel (not a grid row further, to 15, which it doesn't show next), a row down in the grid
+		// four wide, a column on along the shelf two high
+		assertEquals(12, LibraryKeys.pastCard(SkyLyricsConfig.LibraryView.CAROUSEL, 11, 4, 2, 24));
+		assertEquals(15, LibraryKeys.pastCard(SkyLyricsConfig.LibraryView.GRID, 11, 4, 2, 24));
+		assertEquals(13, LibraryKeys.pastCard(SkyLyricsConfig.LibraryView.SHELF, 11, 4, 2, 24));
+	}
+
+	@Test
+	void backspaceTakesALetterOffARecentSearchAsSoonAsItIsPicked() {
+		// A picked recent search filled the box, and letters typed next went on after it, but Backspace did nothing until a
+		// letter was typed or the box clicked: the keyboard was not in the box
+		boolean typing = LibraryKeys.typingAfterRecentSearch();
+		assertTrue(LibraryKeys.backspaceEdits(typing, "deepslate lullaby"));
+		assertFalse(LibraryKeys.backspaceEdits(typing, ""), "nothing to take off");
+		assertFalse(LibraryKeys.backspaceEdits(false, "deepslate lullaby"), "with the keyboard on the songs, Backspace leaves the search alone");
+	}
+
+	@Test
+	void homeEndPageUpAndPageDownAreKeysOfTheSongs() {
+		// .github/checks/library.txt presses End in the grid and on the shelf, which did nothing
+		assertEquals(LibraryKeys.Jump.HOME, LibraryKeys.jumpOf(InputConstants.KEY_HOME));
+		assertEquals(LibraryKeys.Jump.END, LibraryKeys.jumpOf(InputConstants.KEY_END));
+		assertEquals(LibraryKeys.Jump.PAGE_UP, LibraryKeys.jumpOf(InputConstants.KEY_PAGEUP));
+		assertEquals(LibraryKeys.Jump.PAGE_DOWN, LibraryKeys.jumpOf(InputConstants.KEY_PAGEDOWN));
+		assertNull(LibraryKeys.jumpOf(InputConstants.KEY_DOWN));
+		assertNull(LibraryKeys.jumpOf(InputConstants.KEY_A));
+	}
+
+	@Test
+	void homeAndEndGoToTheEndsAndAPageMovesAScreenful() {
+		LibraryKeys.Jump home = LibraryKeys.Jump.HOME, end = LibraryKeys.Jump.END;
+		LibraryKeys.Jump up = LibraryKeys.Jump.PAGE_UP, down = LibraryKeys.Jump.PAGE_DOWN;
+		assertEquals(0, LibraryKeys.jump(home, 17, 24, 8));
+		assertEquals(23, LibraryKeys.jump(end, 3, 24, 8), "the last card loaded: the next page then loads, as after an arrow there");
+		assertEquals(11, LibraryKeys.jump(down, 3, 24, 8));
+		assertEquals(9, LibraryKeys.jump(up, 17, 24, 8));
+		assertEquals(23, LibraryKeys.jump(down, 20, 24, 8), "not past the last card");
+		assertEquals(0, LibraryKeys.jump(up, 5, 24, 8), "not before the first");
+		// No card chosen yet: they start at the first, as the arrows do, and End still goes to the last
+		assertEquals(0, LibraryKeys.jump(down, -1, 24, 8));
+		assertEquals(0, LibraryKeys.jump(up, -1, 24, 8));
+		assertEquals(23, LibraryKeys.jump(end, -1, 24, 8));
+		// Left over from a longer list swapped for this one
+		assertEquals(4, LibraryKeys.jump(down, 30, 5, 8));
+		assertEquals(-1, LibraryKeys.jump(end, -1, 0, 8), "an empty list");
+	}
+
+	@Test
+	void homeAndEndStayInTheSearchBoxWhilePageUpAndPageDownLeaveIt() {
+		assertFalse(LibraryKeys.jumpsWhileTyping(LibraryKeys.Jump.HOME));
+		assertFalse(LibraryKeys.jumpsWhileTyping(LibraryKeys.Jump.END));
+		assertTrue(LibraryKeys.jumpsWhileTyping(LibraryKeys.Jump.PAGE_UP));
+		assertTrue(LibraryKeys.jumpsWhileTyping(LibraryKeys.Jump.PAGE_DOWN));
 	}
 }

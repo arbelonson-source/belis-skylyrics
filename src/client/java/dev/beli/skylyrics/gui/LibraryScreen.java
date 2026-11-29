@@ -61,7 +61,7 @@ public final class LibraryScreen extends Screen {
 	/** How many of the following songs are queued after the one clicked. */
 	private static final int QUEUE = 50;
 
-	private enum Section { SEARCH, LIKED, PLAYLISTS }
+	enum Section { SEARCH, LIKED, PLAYLISTS }
 
 	private static Section lastSection = Section.LIKED;
 
@@ -243,7 +243,10 @@ public final class LibraryScreen extends Screen {
 	/** A list being loaded page by page as you scroll. */
 	static final class Shelf {
 		final IntFunction<CompletableFuture<? extends Page<?>>> loader;
-		/** Liked songs and Recently heard shift while you scroll, so a song can come round again on a later page. */
+		/**
+		 * Liked songs, Recently heard and search results shift while you scroll (a song heard or liked between two pages
+		 * pushes the rest one place on), so a song can come round again on a later page: it is left out there.
+		 */
 		final boolean noRepeats;
 		/** The screen's clock, in seconds: when the covers of a page that came pop in, and when a failed one is tried again. */
 		private final DoubleSupplier clock;
@@ -344,21 +347,23 @@ public final class LibraryScreen extends Screen {
 			return opened;
 		}
 		Library lib = library;
-		return shelves.computeIfAbsent(section, s -> {
-			String q = query.strip();
-			Shelf shelf = new Shelf(switch (s) {
-				case SEARCH -> offset -> lib.search(q, offset);
-				case LIKED -> lib::liked;
-				case PLAYLISTS -> lib::playlists;
-			}, s == Section.LIKED, () -> clock);
-			if (s != Section.SEARCH || !q.isEmpty()) {
-				shelf.more();
-			} else {
-				shelf.next = -1;
-				shelf.loaded = true;
-			}
-			return shelf;
-		});
+		return shelves.computeIfAbsent(section, s -> sectionShelf(lib, s, query.strip(), () -> clock));
+	}
+
+	/** A section's list from {@code lib}, its first page asked for at once: for the search, the results for {@code q} (none while it is empty). */
+	static Shelf sectionShelf(Library lib, Section s, String q, DoubleSupplier clock) {
+		Shelf shelf = new Shelf(switch (s) {
+			case SEARCH -> offset -> lib.search(q, offset);
+			case LIKED -> lib::liked;
+			case PLAYLISTS -> lib::playlists;
+		}, s != Section.PLAYLISTS, clock);
+		if (s != Section.SEARCH || !q.isEmpty()) {
+			shelf.more();
+		} else {
+			shelf.next = -1;
+			shelf.loaded = true;
+		}
+		return shelf;
 	}
 
 	private static String message(@Nullable Throwable error) {
@@ -486,6 +491,11 @@ public final class LibraryScreen extends Screen {
 	}
 
 	private int carSize() {
+		return carSize(viewW, viewH);
+	}
+
+	/** How big the carousel's middle cover is in a view this big. */
+	static int carSize(int viewW, int viewH) {
 		return Math.max(40, Math.min(Math.min(viewH - TEXT_H - 16, viewW / 3), 130));
 	}
 
@@ -502,9 +512,12 @@ public final class LibraryScreen extends Screen {
 		return top + contentHeight(shelf) - (footer ? FOOTER_RING : 0) - 12 - 10 * (lines - 1);
 	}
 
-	/** The line under the songs shows: "Loading…" for the next page, or why it failed. Not in the carousel, which has no such line. */
+	/**
+	 * The line after the songs shows: "Loading…" for the next page, or why it failed. Under the grid, after the shelf's
+	 * last column and after the carousel's last cover.
+	 */
 	private boolean footerShown(Shelf shelf) {
-		return view() != SkyLyricsConfig.LibraryView.CAROUSEL && !shelf.items.isEmpty() && (shelf.pending != null || !shelf.error.isEmpty());
+		return !shelf.items.isEmpty() && (shelf.pending != null || !shelf.error.isEmpty());
 	}
 
 	/** The line under the songs says why the next page failed (the automatic tries may be over: only a click or Enter tries again). */
@@ -512,19 +525,23 @@ public final class LibraryScreen extends Screen {
 		return footerShown(shelf) && shelf.pending == null;
 	}
 
-	/** The arrow that goes past the last card onto the line under the songs: Down in the grid, Right on the shelf. */
+	/** The arrow that goes past the last card onto the line after the songs (see {@link LibraryKeys#towardFooter}). */
 	private static boolean towardFooter(KeyEvent event, SkyLyricsConfig.LibraryView mode) {
-		return switch (mode) {
-			case GRID -> event.isDown();
-			case SHELF -> event.isRight();
-			case CAROUSEL -> false;
-		};
+		return LibraryKeys.towardFooter(mode, event.isRight(), event.isDown());
 	}
 
 	/** Where that arrow takes the keyboard from the chosen card. */
 	private int pastCard(Shelf shelf) {
-		return view() == SkyLyricsConfig.LibraryView.SHELF ? LibraryViews.shelfMove(selected, 1, 0, shelfRows, shelf.items.size())
-				: LibraryGrid.move(selected, cols, shelf.items.size());
+		return LibraryKeys.pastCard(view(), selected, cols, shelfRows, shelf.items.size());
+	}
+
+	/** How far Page Up and Page Down move the keyboard: the rows of the grid, the columns of the shelf or the covers of the carousel on show. */
+	private int pageStep(SkyLyricsConfig.LibraryView mode) {
+		return switch (mode) {
+			case GRID -> LibraryGrid.pageRows(viewH, cellH, GRID_PAD) * cols;
+			case SHELF -> LibraryViews.shelfPageColumns(viewW, shelfStride) * shelfRows;
+			case CAROUSEL -> LibraryViews.CAROUSEL_PAGE;
+		};
 	}
 
 	/** The line under the songs as the Narrator says it with the keyboard on it. */
@@ -546,7 +563,7 @@ public final class LibraryScreen extends Screen {
 	}
 
 	/** Room above and below the grid, so a hovered card's glow isn't cut off at the edge. */
-	private static final int GRID_PAD = 3;
+	private static final int GRID_PAD = LibraryGrid.PAD;
 
 	private float maxScroll(Shelf shelf) {
 		if (view() == SkyLyricsConfig.LibraryView.SHELF) {
@@ -830,6 +847,7 @@ public final class LibraryScreen extends Screen {
 				typedAt = 0;
 				stop = -1;
 				sayResults = true;
+				typing = LibraryKeys.typingAfterRecentSearch();
 			}
 		}
 	}
@@ -1174,25 +1192,65 @@ public final class LibraryScreen extends Screen {
 					} finally {
 						g.pose().popMatrix();
 					}
-					boolean middle = i == selected;
+					// None while the keyboard is on the line after the last cover
+					boolean middle = i == selected && !footer;
 					Object entry = shelf.items.get(i);
 					boolean current = entry instanceof LibraryItem item && LibraryGrid.isPlaying(item, now);
 					renderCard(g, entry, x, y, size, squash, false, scale, LibraryViews.alpha(o) * t, middle ? 1 : 0, middle, current, moving);
 				}
-				if (shelf.pending != null) {
-					g.drawCenteredString(font, Ui.visual(Tr.t("Loading") + ".".repeat(1 + (int) (clock * 3) % 3)), px + pw / 2,
-							viewY + viewH - 10, Ui.DIM);
+				// "Loading…", or why the next page failed (a click or Enter on it tries again), after the last cover, where the carousel ends
+				CarouselTail tail = carouselTail(shelf, size, y, 1 + (int) (clock * 3) % 3);
+				if (tail != null) {
+					g.nextStratum();
+					boolean rtl = Ui.paragraphRtl(String.join(" ", tail.lines()));
+					for (int i = 0; i < tail.lines().size(); i++) {
+						g.drawString(font, Ui.visual(tail.lines().get(i), rtl), tail.x(), tail.y() + 10 * i,
+								Ui.alpha(shelf.pending != null ? Ui.DIM : Ui.MUTED, tail.alpha()), false);
+					}
+					if (footer) {
+						// The keyboard is on those lines: a ring round them, like a button's
+						Ui.outline(g, tail.x() - 4, tail.y() - 4, tail.w() + 8, 10 * tail.lines().size() + 6, 6, Ui.TEXT);
+					}
 				}
 			} finally {
 				g.disableScissor();
 			}
 		}
-		if (selected >= 0 && selected < shelf.items.size()) {
+		if (!footer && selected >= 0 && selected < shelf.items.size()) {
 			String[] text = labels(shelf.items.get(selected));
 			int ty = y + size + 6;
 			g.drawCenteredString(font, Ui.visual(Ui.clip(font, text[0], viewW - 20)), px + pw / 2, ty, Ui.TEXT);
 			g.drawCenteredString(font, Ui.visual(Ui.clip(font, text[1], viewW - 20)), px + pw / 2, ty + 10, Ui.DIM);
 		}
+	}
+
+	/** The lines after the carousel's last cover as drawn: where, how wide (with all three dots of "Loading…"), and how faded with that cover. */
+	private record CarouselTail(int x, int y, int w, List<String> lines, float alpha) {}
+
+	/**
+	 * The lines after the carousel's last cover, its covers {@code size} big from {@code top}: "Loading" with {@code dots},
+	 * or why the next page failed on as many lines as fit beside a cover; null when there are none, or they have faded
+	 * out with that cover as the carousel glides away from it.
+	 */
+	private @Nullable CarouselTail carouselTail(Shelf shelf, int size, int top, int dots) {
+		String line = LibraryViews.tailText(shelf.pending != null, shelf.error, Tr.t("Loading") + ".".repeat(dots));
+		if (shelf.items.isEmpty() || line.isEmpty()) {
+			return null;
+		}
+		float o = shelf.items.size() - 1 - carPos;
+		float alpha = LibraryViews.alpha(Math.max(0, o));
+		if (alpha < 0.05f) {
+			// Fonts draw a nearly see-through colour fully opaque
+			return null;
+		}
+		int room = LibraryViews.carouselTailRoom(viewW, size);
+		List<String> lines = shelf.pending != null ? List.of(Ui.clip(font, line, room))
+				: carouselWrap.lines(font, line, room, LibraryViews.carouselTailLines(size));
+		int w = 0;
+		for (String l : shelf.pending != null ? List.of(Ui.clip(font, Tr.t("Loading") + "...", room)) : lines) {
+			w = Math.max(w, font.width(l));
+		}
+		return new CarouselTail(LibraryViews.carouselTailX(px + pw / 2f, o, size), LibraryViews.carouselTailY(top, size, lines.size()), w, lines, alpha);
 	}
 
 	/** A small equaliser of bouncing bars with a word under it, while songs are on their way. */
@@ -1489,6 +1547,7 @@ public final class LibraryScreen extends Screen {
 		private List<String> lines = List.of();
 		private String text = "";
 		private int room = -1;
+		private int linesAtMost = -1;
 		private @Nullable Object font;
 
 		Wrap(int most) {
@@ -1496,11 +1555,17 @@ public final class LibraryScreen extends Screen {
 		}
 
 		List<String> lines(net.minecraft.client.gui.Font font, String text, int room) {
-			if (!text.equals(this.text) || room != this.room || font != this.font) {
+			return lines(font, text, room, most);
+		}
+
+		/** The same with up to {@code most} lines instead of this one's own number. */
+		List<String> lines(net.minecraft.client.gui.Font font, String text, int room, int most) {
+			if (!text.equals(this.text) || room != this.room || font != this.font || most != linesAtMost) {
 				lines = wrapped(font.getSplitter(), text, room, most);
 				this.text = text;
 				this.room = room;
 				this.font = font;
+				linesAtMost = most;
 			}
 			return lines;
 		}
@@ -1508,6 +1573,7 @@ public final class LibraryScreen extends Screen {
 
 	private final Wrap toastWrap = new Wrap(2);
 	private final Wrap errorWrap = new Wrap(ERROR_LINES);
+	private final Wrap carouselWrap = new Wrap(ERROR_LINES);
 
 	private List<String> toastLines() {
 		return toastWrap.lines(font, toast, toastRoom(pw));
@@ -1777,6 +1843,7 @@ public final class LibraryScreen extends Screen {
 				if (Ui.inside(mx, my, c[0], c[1], c[2], 16)) {
 					edit(recentSearches().get(i));
 					typedAt = 0;
+					typing = LibraryKeys.typingAfterRecentSearch();
 					return true;
 				}
 			}
@@ -1817,6 +1884,12 @@ public final class LibraryScreen extends Screen {
 			if (view() == SkyLyricsConfig.LibraryView.CAROUSEL) {
 				int size = carSize();
 				int cy = carTop(size);
+				CarouselTail tail = shelf.error.isEmpty() ? null : carouselTail(shelf, size, cy, 3);
+				if (tail != null && LibraryViews.linesHit(mx, my, tail.x(), tail.y(), tail.w(), tail.lines().size())) {
+					// The error after the last cover is a button too, like the grid's and the shelf's
+					shelf.more();
+					return true;
+				}
 				List<Integer> order = carouselOrder(shelf);
 				for (int k = order.size() - 1; k >= 0; k--) {
 					int i = order.get(k);
@@ -1941,6 +2014,7 @@ public final class LibraryScreen extends Screen {
 			int step = carouselSteps.step(along);
 			if (!shelf.items.isEmpty() && step != 0) {
 				selected = Mth.clamp(Math.max(0, selected) + step, 0, shelf.items.size() - 1);
+				footer = false;
 			}
 			return true;
 		}
@@ -2019,7 +2093,7 @@ public final class LibraryScreen extends Screen {
 			return super.keyPressed(event);
 		}
 		if (typing) {
-			if (event.key() == InputConstants.KEY_BACKSPACE && !query.isEmpty()) {
+			if (event.key() == InputConstants.KEY_BACKSPACE && LibraryKeys.backspaceEdits(typing, query)) {
 				edit(event.hasControlDownWithQuirk() ? "" : query.substring(0, query.offsetByCodePoints(query.length(), -1)));
 				return true;
 			}
@@ -2066,6 +2140,22 @@ public final class LibraryScreen extends Screen {
 		boolean hasSongs = !shelf.items.isEmpty();
 		if (footer && !footerShown(shelf)) {
 			footer = false;
+		}
+		LibraryKeys.Jump jump = LibraryKeys.jumpOf(event.key());
+		if (jump != null && hasSongs && (!typing || LibraryKeys.jumpsWhileTyping(jump))) {
+			// Home, End, Page Up and Page Down among the songs, from a header button too
+			if (staleResults()) {
+				return true;
+			}
+			typing = false;
+			stop = -1;
+			if (footer && (jump == LibraryKeys.Jump.END || jump == LibraryKeys.Jump.PAGE_DOWN)) {
+				return true; // already at the very end, on the line after the last card
+			}
+			footer = false;
+			selected = LibraryKeys.jump(jump, selected, shelf.items.size(), pageStep(mode));
+			reveal(shelf);
+			return true;
 		}
 		if (footer && arrow) {
 			// On the line under the songs: the arrow that came here stays, the others go back to the card it came from
@@ -2156,7 +2246,7 @@ public final class LibraryScreen extends Screen {
 		if (view() == SkyLyricsConfig.LibraryView.CAROUSEL) {
 			return;
 		}
-		shelf.scrollTarget = LibraryGrid.reveal(shelf.scrollTarget, selected, cols, cellH, viewH);
+		shelf.scrollTarget = LibraryGrid.reveal(shelf.scrollTarget, selected, cols, cellH, viewH, GRID_PAD);
 	}
 
 	//? if >=1.21.9 {

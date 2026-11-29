@@ -6,14 +6,18 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import dev.beli.skylyrics.media.DemoLibrary;
+import dev.beli.skylyrics.media.HeardLibrary;
 import dev.beli.skylyrics.media.LibraryItem;
 import dev.beli.skylyrics.media.SpotifyLibrary;
+import dev.beli.skylyrics.media.Track;
 
 class LibraryShelfTest {
 	@Test
@@ -103,5 +107,26 @@ class LibraryShelfTest {
 		retry.complete(SpotifyLibrary.Page.empty());
 		shelf.poll();
 		assertFalse(shelf.waiting(), "a list that really is empty says so");
+	}
+
+	@Test
+	void searchingRecentlyHeardNeverShowsASongTwiceWhenOneIsHeardBetweenPages(@TempDir Path dir) {
+		// 60 heard songs match the search, 50 to a page. A song heard before the second page came pushed the others one
+		// place on, so the second page started with the last song of the first one again
+		HeardLibrary heard = new HeardLibrary(dir.resolve("heard.json"), () -> true, HeardLibrary.NO_OPENER);
+		try {
+			for (int i = 0; i < 60; i++) {
+				heard.record(new Track("Night Walk " + i, "Moss & Copper", "Under the Oaks", 200_000, "", "mpv", "file:///music/walk" + i + ".mp3"));
+			}
+			LibraryScreen.Shelf results = LibraryScreen.sectionShelf(heard, LibraryScreen.Section.SEARCH, "night walk", () -> 0);
+			assertEquals(50, results.items.size());
+			heard.record(new Track("Night Walk Home", "Moss & Copper", "Under the Oaks", 200_000, "", "mpv", "file:///music/home.mp3"));
+			results.more();
+			List<String> titles = results.items.stream().map(o -> ((LibraryItem) o).title()).toList();
+			assertEquals(titles.size(), new java.util.HashSet<>(titles).size(), "a song shown twice: " + titles.subList(45, titles.size()));
+			assertEquals(60, titles.size(), "the 60 songs that matched when the search was made");
+		} finally {
+			heard.flush();
+		}
 	}
 }

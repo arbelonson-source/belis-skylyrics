@@ -60,8 +60,13 @@ public final class AlbumArt {
 		return c;
 	}
 	private final ExecutorService executor;
-	/** The load running or waiting for the current cover; the next song's load() cancels it. */
-	private @Nullable Future<?> job;
+	/**
+	 * The load running or waiting for the current cover; the next song's load() cancels it, and so does {@link #wake} while
+	 * Lyrics are off. Set with {@link #accept} held; read without it by wake() on every tick.
+	 */
+	private volatile @Nullable Future<?> job;
+	/** The song {@link #job} loads the cover of. Guarded by {@link #accept}. */
+	private @Nullable Track jobTrack;
 
 	public AlbumArt() {
 		this(() -> true);
@@ -180,9 +185,19 @@ public final class AlbumArt {
 	/** Whether {@link #parked} holds a song, read without the lock by {@link #wake} on every tick. */
 	private volatile boolean anyParked;
 
-	/** Lyrics were turned back on: loads the cover of the song that started while they were off. Cheap enough for every tick. */
+	/**
+	 * Lyrics were turned back on: loads the cover of the song that started while they were off. While they are off, a cover
+	 * download still under way is stopped (see {@link #stopForLyricsOff}). Cheap enough for every tick.
+	 */
 	public void wake() {
-		if (!anyParked || !wanted.getAsBoolean()) {
+		if (!wanted.getAsBoolean()) {
+			Future<?> running = job;
+			if (running != null && !running.isDone()) {
+				stopForLyricsOff();
+			}
+			return;
+		}
+		if (!anyParked) {
 			return;
 		}
 		synchronized (accept) {
@@ -207,6 +222,28 @@ public final class AlbumArt {
 			parked = null;
 			anyParked = false;
 			show(track);
+		}
+	}
+
+	/**
+	 * Lyrics went off while a cover was downloading: the download is stopped, as its next request (a redirect's) and the
+	 * rest of the picture would still go to the cover server, and the song waits for {@link #wake} like one that started
+	 * while they were off. What the stopped download would still hand over is dropped; a cover on show stays.
+	 */
+	private void stopForLyricsOff() {
+		synchronized (accept) {
+			Future<?> running = job;
+			Track track = jobTrack;
+			if (running == null || running.isDone() || track == null || wanted.getAsBoolean()) {
+				return;
+			}
+			generation.incrementAndGet(); // the stopped task's own checks then drop what it still has
+			stopLoading(); // its thread is interrupted: java.net.http then stops the request and the body
+			if (parked == null) {
+				parked = track; // a song that came meanwhile (parked by load()) is the one playing
+			}
+			anyParked = true;
+			loadedUrl = RELOAD; // so wake() loads the address again; see parkAgain
 		}
 	}
 
@@ -249,6 +286,7 @@ public final class AlbumArt {
 	private void stopLoading() {
 		Future<?> previous = job;
 		job = null;
+		jobTrack = null;
 		if (previous != null) {
 			previous.cancel(true); // a stalled download of the last cover must not hold up this one
 		}
@@ -290,6 +328,7 @@ public final class AlbumArt {
 			stopLoading();
 			if (!url.isEmpty()) {
 				job = executor.submit(task(track, url, gen, 0, keepOnFail)); // submit doesn't block, so job is set before any later load() looks
+				jobTrack = track;
 			}
 		}
 	}
@@ -369,6 +408,7 @@ public final class AlbumArt {
 				}
 				retry = null;
 				job = executor.submit(task(track, url, gen, failures, keepOnFail));
+				jobTrack = track;
 			}
 		}, CoverRetry.delayMs(failures));
 	}

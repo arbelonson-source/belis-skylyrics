@@ -1,8 +1,13 @@
 package dev.beli.skylyrics.gui;
 
+import static dev.beli.skylyrics.gui.LibraryViews.BANNER_ONE;
+import static dev.beli.skylyrics.gui.LibraryViews.BANNER_TWO;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.ArrayList;
+import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
@@ -133,5 +138,56 @@ class LibraryViewsTest {
 		assertTrue(LibraryViews.tailHit(200, 73, 10, 0, 176, 60, 50, 3), "a click on its third line");
 		assertFalse(LibraryViews.tailHit(200, 73, 10, 0, 176, 60, 50, 1), "where a one-line message has nothing");
 		assertFalse(LibraryViews.tailHit(200, 90, 10, 0, 176, 60, 50, 3), "below its last line");
+	}
+
+	@Test
+	void theLineAfterTheCarouselsLastCoverStartsBesideItAndStaysInTheView() {
+		// When the next page fails, why (and the click or Enter that tries again) shows after the carousel's last cover, as
+		// after the shelf's last column: with that cover in the middle, the line sits between it and the view's right edge
+		List<String> out = new ArrayList<>();
+		for (int[] screen : new int[][] {{320, 240}, {320, 180}, {426, 240}, {640, 360}, {960, 540}}) {
+			for (int strip : new int[] {0, BANNER_ONE, BANNER_TWO}) {
+				int pw = LibraryScreen.panelW(screen[0]);
+				int viewW = LibraryScreen.viewWidth(pw), viewH = LibraryScreen.viewHeight(screen[1], strip);
+				int size = LibraryScreen.carSize(viewW, viewH);
+				float mid = pw / 2f; // the view runs from 12 to pw - 12
+				int x = LibraryViews.carouselTailX(mid, 0, size), room = LibraryViews.carouselTailRoom(viewW, size);
+				String where = screen[0] + "x" + screen[1] + " strip " + strip + " (cover " + size + ", line at " + x + ", " + room + " wide)";
+				if (x - 4 <= mid + size / 2f) {
+					out.add(where + ": its ring is on the last cover");
+				}
+				if (x + room > pw - 12) {
+					out.add(where + ": runs past the view's right edge at " + (pw - 12));
+				}
+				if (room < 80) {
+					out.add(where + ": too narrow for a few words a line");
+				}
+				if (10 * LibraryViews.carouselTailLines(size) > Math.max(size, 30)) {
+					out.add(where + ": its lines are taller than the cover beside them");
+				}
+			}
+		}
+		assertTrue(out.isEmpty(), out.toString());
+	}
+
+	@Test
+	void theLineAfterTheCarouselsLastCoverGlidesWithItAndIsClickedWhereItIs() {
+		int size = 93;
+		int atMiddle = LibraryViews.carouselTailX(150, 0, size);
+		assertEquals(150 + 47 + LibraryViews.TAIL_GAP, atMiddle, "just after the right edge of the middle cover");
+		assertTrue(LibraryViews.carouselTailX(150, 1, size) > atMiddle, "one place on, the line is further right with its cover");
+		assertTrue(LibraryViews.carouselTailX(150, -0.5f, size) < atMiddle, "the cover gliding left takes the line with it");
+		int y = LibraryViews.carouselTailY(20, size, 2);
+		assertTrue(LibraryViews.linesHit(atMiddle + 10, y + 12, atMiddle, y, 60, 2), "on its second line");
+		assertFalse(LibraryViews.linesHit(atMiddle - 10, y + 2, atMiddle, y, 60, 2), "on the cover beside it");
+		assertFalse(LibraryViews.linesHit(atMiddle + 10, y + 2, atMiddle, y, 0, 1), "no line, nothing to click");
+	}
+
+	@Test
+	void pageUpAndPageDownMoveTheShelfByTheColumnsItShows() {
+		// Covers 84 wide, 92 apart: four whole columns in the 436 wide view of a 1920x1080 window at GUI scale 2, three at 320 wide
+		assertEquals(4, LibraryViews.shelfPageColumns(436, 92));
+		assertEquals(3, LibraryViews.shelfPageColumns(280, 92));
+		assertEquals(1, LibraryViews.shelfPageColumns(40, 92));
 	}
 }

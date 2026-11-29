@@ -13,6 +13,10 @@ final class TimedLrc {
 			throw new IllegalArgumentException("step must be above 0 ms: " + stepMs);
 		}
 		String[] parts = arg.split("\\s*\\|\\s*");
+		if (parts.length == 0) {
+			// Only bars ("|"): no words, so pauses
+			parts = new String[] {""};
+		}
 		StringBuilder lrc = new StringBuilder();
 		long ms = 0;
 		for (int i = 0; ms < lengthMs; i++, ms += stepMs) {

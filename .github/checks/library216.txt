@@ -1,0 +1,128 @@
+# Song library keys and edges (fix/library216), with the demo's made-up library (28 liked songs, 12 to a page). Compare
+# each shot with the same script on main. All in a 1280x960 window at GUI scale 4 (320x240): big pixels, so a 3 px cut
+# is 12 screen pixels. End goes to the last song loaded so far, and the next page then loads (as after an arrow there),
+# so each view presses it three times to reach the 28th song.
+# - library216-grid-down: the grid, Down twice: the second row's first card ("Deepslate Lullaby", by Night Shift Choir)
+#   is chosen and the grid has scrolled to show it. On the branch the card ends a little above the view's bottom edge,
+#   its artist line whole. On main the view ends 3 px into the card, which cuts off the bottom row of pixels of the
+#   artist line: the foot of the "g" in "Night Shift Choir" (the only letter there that reaches down that far).
+# - library216-grid-end: End three times. On the branch the last song ("Nether Portal Hum") is chosen, at the bottom of
+#   the grid. On main End does nothing: the same as library216-grid-down.
+# - library216-grid-home: Home. On the branch the first song ("Neon Skyline") is chosen again, the grid at its top. On
+#   main unchanged.
+# - library216-grid-pagedown: Page Down. On the branch one screenful on (the view shows one whole row of four here):
+#   "Deepslate Lullaby" again, as after Down. On main unchanged.
+# - library216-shelf-end: the shelf (one row here), End three times: the last cover chosen, the shelf scrolled to its
+#   end, "Nether Portal Hum" named under it. On main End does nothing: the shelf at its start.
+# - library216-shelf-pagedown: Home, then Page Down: on the branch the fourth cover, "Beacon Hum" (the shelf shows
+#   three whole columns here). On main as before.
+# - library216-carousel-end: the carousel, End three times: "Nether Portal Hum" in the middle and nothing after it, as
+#   nothing failed. On main End does nothing: "Neon Skyline" in the middle.
+#   The fix itself (when the next page fails, why shows after the last cover, and a click on it, or Right then Enter,
+#   tries again) can't be shown: the made-up songs never fail to load, and they load at once, so "Loading…" (now shown
+#   there too instead of under the covers) never shows either. Unit tests cover it. Check that nothing stray shows after
+#   the last cover or under the covers.
+# - library216-carousel-pageup: Page Up: on the branch five covers back, "Ocean Monument" (the 23rd) in the middle. On
+#   main "Neon Skyline" still.
+# - library216-chip-backspace: a search made earlier ("deepslate lullaby", Down and Enter on its song) is picked again
+#   from the recent searches (Up onto its chip, Enter), then Backspace three times. On the branch the box shows
+#   "deepslate lull" with its caret, and "Deepslate Lullaby" found under it. On main Backspace does nothing: the box
+#   still says "deepslate lullaby", with no caret.
+# Run it: gh workflow run screenshots.yml --ref main -f version=1.21.11 -f mod_ref=fix/library216 -f script=.github/checks/library216.txt
+# and on main: gh workflow run screenshots.yml --ref fix/library216 -f version=1.21.11 -f mod_ref=main -f script=.github/checks/library216.txt
+
+cmd weather clear
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+look 0 -20
+sleep 6
+resize 1280x960
+guiscale 4
+sleep 2
+
+# The grid
+set libraryView GRID
+screen dev.beli.skylyrics.gui.LibraryScreen
+sleep 3
+key down
+sleep 0.5
+key down
+sleep 1.5
+shot library216-grid-down
+key end
+sleep 1
+key end
+sleep 1
+key end
+sleep 1.5
+shot library216-grid-end
+key home
+sleep 1.5
+shot library216-grid-home
+key page_down
+sleep 1.5
+shot library216-grid-pagedown
+close
+
+# The shelf
+set libraryView SHELF
+screen dev.beli.skylyrics.gui.LibraryScreen
+sleep 3
+key end
+sleep 1
+key end
+sleep 1
+key end
+sleep 1.5
+shot library216-shelf-end
+key home
+sleep 1
+key page_down
+sleep 1.5
+shot library216-shelf-pagedown
+close
+
+# The carousel
+set libraryView CAROUSEL
+screen dev.beli.skylyrics.gui.LibraryScreen
+sleep 3
+key end
+sleep 1
+key end
+sleep 1
+key end
+sleep 1.5
+shot library216-carousel-end
+key page_up
+sleep 1.5
+shot library216-carousel-pageup
+close
+
+# A recent search picked again, then Backspace
+set libraryView GRID
+screen dev.beli.skylyrics.gui.LibraryScreen
+sleep 2
+type deepslate lullaby
+sleep 1.5
+key down
+sleep 0.5
+key enter
+sleep 1
+close
+screen dev.beli.skylyrics.gui.LibraryScreen
+sleep 2
+key up
+sleep 0.5
+key enter
+sleep 1
+key backspace
+sleep 0.3
+key backspace
+sleep 0.3
+key backspace
+sleep 1.5
+shot library216-chip-backspace
+close
+resize 1280x720
+guiscale 0

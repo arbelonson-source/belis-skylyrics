@@ -59,4 +59,18 @@ class LrcOffsetFloorTest {
 	void commaWordTagsAreStripped() {
 		assertEquals("Hello world", LrcParser.parseSynced("[00:01,00]<00:01,00>Hello <00:01,50>world").get(0).text());
 	}
+
+	@Test
+	void anOffsetNoSongCouldNeedIsIgnoredLikeAnUnreadableOne() {
+		// More than an hour either way, up to the largest number there is: the lines landed years after the end of the song,
+		// or all on the first milliseconds (so the last line showed all song), or the sum ran over and did either
+		for (String offset : new String[] {"-99999999999", "99999999999", "-9223372036854775808", "9223372036854775807", "+3600001", "-3600001"}) {
+			Lyrics l = LrcParser.parseSynced("[offset:" + offset + "]\n[00:01.00]a\n[00:02.00]b");
+			assertEquals(1000, l.get(0).timeMs(), offset);
+			assertEquals(2000, l.get(1).timeMs(), offset);
+		}
+		// An offset of an hour is still taken, and one that is ignored leaves an earlier good one in place
+		assertEquals(3_601_000, LrcParser.parseSynced("[offset:-3600000]\n[00:01.00]a").get(0).timeMs());
+		assertEquals(500, LrcParser.parseSynced("[offset:500]\n[offset:-99999999999]\n[00:01.00]a").get(0).timeMs());
+	}
 }

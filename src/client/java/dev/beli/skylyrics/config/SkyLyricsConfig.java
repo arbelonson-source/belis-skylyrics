@@ -473,9 +473,7 @@ public final class SkyLyricsConfig {
 	}
 
 	static SkyLyricsConfig load(Path file, dev.beli.skylyrics.util.SafeFile.Reader reader, int tries, long pauseMs) {
-		if (file.getParent() != null) {
-			dev.beli.skylyrics.util.Leftovers.cleanTemps(file.getParent(), file.getFileName().toString(), System.currentTimeMillis());
-		}
+		dev.beli.skylyrics.util.Leftovers.cleanTempsOf(file, System.currentTimeMillis()); // a linked file's are next to the shared copy
 		if (!Files.isRegularFile(file)) {
 			return new SkyLyricsConfig();
 		}
@@ -560,19 +558,88 @@ public final class SkyLyricsConfig {
 		}
 	}
 
+	/**
+	 * The settings file's JSON object, or null when the text isn't one. A comma left before a closing brace (the usual slip
+	 * when a line is taken out by hand) is read past: Gson takes comments and single quotes but stops there, and the whole
+	 * file was lost to defaults.
+	 */
+	static JsonObject readObject(String text) {
+		for (String tried = text; tried != null; tried = tried == text ? withoutTrailingCommas(text) : null) {
+			try {
+				// Checked, not getAsJsonObject(): its error writes the element out, which older Gson does by recursion, so a
+				// list nested thousands deep was a StackOverflowError instead of a damaged file
+				if (JsonParser.parseString(tried) instanceof JsonObject object) {
+					return object;
+				}
+				return null; // JSON, but not an object: no comma made it so
+			} catch (RuntimeException e) {
+				// not JSON: once more without trailing commas
+			}
+		}
+		return null;
+	}
+
+	/** {@code text} without each comma that only blanks and comments part from a closing brace (outside strings), or null when it has none. */
+	static String withoutTrailingCommas(String text) {
+		StringBuilder out = new StringBuilder(text.length());
+		boolean dropped = false;
+		int n = text.length();
+		for (int i = 0; i < n; i++) {
+			char c = text.charAt(i);
+			if (c == '"' || c == '\'') {
+				int end = i + 1;
+				while (end < n && text.charAt(end) != c) {
+					end += text.charAt(end) == '\\' ? 2 : 1;
+				}
+				end = Math.min(end, n - 1);
+				out.append(text, i, end + 1);
+				i = end;
+			} else if (c == ',' && afterBlanks(text, i + 1) < n && text.charAt(afterBlanks(text, i + 1)) == '}') {
+				dropped = true;
+			} else {
+				int skip = afterComment(text, i);
+				out.append(text, i, skip > i ? skip : i + 1);
+				i = Math.max(i, skip - 1);
+			}
+		}
+		return dropped ? out.toString() : null;
+	}
+
+	/** Where the blanks and comments from {@code at} end. */
+	private static int afterBlanks(String text, int at) {
+		while (at < text.length()) {
+			int skip = afterComment(text, at);
+			if (skip > at) {
+				at = skip;
+			} else if (Character.isWhitespace(text.charAt(at))) {
+				at++;
+			} else {
+				break;
+			}
+		}
+		return at;
+	}
+
+	/** Where a comment Gson reads past (// or # to the line's end, or between /* and its close) that starts at {@code at} ends; {@code at} when none does. */
+	private static int afterComment(String text, int at) {
+		boolean slash = text.startsWith("//", at);
+		if (slash || text.startsWith("#", at)) {
+			int end = text.indexOf('\n', at);
+			return end < 0 ? text.length() : end;
+		}
+		if (text.startsWith("/*", at)) {
+			int end = text.indexOf("*/", at + 2);
+			return end < 0 ? text.length() : end + 2;
+		}
+		return at;
+	}
+
 	/** Reads settings from file text one field at a time, so one wrong value only resets that setting. Doesn't touch the disk. */
 	static Parsed parse(String text) {
 		SkyLyricsConfig config = new SkyLyricsConfig();
 		java.util.List<String> bad = new java.util.ArrayList<>();
-		JsonObject json;
-		try {
-			// Checked, not getAsJsonObject(): its error writes the element out, which older Gson does by recursion, so a
-			// list nested thousands deep was a StackOverflowError instead of a damaged file
-			if (!(JsonParser.parseString(text) instanceof JsonObject object)) {
-				return new Parsed(config, bad, true);
-			}
-			json = object;
-		} catch (RuntimeException e) {
+		JsonObject json = readObject(text);
+		if (json == null) {
 			return new Parsed(config, bad, true);
 		}
 		for (var field : SkyLyricsConfig.class.getDeclaredFields()) {
@@ -1135,14 +1202,21 @@ public final class SkyLyricsConfig {
 		} catch (IOException | RuntimeException e) {
 			return null;
 		}
-		JsonObject theirs; // also when the file is unchanged since load: it may hold settings only a newer version knows
-		try {
-			if (!(JsonParser.parseString(disk) instanceof JsonObject object)) {
-				return null; // damaged: nothing worth keeping (checked, for the reason in parse)
-			}
-			theirs = object;
-		} catch (RuntimeException e) {
+		JsonObject theirs = readObject(disk); // also when the file is unchanged since load: it may hold settings only a newer version knows
+		if (theirs == null) {
 			return null; // damaged: nothing worth keeping
+		}
+		// A value nested deeper than any setting could be (damaged, or made to break things) can't be written back: the Gson of
+		// Minecraft 1.21.1 to 1.21.10 reads any depth but writes by recursion, so a setting this version doesn't know, nested
+		// thousands of lists deep, stopped every save with a StackOverflowError. Newer Gson refuses such a file as a whole.
+		for (String name : new java.util.ArrayList<>(theirs.keySet())) {
+			if (nestedDeeperThan(theirs.get(name), MAX_NESTING)) {
+				if (mine.has(name)) {
+					theirs.add(name, mine.get(name));
+				} else {
+					theirs.remove(name);
+				}
+			}
 		}
 		// The file can still hold song timings under keys from before a title-cleaning change (v0.8.0 kept direction marks
 		// and an emoji's style selector in them). This game's base and its own timings use the cleaned keys, so the timings
@@ -1192,6 +1266,34 @@ public final class SkyLyricsConfig {
 			}
 		}
 		return theirs;
+	}
+
+	/** Lists and objects nested deeper than this in one setting are kept out of a save; newer Gson refuses a file nested past 255. */
+	static final int MAX_NESTING = 200;
+
+	/** Whether {@code value} holds lists or objects nested more than {@code max} deep, counted a level at a time (no recursion). */
+	static boolean nestedDeeperThan(com.google.gson.JsonElement value, int max) {
+		java.util.List<com.google.gson.JsonElement> level = java.util.List.of(value);
+		for (int depth = 0; ; depth++) {
+			java.util.List<com.google.gson.JsonElement> inner = new java.util.ArrayList<>();
+			boolean nested = false;
+			for (var element : level) {
+				if (element.isJsonArray()) {
+					nested = true;
+					element.getAsJsonArray().forEach(inner::add);
+				} else if (element.isJsonObject()) {
+					nested = true;
+					element.getAsJsonObject().entrySet().forEach(e -> inner.add(e.getValue()));
+				}
+			}
+			if (!nested) {
+				return false;
+			}
+			if (depth + 1 > max) {
+				return true;
+			}
+			level = inner;
+		}
 	}
 
 	/** True when writing is fine now: the file is gone or damaged, so there is nothing to protect. False while it is still unreadable, and when it was just loaded (the file wins). */
