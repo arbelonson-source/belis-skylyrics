@@ -480,6 +480,44 @@ class TitleCleanerTest {
 		assertEquals("Some Band", other.title());
 	}
 
+	private static void split(String video, String artist, String title) {
+		Track t = TitleCleaner.clean(track(video, "Label Channel", "firefox"));
+		assertEquals(artist, t.artist(), video);
+		assertEquals(title, t.title(), video);
+	}
+
+	@Test
+	void aVideoTitleThatQuotesItsSongIsSplit() {
+		// K-pop and J-pop videos name the song in quotes or corner brackets, often with no dash: "Artist 'Song' Official MV",
+		// "Artist「Song」 Music Video". The whole title was looked up as the song, by the label's channel, and nothing was found
+		split("Mira Vale 'Paper Lanterns' Official MV", "Mira Vale", "Paper Lanterns");
+		split("Mira Vale ‘Paper Lanterns’ M/V", "Mira Vale", "Paper Lanterns");
+		split("Mira Vale \"Paper Lanterns\" Music Video", "Mira Vale", "Paper Lanterns");
+		split("Mira Vale “Paper Lanterns” MV", "Mira Vale", "Paper Lanterns");
+		split("Rock N' Rollers 'Paper Lanterns' Official Video", "Rock N' Rollers", "Paper Lanterns");
+		split("Mira Vale「Paper Lanterns」 Official Music Video", "Mira Vale", "Paper Lanterns");
+		split("Mira Vale『Paper Lanterns』MV", "Mira Vale", "Paper Lanterns");
+		split("Mira Vale MV「Paper Lanterns」", "Mira Vale", "Paper Lanterns");
+		split("Mira Vale「Paper Lanterns」MUSIC VIDEO（TV Anime「Glass Tide」 Opening）", "Mira Vale", "Paper Lanterns");
+		// The same quotes after a dash
+		split("Mira Vale - ‘Paper Lanterns’ M/V", "Mira Vale", "Paper Lanterns");
+		split("Mira Vale - 'Paper Lanterns'", "Mira Vale", "Paper Lanterns");
+		split("Mira Vale - 「Paper Lanterns」", "Mira Vale", "Paper Lanterns");
+		// Not when the quotes are part of the song's name, or nothing after them says it is a video
+		split("Paper Lanterns 'Glass Tide' Theme", "Label Channel", "Paper Lanterns 'Glass Tide' Theme");
+		split("Paper Lanterns 'Glass Tide'", "Label Channel", "Paper Lanterns 'Glass Tide'");
+		split("Rock 'n' Roll Dreams", "Label Channel", "Rock 'n' Roll Dreams");
+		split("Paper Lanterns「Glass Tide」 Theme", "Label Channel", "Paper Lanterns「Glass Tide」 Theme");
+		split("「Paper Lanterns」", "Label Channel", "「Paper Lanterns」");
+		split("Paper Lanterns「Glass Tide」", "Label Channel", "Paper Lanterns「Glass Tide」");
+		split("Mira Vale - It's 'Paper Lanterns' Again", "Mira Vale", "It's 'Paper Lanterns' Again");
+		// A topic channel and a music app say what the song is already
+		Track topic = TitleCleaner.clean(track("Mira Vale 'Paper Lanterns' MV", "Mira Vale - Topic", "firefox"));
+		assertEquals("Mira Vale 'Paper Lanterns' MV", topic.title());
+		Track app = track("Mira Vale 'Paper Lanterns' MV", "Mira Vale", "spotify");
+		assertSame(app, TitleCleaner.clean(app));
+	}
+
 	@Test
 	void anEmojiStyleSelectorNeverMakesItAnotherSong() {
 		// The player's title loses its selector (Track drops it, it draws as a box); a lyrics site's may still have it

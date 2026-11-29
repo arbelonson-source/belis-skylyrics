@@ -93,19 +93,102 @@ public final class TitleCleaner {
 			String[] parts = DASH.split(title, 2);
 			// "Artist - Song" video titles; the channel name is usually not the real artist.
 			// "Topic" channels already give the real artist and song.
+			boolean topic = TOPIC.matcher(track.artist()).matches();
 			if (parts.length == 2 && !parts[0].isBlank() && !parts[1].isBlank()
-					&& !TOPIC.matcher(track.artist()).matches() && !VERSION_TAG.matcher(parts[1].trim()).matches() && !versionEnd(parts[1].trim())) {
+					&& !topic && !VERSION_TAG.matcher(parts[1].trim()).matches() && !versionEnd(parts[1].trim())) {
 				// "Song | Artist" on the artist's own channel: the channel names the second part, so that is the artist
 				String channel = key(artist);
 				boolean songFirst = !channel.isEmpty() && key(parts[1]).equals(channel) && !key(parts[0]).equals(channel);
 				artist = parts[songFirst ? 1 : 0].trim();
-				title = parts[songFirst ? 0 : 1].trim();
+				title = unquoted(parts[songFirst ? 0 : 1].trim());
+			} else if (!topic) {
+				String[] quoted = quotedSong(title);
+				if (quoted != null) {
+					artist = quoted[0];
+					title = quoted[1];
+				}
 			}
 		}
 		if (title.equals(track.title()) && artist.equals(track.artist())) {
 			return track;
 		}
 		return new Track(title, artist, track.album(), track.lengthMs(), track.artUrl(), track.player(), track.uri());
+	}
+
+	/** Quote marks a video title may put around its song's name: each opening one, and at the same place its closing one. */
+	private static final String OPEN_QUOTES = "\u300C\u300E'\u2018\"\u201C";
+	private static final String CLOSE_QUOTES = "\u300D\u300F'\u2019\"\u201D";
+	/** What follows a video's quoted song name: "Official MV", "Music Video", "M/V". */
+	private static final Pattern VIDEO_WORDS = Pattern.compile(
+			"(?i)(?:(?:official|music|video|audio|lyrics?|mv|m/v|pv|clip|hd|4k|visuali[sz]er|performance)\\s*)+");
+	/** "MV" between the artist and the quoted song ("Artist MV\u300CSong\u300D"). */
+	private static final Pattern MV_BEFORE = Pattern.compile("(?i)\\s+(?:mv|m/v|pv)$");
+
+	/**
+	 * Where the quote opened at {@code open} closes, or -1. Corner brackets close at their own mark; a quote mark closes only
+	 * where a space, a bracket or the end follows, as an apostrophe inside a word ("Don't") is no closing quote.
+	 */
+	private static int closingQuote(String title, int open) {
+		int kind = OPEN_QUOTES.indexOf(title.charAt(open));
+		char close = CLOSE_QUOTES.charAt(kind);
+		for (int at = title.indexOf(close, open + 1); at >= 0; at = title.indexOf(close, at + 1)) {
+			if (kind < 2 || at + 1 == title.length() || Character.isWhitespace(title.charAt(at + 1))
+					|| "([\uFF08\uFF3B\u3010\u3014".indexOf(title.charAt(at + 1)) >= 0) {
+				return at;
+			}
+		}
+		return -1;
+	}
+
+	/** Whether what follows a quoted song name is only video words and brackets ("Official MV", "MV (TV Anime ...)"). */
+	private static boolean onlyVideoWords(String rest) {
+		String words = ANY_BRACKET.matcher(rest).replaceAll(" ").strip();
+		return words.isEmpty() || VIDEO_WORDS.matcher(words).matches();
+	}
+
+	/**
+	 * A video title that quotes its song, as K-pop and J-pop videos do: "Artist 'Song' Official MV", "Artist\u300CSong\u300D Music
+	 * Video", "Artist MV\u300CSong\u300D". The artist comes before the quotes, and only video words and brackets after them; a
+	 * video word must be there (or "MV" before the quotes), so "Song 'Subtitle'" stays a song's name. {artist, song}, or null.
+	 */
+	private static String @Nullable [] quotedSong(String title) {
+		for (int open = 1; open < title.length(); open++) {
+			int kind = OPEN_QUOTES.indexOf(title.charAt(open));
+			// a quote mark opens only after a space: in "N'" or "Don't" it is an apostrophe
+			if (kind < 0 || kind >= 2 && !Character.isWhitespace(title.charAt(open - 1))) {
+				continue;
+			}
+			int close = closingQuote(title, open);
+			if (close < 0) {
+				continue;
+			}
+			String artist = title.substring(0, open).strip();
+			String song = title.substring(open + 1, close).strip();
+			String rest = title.substring(close + 1);
+			Matcher mv = MV_BEFORE.matcher(artist);
+			boolean mvBefore = mv.find();
+			if (mvBefore) {
+				artist = artist.substring(0, mv.start()).strip();
+			}
+			boolean videoWord = !ANY_BRACKET.matcher(rest).replaceAll(" ").isBlank();
+			if (!artist.isEmpty() && !song.isEmpty() && onlyVideoWords(rest) && (videoWord || mvBefore)) {
+				return new String[] {artist, song};
+			}
+		}
+		return null;
+	}
+
+	/** The song's name out of its quotes, when the quotes hold all of it ("'Song' M/V" after "Artist - "); else as it was. */
+	private static String unquoted(String title) {
+		if (title.isEmpty() || OPEN_QUOTES.indexOf(title.charAt(0)) < 0) {
+			return title;
+		}
+		int close = closingQuote(title, 0);
+		if (close < 0 || !onlyVideoWords(title.substring(close + 1))) {
+			return title;
+		}
+		String song = title.substring(1, close).strip();
+		return song.isEmpty() ? title : song;
 	}
 
 	/**
