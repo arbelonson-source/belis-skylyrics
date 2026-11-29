@@ -368,3 +368,34 @@ main	Chopin; Arthur Rubinstein	Chopin
 main	Beethoven / Berliner Philharmoniker / Karajan	Beethoven
 main	Various Artists	Various Artists
 main	X / Y	X
+# Karaoke and instrumental only as a dash part of their own
+search	Song - Live at the Karaoke Club	Song	Song
+search	Song - Recorded Live at the Karaoke Club	Song	Song
+search	Song - Live from the Karaoke Bar	Song	Song
+search	Song - From "Karaoke Nights"	Song	Song
+search	Song - Acoustic Karaoke	Song - Acoustic Karaoke	Song - Acoustic Karaoke
+search	Song - Piano Instrumental	Song - Piano Instrumental	Song - Piano Instrumental
+search	Song - Instrumental (Remastered)	Song - Instrumental (Remastered)	Song - Instrumental (Remastered)
+search	Song - Album Version (Instrumental)	Song - Album Version (Instrumental)	Song - Album Version (Instrumental)
+same	Song - Live at the Karaoke Club	Song	true
+same	Song - Recorded Live at the Karaoke Club	Song	true
+same	Song - From "Karaoke Nights"	Song	true
+same	Song - Live from the Karaoke Bar	Song	true
+same	Song - Piano Instrumental	Song	false
+same	Song - Album Version - Instrumental	Song	false
+same	Song - Instrumental (Remastered)	Song	false
+same	Song - Radio Edit - Karaoke	Song	false
+same	Song - Off Vocal	Song	false
+same	Song - カラオケ	Song	false
+# Web files and radio stations: a track number or the station's own name is no artist
+clean	mpv	01 - Intro.mp3		http://192.168.1.10:8200/MediaItems/22.mp3		Intro.mp3		Intro.mp3
+clean	vlc	07 - Track Seven		http://nas.local/music/07%20-%20Track%20Seven.mp3		Track Seven		Track Seven
+clean	vlc	311 - Amber		http://stream.example/radio		Amber	311	Amber
+clean	vlc	112 - Cupid		http://stream.example/radio		Cupid	112	Cupid
+clean	vlc	Radio Paradise - Commercial-free		http://stream.radioparadise.com/mp3-192		Radio Paradise - Commercial-free		Radio Paradise - Commercial-free
+clean	vlc	Radio Paradise - Main Mix		https://stream.radioparadise.com/aac-320		Radio Paradise - Main Mix		Radio Paradise - Main Mix
+clean	mpv	NTS Live - Floating Points		https://stream-relay-geo.ntslive.net/stream		NTS Live - Floating Points		NTS Live - Floating Points
+clean	vlc	SomaFM - Groove Salad		https://ice1.somafm.com/groovesalad-128-mp3		SomaFM - Groove Salad		SomaFM - Groove Salad
+clean	vlc	Daft Punk - One More Time		http://stream.radioparadise.com/mp3-192		One More Time	Daft Punk	One More Time
+clean	vlc	Daft Punk - One More Time		http://nas.local/music/Daft%20Punk/Discovery/One%20More%20Time.mp3		One More Time	Daft Punk	One More Time
+clean	mpv	Live - Lightning Crashes		http://live.example.com/live.mp3		Lightning Crashes	Live	Lightning Crashes
