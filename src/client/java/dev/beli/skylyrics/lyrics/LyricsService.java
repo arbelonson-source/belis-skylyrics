@@ -69,7 +69,8 @@ public final class LyricsService {
 		}
 
 		LrclibClient.Result result() {
-			return new LrclibClient.Result(synced, plain, instrumental, false, backup);
+			// Saved before LRCLIB's copies lost NetEase's credit lines: they go as the copy is read, as for a new one
+			return new LrclibClient.Result(LrclibClient.withoutCredits(synced), LrclibClient.withoutCredits(plain), instrumental, false, backup);
 		}
 
 		/**

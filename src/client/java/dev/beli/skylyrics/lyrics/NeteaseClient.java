@@ -35,10 +35,11 @@ public final class NeteaseClient implements LyricsSource {
 	private static final double DURATION_SLACK_S = 4;
 	/** With a different artist name (another alphabet, say), the length must be this close. */
 	private static final double STRICT_SLACK_S = 1;
-	/** A line shaped like "[00:00.00] label : name". Only counts as a credit when the label is a known one. */
-	private static final Pattern LABELLED = Pattern.compile("^(?:\\[[^\\]]*])*\\s*([^:：\\[\\]]{1,20}?)\\s*[:：].*$");
-	/** A line with nothing but time stamps. */
-	private static final Pattern EMPTY = Pattern.compile("^(?:\\[[^\\]]*])*$");
+	/**
+	 * What follows a line's time stamps in a line shaped like "[00:00.00] label : name" (see {@link #label}). Only counts as a
+	 * credit when the label is a known one.
+	 */
+	private static final Pattern LABELLED = Pattern.compile("\\s*([^:：\\[\\]]{1,20}?)\\s*[:：].*");
 	/** Credit labels seen in NetEase lyrics, lower case. One-letter duet tags like "男" are not here on purpose. */
 	private static final Set<String> CREDIT_LABELS = Set.of(
 			"作词", "作曲", "编曲", "词", "曲", "编", "制作", "制作人", "监制", "策划", "统筹", "出品", "发行",
@@ -55,6 +56,8 @@ public final class NeteaseClient implements LyricsSource {
 	 * before the first lyric and after the last one; spoken lines like "他说" have none of them.
 	 */
 	private static final Pattern CREDIT_WORD = Pattern.compile("作|编|制|录|混|母带|监|策划|统筹|出品|发行|吉他|贝斯|鼓|键盘|弦|和声|和音|人声|版权|翻译|企划|总监|工程");
+	/** Chinese characters only, of any number. */
+	private static final Pattern HAN_ONLY = Pattern.compile("\\p{IsHan}+");
 	/** A label of Chinese characters only, as NetEase credits are. */
 	private static final Pattern HAN_LABEL = Pattern.compile("\\p{IsHan}{2,8}");
 	/** Timed lyrics have at least one "[mm:ss" stamp. */
@@ -245,18 +248,80 @@ public final class NeteaseClient implements LyricsSource {
 		return out.toString().strip();
 	}
 
+	/**
+	 * Drops the credit lines a copy made from a NetEase file starts with ("[00:00.00] 作词 : …"), for copies on the main
+	 * site: stricter than {@link #clean}, as most of its songs aren't Chinese. Only the lines before the first lyric whose
+	 * label is one of the Chinese (or Japanese) credit labels listed above go, so a first sung line with a colon ("他说：…",
+	 * "Music: …", "男：…") stays, and so does everything from the first lyric on. Text with no such line comes back as it was.
+	 */
+	static String withoutLeadingCredits(String lyric) {
+		String[] lines = lyric.split("\\R");
+		boolean[] drop = new boolean[lines.length];
+		boolean any = false;
+		for (int i = 0; i < lines.length; i++) {
+			String t = lines[i].strip();
+			if (listedHanCredit(t)) {
+				drop[i] = any = true;
+			} else if (!t.isEmpty() && !onlyBrackets(t)) {
+				break; // the first lyric (a tag like "[ar:…]" or a bare time stamp doesn't count)
+			}
+		}
+		if (!any) {
+			return lyric;
+		}
+		StringBuilder out = new StringBuilder();
+		for (int i = 0; i < lines.length; i++) {
+			if (!drop[i]) {
+				out.append(lines[i]).append('\n');
+			}
+		}
+		return out.toString().strip();
+	}
+
+	/** A credit line whose label is one of the listed ones in Chinese characters ("作词", "编曲", "作詞"…). */
+	private static boolean listedHanCredit(String line) {
+		String label = label(line);
+		return label != null && HAN_ONLY.matcher(label).matches() && CREDIT_LABELS.contains(label);
+	}
+
+	/**
+	 * Where a line's own text starts, after its leading "[…]" groups (time stamps, tags). Counted by hand: a pattern that
+	 * repeats a group runs out of stack on a line of a couple of thousand groups, and a reply can hold far more.
+	 */
+	private static int afterBrackets(String line) {
+		int i = 0;
+		while (i < line.length() && line.charAt(i) == '[') {
+			int close = line.indexOf(']', i + 1);
+			if (close < 0) {
+				break; // a "[" never closed is text
+			}
+			i = close + 1;
+		}
+		return i;
+	}
+
+	/** A line with nothing but time stamps (or tags). */
+	private static boolean onlyBrackets(String line) {
+		return afterBrackets(line) == line.length();
+	}
+
+	/** The label of a line shaped like "[00:00.00] label : name", or null when it isn't one. */
+	private static @Nullable String label(String line) {
+		Matcher m = LABELLED.matcher(line).region(afterBrackets(line), line.length());
+		return m.matches() ? m.group(1).strip() : null;
+	}
+
 	/** Lines that do not end the credit block: blank, time stamps only, metadata, credits. */
 	private static boolean neutralOrCredit(String line) {
 		String t = line.strip();
-		return t.isEmpty() || t.startsWith("{") || EMPTY.matcher(t).matches() || isCredit(t);
+		return t.isEmpty() || t.startsWith("{") || onlyBrackets(t) || isCredit(t);
 	}
 
 	private static boolean isCredit(String line) {
-		Matcher m = LABELLED.matcher(line.strip());
-		if (!m.matches()) {
+		String label = label(line.strip());
+		if (label == null) {
 			return false;
 		}
-		String label = m.group(1).strip();
 		return CREDIT_LABELS.contains(label.toLowerCase(Locale.ROOT))
 				|| HAN_LABEL.matcher(label).matches() && CREDIT_WORD.matcher(label).find();
 	}

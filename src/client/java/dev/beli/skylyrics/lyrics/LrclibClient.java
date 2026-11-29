@@ -337,9 +337,24 @@ public final class LrclibClient implements LyricsSource {
 	}
 
 	private static Result toResult(JsonObject o) {
-		String synced = hasText(o, "syncedLyrics") ? o.get("syncedLyrics").getAsString() : null;
-		String plain = hasText(o, "plainLyrics") ? o.get("plainLyrics").getAsString() : null;
-		return new Result(synced, plain, bool(o, "instrumental"));
+		return new Result(lyricsText(o, "syncedLyrics"), lyricsText(o, "plainLyrics"), bool(o, "instrumental"));
+	}
+
+	/** A copy's synced or plain text, as {@link #withoutCredits} leaves it. */
+	private static @Nullable String lyricsText(JsonObject o, String key) {
+		return hasText(o, key) ? withoutCredits(o.get(key).getAsString()) : null;
+	}
+
+	/**
+	 * Lyrics text without the credit lines a copy uploaded from a NetEase file starts with ("[00:00.00] 作词 : …"), which
+	 * would show as sung; null when it is null, blank, or nothing but such credits. Also for copies saved before.
+	 */
+	static @Nullable String withoutCredits(@Nullable String text) {
+		if (text == null) {
+			return null;
+		}
+		String rest = NeteaseClient.withoutLeadingCredits(text);
+		return rest.isBlank() ? null : rest;
 	}
 
 	private static boolean hasText(JsonObject o, String key) {
