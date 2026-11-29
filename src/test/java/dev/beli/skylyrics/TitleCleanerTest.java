@@ -629,6 +629,18 @@ class TitleCleanerTest {
 	}
 
 	@Test
+	void aBandsSelfTitledSongInAWebPlayerKeepsItsVersionTag() {
+		// Spotify's Web Player names a band's song called like the band "Mira Vale - 2015 Remaster", by "Mira Vale", from an
+		// album: taken for the band's own video of a song called "2015 Remaster", the bar showed that and no lyrics were found
+		for (String tail : new String[] {"2015 Remaster", "2009 Remastered Version", "Live", "Live at the Glass Hall", "Demo", "Mono"}) {
+			Track t = TitleCleaner.clean(new Track("Mira Vale - " + tail, "Mira Vale", "Mira Vale", 200_000, "", "firefox"));
+			assertEquals("Mira Vale", t.artist(), tail);
+			assertEquals("Mira Vale - " + tail, t.title(), tail);
+			assertEquals("Mira Vale", TitleCleaner.forSearch(t.title()), tail);
+		}
+	}
+
+	@Test
 	void anEmojiStyleSelectorNeverMakesItAnotherSong() {
 		// The player's title loses its selector (Track drops it, it draws as a box); a lyrics site's may still have it
 		same("Paper Hearts \u2764", "Paper Hearts \u2764\uFE0F");

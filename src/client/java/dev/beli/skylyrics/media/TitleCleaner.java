@@ -116,8 +116,9 @@ public final class TitleCleaner {
 			// "Topic" channels already give the real artist and song.
 			boolean topic = TOPIC.matcher(track.artist()).matches();
 			String channel = key(artist);
-			// On the artist's own channel "Artist - Live" is a song called "Live", not Spotify's "Song - Live" in a browser
-			boolean channelFirst = parts.length == 2 && !channel.isEmpty() && key(parts[0]).equals(channel);
+			// On the artist's own channel "Artist - Live" is a song called "Live", not Spotify's "Song - Live" in a browser. A video
+			// names no album; a music site does, and there "Band - 2015 Remaster" by that band is the band's song called "Band"
+			boolean channelFirst = parts.length == 2 && track.album().isBlank() && !channel.isEmpty() && key(parts[0]).equals(channel);
 			if (parts.length == 2 && !parts[0].isBlank() && !parts[1].isBlank() && !topic
 					&& (channelFirst || !VERSION_TAG.matcher(parts[1].trim()).matches() && !versionEnd(parts[1].trim()))) {
 				// "Song | Artist" on the artist's own channel: the channel names the second part, so that is the artist
