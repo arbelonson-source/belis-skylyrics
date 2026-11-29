@@ -798,7 +798,8 @@ public final class LibraryScreen extends Screen {
 			out.add(new int[] {STOP_VIEW, i});
 		}
 		if (chipsShown()) {
-			for (int i = 0; i < recentSearches().size(); i++) {
+			// Only the chips on show: in a short window the older searches are left out (see chipPlaces)
+			for (int i = 0; i < recentChips().size(); i++) {
 				out.add(new int[] {STOP_CHIP, i});
 			}
 		}
@@ -1227,21 +1228,40 @@ public final class LibraryScreen extends Screen {
 
 	static final int RECENT = SkyLyricsConfig.MAX_RECENT_SEARCHES;
 
-	/** Where each recent search chip sits: x, y, width. */
+	/** Where each recent search chip on show sits: x, y, width. The first ones of {@link #recentSearches}, as many as fit. */
 	private List<int[]> recentChips() {
+		return chipPlaces(recentSearches(), viewX, viewY, viewW, viewH, (text, room) -> Ui.clip(font, text, room), font::width);
+	}
+
+	/**
+	 * Where the chips of the {@code recent} searches sit in a view at {@code viewX}, {@code viewY} that is {@code viewW}
+	 * by {@code viewH}: {x, y, width}, in rows 22 apart, for the first searches, as many as fit in the view with the
+	 * keyboard's ring round them. {@code clip} cuts a text to a room, {@code width} measures one.
+	 */
+	static List<int[]> chipPlaces(List<String> recent, int viewX, int viewY, int viewW, int viewH,
+			java.util.function.BiFunction<String, Integer, String> clip, java.util.function.ToIntFunction<String> width) {
 		List<int[]> out = new ArrayList<>();
 		int x = viewX + 20, y = viewY + 34, right = viewX + viewW - 20;
-		for (String q : recentSearches()) {
-			int w = Math.min(font.width(Ui.clip(font, q, 160)) + 16, right - viewX - 20);
+		// At most half a row, so two always fit side by side: in the smallest window six long searches took a row each,
+		// and the last ones hung out of the view, below the panel under the Recently heard strip
+		int most = Math.min(160 + 16, (right - viewX - 20 - CHIP_GAP) / 2);
+		for (String q : recent) {
+			int w = Math.min(width.applyAsInt(clip.apply(q, 160)) + 16, most);
 			if (x + w > right && x > viewX + 20) {
 				x = viewX + 20;
 				y += 22;
 			}
+			if (y + CHIP_H + 2 > viewY + viewH) {
+				// A short window (Force Unicode Font makes a 1280x720 one 320x180, leaving the songs 71 high under the strip): the older ones stay out
+				break;
+			}
 			out.add(new int[] {x, y, w});
-			x += w + 6;
+			x += w + CHIP_GAP;
 		}
 		return out;
 	}
+
+	private static final int CHIP_H = 16, CHIP_GAP = 6;
 
 	private void renderRecent(GuiGraphics g, Frame f) {
 		g.drawString(font, Ui.visual(Tr.t("Recent searches")), viewX + 20, viewY + 16, Ui.MUTED, false);
