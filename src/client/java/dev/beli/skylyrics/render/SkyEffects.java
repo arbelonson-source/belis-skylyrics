@@ -761,7 +761,7 @@ public final class SkyEffects {
 			speed = 3f;
 		} else if (FollowAnchor.floating(cfg.placement, cfg.layout, lyrics.instrumental())) {
 			targetYaw = camYaw;
-			targetPitch = Mth.clamp(camera.xRot() - Math.min(cfg.height, 30) * 0.5f, -85, 85);
+			targetPitch = FollowAnchor.floatingPitch(camera.xRot(), cfg.height);
 			speed = 5f;
 		} else if (cfg.direction == Direction.FOLLOW) {
 			boolean lazy = FollowAnchor.lazy(cfg.lazyFollow, cfg.layout, lyrics.instrumental());

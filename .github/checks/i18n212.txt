@@ -1,0 +1,158 @@
+# Units and the tour's colon in the game's language, fix/i18n212 (1.21.11, 1280x720 at GUI scale 3, the demo song; the
+# layout is set to World so Linger and Tilt show, Timing to +0.25 s, Linger to 2.5 s, Glow and Tilt to 40%). Each shot,
+# the branch against main:
+# - i18n212-<lang>-timing: the settings searched for Timing. ru: "+0,25 сек." on the branch, "+0,25 s" on main.
+#   uk: "+0,25 с" on the branch, "+0,25 s" on main. en: "+0.25 s" on both.
+# - i18n212-<lang>-linger: the settings searched for Linger. ru: "2,5 сек." on the branch, "2,5 s" on main. uk: "2,5 с"
+#   on the branch, "2,5 s" on main. en: "2.5 s" on both.
+# - i18n212-<lang>-key: the message above the hotbar after one press of Lyrics are late (put on "." by the script; ","
+#   is Lyrics are early and takes it back after each shot): ru "... +0,10 сек." and uk "... +0,10 с" on the branch,
+#   "+0,10 s" on main.
+# - i18n212-<lang>-look: the Look tab, Glow at the top: "40 %" (a space before the %) in fr, de and es on the branch,
+#   "40%" on main. ru and en: "40%" on both.
+# - i18n212-<lang>-tilt: the settings searched for Tilt: "40 %" in fr and de on the branch, "40%" on main.
+# - i18n212-<lang>-tour: the tour's last page (the helper's button spots: Show me around 290,197, Next 320,197), the two
+#   key lines under the text. fr_fr and fr_ca: "Paramètres : <key>" and "Bibliothèque : <key>" (a space before the
+#   colon) on the branch, "Paramètres: <key>" on main. en: "Settings: <key>" and "Song library: <key>" on both.
+# Nothing should be cut or pushed under its name: Russian "сек." is a little wider than "s".
+# Run it, and with -f mod_ref=main for the old code (the script comes from --ref):
+#   gh workflow run screenshots.yml --ref fix/i18n212 -f version=1.21.11 -f script=.github/checks/i18n212.txt
+#   gh workflow run screenshots.yml --ref fix/i18n212 -f version=1.21.11 -f mod_ref=main -f script=.github/checks/i18n212.txt
+
+cmd weather clear
+cmd time set noon
+look 0 -20
+guiscale 3
+sleep 8
+set layout WORLD
+set syncOffsetMs 250
+set worldFade 2.5
+set worldTilt 0.4
+set glow 0.4
+bind skylyrics.lyrics_late period
+bind skylyrics.lyrics_early comma
+sleep 1
+
+lang ru_ru
+sleep 15
+gui 0
+search Синхронизация
+sleep 2
+shot i18n212-ru-timing
+search Затухание
+sleep 2
+shot i18n212-ru-linger
+gui 1
+sleep 2
+shot i18n212-ru-look
+close
+sleep 1
+hold skylyrics.lyrics_late 60
+sleep 0.6
+shot i18n212-ru-key
+hold skylyrics.lyrics_early 60
+sleep 3
+
+lang uk_ua
+sleep 15
+gui 0
+search Синхронізація
+sleep 2
+shot i18n212-uk-timing
+search Згасання
+sleep 2
+shot i18n212-uk-linger
+close
+sleep 1
+hold skylyrics.lyrics_late 60
+sleep 0.6
+shot i18n212-uk-key
+hold skylyrics.lyrics_early 60
+sleep 3
+
+lang fr_fr
+sleep 15
+gui 1
+sleep 2
+shot i18n212-fr-look
+search Inclinaison
+sleep 2
+shot i18n212-fr-tilt
+close
+sleep 1
+screen dev.beli.skylyrics.gui.IntroScreen
+sleep 3
+click 290 197
+sleep 1
+click 320 197
+sleep 1
+click 320 197
+sleep 1
+click 320 197
+sleep 2
+shot i18n212-fr-tour
+close
+sleep 1
+
+lang fr_ca
+sleep 15
+screen dev.beli.skylyrics.gui.IntroScreen
+sleep 3
+click 290 197
+sleep 1
+click 320 197
+sleep 1
+click 320 197
+sleep 1
+click 320 197
+sleep 2
+shot i18n212-frca-tour
+close
+sleep 1
+
+lang de_de
+sleep 15
+gui 1
+sleep 2
+shot i18n212-de-look
+search Neigung
+sleep 2
+shot i18n212-de-tilt
+close
+sleep 1
+
+lang es_es
+sleep 15
+gui 1
+sleep 2
+shot i18n212-es-look
+close
+sleep 1
+
+lang en_us
+sleep 15
+gui 0
+search Timing
+sleep 2
+shot i18n212-en-timing
+search Linger
+sleep 2
+shot i18n212-en-linger
+gui 1
+sleep 2
+shot i18n212-en-look
+close
+sleep 1
+screen dev.beli.skylyrics.gui.IntroScreen
+sleep 3
+click 290 197
+sleep 1
+click 320 197
+sleep 1
+click 320 197
+sleep 1
+click 320 197
+sleep 2
+shot i18n212-en-tour
+close
+sleep 1

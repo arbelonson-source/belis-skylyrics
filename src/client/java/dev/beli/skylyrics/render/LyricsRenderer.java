@@ -991,9 +991,10 @@ public final class LyricsRenderer {
 			anchor.yaw = at[0] + anchor.side;
 			anchor.pitch = at[1] - (anchor.up - (ARC_ABOVE_MIN + ARC_ABOVE_MAX) / 2);
 		} else {
-			// Where you look, a little above it
+			// Where you look, a little above it: looking straight up too, where the pitch runs on past -90 (see
+			// FollowAnchor.floatingPitch)
 			anchor.yaw = camera.yRot() + anchor.side;
-			anchor.pitch = Mth.clamp(camera.xRot() - anchor.up, -85, 85);
+			anchor.pitch = camera.xRot() - anchor.up;
 		}
 	}
 
@@ -1006,10 +1007,11 @@ public final class LyricsRenderer {
 
 	/**
 	 * The pitch the Lines layout sits at when it follows your view: the Height setting as an angle above the horizon
-	 * in the sky, and floating a little below your view (half the Height, at most 15 degrees).
+	 * in the sky, and floating a little above your view (half the Height, at most 15 degrees; see
+	 * {@link FollowAnchor#floatingPitch}, which the sparkles go by too).
 	 */
 	static float followPitch(boolean floating, float camPitch, float height) {
-		return floating ? Mth.clamp(camPitch - Math.min(height, 30) * 0.5f, -85, 85) : -height;
+		return floating ? FollowAnchor.floatingPitch(camPitch, height) : -height;
 	}
 
 	/** Room round the widest row for the bigger current word, a line popping in and the glow, as a share of its half width. */

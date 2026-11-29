@@ -1,5 +1,6 @@
 package dev.beli.skylyrics;
 
+import java.util.IllegalFormatException;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -7,6 +8,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentSkipListSet;
 
 import net.minecraft.client.resources.language.I18n;
+import net.minecraft.locale.Language;
 
 public final class Tr {
 	private static final Map<String, String> KEYS = new ConcurrentHashMap<>();
@@ -32,6 +34,29 @@ public final class Tr {
 			return shown;
 		}
 		return args.length == 0 ? english : String.format(Locale.ROOT, english, args);
+	}
+
+	/** The lang key of a name and its value joined, "%s: %s" in English. */
+	private static final String LABEL = "skylyrics.format.label";
+
+	/**
+	 * A name and its value as the game language joins them: "Settings: K" in English, "Paramètres : K" in French, which
+	 * writes a space before a colon (Canadian French too, as Minecraft's own fr_ca does).
+	 */
+	public static String label(String name, String value) {
+		try {
+			return String.format(Locale.ROOT, pattern(LABEL, "%s: %s"), name, value);
+		} catch (IllegalFormatException e) {
+			return name + ": " + value;
+		}
+	}
+
+	/**
+	 * The game language's text for {@code key} as its lang file has it, blanks ("%s") and "%%" unfilled, or {@code english}
+	 * when it has none. Not formatted, so asking for it makes nothing: the same text comes back each time.
+	 */
+	static String pattern(String key, String english) {
+		return Language.getInstance().getOrDefault(key, english);
 	}
 
 	/** Notes that {@code shown} is how {@code english} reads in this language; several English texts may share one. */

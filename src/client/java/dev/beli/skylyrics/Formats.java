@@ -3,7 +3,9 @@ package dev.beli.skylyrics;
 import java.text.DateFormat;
 import java.text.DecimalFormatSymbols;
 import java.util.Arrays;
+import java.util.IllegalFormatException;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -91,7 +93,44 @@ public final class Formats {
 	 * the same language gives the text made before ({@link #MADE}), so a frame builds nothing.
 	 */
 	public static String number(String pattern, double value) {
+		return number(pattern, value, null);
+	}
+
+	/**
+	 * A unit the game language writes around a number, as its lang file has it ("%s" is the number): Minecraft's own
+	 * options screens there are the model, so a player reads it as the game's own settings write it.
+	 */
+	public record Unit(String key, String english) {
+	}
+
+	/** Seconds: "+0.25 s"; "+0,25 сек." in Russian and "+0,25 с" in Ukrainian, which have no Latin "s". */
+	public static final Unit SECONDS = new Unit("skylyrics.format.seconds", "%s s");
+	/** A percentage: "40%"; "40 %" in French, German and Spanish, with the space their Minecraft writes too. */
+	public static final Unit PERCENT = new Unit("skylyrics.format.percent", "%s%%");
+
+	/** {@link #number} as a number of seconds, in the game language's unit (see {@link #SECONDS}). */
+	public static String seconds(String pattern, double seconds) {
+		return number(pattern, seconds, SECONDS);
+	}
+
+	/** A whole percentage, like 40, in the game language's way of writing it (see {@link #PERCENT}). */
+	public static String percent(long whole) {
+		return number("%.0f", whole, PERCENT);
+	}
+
+	/**
+	 * What the game language writes after a number in {@code unit}, like " s" or " сек.", for the Narrator to say as a
+	 * word instead; empty when the unit goes before the number.
+	 */
+	public static String afterNumber(Unit unit) {
+		String written = Tr.pattern(unit.key(), unit.english());
+		return written.startsWith("%s") ? written.substring(2).replace("%%", "%") : "";
+	}
+
+	private static String number(String pattern, double value, @Nullable Unit in) {
 		char mark = picked().decimalMark();
+		// The language's own unit, as the same text every frame (Minecraft keeps one copy of each)
+		String unit = in == null ? null : Tr.pattern(in.key(), in.english());
 		long bits = Double.doubleToRawLongBits(value);
 		int slot = (int) ((pattern.hashCode() * 0x9E3779B97F4A7C15L ^ bits) * 0xBF58476D1CE4E5B9L >>> 58);
 		Made[] made = MADE;
@@ -100,7 +139,7 @@ public final class Formats {
 			if (m == null) {
 				break;
 			}
-			if (m.bits() == bits && m.mark() == mark && m.pattern().equals(pattern)) {
+			if (m.bits() == bits && m.mark() == mark && m.pattern().equals(pattern) && Objects.equals(m.unit(), unit)) {
 				return m.text();
 			}
 		}
@@ -108,12 +147,25 @@ public final class Formats {
 		if (mark != '.') {
 			text = text.replace('.', mark);
 		}
-		keep(new Made(pattern, bits, mark, text), slot);
+		if (in != null) {
+			// After the decimal mark: a unit may have a dot of its own ("сек.")
+			text = around(unit, in.english(), text);
+		}
+		keep(new Made(pattern, bits, mark, unit, text), slot);
 		return text;
 	}
 
-	/** A text {@link #number} made, with what it was made from. */
-	private record Made(String pattern, long bits, char mark, String text) {
+	/** {@code number} in the {@code unit} a lang file wrote, or in the English one when that can't be filled in. */
+	private static String around(String unit, String english, String number) {
+		try {
+			return String.format(Locale.ROOT, unit, number);
+		} catch (IllegalFormatException e) {
+			return String.format(Locale.ROOT, english, number);
+		}
+	}
+
+	/** A text {@link #number} made, with what it was made from ({@code unit} is the lang file's, null for none). */
+	private record Made(String pattern, long bits, char mark, @Nullable String unit, String text) {
 	}
 
 	/**
