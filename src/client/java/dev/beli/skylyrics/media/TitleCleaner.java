@@ -257,8 +257,15 @@ public final class TitleCleaner {
 		return null;
 	}
 
-	/** The slash of "Song / Artist" or "Song\uFF0FArtist"; a half-width one only with spaces round it, as in "AC/DC" or "1/3" it is a name's. */
-	private static final Pattern SLASH = Pattern.compile("\\s*\uFF0F\\s*|\\s+/\\s+");
+	/**
+	 * The slash of "Song / Artist" or "Song\uFF0FArtist". A half-width one only with spaces round it, as in "AC/DC" or "1/3" it is
+	 * a name's; a full-width one also without, but not between two Latin letters or digits: "1\uFF0F3" and "Fate\uFF0Fstay night"
+	 * are names too, as Japanese uploads write them.
+	 */
+	private static final Pattern SLASH = Pattern.compile(
+			"\\s+/\\s+|\\s+\uFF0F\\s*|\uFF0F\\s+|(?<![\\p{IsLatin}\\p{Nd}])\uFF0F|\uFF0F(?![\\p{IsLatin}\\p{Nd}])");
+	/** Any full-width slash: between Latin letters too ("Bling-Bang-Bang-Born\uFF0FCreepy Nuts"), where only the channel tells. */
+	private static final Pattern WIDE_SLASH = Pattern.compile("\\s*\uFF0F\\s*");
 
 	/**
 	 * A video title "Song / Artist", as Japanese uploads write it: {artist, song}, or null. The channel tells which part is the
@@ -268,6 +275,10 @@ public final class TitleCleaner {
 	 */
 	private static String @Nullable [] slashSong(String title, String channel) {
 		String[] parts = SLASH.split(title, 2);
+		boolean wide = parts.length != 2;
+		if (wide) {
+			parts = WIDE_SLASH.split(title, 2);
+		}
 		if (parts.length != 2 || parts[0].isBlank() || parts[1].isBlank()) {
 			return null;
 		}
@@ -280,7 +291,7 @@ public final class TitleCleaner {
 		if (channelNames(channel, first) && !secondIsChannel) {
 			return new String[] {first, unquoted(second)};
 		}
-		return secondIsChannel || hanOrKana(title) ? new String[] {second, unquoted(first)} : null;
+		return secondIsChannel || !wide && hanOrKana(title) ? new String[] {second, unquoted(first)} : null;
 	}
 
 	/**
@@ -336,7 +347,9 @@ public final class TitleCleaner {
 		String[] parts = SLASH.split(t, 2);
 		boolean slash = parts.length == 2;
 		if (!slash) {
-			parts = DASH.split(t, 2);
+			String[] wide = WIDE_SLASH.split(t, 2);
+			slash = wide.length == 2 && (singer(wide[0], channel, singers) || singer(wide[1], channel, singers));
+			parts = slash ? wide : DASH.split(t, 2);
 		}
 		if (parts.length != 2 || parts[0].isBlank() || parts[1].isBlank()) {
 			return new String[] {"", unquoted(t)};

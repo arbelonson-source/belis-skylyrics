@@ -458,3 +458,16 @@ clean	firefox	Ado - 唱 / THE HOME TAKE	THE FIRST TAKE			唱	Ado	唱
 clean	firefox	優里 - ドライフラワー ／ THE FIRST TAKE	THE FIRST TAKE			ドライフラワー	優里	ドライフラワー
 clean	firefox	The First Take	Some Band			The First Take	Some Band	The First Take
 clean	firefox	Some Band - The First Take	Some Band			The First Take	Some Band	The First Take
+# A slash in a name, not between song and artist: "AC/DC", "1／3", "Fate／stay night", duets, remixes
+clean	firefox	Fate/stay night	Some Channel			Fate/stay night	Some Channel	Fate/stay night
+clean	firefox	Fate／stay night 主題歌「This Illusion」	Some Channel			Fate／stay night 主題歌「This Illusion」	Some Channel	Fate／stay night 主題歌「This Illusion」
+clean	firefox	1／3の純情な感情	SIAM SHADE Official			1／3の純情な感情	SIAM SHADE	1／3の純情な感情
+clean	firefox	1／3の純情な感情 / SIAM SHADE	J-Pop Uploads			1／3の純情な感情	SIAM SHADE	1／3の純情な感情
+clean	firefox	Bling-Bang-Bang-Born／Creepy Nuts	Creepy Nuts			Bling-Bang-Bang-Born	Creepy Nuts	Bling-Bang-Bang-Born
+clean	firefox	Thunderstruck / AC/DC	acdcVEVO			Thunderstruck	AC/DC	Thunderstruck
+clean	firefox	Thunderstruck / AC/DC	Some Channel			Thunderstruck / AC/DC	Some Channel	Thunderstruck / AC/DC
+clean	firefox	ハルジオン／Remix	Some Channel			ハルジオン／Remix	Some Channel	ハルジオン／Remix
+clean	firefox	Song／Remix	Some Band			Song／Remix	Some Band	Song／Remix
+clean	firefox	米津玄師 / 菅田将暉 - 灰色と青	J-Pop Uploads			灰色と青	米津玄師 / 菅田将暉	灰色と青
+clean	firefox	残響散歌 / Aimer × LiSA	Aimer			残響散歌	Aimer × LiSA	残響散歌
+clean	firefox	Song / Artist / Guest	Artist			Song	Artist / Guest	Song
