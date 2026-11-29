@@ -322,6 +322,7 @@
 - **Right-to-left lyrics files with hidden marks.** A Hebrew, Arabic or Persian lyrics file that puts an invisible direction mark in front of each line (as some editors and websites do) no longer loses those lines. A line holding only such a mark, or a mark and a ♪ or "(Instrumental)", is now a pause in the singing. Before, it counted as words: next to a translation stamped at the same time the sky showed "/ Hello", and the ♪ floated by as a lyric.
 - **Repeated lyrics lines with odd spaces between their times.** A lyrics line with several times in front, for a chorus that comes back (`[00:05.00] [00:30.00]`), now shows at each of them also when a no-break space, a zero-width space or a direction mark stands between the times, as in copies from websites. Before, it showed only at the first.
 - **Lyrics times with an hour and a comma.** Lyrics files that write the hour and a comma in their times, as subtitle converters do (`[00:01:02,500]`), now load. Before, those lines were left out.
+- **Broken timing shifts in lyrics files.** A lyrics file whose `[offset:]` tag moves the lyrics by more than an hour (a broken number) is now read without it, like a number too long to read already was. Before, the lines landed after the end of the song or all at its start, so the song showed no lyrics, or only its last line.
 
 ### Faster
 

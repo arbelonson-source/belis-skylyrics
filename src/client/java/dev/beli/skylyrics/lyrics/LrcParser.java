@@ -64,6 +64,8 @@ public final class LrcParser {
 	 */
 	static final int MAX_LINE = 500;
 	static final int MAX_LINES = 5000;
+	/** An [offset:] nudges a file by a few seconds; one past an hour either way is broken, like one too long to read. */
+	static final long MAX_OFFSET_MS = 3_600_000;
 
 	private LrcParser() {
 	}
@@ -111,11 +113,15 @@ public final class LrcParser {
 		List<LyricLine> lines = new ArrayList<>();
 		for (String raw : lines(lrc)) {
 			raw = FULL_WIDTH.matcher(LEADING.matcher(raw).replaceFirst("")).replaceAll(r -> r.group().replace('［', '[').replace('］', ']').replace('：', ':').replace('．', '.').replace('－', '-'));
-			// Only a line that starts with the tag sets it; a broken huge number is ignored instead of losing the lyrics
+			// Only a line that starts with the tag sets it; a broken huge number is ignored instead of losing the lyrics (as is
+			// one past an hour, which put every line after the song's end or all on its first milliseconds)
 			Matcher off = OFFSET.matcher(raw);
 			if (off.lookingAt()) {
 				try {
-					offset = Long.parseLong(off.group(1));
+					long value = Long.parseLong(off.group(1));
+					if (value >= -MAX_OFFSET_MS && value <= MAX_OFFSET_MS) {
+						offset = value;
+					}
 				} catch (NumberFormatException ignored) {
 				}
 				continue;
