@@ -2,6 +2,7 @@ package dev.beli.skylyrics.config;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -20,6 +21,7 @@ import dev.beli.skylyrics.config.SkyLyricsConfig.ColorMode;
 import dev.beli.skylyrics.config.SkyLyricsConfig.Placement;
 import dev.beli.skylyrics.config.SkyLyricsConfig.SkyEffect;
 import dev.beli.skylyrics.config.Themes.Theme;
+import dev.beli.skylyrics.render.LyricsFont;
 
 class ThemesTest {
 	private static Theme theme(String id) {
@@ -242,6 +244,75 @@ class ThemesTest {
 			assertSame(theme, Themes.active(cfg), theme.id());
 			cfg.glow = cfg.glow > 0.5f ? 0.1f : 0.95f;
 			assertNull(Themes.active(cfg), theme.id());
+		}
+	}
+
+	/** What the Font setting (Bold, Smooth, Round, Handwritten, Minecraft) sets for choice {@code i}, as the settings screen does. */
+	private static void pickFont(SkyLyricsConfig cfg, int i) {
+		cfg.smoothFont = i != 4;
+		cfg.scriptFont = i == 3;
+		cfg.roundFont = i == 2;
+		if (i < 2) {
+			cfg.boldFont = i == 0;
+		}
+	}
+
+	/** Which Font choice the settings screen shows for these switches. */
+	private static int shownFont(SkyLyricsConfig cfg) {
+		return !cfg.smoothFont ? 4 : cfg.scriptFont ? 3 : cfg.roundFont ? 2 : cfg.boldFont ? 0 : 1;
+	}
+
+	@Test
+	void tryingAnotherFontAndGoingBackShowsTheThemeAgain() {
+		// Round, Handwritten and Minecraft leave Bold as it was: Minimal, then Bold, then Minecraft again drew Minimal's
+		// letters, but the look picker said Custom (and so did Retro and Dreamy)
+		for (Theme theme : Themes.ALL) {
+			for (int tried = 0; tried < 5; tried++) {
+				SkyLyricsConfig cfg = new SkyLyricsConfig();
+				Themes.apply(theme, cfg);
+				int own = shownFont(cfg);
+				pickFont(cfg, tried);
+				pickFont(cfg, own);
+				assertSame(theme, Themes.active(cfg), theme.id() + " after trying font " + tried);
+			}
+		}
+	}
+
+	@Test
+	void switchesThatDrawTheSameLettersAreTheSameLook() {
+		for (Theme theme : Themes.ALL) {
+			SkyLyricsConfig look = theme.preview();
+			for (int bits = 0; bits < 16; bits++) {
+				SkyLyricsConfig cfg = theme.preview();
+				cfg.smoothFont = (bits & 1) != 0;
+				cfg.scriptFont = (bits & 2) != 0;
+				cfg.roundFont = (bits & 4) != 0;
+				cfg.boldFont = (bits & 8) != 0;
+				boolean sameLetters = LyricsFont.sky(cfg).equals(LyricsFont.sky(look)) && LyricsFont.world(cfg).equals(LyricsFont.world(look))
+						&& LyricsFont.base(cfg).equals(LyricsFont.base(look));
+				String what = theme.id() + " with font switches " + bits;
+				if (sameLetters) {
+					assertSame(theme, Themes.active(cfg), what);
+				} else {
+					assertNotSame(theme, Themes.active(cfg), what);
+				}
+			}
+		}
+	}
+
+	@Test
+	void aSettingTheThemesLayoutDoesNotDrawLeavesTheThemePicked() {
+		// Only World words flow and only the Arc has Depth; the settings hide each in the other layouts. Karaoke, then World
+		// with Flowing line on, then Lines again looked just like Karaoke but said Custom, with the switch out of sight
+		for (Theme theme : Themes.ALL) {
+			SkyLyricsConfig look = theme.preview();
+			SkyLyricsConfig cfg = new SkyLyricsConfig();
+			Themes.apply(theme, cfg);
+			cfg.worldFlow = !look.worldFlow;
+			assertEquals(look.layout == SkyLyricsConfig.Layout.WORLD ? null : theme, Themes.active(cfg), theme.id() + " flowing");
+			cfg.worldFlow = look.worldFlow;
+			cfg.depth = !look.depth;
+			assertEquals(look.layout == SkyLyricsConfig.Layout.ARC ? null : theme, Themes.active(cfg), theme.id() + " depth");
 		}
 	}
 
