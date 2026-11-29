@@ -1,0 +1,86 @@
+# F3 drawn at its own size, fix/topbar219. From 26.3 Minecraft's Debug Options screen (F3 + F6) has a GUI Scale that
+# draws F3, its text and its charts, at a GUI scale of its own; a new game's Auto is half the biggest GUI scale the window
+# allows, so at GUI scale 3 F3 is drawn smaller than the rest of the game: at scale 1 at 1280x720, at scale 2 at
+# 1920x1080. The bar and the Record card measured it as if it had GUI scale 3, too big, and hid for F3 where it doesn't
+# reach them. The demo song, paused on a line so the pictures hold still; the test world is creative, so a bottom bar
+# sits 50 above the bottom. The branch, then main for comparison:
+#   gh workflow run screenshots.yml --ref fix/topbar219 -f version=26.3 -f script=.github/checks/topbar219.txt
+#   gh workflow run screenshots.yml --ref fix/topbar219 -f version=26.3 -f mod_ref=main -f script=.github/checks/topbar219.txt
+# And once with -f version=1.21.11 (no such option there: F3 has the GUI scale): branch and main the same, as written
+# under each shot. The run folder's options.txt must leave that GUI Scale on Auto (debugGuiScale:0, a new game's
+# setting); in each 26.3 F3 shot F3's letters are a third (1280x720) or two thirds (1920x1080) the height of the bar's.
+#
+# 1. 1280x720, GUI scale 3 (427x240), Bar position on Bottom, paused on "Every word is written in the stars".
+#    t219-bottom-nof3: F3 closed: the bar at the bottom (all runs; proves the bar is there).
+#    t219-f3-bottom: F3 open. 26.3 branch: the bar stays at the bottom: F3's small text ends about a third of the way
+#      down. 26.3 main: no bar. 1.21.11: no bar on both (F3's left column reaches down past the bar's top).
+#    t219-f3-bottom-card: F3 open, the Record card in the bottom left as well. 26.3 branch: the bar and the card both
+#      show (the card above the bar, clear of it), nothing of theirs under F3's text. 26.3 main: neither shows.
+#      1.21.11: neither, on both.
+#    t219-f3-fps-720: F3+2, no card. 26.3 branch: the bar stays: the frame time and tick time charts are a third of
+#      their usual size (about 80 wide and 23 tall), along the very bottom, under the bar and clear of it. 26.3 main: no
+#      bar. 1.21.11: no bar on both.
+# 2. 1920x1080, GUI scale 3 (640x360), the same.
+#    t219-f3-fps-1080: F3+2. 26.3 branch: the bar stays above the charts (two thirds of their usual size, 46 tall). 26.3
+#      main: no bar. 1.21.11: no bar on both (the charts reach it there).
+#    t219-f3-pie-1080: F3+1. No bar in every run: the profiler's pie and its dark box in the bottom right still reach it.
+#    t219-f3-card-1080: F3 alone with the Record card in the bottom left: the bar and the card both show in every run
+#      (F3's text ends above them on 1.21.11 too; on 26.3 it is smaller still).
+
+cmd weather clear
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+look 0 -20
+resize 1280x720
+guiscale 3
+sleep 8
+
+# 1: 1280x720 at GUI scale 3, the bar at the bottom, paused on a line
+set recordCard false
+set barPosition BOTTOM
+music pause
+sleep 1
+seek 25.5
+sleep 2
+where
+shot t219-bottom-nof3
+debug on
+sleep 2
+shot t219-f3-bottom
+set recordCard true
+set cardLyrics true
+set cardLines 1
+set cardCorner BOTTOM_LEFT
+sleep 3
+shot t219-f3-bottom-card
+set recordCard false
+sleep 1
+debug fps
+sleep 2
+shot t219-f3-fps-720
+debug fps
+debug off
+sleep 1
+
+# 2: the same at 1920x1080 (640x360)
+resize 1920x1080
+sleep 3
+debug on
+debug fps
+sleep 2
+shot t219-f3-fps-1080
+debug fps
+debug pie
+sleep 3
+shot t219-f3-pie-1080
+debug pie
+set recordCard true
+sleep 3
+shot t219-f3-card-1080
+debug off
+set recordCard false
+set barPosition TOP
+resize 1280x720
+sleep 2
+music play

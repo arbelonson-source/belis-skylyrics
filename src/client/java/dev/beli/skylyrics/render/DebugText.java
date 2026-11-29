@@ -14,7 +14,9 @@ import net.minecraft.client.Minecraft;
  * its left and its right column, so a bar or a Record card at the bottom can tell whether it would sit on that text, and a
  * bar or card anywhere can keep clear of the lines a player pinned to show with F3 closed (1.21.9 and later). How much F3 shows
  * depends on the game version and the mods (on 1.21.1 its left column nearly fills a GUI scale 3 screen, on 1.21.11 it
- * stops well above a bottom bar at GUI scale 2), so it is measured as the game draws each column, not guessed.
+ * stops well above a bottom bar at GUI scale 2), so it is measured as the game draws each column, not guessed. From 26.3
+ * F3 can be drawn smaller than the rest of the game ({@link #f3Scale}); its lines are then measured in its own units and
+ * shrunk to GUI units as the game shrinks them.
  */
 public final class DebugText {
 	/** The game puts each line this far below the one before, its first 2 down and 2 in from its side of the screen. */
@@ -32,7 +34,8 @@ public final class DebugText {
 	 * game's font. It only measures while a bar or a Record card could need it ({@link #measures}).
 	 */
 	public static void drawn(List<String> lines, boolean leftColumn, int guiWidth, ToIntFunction<String> width) {
-		if (!measures(SkyLyricsConfig.get(), NowPlayingHud.f3Open(Minecraft.getInstance()))) {
+		Minecraft mc = Minecraft.getInstance();
+		if (!measures(SkyLyricsConfig.get(), NowPlayingHud.f3Open(mc))) {
 			return;
 		}
 		int[] widths = new int[lines.size()];
@@ -40,7 +43,71 @@ public final class DebugText {
 			String line = lines.get(i);
 			widths[i] = line == null || line.isEmpty() ? -1 : width.applyAsInt(line);
 		}
-		record(boxes(widths, leftColumn, guiWidth), leftColumn, System.nanoTime());
+		record(boxes(widths, leftColumn, frame(mc, guiWidth, mc.getWindow().getGuiScaledHeight())), leftColumn, System.nanoTime());
+	}
+
+	/**
+	 * F3's own screen: its width and height in the units it is drawn in, and how big one of them is in GUI units (1, or
+	 * less when F3 is drawn smaller than the rest of the game).
+	 */
+	record Frame(int width, int height, float shrink) {}
+
+	/**
+	 * The scale the game draws F3 at, from the GUI Scale on its Debug Options screen (F3 + F6; 26.3 and later, before
+	 * which F3 always has the game's GUI scale): Unchanged (-1) keeps the GUI scale, Auto (0, as a new game has it) is
+	 * half the biggest GUI scale the window allows, any other value is that scale as far as the window allows. F3 is
+	 * only ever drawn smaller than the rest of the game, never bigger, so at 1280x720 and GUI scale 3 Auto draws F3 at
+	 * scale 1, a third of the bar's size.
+	 *
+	 * @param option the Debug Options screen's GUI Scale
+	 * @param windowScale the window's GUI scale for that option, as the game works it out (Window.calculateScale, with
+	 *        Auto's 0 for -1 too)
+	 */
+	static int f3Scale(int option, int guiScale, int windowScale) {
+		int scale = option == -1 ? guiScale : option == 0 ? windowScale / 2 : windowScale;
+		return scale > 0 && scale < guiScale ? scale : guiScale;
+	}
+
+	/**
+	 * F3's frame for F3 drawn at {@code f3Scale} on a screen {@code guiWidth} x {@code guiHeight} in GUI units at GUI scale
+	 * {@code guiScale}, in a window {@code windowWidth} x {@code windowHeight} pixels: at a smaller scale the game lays F3
+	 * out on the window divided by that scale and shrinks it about the top left corner.
+	 */
+	static Frame frame(int guiWidth, int guiHeight, int guiScale, int f3Scale, int windowWidth, int windowHeight) {
+		if (f3Scale <= 0 || f3Scale >= guiScale) {
+			return new Frame(guiWidth, guiHeight, 1);
+		}
+		return new Frame(windowWidth / f3Scale, windowHeight / f3Scale, f3Scale / (float) guiScale);
+	}
+
+	/** F3's frame now, on a screen {@code guiWidth} x {@code guiHeight} in GUI units. */
+	static Frame frame(Minecraft mc, int guiWidth, int guiHeight) {
+		//? if >=26.3 {
+		/*com.mojang.blaze3d.platform.Window window = mc.getWindow();
+		int option = mc.options.debugGuiScale().get();
+		int guiScale = window.getGuiScale();
+		int scale = f3Scale(option, guiScale, window.calculateScale(Math.max(0, option), mc.isEnforceUnicode()));
+		return frame(guiWidth, guiHeight, guiScale, scale, window.getWidth(), window.getHeight());
+		*///?} else {
+		return new Frame(guiWidth, guiHeight, 1);
+		//?}
+	}
+
+	/** One column's line boxes as the game draws them in F3's {@code frame}, in GUI units. */
+	static float[][] boxes(int[] widths, boolean leftColumn, Frame frame) {
+		return inGui(boxes(widths, leftColumn, frame.width()), frame.shrink());
+	}
+
+	/** Boxes in F3's units (given as the game lays them out) as GUI units: shrunk about the screen's top left corner. */
+	static float[][] inGui(float[][] boxes, float shrink) {
+		if (shrink != 1) {
+			for (float[] box : boxes) {
+				for (int i = 0; i < box.length; i++) {
+					box[i] *= shrink;
+				}
+			}
+		}
+		return boxes;
 	}
 
 	/** Keeps one column's line boxes as the game drew them at {@code now}. */
