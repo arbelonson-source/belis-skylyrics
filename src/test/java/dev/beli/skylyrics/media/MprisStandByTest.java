@@ -193,8 +193,13 @@ class MprisStandByTest {
 			assertEquals("A Made-Up Song", tracker.track().title());
 
 			demo.set(true);
-			polls(tracker, source, 2);
-			assertFalse(tracker.track().title().equals("A Made-Up Song"), "the demo song plays");
+			// The play key goes to the demo song now, so wait for the demo song to show instead
+			giveUp = System.nanoTime() + 20_000_000_000L;
+			while (!DemoSource.PLAYER.equals(tracker.track().player()) && System.nanoTime() < giveUp) {
+				tracker.refresh();
+				Thread.sleep(20);
+			}
+			assertEquals(DemoSource.PLAYER, tracker.track().player(), "the demo song plays");
 			status.set("Stopped"); // the player was stopped during the demo
 
 			announced.clear();
