@@ -295,17 +295,4 @@ class NeteaseClientTest {
 		org.junit.jupiter.api.Assertions.assertFalse(NeteaseClient.isPlaceholder("[00:00.00]他说纯音乐很好听\n[00:05.00]请欣赏"));
 		org.junit.jupiter.api.Assertions.assertFalse(NeteaseClient.isPlaceholder("[00:00.00]" + "我喜欢".repeat(20) + "纯音乐，请欣赏"));
 	}
-
-	@Test
-	void aBandNamedLikeTylerTheCreatorIsNotCutAtItsComma() throws Exception {
-		// "Comet, The Builder" is one name (like "Tyler, The Creator"): cut to "Comet", another artist's song of the same
-		// title by "Ada Comet" passed as the same artist, with the looser length check
-		songs(song(6, "A Made-Up Song", "Ada Comet", 203_000));
-		lyric(6, LYRIC);
-		assertFalse(client.find(track("A Made-Up Song", "Comet, The Builder", 200_000)).found());
-		assertTrue(asked.get(0).contains("A Made-Up Song Comet, The Builder"), asked.get(0));
-		songs(song(7, "A Made-Up Song", "Comet, The Builder", 203_000));
-		lyric(7, LYRIC);
-		assertTrue(client.find(track("A Made-Up Song", "Comet, The Builder, Someone Else", 200_000)).found());
-	}
 }

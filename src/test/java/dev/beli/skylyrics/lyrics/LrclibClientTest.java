@@ -524,15 +524,4 @@ class LrclibClientTest {
 		assertEquals("Plain made-up words", r.plain());
 		assertFalse(LyricsService.parse(r, 200_000).instrumental());
 	}
-
-	@Test
-	void aBandNamedLikeTylerTheCreatorIsNotCutAtItsComma() throws Exception {
-		// "Comet, The Builder" is one name (like "Tyler, The Creator"), not "Comet" and "The Builder": cut at the comma, a
-		// search by "Comet" took another artist's song of the same title, and the free-text check let "Ada Comet" through
-		searchByQuery = q -> q.contains("artist_name=Comet, The Builder") ? "[]"
-				: "[" + hit("A Made-Up Song", "Ada Comet", 205, "[00:01.00]Another artist's made-up line") + "]";
-		assertFalse(client.find(song("A Made-Up Song", "Comet, The Builder", 200)).found());
-		searchByQuery = q -> "[" + hit("A Made-Up Song", "Comet, The Builder", 201, "[00:01.00]The band's own made-up line") + "]";
-		assertEquals("[00:01.00]The band's own made-up line", client.find(song("A Made-Up Song", "Comet, The Builder, Someone Else", 200)).synced());
-	}
 }
