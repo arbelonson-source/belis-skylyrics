@@ -382,6 +382,7 @@
 - **K-pop and J-pop videos.** A browser video that puts its song in quotes or corner brackets, like "Artist 'Song' Official MV", "Artist - 'Song' M/V" or "Artist「Song」Music Video", now shows that song and artist in the top bar and finds its lyrics. Before, the whole title was taken for the song's name, by the label's channel, and the song had no lyrics.
 - **Songs tagged with several artists.** A song file whose artists are written as "Artist; Guest" or "Artist / Guest", as many tag editors join them, now has its lyrics looked up by the first artist too, as "Artist, Guest" already was. Before, LRCLIB was only asked about the whole list and the song often had no lyrics.
 - **Untimed lyrics of another edit.** When LRCLIB only has a song's words without timing, saved from a version 10 to 20 seconds longer or shorter than the one playing (the album version of a radio edit, say), those words now show. Before, they were turned away as another recording, though a timed copy that far off was taken, and the song had no lyrics.
+- **Lyrics from the backup site.** NetEase, the backup lyrics site, often lists a song several times (the single, the album, a compilation), and some of those copies have no lyrics. When the closest one has none, the next two are now asked too. Before, the song had no lyrics from there although another copy had them.
 
 ### Faster
 
