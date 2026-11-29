@@ -407,7 +407,7 @@ public final class MprisSource implements MediaSource {
 	/** Polls (half a second apart, so about a second in all) the followed player may answer with nothing before another player takes over. */
 	static final int EMPTY_GRACE_POLLS = 2;
 
-	/** Held for the whole of a poll, which is the only code that touches {@link #asked} and {@link #lastGood}. */
+	/** Held for the whole of a poll, which (with close() and standBy()) is the only code that touches {@link #asked} and {@link #lastGood}. */
 	private final java.util.concurrent.locks.ReentrantLock pollLock = new java.util.concurrent.locks.ReentrantLock();
 	/**
 	 * Set by close() until the maps are cleared: by close() itself, or by the poll that was still running then, as it
@@ -427,6 +427,22 @@ public final class MprisSource implements MediaSource {
 				closed = false;
 				clearReads();
 			}
+			pollLock.unlock();
+		}
+	}
+
+	/**
+	 * The demo song or Spotify Web is followed for now, so nothing here is asked until it ends: what the players said and
+	 * the reads still out are dropped, as close() drops them. Kept, they were old by then: a player that had stopped in
+	 * the meantime brought back the song from before, held as if it had only blinked between songs (announced again, its
+	 * lyrics looked up), and a slow player's answer that came in meanwhile was taken for the song playing now.
+	 */
+	@Override
+	public void standBy() {
+		pollLock.lock();
+		try {
+			clearReads();
+		} finally {
 			pollLock.unlock();
 		}
 	}
