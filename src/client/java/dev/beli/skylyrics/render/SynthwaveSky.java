@@ -115,11 +115,12 @@ final class SynthwaveSky {
 		}
 		SWIRL_WHOLE = SkyMesh.polar(SWIRL_FRAME, swirlRings, SWIRL_SEGMENTS, SynthwaveSky::background);
 		SUN_WHOLE = SkyMesh.polar(SUN_FRAME, sunRings(), SUN_SEGMENTS, SynthwaveSky::background);
-		// The glow and halo low round the sun reach below the horizon, where they fade: split there, they don't fade above it
-		SUN_MESH = SUN_WHOLE.cut(SkyCut.horizon());
-		// The sun's glow and halo are drawn over the swirl, and both over the dome (above the horizon, where nothing fades)
+		// The glow and halo low round the sun reach below the horizon, where they take the dome's place: split at the horizon,
+		// they don't fade above it, and they end where the dome ends, at the bottom of the fade, so they fade out just as it does
+		SUN_MESH = SUN_WHOLE.cut(SkyCut.horizon(), SkyCut.belowHorizon(DOME_WHOLE.belowRow(0)));
+		// The sun's glow and halo are drawn over the swirl, and both over the dome
 		SWIRL_MESH = SWIRL_WHOLE.cut(SUN_WHOLE.outline());
-		DOME_MESH = DOME_WHOLE.cut(SWIRL_WHOLE.outline(), SkyCut.aboveHorizon(SUN_WHOLE.outline()));
+		DOME_MESH = DOME_WHOLE.cut(SWIRL_WHOLE.outline(), SUN_WHOLE.outline());
 
 		SkyFrame f = new SkyFrame();
 		float lo = (float) Math.sin(10 * DEG), hi = (float) Math.sin(80 * DEG);
@@ -273,10 +274,13 @@ final class SynthwaveSky {
 	/** As above, leaving out the parts of the sky the camera {@code view} can't see. */
 	void draw(SkyCanvas c, float radius, float baseYaw, float level, double time, float pixel, SkyView view) {
 		float cos = (float) Math.cos(baseYaw * DEG), sin = (float) Math.sin(baseYaw * DEG);
-		c.fadeBelowHorizon(HORIZON_FADE);
+		// Evenly, so that where the sun's glow takes the dome's place below the horizon, with its corners part way down, the
+		// sky fades out just as the dome does beside it
+		c.fadeBelowHorizonEvenly(HORIZON_FADE);
 		DOME_MESH.draw(c, cos, sin, radius * DOME, level, view);
 		SWIRL_MESH.draw(c, cos, sin, radius * SWIRL, level, view);
 		SUN_MESH.draw(c, cos, sin, radius * SUN_SKY, level, view);
+		c.fadeBelowHorizon(HORIZON_FADE);
 		stars(c, radius * STARS, baseYaw, level, time, pixel, view);
 		frame.aim(baseYaw + SUN_YAW, SUN_ELEV);
 		if (view.capVisible(frame.dx, frame.dy, frame.dz, SUN_REACH)) {

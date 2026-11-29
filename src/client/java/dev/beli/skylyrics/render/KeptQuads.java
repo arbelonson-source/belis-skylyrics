@@ -23,8 +23,9 @@ final class KeptQuads {
 	private int placed;
 	/** The fade the quads were placed with, once every one of them is in (see {@link #fade}). */
 	private float fade = Float.NaN;
-	/** The fade the corners being placed take. */
+	/** The fade the corners being placed take, and whether it goes in step with the depth (see {@link SkyCanvas#fadesEvenly}). */
 	private float placing;
+	private boolean placingEvenly, evenly;
 	/** How many times the quads have been placed; tests check that a steady frame places none. */
 	int layouts;
 
@@ -46,8 +47,18 @@ final class KeptQuads {
 		return fade;
 	}
 
+	/** Whether the corners were placed fading in step with the depth (see {@link SkyCanvas#fadesEvenly}). */
+	boolean fadesEvenly() {
+		return evenly;
+	}
+
 	/** Starts placing the quads again from the first, fading the corners below the horizon as a canvas with {@code horizonFade} would. */
 	void begin(float horizonFade) {
+		begin(horizonFade, false);
+	}
+
+	/** As {@link #begin(float)}, fading in step with the depth when {@code fadeEvenly} (see {@link SkyCanvas#fadesEvenly}). */
+	void begin(float horizonFade, boolean fadeEvenly) {
 		if (x == null) {
 			x = new float[quads * 4];
 			y = new float[quads * 4];
@@ -58,6 +69,7 @@ final class KeptQuads {
 		}
 		fade = Float.NaN;
 		placing = horizonFade;
+		placingEvenly = fadeEvenly;
 		placed = 0;
 		layouts++;
 	}
@@ -84,11 +96,12 @@ final class KeptQuads {
 			faded[k] = placing > 0 && cy[from] < 0;
 			if (faded[k]) {
 				float below = -cy[from] / (float) Math.sqrt(cx[from] * cx[from] + cy[from] * cy[from] + cz[from] * cz[from]);
-				keep[k] = 1 - SkyColors.smooth(below / placing);
+				keep[k] = SkyCanvas.keep(below, placing, placingEvenly);
 			}
 		}
 		if (placed == quads * 4) {
 			fade = placing;
+			evenly = placingEvenly;
 		}
 	}
 

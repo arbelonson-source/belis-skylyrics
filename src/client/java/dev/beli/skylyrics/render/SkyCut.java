@@ -190,20 +190,38 @@ final class SkyCut {
 			if (over) {
 				return null;
 			}
-			List<Piece> out = new ArrayList<>();
+			// Column by column, what lies below the edge between the column's two sides is taken away. A piece is cut along the edge
+			// first, and only the part below it along the sides, so new corners come only on the edge and below it. Higher up (along
+			// the horizon, say), where a piece meets one that was not cut, the two still share every corner: no crack can open there.
+			List<Piece> pieces = List.of(p);
+			boolean cut = false;
 			for (int j = 0; j < n; j++) {
-				double[] from = side[j], to = side[(j + 1) % n];
-				if (wholly(p, from, true) || wholly(p, to, false)) {
-					continue;
+				double[] from = side[j], to = side[(j + 1) % n], edge = top[j];
+				List<Piece> next = new ArrayList<>();
+				for (Piece piece : pieces) {
+					if (wholly(piece, edge, true) || wholly(piece, from, true) || wholly(piece, to, false)) {
+						next.add(piece);
+						continue;
+					}
+					cut = true;
+					Piece above = piece.keep(edge[0], edge[1], edge[2], true);
+					if (above != null) {
+						next.add(above);
+					}
+					Piece under = piece.keep(edge[0], edge[1], edge[2], false);
+					Piece before = under == null ? null : under.keep(from[0], from[1], from[2], true);
+					if (before != null) {
+						next.add(before);
+					}
+					under = under == null ? null : under.keep(from[0], from[1], from[2], false);
+					Piece after = under == null ? null : under.keep(to[0], to[1], to[2], false);
+					if (after != null) {
+						next.add(after);
+					}
 				}
-				Piece column = p.keep(from[0], from[1], from[2], false);
-				column = column == null ? null : column.keep(to[0], to[1], to[2], true);
-				Piece above = column == null ? null : column.keep(top[j][0], top[j][1], top[j][2], true);
-				if (above != null) {
-					out.add(above);
-				}
+				pieces = next;
 			}
-			return out;
+			return cut ? pieces : null;
 		};
 	}
 
@@ -229,19 +247,19 @@ final class SkyCut {
 		};
 	}
 
-	/** What {@code cover} covers above the horizon only. */
-	static Cover aboveHorizon(Cover cover) {
+	/** What {@code cover} covers below the horizon only. */
+	static Cover belowHorizon(Cover cover) {
 		double[] up = {0, 1, 0};
 		return p -> {
-			Piece above = wholly(p, up, false) ? null : p.keep(0, 1, 0, true);
-			List<Piece> left = above == null ? null : cover.outside(above);
+			Piece below = wholly(p, up, true) ? null : p.keep(0, 1, 0, false);
+			List<Piece> left = below == null ? null : cover.outside(below);
 			if (left == null) {
 				return null;
 			}
 			List<Piece> out = new ArrayList<>(left);
-			Piece below = p.keep(0, 1, 0, false);
-			if (below != null && below != p) {
-				out.add(below);
+			Piece above = p.keep(0, 1, 0, true);
+			if (above != null && above != p) {
+				out.add(above);
 			}
 			return out;
 		};

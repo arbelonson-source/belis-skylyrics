@@ -169,9 +169,13 @@ final class SkyMesh {
 
 	/** What this band round the horizon (see {@link #dome}) paints over: everything below its top row, as the camera sees it. */
 	SkyCut.Cover belowTop() {
-		int n = cols - 1, last = (rows - 1) * cols;
-		return SkyCut.below(Arrays.copyOfRange(x, last, last + n), Arrays.copyOfRange(y, last, last + n),
-				Arrays.copyOfRange(z, last, last + n));
+		return belowRow(rows - 1);
+	}
+
+	/** Everything below row {@code i} of this dome (see {@link #dome}), as the camera sees the straight edges between its points. */
+	SkyCut.Cover belowRow(int i) {
+		int n = cols - 1, at = i * cols;
+		return SkyCut.below(Arrays.copyOfRange(x, at, at + n), Arrays.copyOfRange(y, at, at + n), Arrays.copyOfRange(z, at, at + n));
 	}
 
 	private float[] point(int k) {
@@ -218,8 +222,8 @@ final class SkyMesh {
 		}
 		boolean[] column = columnsInView(cos, sin, view);
 		if (!KeptQuads.same(cos, keptCos) || !KeptQuads.same(sin, keptSin) || !KeptQuads.same(r, keptR)
-				|| !KeptQuads.same(c.horizonFade(), kept.fade())) {
-			turn(cos, sin, r, c.horizonFade());
+				|| !KeptQuads.same(c.horizonFade(), kept.fade()) || c.fadesEvenly() != kept.fadesEvenly()) {
+			turn(cos, sin, r, c.horizonFade(), c.fadesEvenly());
 		}
 		// What every corner shares is worked out once a frame; the corners themselves were kept
 		int alpha = SkyColors.argb(0, level);
@@ -243,9 +247,12 @@ final class SkyMesh {
 		}
 	}
 
-	/** Turns every quad's corners by the yaw (cosine and sine), pushes them out to {@code r} and keeps them, faded as a canvas with {@code horizonFade} fades them. */
-	private void turn(float cos, float sin, float r, float horizonFade) {
-		kept.begin(horizonFade);
+	/**
+	 * Turns every quad's corners by the yaw (cosine and sine), pushes them out to {@code r} and keeps them, faded as a canvas
+	 * with {@code horizonFade} (in step with the depth when {@code evenly}) fades them.
+	 */
+	private void turn(float cos, float sin, float r, float horizonFade, boolean evenly) {
+		kept.begin(horizonFade, evenly);
 		if (corners != null) {
 			for (int k : corners) {
 				turnCorner(k, cos, sin, r);

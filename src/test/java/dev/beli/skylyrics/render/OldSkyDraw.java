@@ -66,10 +66,11 @@ final class OldSkyDraw {
 	/** The whole Synthwave sky as {@link SynthwaveSky#draw} drew it. */
 	static void synthwave(SkyCanvas c, float radius, float baseYaw, float level, double time, float pixel, SkyView view) {
 		float cos = (float) Math.cos(baseYaw * SynthwaveSky.DEG), sin = (float) Math.sin(baseYaw * SynthwaveSky.DEG);
-		c.fadeBelowHorizon(SynthwaveSky.HORIZON_FADE);
+		c.fadeBelowHorizonEvenly(SynthwaveSky.HORIZON_FADE);
 		mesh(SynthwaveSky.DOME_MESH, c, cos, sin, radius * SynthwaveSky.DOME, level, view);
 		mesh(SynthwaveSky.SWIRL_MESH, c, cos, sin, radius * SynthwaveSky.SWIRL, level, view);
 		mesh(SynthwaveSky.SUN_MESH, c, cos, sin, radius * SynthwaveSky.SUN_SKY, level, view);
+		c.fadeBelowHorizon(SynthwaveSky.HORIZON_FADE);
 		SkyCanvas.SkyFrame frame = new SkyCanvas.SkyFrame();
 		float r = radius * SynthwaveSky.STARS;
 		for (int i = 0; i < SynthwaveSky.STAR_COUNT; i++) {

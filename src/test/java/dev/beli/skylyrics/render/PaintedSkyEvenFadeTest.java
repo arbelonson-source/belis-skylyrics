@@ -43,20 +43,84 @@ class PaintedSkyEvenFadeTest {
 	}
 
 	/**
+	 * Below the horizon the sky fades out over three degrees, and that must look alike all round. Under the Synthwave sun it
+	 * did not: there the sun's glow and halo reach below the horizon, and they were left over the dome, two layers adding up.
+	 * So once the circle round the sun above the horizon was gone, a lighter strip was left under the sun (at a Strength of
+	 * 0.35, at dusk, and fainter at full strength too). Its top was a straight line along the horizon and its ends stood
+	 * upright where the circle had been. Each direction here, from just above the land to just above the horizon, must be
+	 * as see-through as the one opposite at the same height.
+	 */
+	@Test
+	void justBelowTheHorizonTheSkiesFadeOutAlikeAllRound() {
+		SynthwaveSky synthwave = new SynthwaveSky();
+		lowAllRound("Synthwave", (c, level) -> synthwave.draw(c, RADIUS, 0, level, 0, PIXEL), SynthwaveSky.STAR_X, SynthwaveSky.STAR_Y,
+				SynthwaveSky.STAR_Z, SynthwaveSky.STAR_ALPHA, new SkyCanvas.SkyFrame().aim(SynthwaveSky.SUN_YAW, SynthwaveSky.SUN_ELEV),
+				SynthwaveSky.SUN_RADIUS);
+		MoonlitSky moonlight = new MoonlitSky();
+		lowAllRound("Moonlight", (c, level) -> moonlight.draw(c, RADIUS, 0, level, 0, PIXEL), MoonlitSky.STAR_X, MoonlitSky.STAR_Y,
+				MoonlitSky.STAR_Z, MoonlitSky.STAR_ALPHA, new SkyCanvas.SkyFrame().aim(MoonlitSky.MOON_YAW, MoonlitSky.MOON_ELEV),
+				MoonlitSky.MOON_RADIUS);
+	}
+
+	private static void lowAllRound(String name, Sky sky, float[] starX, float[] starY, float[] starZ, float[] starAlpha,
+			SkyCanvas.SkyFrame disc, float discRadius) {
+		double discCos = Math.cos(Math.toRadians(discRadius * 1.15));
+		// At night at a Strength of 0.35, at dusk at the usual Strength, and at full strength
+		for (float level : new float[] {0.5f, 0.2f, 1}) {
+			SkyPicture picture = new SkyPicture();
+			sky.draw(picture, level);
+			List<String> wrong = new ArrayList<>();
+			int looked = 0;
+			for (double elev = -2.93; elev < 3; elev += 0.137) {
+				for (double yaw = -179.3; yaw < 0; yaw += 0.913) {
+					double[] d = SkyPicture.direction(yaw, elev), o = SkyPicture.direction(yaw + 180, elev);
+					if (leftOut(d, starX, starY, starZ, starAlpha, disc, discCos) || leftOut(o, starX, starY, starZ, starAlpha, disc, discCos)) {
+						continue;
+					}
+					looked++;
+					double here = picture.look(d[0], d[1], d[2])[0], there = picture.look(o[0], o[1], o[2])[0];
+					if (Math.abs(here - there) > 0.006) {
+						wrong.add(String.format("yaw %.1f height %.2f: %.3f, opposite %.3f", yaw, elev, here, there));
+					}
+				}
+			}
+			assertTrue(wrong.isEmpty(), String.format("%s at %.2f of its strength must fade out below the horizon alike all round, but "
+					+ "%d of %d directions are not as see-through as the one opposite, e.g. %s", name, level, wrong.size(), looked,
+					wrong.subList(0, Math.min(8, wrong.size()))));
+		}
+	}
+
+	/** Whether {@code d} is on the sun or the moon, or on a star: small shapes of their own drawn over the sky. */
+	private static boolean leftOut(double[] d, float[] starX, float[] starY, float[] starZ, float[] starAlpha, SkyCanvas.SkyFrame disc,
+			double discCos) {
+		if (d[0] * disc.dx + d[1] * disc.dy + d[2] * disc.dz > discCos) {
+			return true;
+		}
+		for (int i = 0; i < starX.length; i++) {
+			if (starAlpha[i] > 0 && d[0] * starX[i] + d[1] * starY[i] + d[2] * starZ[i] > 0.9999) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
 	 * At full strength each nearer layer hid what it was drawn over, so leaving that out must not change the picture: every
 	 * direction above the horizon looks as it did with the whole layers, to a level of each colour (the new corners' colours
 	 * are rounded), and nothing behind shows through. Left out: the Synthwave sun's disc. Its glow, behind the striped face,
 	 * reaches below the horizon, and its quads there faded a little above the horizon too; split at the horizon they no longer
 	 * do, which shows only through the gaps between the stripes at the bottom of a sun touching the horizon (and by up to
-	 * four levels of colour in the glow beside it, within a degree of the horizon).
+	 * four levels of colour in the glow beside it, within a degree of the horizon). Below the horizon the Synthwave sky does
+	 * not look as it did under the sun: the glow there no longer adds up with the dome behind it (see
+	 * {@link #justBelowTheHorizonTheSkiesFadeOutAlikeAllRound}).
 	 */
 	@Test
 	void atFullStrengthTheSkiesLookAsTheyDid() {
 		float cos = 1, sin = 0;
 		SkyPicture whole = new SkyPicture(), cut = new SkyPicture();
-		for (SkyPicture p : new SkyPicture[] {whole, cut}) {
-			p.fadeBelowHorizon(SynthwaveSky.HORIZON_FADE);
-		}
+		// As the old code drew the whole layers, and as the sky draws them now
+		whole.fadeBelowHorizon(SynthwaveSky.HORIZON_FADE);
+		cut.fadeBelowHorizonEvenly(SynthwaveSky.HORIZON_FADE);
 		SynthwaveSky.DOME_WHOLE.draw(whole, cos, sin, RADIUS * SynthwaveSky.DOME, 1);
 		SynthwaveSky.SWIRL_WHOLE.draw(whole, cos, sin, RADIUS * SynthwaveSky.SWIRL, 1);
 		SynthwaveSky.SUN_WHOLE.draw(whole, cos, sin, RADIUS * SynthwaveSky.SUN_SKY, 1);
@@ -118,16 +182,10 @@ class PaintedSkyEvenFadeTest {
 			int looked = 0;
 			// Steps that never land on a shape's edge: the skies' corners sit on whole and half degrees
 			for (double elev = 0.437; elev < 88; elev += 2.131) {
-				sample:
 				for (double yaw = -179.61; yaw < 180; yaw += 3.713) {
 					double[] d = SkyPicture.direction(yaw, elev);
-					if (d[0] * disc.dx + d[1] * disc.dy + d[2] * disc.dz > discCos) {
+					if (leftOut(d, starX, starY, starZ, starAlpha, disc, discCos)) {
 						continue;
-					}
-					for (int i = 0; i < starX.length; i++) {
-						if (starAlpha[i] > 0 && d[0] * starX[i] + d[1] * starY[i] + d[2] * starZ[i] > 0.9999) {
-							continue sample;
-						}
 					}
 					looked++;
 					double cover = picture.look(d[0], d[1], d[2])[0];

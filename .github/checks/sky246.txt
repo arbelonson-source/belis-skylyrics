@@ -7,10 +7,15 @@
 # so with the old code those pieces showed more strongly than the sky round them, with a hard edge where each ended.
 # The branch cuts away what a nearer piece covers, so every direction has one layer. At Strength 0.35 the sky stands at
 # half strength all night, where the old code's pieces are three quarters opaque against the rest's half.
+# Below the horizon the sky fades out over 3 degrees (seen from the slab just above the land, past the end of the loaded
+# world). The sun's glow reaches down there, and on the branch it takes the dome's place there too, fading out just as the
+# sky beside it does. (The first branch run left the dome under it, two layers again: a lighter strip just above the land
+# under the sun, as wide as the old circle, its top a straight line along the horizon and its ends upright.)
 #
 # 1. sky246-synth-sun (Synthwave, Strength 0.35, midnight, looking at the striped sun low in the south-west): with the old
 #    code a darker purple disc round the sun, its edge a circle about 37 degrees out (left and right of the sun, and
-#    crossing the sky above it), lighter sky outside it; on the branch the sky is even, the glow fading smoothly into it.
+#    crossing the sky above it), lighter sky outside it; on the branch the sky is even, the glow fading smoothly into it,
+#    and just above the land under the sun no lighter strip with a straight top and upright ends (the first branch run's).
 #    The sun's striped face itself is stronger than the sky round it on both (it is drawn over the glow): not this fix.
 #    sky246-synth-up (looking north, 45 degrees up, at the dark swirl): with the old code a circle about 40 degrees round
 #    the swirl, darker inside, its edge an arc low across the view (about 22 degrees up straight ahead); on the branch no
@@ -19,11 +24,13 @@
 #    opaque than the sky round it, and a straight line all round the sky 15 degrees up, darker below it (the cloud band);
 #    on the branch neither. sky246-moon-east (looking east, low): the old code's line at 15 degrees runs across the view.
 # 3. sky246-synth-dusk (Synthwave at Strength 0.7, time 12300, about a fifth of its strength, looking at the sun): the
-#    same as 1 on the old code (a disc round the sun with a circular edge), even on the branch.
+#    same as 1 on the old code (a disc round the sun with a circular edge), even on the branch, no strip above the land.
 # 4. sky246-synth-full and sky246-moon-full (Strength 0.7, midnight: full strength): the same on both, pixel for pixel
-#    apart from the stars' twinkle and the clouds' drift. Only one thing may differ: in the gaps between the stripes at the
-#    bottom of the Synthwave sun, where it touches the horizon, the glow behind is a little brighter on the branch (its
-#    pieces reaching below the horizon faded a little above it too).
+#    apart from the stars' twinkle and the clouds' drift, but for two things on Synthwave. In the gaps between the stripes
+#    at the bottom of the sun, where it touches the horizon, the glow behind is a little brighter on the branch (its pieces
+#    reaching below the horizon faded a little above it too). And just above the land under the sun, the old code's glow is
+#    lighter than the sky beside it, with faint upright edges where the old circle's sides were (the same two layers, at
+#    full strength); on the branch it fades out into the land just as the sky beside it does, a little darker there.
 #
 # Run it on the branch, and with -f mod_ref=main for the old code:
 #   gh workflow run screenshots.yml --ref fix/sky246 -f version=1.21.11 -f script=.github/checks/sky246.txt
