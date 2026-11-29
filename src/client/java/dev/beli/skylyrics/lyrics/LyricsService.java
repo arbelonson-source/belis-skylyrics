@@ -376,7 +376,7 @@ public final class LyricsService {
 					stale = cached;
 				}
 			} else {
-				result = client.find(t);
+				result = ask(t, gen);
 				// A stand-in from the backup (main site was down) isn't saved, so the next play asks the main site again
 				if (!result.stopgap()) {
 					writeCache(file, CacheEntry.of(result));
@@ -399,6 +399,9 @@ public final class LyricsService {
 			}
 		} catch (InterruptedException e) {
 			Thread.currentThread().interrupt();
+			// Stopped by a new song or by wake(), which moved the generation on (so this does nothing), or by Lyrics going off
+			// before the next tick's wake() saw it: then the song waits for them, as one that started while they were off
+			park(gen, skipCache);
 		} catch (Exception e) {
 			if (generation.get() != gen) {
 				return;
@@ -434,6 +437,18 @@ public final class LyricsService {
 		}
 	}
 
+	/**
+	 * Asks the lyrics sites about {@code t} for the lookup of generation {@code gen}. After the first site, the next is asked
+	 * only while this is still the song's lookup and Lyrics are on: Lyrics turned off in the tick before {@link #wake} stops
+	 * the lookup, or a stop that a site lost, still send the song to no other site.
+	 */
+	private LrclibClient.Result ask(Track t, long gen) throws IOException, InterruptedException {
+		if (client instanceof FallbackSource sites) {
+			return sites.find(t, () -> generation.get() == gen && lookUp.getAsBoolean());
+		}
+		return client.find(t);
+	}
+
 	private void recheckLater(Track t, long gen, Path file, CacheEntry old, boolean aged) {
 		synchronized (fetchLock) {
 			if (generation.get() != gen) {
@@ -466,7 +481,7 @@ public final class LyricsService {
 			return; // the file stays as it is, so the next play asks
 		}
 		try {
-			LrclibClient.Result result = client.find(t);
+			LrclibClient.Result result = ask(t, gen);
 			if (result.stopgap()) {
 				return;
 			}
@@ -508,7 +523,7 @@ public final class LyricsService {
 			return; // the file stays as it is, so the next play asks
 		}
 		try {
-			LrclibClient.Result result = client.find(t);
+			LrclibClient.Result result = ask(t, gen);
 			if (result.stopgap()) {
 				return;
 			}
