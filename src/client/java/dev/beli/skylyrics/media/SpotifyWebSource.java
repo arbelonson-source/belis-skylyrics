@@ -1441,11 +1441,27 @@ public final class SpotifyWebSource implements MediaSource {
 
 	// Controls, which Spotify only allows with Premium
 
+	private static final String PLAY = "/me/player/play";
+
+	/** The device the song library would start a song on (see {@link SpotifyLibrary#firstDevice}), or null when none is listed. */
+	private @Nullable String idleDevice() throws IOException, InterruptedException {
+		HttpResponse<String> devices = call("GET", "/me/player/devices", null);
+		return devices.statusCode() == 200 ? SpotifyLibrary.firstDevice(devices.body()) : null;
+	}
+
 	private void control(String method, String path) {
 		try {
 			// Through call(), so a token Spotify calls stale (the game's clock stood still while the computer slept) is
 			// renewed and the press sent again instead of lost, and a 429 holds the poller too
 			HttpResponse<String> response = call(method, path, null);
+			if (response.statusCode() == 404 && path.equals(PLAY)) {
+				// Spotify knows no device that plays (the app on the computer sat paused a while): start on one from its
+				// device list, as the song library does, instead of doing nothing
+				String device = idleDevice();
+				if (device != null) {
+					response = call(method, PLAY + "?device_id=" + SpotifyLibrary.encode(device), null);
+				}
+			}
 			if (response.statusCode() >= 300) {
 				LOG.debug("Spotify control {} answered {}", path, response.statusCode());
 			} else {
@@ -1461,7 +1477,7 @@ public final class SpotifyWebSource implements MediaSource {
 
 	@Override
 	public void playPause() {
-		control("PUT", playingNow() ? "/me/player/pause" : "/me/player/play");
+		control("PUT", playingNow() ? "/me/player/pause" : PLAY);
 	}
 
 	/**
