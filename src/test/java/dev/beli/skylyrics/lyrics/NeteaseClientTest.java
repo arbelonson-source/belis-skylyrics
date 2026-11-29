@@ -347,4 +347,19 @@ class NeteaseClientTest {
 		assertFalse(client.find(track("A Made-Up Song", "Made Up Band", 200_000)).found());
 		assertEquals(4, asked.size(), asked.toString()); // one search, then three copies
 	}
+
+	@Test
+	void aSpedUpOrSlowedCopyIsNotTheSong() throws Exception {
+		// NetEase names a sped-up or slowed upload "Song (加速版)", "(降速版)", "(倍速版)" or "(慢速版)": with the song's length unknown
+		// (a browser video) it counted as the song, and its lyrics ran ahead of (or behind) the music more with every line
+		for (String version : new String[] {"(加速版)", "(降速版)", "(倍速版)", "(慢速版)", "(减速版)", "(1.25倍速)", "(Sped Up)"}) {
+			songs(song(41, "A Made-Up Song " + version, "Made Up Band", 160_000), song(42, "A Made-Up Song", "Made Up Band", 200_000));
+			lyric(41, "[00:01.00]a retimed made-up line");
+			assertFalse(client.find(track("A Made-Up Song", "Made Up Band", 0)).found(), version);
+		}
+		// a sped-up track still takes the sped-up copy
+		songs(song(43, "A Made-Up Song (加速版)", "Made Up Band", 160_000));
+		lyric(43, "[00:01.00]a sped-up made-up line");
+		assertEquals("[00:01.00]a sped-up made-up line", client.find(track("A Made-Up Song (Sped Up)", "Made Up Band", 160_000)).synced());
+	}
 }

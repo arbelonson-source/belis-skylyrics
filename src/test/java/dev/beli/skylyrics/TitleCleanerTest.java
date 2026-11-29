@@ -458,6 +458,20 @@ class TitleCleanerTest {
 	}
 
 	@Test
+	void netEasesSpedUpAndSlowedCopiesAreNotTheSong() {
+		// NetEase names them "Song (加速版)" (sped up), "(降速版)", "(减速版)" or "(慢速版)" (slowed), "(倍速版)", "(1.25倍速)" (times the speed)
+		for (String version : new String[] {"(加速版)", "(降速版)", "(减速版)", "(減速版)", "(慢速版)", "(倍速版)", "(1.25倍速)"}) {
+			different("Paper Lanterns", "Paper Lanterns " + version);
+			different("紙の灯籠", "紙の灯籠" + version);
+		}
+		same("Paper Lanterns (Sped Up)", "Paper Lanterns (加速版)");
+		same("Paper Lanterns (Slowed)", "Paper Lanterns (慢速版)");
+		// "加速" (faster) on its own is a word songs are named with, as in 心跳加速 (heartbeat racing)
+		same("心跳加速 (Heartbeat)", "心跳加速");
+		same("Heartbeat (心跳加速)", "Heartbeat");
+	}
+
+	@Test
 	void aVideoTitledSongThenArtistOnTheArtistsChannelIsNotSwapped() {
 		// "Cool Song | Some Band" or "Cool Song - Some Band" on the band's own channel: the song was taken for the artist and the
 		// band for the song, so the bar showed them the wrong way round and nothing was found

@@ -406,8 +406,13 @@ public final class TitleCleaner {
 		return noVocalsTag(t);
 	}
 
-	/** A version played faster or slower than the song ("Sped Up", "Slowed + Reverb", "Nightcore"). */
-	private static final Pattern RETIMED = Pattern.compile("(?i)\\b(sped[ -]?up|speed[ -]?up|slowed|nightcore|daycore)\\b");
+	/**
+	 * A version played faster or slower than the song ("Sped Up", "Slowed + Reverb", "Nightcore"), also as NetEase names it:
+	 * 加速版 (sped-up version), 降速版, 减速版 or 慢速版 (slowed), 变速版 (speed changed), 倍速 ("1.25倍速", times the speed). The
+	 * speed words need 版 after them: 加速 (faster) alone is a word songs are named with ("心跳加速").
+	 */
+	private static final Pattern RETIMED = Pattern.compile("(?i)\\b(sped[ -]?up|speed[ -]?up|slowed|nightcore|daycore)\\b"
+			+ "|(?:加速|降速|减速|減速|慢速|变速|變速)版|倍速");
 
 	/**
 	 * Whether the title names a sped-up or slowed version: the same words, but the song's timed lyrics run behind or ahead of
