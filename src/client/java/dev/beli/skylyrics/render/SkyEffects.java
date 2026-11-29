@@ -161,6 +161,13 @@ public final class SkyEffects {
 	private int auroraLow, auroraHigh, starColor, meteorColor;
 	private final int[] clouds = new int[3];
 	private float albumR = -1, albumG, albumB;
+	/** How far the aurora's and nebula's colours turn towards {@link #tint} this frame (see {@link SkyPalette#recolor}). */
+	private float follow;
+	/**
+	 * 0..1: how much of {@link #tint} is the cover's colour rather than the lyrics colour (1 with Sky colours Album), and how
+	 * far the colours turn towards it (0 with Classic); NaN to snap to the setting next frame (see {@link #skyColours}).
+	 */
+	private float albumShare = Float.NaN, followShare = Float.NaN;
 
 	private float anchorYaw = Float.NaN, anchorPitch;
 	private boolean following;
@@ -203,6 +210,10 @@ public final class SkyEffects {
 		skyUp = false;
 		beatRest = Float.NaN;
 		patternShow = Float.NaN;
+		// Back in the colours set then, and the cover playing then (see skyColours)
+		albumShare = Float.NaN;
+		followShare = Float.NaN;
+		albumR = -1;
 		sparkleShow = 0;
 		meteorsAlive = 0;
 		for (int i = 0; i < METEORS; i++) {
@@ -291,6 +302,11 @@ public final class SkyEffects {
 	 * {@code show} (the sky was hidden) snaps to the setting.
 	 */
 	static float patternsStep(float show, boolean on, float dt) {
+		return fadeStep(show, on, dt);
+	}
+
+	/** Moves {@code show} towards 1 ({@code on}) or 0 over {@link #FADE_SECONDS}; NaN (the sky was hidden) snaps to it. */
+	static float fadeStep(float show, boolean on, float dt) {
 		return Float.isNaN(show) ? on ? 1 : 0 : step(show, on, dt);
 	}
 
@@ -673,17 +689,7 @@ public final class SkyEffects {
 
 
 	private void updateColors(SkyLyricsConfig cfg, float dt) {
-		tint = lyrics.color();
-		if (cfg.skyColors == SkyColors.ALBUM) {
-			// The cover's colour jumps when the song changes, so ease towards it
-			int target = art.color();
-			float k = albumR < 0 ? 1 : 1 - (float) Math.exp(-dt * 2.5f);
-			albumR = Math.max(albumR, 0) + ((target >> 16 & 255) - Math.max(albumR, 0)) * k;
-			albumG += ((target >> 8 & 255) - albumG) * k;
-			albumB += ((target & 255) - albumB) * k;
-			tint = Math.round(albumR) << 16 | Math.round(albumG) << 8 | Math.round(albumB);
-		}
-		float follow = cfg.skyColors == SkyColors.CLASSIC ? 0 : SkyPalette.follow(tint);
+		skyColours(cfg.skyColors, lyrics.color(), art.color(), dt);
 		int teal = SkyPalette.recolor(TEAL, TEAL, tint, follow);
 		int violet = SkyPalette.recolor(VIOLET, TEAL, tint, follow);
 		auroraLow = mix(mix(teal, tint, 0.3f), teal, 0.35f);
@@ -694,6 +700,30 @@ public final class SkyEffects {
 		}
 		starColor = mix(0xFFFFFF, tint, 0.35f);
 		meteorColor = mix(0xFFFFFF, tint, 0.2f);
+	}
+
+	/**
+	 * Sets {@link #tint} and {@link #follow} for this frame from Sky colours {@code mode}, the lyrics colour and the cover's.
+	 * A change of Sky colours glides over {@link #FADE_SECONDS} like the sky's other settings: the mod's settings leave the
+	 * sky in view, and the aurora, nebula and stars took the new colours in one frame. The cover's colour starts from the
+	 * cover playing now whenever it wasn't shown the frame before (another Sky colours, or the sky hidden), instead of
+	 * sliding over from an old song's; while it shows, a new song's cover is eased towards as before.
+	 */
+	void skyColours(SkyColors mode, int lyricsColor, int coverColor, float dt) {
+		albumShare = fadeStep(albumShare, mode == SkyColors.ALBUM, dt);
+		followShare = fadeStep(followShare, mode != SkyColors.CLASSIC, dt);
+		tint = lyricsColor;
+		if (albumShare > 0) {
+			// The cover's colour jumps when the song changes, so ease towards it
+			float k = albumR < 0 ? 1 : 1 - (float) Math.exp(-dt * 2.5f);
+			albumR = Math.max(albumR, 0) + ((coverColor >> 16 & 255) - Math.max(albumR, 0)) * k;
+			albumG += ((coverColor >> 8 & 255) - albumG) * k;
+			albumB += ((coverColor & 255) - albumB) * k;
+			tint = mix(lyricsColor, Math.round(albumR) << 16 | Math.round(albumG) << 8 | Math.round(albumB), smooth(albumShare));
+		} else {
+			albumR = -1;
+		}
+		follow = smooth(followShare) * SkyPalette.follow(tint);
 	}
 
 	/**
