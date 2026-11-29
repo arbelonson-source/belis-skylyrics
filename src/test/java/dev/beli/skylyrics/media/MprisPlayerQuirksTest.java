@@ -19,8 +19,8 @@ import org.freedesktop.dbus.types.Variant;
 import org.junit.jupiter.api.Test;
 
 /**
- * What real Linux players send over MPRIS that a tidy player doesn't: Spotify's ads, and a file with no tags in mpv or
- * VLC (the title is the file name).
+ * What real Linux players send over MPRIS that a tidy player doesn't: Spotify's ads, a file with no tags in mpv or VLC
+ * (the title is the file name), and values of another D-Bus type than the spec says.
  */
 class MprisPlayerQuirksTest {
 	private static final String SPOTIFY = "org.mpris.MediaPlayer2.spotify";
@@ -274,5 +274,33 @@ class MprisPlayerQuirksTest {
 				"xesam:url", new Variant<>("file:///home/someone/Music/Made%20Up%20Band%20-%20Vol.2")));
 		assertEquals("Vol.2", odd.title());
 		assertEquals("Made Up Band", odd.artist());
+	}
+
+	/**
+	 * The length as int32, int64, uint64 or a double; the artist as a plain string or an empty list; no track id, Rate
+	 * or Position in GetAll. All of these are sent by some player and must read as the spec's types would.
+	 */
+	@Test
+	void valuesOfAnotherTypeThanTheSpecSaysAreRead() {
+		for (Variant<?> length : List.of(new Variant<>(200_000_000), new Variant<>(200_000_000L),
+				new Variant<>(new UInt64(200_000_000L)), new Variant<>(200_000_000.0))) {
+			Map<String, Variant<?>> all = Map.of("PlaybackStatus", new Variant<>("Playing"),
+					"Metadata", new Variant<>(Map.of("xesam:title", new Variant<>("Made Up Song"),
+							"xesam:artist", new Variant<>("Made Up Band"), "mpris:length", length), "a{sv}"));
+			MprisSource.Reading r = MprisSource.reading(MPV, all, () -> new Variant<>(new UInt64(5_000_000L)));
+			assertNotNull(r);
+			assertEquals(200_000, r.track().lengthMs(), "length as " + length.getSig());
+			assertEquals("Made Up Band", r.track().artist(), "an artist sent as a plain string");
+			assertEquals(5_000, r.positionMs(), "Position asked for on its own, as uint64");
+			assertEquals(1.0, r.rate(), "no Rate is normal speed");
+			assertEquals("", r.trackId(), "no track id");
+		}
+		Map<String, Variant<?>> noArtist = Map.of("PlaybackStatus", new Variant<>("Playing"),
+				"Metadata", new Variant<>(Map.of("xesam:title", new Variant<>("Made Up Song"),
+						"xesam:artist", new Variant<>(new String[0], "as")), "a{sv}"));
+		MprisSource.Reading r = MprisSource.reading(MPV, noArtist, () -> 0L);
+		assertNotNull(r);
+		assertEquals("", r.track().artist());
+		assertEquals(0, r.track().lengthMs(), "no length");
 	}
 }
