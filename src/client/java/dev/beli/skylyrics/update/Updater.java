@@ -805,10 +805,9 @@ public final class Updater {
 	}
 
 	/**
-	 * Windows keeps the running jar locked, so it cannot be renamed now. The new jar waits under a name the game
-	 * ignores, and when the game has quit a small detached script gives the old jar the new name and then puts the
-	 * new one over it (see {@link #swapScript}). If the script never gets to run, the old version simply stays and
-	 * nothing breaks.
+	 * Windows keeps the running jar locked, so it cannot be deleted now. The new jar waits under a name the game
+	 * ignores, and when the game has quit a small detached script removes the old jar and only then gives the
+	 * new one its real name. If the script never gets to run, the old version simply stays and nothing breaks.
 	 */
 	static boolean installLater(Path oldJar, Path part, Path target) throws IOException {
 		if (!swapPathsSafe(oldJar, target)) {
@@ -845,8 +844,8 @@ public final class Updater {
 	static final long LEFTOVER_AGE_MS = 24L * 60 * 60 * 1000;
 
 	/**
-	 * Deletes this mod's own leftovers in a folder: downloads (.part), Windows staged jars (.new) and a jar set aside by the
-	 * Windows swap (on a locked-down PC, or an earlier version's) or an earlier version's Linux and macOS one (.skylyrics-old), whose name starts with
+	 * Deletes this mod's own leftovers in a folder: downloads (.part), Windows staged jars (.new) and the old jar set aside
+	 * by the Windows swap or an earlier version's Linux and macOS one (.skylyrics-old), whose name starts with
 	 * belis-skylyrics-, and the swap scripts (skylyrics-update-*.bat) that versions
 	 * before 0.9 left in the temp or mods folder when the game was killed before they ran. Only those over a day old go:
 	 * a fresh one may be another game's running download. Returns how many were deleted.
@@ -887,7 +886,7 @@ public final class Updater {
 
 	/**
 	 * Whether the swap can handle these places (see {@link #pathSafe}, and none of the paths it touches too long: the old jar,
-	 * the target, the staged jar as named at its longest, and a jar's set-aside name); checked before anything is
+	 * the target, the staged jar as named at its longest, and the old jar's set-aside name); checked before anything is
 	 * downloaded. Refused, the player is told to update by hand, and nothing is downloaded again.
 	 */
 	static boolean swapPathsSafe(Path oldJar, Path target) {
@@ -941,26 +940,15 @@ public final class Updater {
 	}
 
 	/**
-	 * Waits for the game to quit, then swaps the jars the way {@link #swap} does on Linux and macOS, in two steps that each
-	 * leave exactly one .jar with the mod's id: first the old jar takes the new name, then the staged jar takes that name over
-	 * it. A rename over a file swaps it in one step (MoveFileEx with MOVEFILE_REPLACE_EXISTING, through Visual Basic's MoveFile,
-	 * which Windows PowerShell 5.1 has without compiling anything), so the script killed anywhere, or the PC losing power,
-	 * leaves one jar, never none (Minecraft starts without the mod, and nothing repairs it) or two (Fabric refuses to start).
-	 * Killed between the steps, or when the second one fails for good (an antivirus holding the staged jar for half a minute),
-	 * the old version is left working under the new name and the next start's update finishes the job.
-	 * <p>
-	 * No staged jar, nothing is touched; a folder on the new name, nothing either. The old jar is never deleted outright. When
-	 * it is already gone: under the new name another game's swap did the job (only our own staged jar goes); else the new jar
-	 * is added from nothing only when no other SkyLyrics jar is in the folder (the player removed the old one). Another one,
-	 * found by its fabric.mod.json like {@code otherOwnJar}, means a release came out between two games' update checks and the
-	 * first game's swap took the old jar to its own release's name: adding ours would make two, so nothing is added and the
-	 * next start updates from that jar.
-	 * <p>
-	 * On a locked-down PC (Constrained Language Mode: no .NET calls, no Add-Type) the same steps run with PowerShell's own
-	 * file commands, the old way for the second one: the jar under the new name is set aside as {@code <name>.skylyrics-old},
-	 * the staged one renamed in, and the set-aside one deleted, or put back when that fails; a kill in that moment leaves no
-	 * jar. A folder can't be looked into there, so a jar is never added from nothing. One line, single quotes only, so it
-	 * travels as one command-line argument; a read-only jar in the way is made writable first.
+	 * Waits for the game to quit, then: no staged jar, nothing is touched. The old jar is first set aside (renamed, tried for
+	 * about a minute while Windows still holds it), then the new one moved into its place (tried again for ten seconds if an
+	 * antivirus holds it); only when that worked is the old one deleted. If the new one can't be put in place, the old one
+	 * is put back, so the folder never ends up without a SkyLyrics jar. The set-aside file is named
+	 * {@code <old jar>.skylyrics-old}, so a player's own backup (.old) is never touched. Two games sharing one mods folder
+	 * can each have an update staged: if the old jar is already gone and the target exists, another game's swap did the job,
+	 * so this one deletes only its own staged jar and leaves everything else; and the set-aside file is only deleted or put
+	 * back by the script that made it. One line, single quotes only, so it travels as one
+	 * command-line argument.
 	 */
 	static String swapScript() {
 		return String.join(";",
@@ -968,43 +956,16 @@ public final class Updater {
 				"$o=$env:SKYLYRICS_OLD",
 				"$w=$env:SKYLYRICS_NEW",
 				"$t=$env:SKYLYRICS_TARGET",
-				"$d=$t.Substring(0,$t.LastIndexOf('\\'))",
-				// The mod's id in a fabric.mod.json, double quotes as \x22: the script has none of its own
-				"$re='\\x22id\\x22\\s*:\\s*\\x22" + SkyLyricsClient.MOD_ID + "\\x22'",
-				"$full=$ExecutionContext.SessionState.LanguageMode -eq 'FullLanguage'",
-				"$vb=$false",
-				"if($full){try{Add-Type -AssemblyName Microsoft.VisualBasic -ErrorAction Stop;$vb=$true}catch{}}",
-				"function SkyLeaf($p){$p.Substring($p.LastIndexOf('\\')+1)}",
-				"function SkyFile($p){Test-Path -LiteralPath $p -PathType Leaf}",
-				"function SkyDrop($p){Remove-Item -LiteralPath $p -Force -ErrorAction SilentlyContinue}",
-				// Puts $s in $x's place, over the file there; throws when it can't
-				"function SkyPut($s,$x){$ErrorActionPreference='Stop';"
-						+ "if(SkyFile $x){Set-ItemProperty -LiteralPath $x -Name IsReadOnly -Value $false -ErrorAction SilentlyContinue};"
-						+ "if($vb){[Microsoft.VisualBasic.FileIO.FileSystem]::MoveFile($s,$x,$true);return};"
-						+ "if(-not (SkyFile $x)){Rename-Item -LiteralPath $s -NewName (SkyLeaf $x);return};"
-						+ "$b=$x+'.skylyrics-old';SkyDrop $b;Rename-Item -LiteralPath $x -NewName (SkyLeaf $b);"
-						+ "try{Rename-Item -LiteralPath $s -NewName (SkyLeaf $x)}catch{Rename-Item -LiteralPath $b -NewName (SkyLeaf $x) -ErrorAction SilentlyContinue;throw};"
-						+ "SkyDrop $b}",
-				// True when another jar in the folder is SkyLyrics, or when that can't be told
-				"function SkyOther{if(-not $full){return $true};try{Add-Type -AssemblyName System.IO.Compression.FileSystem -ErrorAction Stop;"
-						+ "foreach($f in @(Get-ChildItem -LiteralPath $d -Filter '*.jar' -Force -ErrorAction Stop)){"
-						+ "if($f.PSIsContainer -or $f.Name -notlike '*.jar' -or $f.FullName -eq $t){continue};"
-						+ "try{$z=[IO.Compression.ZipFile]::OpenRead($f.FullName);try{$e=$z.GetEntry('fabric.mod.json');"
-						+ "if($e -and $e.Length -le " + MAX_MOD_JSON + "){$r=[IO.StreamReader]::new($e.Open());try{if($r.ReadToEnd() -match $re){return $true}}finally{$r.Dispose()}}"
-						+ "}finally{$z.Dispose()}}catch{}};return $false}catch{return $true}}",
+				"$a=$o+'.skylyrics-old'",
 				"if($env:SKYLYRICS_PID){try{Wait-Process -Id ([int]$env:SKYLYRICS_PID) -Timeout 120}catch{}}",
-				"if(-not (SkyFile $w)){exit 0}",
-				// First step, tried for about a minute while Windows still holds the old jar
-				"$up=$false",
-				"for($i=0;$i -lt 20 -and -not $up;$i++){if((Test-Path -LiteralPath $t) -and -not (SkyFile $t)){exit 0};"
-						+ "if(SkyFile $o){if($o -eq $t){$up=$true}else{try{SkyPut $o $t;$up=$true}catch{Start-Sleep -Seconds 3}}}"
-						+ "elseif((SkyFile $t) -or (SkyOther)){SkyDrop $w;exit 0}else{$up=$true}}",
-				"if(-not $up){SkyDrop $w;exit 0}",
-				// Second step, tried for half a minute while an antivirus holds the staged jar: the old version works meanwhile
+				"if(-not [IO.File]::Exists($w)){exit}",
+				"$aside=$false",
+				"$mine=$false",
+				"for($i=0;$i -lt 20 -and -not $aside;$i++){if(-not [IO.File]::Exists($o)){if([IO.File]::Exists($t)){[IO.File]::Delete($w);exit};$aside=$true}else{try{[IO.File]::Delete($a);[IO.File]::Move($o,$a);$aside=$true;$mine=$true}catch{Start-Sleep -Seconds 3}}}",
+				"if(-not $aside){[IO.File]::Delete($w);exit}",
 				"$done=$false",
-				"for($i=0;$i -lt 30 -and -not $done;$i++){try{SkyPut $w $t;$done=$true}catch{Start-Sleep -Seconds 1}}",
-				"if(-not $done){SkyDrop $w}",
-				"exit 0");
+				"for($i=0;$i -lt 10 -and -not $done;$i++){try{[IO.File]::Delete($t);[IO.File]::Move($w,$t);$done=$true}catch{Start-Sleep -Seconds 1}}",
+				"if($done){if($mine){try{[IO.File]::Delete($a)}catch{}}}elseif($mine){try{[IO.File]::Move($a,$o)}catch{}}");
 	}
 
 	private static boolean windows() {

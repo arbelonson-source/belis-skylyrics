@@ -95,33 +95,31 @@ class UpdaterTest {
 		assertEquals("4242", builder.environment().get("SKYLYRICS_PID"));
 	}
 
-	/**
-	 * Nothing is touched when the staged jar is missing; the old jar takes the new name before the staged one goes over it in one
-	 * step, and it is never deleted outright.
-	 */
+	/** Nothing is touched when the staged jar is missing, and the old jar is only deleted after the new one is in place. */
 	@Test
-	void swapScriptChecksTheStagedJarFirstAndNeverDeletesTheOldJar() {
+	void swapScriptChecksTheStagedJarFirstAndDeletesTheOldOneLast() {
 		String script = Updater.swapScript();
-		int exists = script.indexOf("if(-not (SkyFile $w)){exit 0}");
-		int first = script.indexOf("SkyPut $o $t");
-		int second = script.indexOf("SkyPut $w $t");
-		assertTrue(exists > 0 && exists < first && first < second, script);
-		assertTrue(script.contains("[Microsoft.VisualBasic.FileIO.FileSystem]::MoveFile($s,$x,$true)"), "MoveFileEx over the file there");
-		assertFalse(script.contains("SkyDrop $o"), "the old jar is never deleted outright");
-		assertFalse(script.contains("-LiteralPath $o -Force"), script);
+		int exists = script.indexOf("if(-not [IO.File]::Exists($w)){exit}");
+		int aside = script.indexOf("[IO.File]::Move($o,$a)");
+		int moveNew = script.indexOf("[IO.File]::Move($w,$t)");
+		int deleteOld = script.indexOf("$done){if($mine){try{[IO.File]::Delete($a)}");
+		int restore = script.indexOf("[IO.File]::Move($a,$o)");
+		assertTrue(exists > 0 && exists < aside && aside < moveNew && moveNew < deleteOld && deleteOld < restore, script);
+		assertFalse(script.contains("Delete($o)"), "the old jar is never deleted outright");
 	}
 
-	/** One line, no double quote, the distinctive set-aside name, the guards for another game's swap and another release's jar. */
+	/** One line, no double quote, the distinctive aside name, and the guard for a second game's swap that already ran. */
 	@Test
-	void swapScriptLeavesAnotherGamesSwapAloneAndNeverTouchesAPlayersBackup() {
+	void swapScriptLeavesAnotherGamesFinishedSwapAloneAndNeverTouchesAPlayersBackup() {
 		String script = Updater.swapScript();
 		assertFalse(script.contains("\""));
 		assertFalse(script.contains("\n"));
-		assertTrue(script.contains("$b=$x+'.skylyrics-old'"), script);
+		assertTrue(script.contains("$a=$o+'.skylyrics-old'"), script);
 		assertFalse(script.contains("'.old'"), script);
-		assertTrue(script.contains("elseif((SkyFile $t) -or (SkyOther)){SkyDrop $w;exit 0}"), script);
-		assertTrue(script.contains("\\x22id\\x22\\s*:\\s*\\x22" + dev.beli.skylyrics.SkyLyricsClient.MOD_ID + "\\x22"), script);
-		assertTrue(script.contains("if(-not $full){return $true}"), "a locked-down PC never adds a jar from nothing");
+		assertTrue(script.contains("if(-not [IO.File]::Exists($o)){if([IO.File]::Exists($t)){[IO.File]::Delete($w);exit}"), script);
+		assertTrue(script.contains("$mine=$true"), script);
+		assertTrue(script.contains("if($mine){try{[IO.File]::Delete($a)}"), script);
+		assertTrue(script.contains("elseif($mine){try{[IO.File]::Move($a,$o)}"), script);
 	}
 
 	@Test
