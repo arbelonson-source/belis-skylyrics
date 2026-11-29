@@ -270,7 +270,12 @@ public final class WindowsMediaSource implements MediaSource {
 		List<Session> sessions = sessions(requester.ask("poll"), wallMillis.getAsLong(), monoNanos.getAsLong() / 1_000_000, seen, next);
 		seen = next;
 		sawJustWritten = next.values().stream().anyMatch(s -> s.playing() && s.justWritten());
-		Session chosen = PlayerPicker.choose(sessions, Session::key, s -> s.track().player(), Session::playing,
+		// A Spotify ad (a player with no song, see sessions) comes after the songs: it keeps Spotify followed (or picked), it
+		// never beats a song that plays
+		List<Session> candidates = new ArrayList<>(sessions.size());
+		sessions.stream().filter(s -> !s.track().isNone()).forEach(candidates::add);
+		sessions.stream().filter(s -> s.track().isNone()).forEach(candidates::add);
+		Session chosen = PlayerPicker.choose(candidates, Session::key, s -> s.track().player(), Session::playing,
 				preferredPlayer.get(), followKey(sessions, current));
 		currentSession = chosen;
 		if (chosen == null) {
@@ -279,6 +284,9 @@ public final class WindowsMediaSource implements MediaSource {
 		}
 		current = chosen.key();
 		currentDisplayName = prettyName(chosen.track().player());
+		if (chosen.track().isNone()) {
+			return Snapshot.NOTHING; // an ad: no song to show, but the buttons reach Spotify, which plays it
+		}
 		return new Snapshot(chosen.track(), chosen.positionMs(), chosen.playing(), System.nanoTime(), chosen.rate());
 	}
 
@@ -452,10 +460,30 @@ public final class WindowsMediaSource implements MediaSource {
 			after.put(key, new Seen(title, length, playing, reported, nowMs, from, updated, base, oldTimeline, justWritten, titleLength,
 					nextSince));
 			long position = position(base, from, playing, shownLength, nowMs, rate);
-			Track track = new Track(title, string(o, "artist"), string(o, "album"), shownLength, coverUrl(string(o, "cover")), playerKey(id));
-			out.add(new Session((int) number(o, "index"), id, TitleCleaner.clean(track), position, playing, rate));
+			String artist = string(o, "artist");
+			String album = string(o, "album");
+			String player = playerKey(id);
+			Track track = spotifyAd(player, title, artist, album) ? new Track("", "", "", 0, "", player)
+					: TitleCleaner.clean(new Track(title, artist, album, shownLength, coverUrl(string(o, "cover")), player));
+			out.add(new Session((int) number(o, "index"), id, track, position, playing, rate));
 		}
 		return out;
+	}
+
+	/** The titles of Spotify's ads in Windows' media controls: "Advertisement", or the app's own name for its own ads. */
+	private static final Pattern SPOTIFY_AD_TITLE = Pattern.compile("(?i)advertisement|spotify|spotify\\s*[-–—]\\s*advertisement");
+	/** "Advertisement" where the artist goes ("Advertisement • 2 of 3"), with the advertiser's name as the title. */
+	private static final Pattern SPOTIFY_AD_ARTIST = Pattern.compile("(?i)advertisement\\b.*");
+
+	/**
+	 * Whether the Spotify app plays an ad. Windows' media controls carry no song address (the Linux reader goes by Spotify's
+	 * "/com/spotify/ad/" track id, the Mac one by its "spotify:ad:" address), so it goes by what an ad says: no album, which
+	 * every Spotify song has, and "Advertisement" or "Spotify" as the title, or "Advertisement" where the artist goes. Shown as
+	 * a song, an ad got a lyrics lookup and a place in Recently heard.
+	 */
+	static boolean spotifyAd(String player, String title, String artist, String album) {
+		return player.equals("spotify") && album.isEmpty()
+				&& (SPOTIFY_AD_TITLE.matcher(title).matches() || SPOTIFY_AD_ARTIST.matcher(artist).matches());
 	}
 
 	/**
