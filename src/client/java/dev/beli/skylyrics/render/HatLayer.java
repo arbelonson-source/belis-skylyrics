@@ -72,7 +72,7 @@ public final class HatLayer extends RenderLayer<AvatarRenderState, PlayerModel> 
 	private static final int NOTES = 3;
 	private static final float NOTE_RADIUS = 0.42f, NOTE_Y = HEAD_TOP + 0.16f, NOTE_SPREAD = 0.13f, NOTE_DEPTH = 0.014f;
 	static final float NOTE_ORBIT = 0.6f, NOTE_BOB = 0.035f, NOTE_BOB_SPEED = 2.2f, NOTE_SWAY = 0.2f, NOTE_SWAY_SPEED = 1.6f;
-	private static final float NOTE_POP = 0.2f;
+	static final float NOTE_POP = 0.2f;
 	/** The notes' clock starts over after this many seconds, when every one of their motions has come full circle. */
 	static final double NOTE_LOOP = 10 * Math.PI;
 	private static final int EAR_DARK = 0xFF24202E;
@@ -82,7 +82,8 @@ public final class HatLayer extends RenderLayer<AvatarRenderState, PlayerModel> 
 	static final float TOP_HAT_BRIM_Y = HEAD_TOP - 0.035f, TOP_HAT_HEIGHT = 0.38f, TOP_HAT_RADIUS = 0.27f, TOP_HAT_BRIM = 0.43f;
 	private static final int SILK = 0xFF3A3A4A;
 	static final float ANTENNA_X = 0.12f, ANTENNA_LENGTH = 0.36f, ANTENNA_STALK = 0.011f, ANTENNA_BALL = 0.045f;
-	private static final float ANTENNA_LEAN = 14, ANTENNA_WOBBLE = 6, ANTENNA_POP = 0.35f;
+	private static final float ANTENNA_LEAN = 14, ANTENNA_WOBBLE = 6;
+	static final float ANTENNA_POP = 0.35f;
 	/** A whole number of wobbles fits in {@link #NOTE_LOOP}, or the antennae would jump each time the clock wraps. */
 	static final float ANTENNA_WOBBLE_SPEED = 3.0f;
 	/** Each horn starts inside the head's outer layer and curls from leaning out to just past straight up. */
@@ -103,7 +104,8 @@ public final class HatLayer extends RenderLayer<AvatarRenderState, PlayerModel> 
 	static final float FLOWER_Y = HEAD_TOP - 0.045f, FLOWER_VINE = 0.27f, FLOWER_RADIUS = 0.29f, FLOWER_LIFT = 0.015f;
 	static final float PETAL_IN = 0.01f, PETAL_OUT = 0.05f, PETAL_NARROW = 0.006f, PETAL_WIDE = 0.019f, FLOWER_HEART = 0.013f;
 	private static final int FLOWERS = 8, PETALS = 5;
-	private static final float FLOWER_TILT = 35, FLOWER_POP = 0.25f, LEAF = 0.075f, LEAF_WIDE = 0.018f;
+	private static final float FLOWER_TILT = 35, LEAF = 0.075f, LEAF_WIDE = 0.018f;
+	static final float FLOWER_POP = 0.25f;
 	static final float FLOWER_SPIN = 0.4f;
 	private static final int LEAF_LIGHT = 0xFF7DA34A;
 	/** The propeller cap's dome sits just above a skin's hat layer, wide enough to cover the top of the head. */
@@ -214,7 +216,8 @@ public final class HatLayer extends RenderLayer<AvatarRenderState, PlayerModel> 
 		*///?}
 		float still = Calm.motion(); // Minecraft's Distortion Effects
 		Guard.run(GUARD, () -> {
-			float bright = brightness(cfg.hatPulse ? lyrics.secondsSinceLineChange() : Float.NaN);
+			float since = cfg.hatPulse ? lyrics.secondsSinceLineChange() : Float.NaN;
+			float bright = brightness(since);
 			int rgb = lyrics.color();
 			int glow = 0xFF000000 | LyricsRenderer.mix(rgb, 0xFFFFFF, 0.55f * bright);
 			pose.pushPose();
@@ -269,7 +272,7 @@ public final class HatLayer extends RenderLayer<AvatarRenderState, PlayerModel> 
 					case ANTENNAE -> {
 						float t = seconds();
 						// With Glow with the lyrics on, the balls swell a little as each new line starts
-						float pop = 1 + ANTENNA_POP * (bright - REST) / FLARE;
+						float pop = swell(since, ANTENNA_POP);
 						for (int side = -1; side <= 1; side += 2) {
 							pose.pushPose();
 							try {
@@ -288,7 +291,7 @@ public final class HatLayer extends RenderLayer<AvatarRenderState, PlayerModel> 
 						flowerLast = nowF;
 						float spin = flowerAngle;
 						// With Glow with the lyrics on, the flowers open a little wider as each new line starts
-						float pop = 1 + FLOWER_POP * (bright - REST) / FLARE;
+						float pop = swell(since, FLOWER_POP);
 						int pale = 0xFF000000 | LyricsRenderer.mix(glow & 0xFFFFFF, 0xFFFFFF, 0.45f);
 						submitPart(out, pose, paint(), (p, vc) -> flowerCrown(p, vc, light, glow, pale, spin, pop));
 					}
@@ -299,7 +302,7 @@ public final class HatLayer extends RenderLayer<AvatarRenderState, PlayerModel> 
 						noteLast = nowN;
 						float orbit = noteAngle;
 						// With Glow with the lyrics on, the notes swell a little as each new line starts
-						float pop = 1 + NOTE_POP * (bright - REST) / FLARE;
+						float pop = swell(since, NOTE_POP);
 						for (int i = 0; i < NOTES; i++) {
 							boolean pair = i % 2 == 1;
 							float phase = i * Mth.TWO_PI / NOTES;
@@ -318,8 +321,7 @@ public final class HatLayer extends RenderLayer<AvatarRenderState, PlayerModel> 
 					}
 					case PROPELLER_CAP -> {
 						long now = System.nanoTime();
-						propAngle = propellerTurn(propAngle, propLast == 0 ? 0 : (now - propLast) / 1e9f * still,
-								cfg.hatPulse ? lyrics.secondsSinceLineChange() : Float.NaN);
+						propAngle = propellerTurn(propAngle, propLast == 0 ? 0 : (now - propLast) / 1e9f * still, since);
 						propLast = now;
 						submitPart(out, pose, paint(), (p, vc) -> propellerCap(p, vc, light, glow));
 						pose.pushPose();
@@ -346,6 +348,17 @@ public final class HatLayer extends RenderLayer<AvatarRenderState, PlayerModel> 
 	 */
 	static float brightness(float since) {
 		return Float.isNaN(since) ? REST + FLARE / 2 : REST + FLARE * LyricsRenderer.pulse(since);
+	}
+
+	/**
+	 * How big a part that swells with each new line is drawn (the antennae's balls, the flowers, the notes): 1 between
+	 * lines, up to {@code 1 + amount} as a line starts.
+	 *
+	 * @param since seconds since the lyrics moved to a new line, or NaN for no flares (Glow with the lyrics off, or Hide
+	 *              Lightning Flashes): then it stays at its size between lines, as the propeller keeps its calm speed
+	 */
+	static float swell(float since, float amount) {
+		return Float.isNaN(since) ? 1 : 1 + amount * (brightness(since) - REST) / FLARE;
 	}
 
 	/** A ring of square tube lying flat at height {@code y}, both sides of every face so it shows from any angle. */
