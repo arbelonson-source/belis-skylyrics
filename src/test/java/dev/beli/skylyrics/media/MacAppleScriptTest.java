@@ -192,8 +192,8 @@ class MacAppleScriptTest {
 	 * frozen app. A {@code delay} is no slow answer: since Mac OS X 10.6 osascript runs it itself even inside a
 	 * {@code tell} (Apple's AppleScript release notes), so the limit never cuts it; a dialog shown by the app is one.
 	 *
-	 * <p>GitHub's Mac only: it shows a dialog in Finder for a few seconds. One at a time across the 9 versions' test runs
-	 * (see {@link #waitOutTheDialog}).
+	 * <p>GitHub's Mac only: it shows a dialog in Finder for a few seconds. One at a time across the 9 versions' test runs,
+	 * since Finder answers nothing else while its dialog is up.
 	 */
 	@Test
 	void theTimeLimitCutsAnAppThatIsSlowToAnswer() throws Exception {
@@ -207,7 +207,6 @@ class MacAppleScriptTest {
 				+ "\tset r to " + DIALOG + "\n"
 				+ "end tell\nreturn {\"stopped\", gave up of r}";
 		withFinderToMyself(() -> {
-			long[] dialogAt = {NO_DIALOG};
 			String[] inconclusive = {null};
 			try {
 				assertEquals(List.of("Finder\tFinder"), lines(osascript(List.of(FINDER, MacMediaSource.limited(answers)))),
@@ -220,9 +219,9 @@ class MacAppleScriptTest {
 									+ TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start) + " ms");
 						},
 						() -> {
-							dialogAt[0] = System.nanoTime();
+							long start = System.nanoTime();
 							List<String> out = lines(osascript(List.of(FINDER, MacMediaSource.limited(slow))));
-							long ms = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - dialogAt[0]);
+							long ms = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
 							assertEquals(1, out.size(), out.toString());
 							boolean timedOut = out.getFirst().startsWith("Finder\terror\t-1712\t");
 							String[] f = out.getFirst().split("\t", -1);
@@ -235,7 +234,7 @@ class MacAppleScriptTest {
 							}
 						});
 			} finally {
-				waitOutTheDialog(dialogAt[0], answers);
+				waitUntilFinderAnswers(answers);
 			}
 			// Out here, as assertAll takes a skip for a failure; a failed delay check above fails the test either way
 			assumeTrue(inconclusive[0] == null, inconclusive[0]);
@@ -268,13 +267,12 @@ class MacAppleScriptTest {
 				+ MacMediaSource.field("y", "name")
 				+ "end tell\nreturn {\"playing\", n, x, y}";
 		withFinderToMyself(() -> {
-			long[] dialogAt = {NO_DIALOG};
 			try {
 				assertEquals(List.of("Finder\tplaying\tFinder\t"), lines(osascript(List.of(FINDER, MacMediaSource.limited(reads)))),
 						"a field that answers is read, one that fails stays empty (and Finder may be asked at all)");
-				dialogAt[0] = System.nanoTime();
+				long start = System.nanoTime();
 				List<String> out = lines(osascript(List.of(FINDER, MacMediaSource.limited(part))));
-				long ms = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - dialogAt[0]);
+				long ms = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
 				assertEquals(1, out.size(), out.toString());
 				boolean timedOut = out.getFirst().startsWith("Finder\terror\t-1712\t");
 				String[] f = out.getFirst().split("\t", -1);
@@ -284,7 +282,7 @@ class MacAppleScriptTest {
 				assertTrue(timedOut, "after " + ms + " ms: " + out);
 				assertEquals(-1712, parseAsMusic(out.getFirst()).failures().getFirst().code());
 			} finally {
-				waitOutTheDialog(dialogAt[0], answers);
+				waitUntilFinderAnswers(answers);
 			}
 			return null;
 		});
@@ -297,17 +295,13 @@ class MacAppleScriptTest {
 	private static final int DIALOG_S = 3;
 	private static final String DIALOG = "display dialog \"SkyLyrics test: this closes by itself\" buttons {\"OK\"} giving up after "
 			+ DIALOG_S;
-	/** No dialog was asked for (the test failed before it). */
-	private static final long NO_DIALOG = Long.MIN_VALUE;
-	/** A dialog shows within this long of its osascript starting (about 0.1 s on GitHub's Mac). */
-	private static final long DIALOG_SHOWN_WITHIN_MS = 1000;
 
 	/**
 	 * Why a run whose dialog should have run out of the time limit says nothing about the limit, or null when it does.
-	 * GitHub's Mac now and then ends the dialog early (once after 610 ms; see {@link #waitOutTheDialog}): it answered
-	 * before its own {@link #DIALOG_S} were up, or the run was over before the limit could be reached. A limit that
-	 * doesn't cut a slow answer still fails: the dialog then answers once its own time is up, later than both, and a
-	 * time-out that the part carried on past leaves the dialog's answer empty and comes after the limit.
+	 * GitHub's Mac now and then ends the dialog early (once after 610 ms): it answered before its own {@link #DIALOG_S}
+	 * were up, or the run was over before the limit could be reached. A limit that doesn't cut a slow answer still fails:
+	 * the dialog then answers once its own time is up, later than both, and a time-out that the part carried on past
+	 * leaves the dialog's answer empty and comes after the limit.
 	 */
 	private static String endedEarly(boolean timedOut, boolean dialogAnswered, long ms, List<String> out, String what) {
 		if (timedOut || ms >= DIALOG_S * 1000L || !dialogAnswered && ms >= MacMediaSource.ANSWER_LIMIT_S * 1000L) {
@@ -318,26 +312,11 @@ class MacAppleScriptTest {
 	}
 
 	/**
-	 * Waits until the dialog an osascript started at {@code startedAt} has given up by itself (it shows within {@link
-	 * #DIALOG_SHOWN_WITHIN_MS} and stays {@link #DIALOG_S}), then (a while at most) until Finder answers again, before the
-	 * next test JVM may ask for a dialog of its own. Finder answering is no sign its dialog is gone: it answers other
-	 * questions while one is up, and takes a second dialog over it, which was then over far too soon (by the logs, when
-	 * the first one gave up). On GitHub's Mac these tests used to let go of Finder that way while their dialog was still
-	 * up (a whole time-limit test took 5.03 s, its 2.5 s delay and 3 s dialog included), and the dialog of the version
-	 * that took over just then was over after 610 ms.
+	 * Finder's dialog stays up a moment after the limit: wait (a while at most) until Finder answers again. On GitHub's
+	 * Mac this comes back before the dialog is gone (the name of an app may well be answered without asking it), and the
+	 * lock is let go with the dialog still up. When the lock was held until the dialog had given up instead
+	 * (fix/macslow247), the next version's first real question to Finder timed out both times, so the timing stays as it is.
 	 */
-	private static void waitOutTheDialog(long startedAt, String answers) throws InterruptedException {
-		if (startedAt != NO_DIALOG) {
-			long gone = startedAt + TimeUnit.MILLISECONDS.toNanos(DIALOG_S * 1000L + DIALOG_SHOWN_WITHIN_MS);
-			long left;
-			while ((left = gone - System.nanoTime()) > 0) {
-				Thread.sleep(Math.max(1, TimeUnit.NANOSECONDS.toMillis(left)));
-			}
-		}
-		waitUntilFinderAnswers(answers);
-	}
-
-	/** Waits (a while at most) until Finder answers again. */
 	private static void waitUntilFinderAnswers(String answers) throws InterruptedException {
 		long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(15);
 		while (System.nanoTime() < until) {
@@ -355,8 +334,7 @@ class MacAppleScriptTest {
 	/**
 	 * Holds a lock shared by every test JVM on this Mac while {@code body} talks to Finder. In /tmp, not java.io.tmpdir:
 	 * Gradle gives each version's test JVM a tmpdir of its own, so the versions' dialogs could overlap (one gave up after
-	 * 755 ms, before the 2 s limit it was there to hit). A body that shows a dialog waits it out before it lets go
-	 * ({@link #waitOutTheDialog}).
+	 * 755 ms, before the 2 s limit it was there to hit).
 	 */
 	private static void withFinderToMyself(Callable<Void> body) throws Exception {
 		Path lockFile = Path.of("/tmp", "skylyrics-finder-test.lock");
