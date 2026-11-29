@@ -608,6 +608,27 @@ class TitleCleanerTest {
 	}
 
 	@Test
+	void spotifysStrippedAndUnpluggedVersionsAreTheSong() {
+		// Spotify's Web Player in a browser: "Song - Stripped" was split as if "Song" were the artist and "Stripped" the song
+		for (String tail : new String[] {"Stripped", "Unplugged", "MTV Unplugged", "Stripped Version"}) {
+			Track t = TitleCleaner.clean(track("Paper Lanterns - " + tail, "Mira Vale", "firefox"));
+			assertEquals("Mira Vale", t.artist(), tail);
+			assertEquals("Paper Lanterns - " + tail, t.title(), tail);
+			// and it is searched as the song, like "- Acoustic"
+			assertEquals("Paper Lanterns", TitleCleaner.forSearch("Paper Lanterns - " + tail), tail);
+			same("Paper Lanterns - " + tail, "Paper Lanterns");
+		}
+		same("Paper Lanterns - Stripped", "Paper Lanterns (Stripped)");
+		// A band's own video of a song called "Stripped" is still that song by that band
+		Track own = TitleCleaner.clean(track("Some Band - Stripped (Official Video)", "SomeBandVEVO", "firefox"));
+		assertEquals("Some Band", own.artist());
+		assertEquals("Stripped", own.title());
+		Track live = TitleCleaner.clean(track("Some Band - Live", "Some Band", "firefox"));
+		assertEquals("Some Band", live.artist());
+		assertEquals("Live", live.title());
+	}
+
+	@Test
 	void anEmojiStyleSelectorNeverMakesItAnotherSong() {
 		// The player's title loses its selector (Track drops it, it draws as a box); a lyrics site's may still have it
 		same("Paper Hearts \u2764", "Paper Hearts \u2764\uFE0F");

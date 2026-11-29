@@ -39,14 +39,14 @@ public final class TitleCleaner {
 
 	private static final Pattern TOPIC = Pattern.compile("(?i).*\\s-\\s*topic$");
 	/**
-	 * "Remastered 2011", "Live at …", "Mono", 'From "Film"', "Recorded at …", "Bonus Track": the part after the dash is not a
+	 * "Remastered 2011", "Live at …", "Mono", 'From "Film"', "Recorded at …", "Bonus Track", "Stripped", "Unplugged": the part after the dash is not a
 	 * song name. "From" counts only with a quote or a film or show word after it, so a song named "From The Start" is still one.
 	 * The film word has to come before any bracket: in "From Here On (from Film Soundtrack)" it names the song's film, and
 	 * "From Here On" is the song.
 	 */
 	private static final Pattern VERSION_TAG = Pattern.compile(
 			"(?i)(\\d{4}\\s+)?(digital\\s+)?remaster(ed)?(\\s+(\\d{4}|version))?|(\\d{4}\\s+)?(mono|stereo)(\\s+(version|mix))?"
-					+ "|live|live (at|from|in) .+|radio edit|(single|album|live|acoustic|demo) version|demo|acoustic|instrumental"
+					+ "|live|live (at|from|in) .+|radio edit|(single|album|live|acoustic|demo) version|demo|acoustic|instrumental|stripped|(mtv\\s+)?unplugged"
 					+ "|from\\s*[\"\u201C\u201D'\u2018\u2019\u00AB(\\[].+|from\\s[^()\\[\\]]*?\\b(soundtrack|motion picture|film|movie|series|musical|ost)\\b.*"
 					+ "|recorded\\s+(live\\s+)?(at|in|from|for|on)\\s.+|bonus track");
 
@@ -115,10 +115,12 @@ public final class TitleCleaner {
 			// "Artist - Song" video titles; the channel name is usually not the real artist.
 			// "Topic" channels already give the real artist and song.
 			boolean topic = TOPIC.matcher(track.artist()).matches();
-			if (parts.length == 2 && !parts[0].isBlank() && !parts[1].isBlank()
-					&& !topic && !VERSION_TAG.matcher(parts[1].trim()).matches() && !versionEnd(parts[1].trim())) {
+			String channel = key(artist);
+			// On the artist's own channel "Artist - Live" is a song called "Live", not Spotify's "Song - Live" in a browser
+			boolean channelFirst = parts.length == 2 && !channel.isEmpty() && key(parts[0]).equals(channel);
+			if (parts.length == 2 && !parts[0].isBlank() && !parts[1].isBlank() && !topic
+					&& (channelFirst || !VERSION_TAG.matcher(parts[1].trim()).matches() && !versionEnd(parts[1].trim()))) {
 				// "Song | Artist" on the artist's own channel: the channel names the second part, so that is the artist
-				String channel = key(artist);
 				boolean songFirst = !channel.isEmpty() && key(parts[1]).equals(channel) && !key(parts[0]).equals(channel);
 				artist = parts[songFirst ? 1 : 0].trim();
 				title = unquoted(parts[songFirst ? 0 : 1].trim());
@@ -246,7 +248,7 @@ public final class TitleCleaner {
 	 * "Acoustic Instrumental" or "Live Instrumental": that recording has no words, and the tag says so.
 	 */
 	private static final Pattern DASH_VERSION = Pattern.compile("(?i)\\s+[-\u2013\u2014]\\s+(\\d{4}\\s*)?(remaster(ed)?|mono|stereo|single|radio edit"
-			+ "|live|version|edit|from .*|album version|acoustic|demo|bonus track|recorded\\s+(live\\s+)?(at|in|from|for|on))\\b.*$");
+			+ "|live|version|edit|from .*|album version|acoustic|stripped|(mtv\\s+)?unplugged|demo|bonus track|recorded\\s+(live\\s+)?(at|in|from|for|on))\\b.*$");
 
 	/** A stricter version used only for looking lyrics up: "Song - Remastered 2011" -> "Song". */
 	public static String forSearch(String title) {
