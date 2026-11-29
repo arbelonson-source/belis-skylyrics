@@ -351,6 +351,7 @@
 - **Lyrics times with an hour and a comma.** Lyrics files that write the hour and a comma in their times, as subtitle converters do (`[00:01:02,500]`), now load. Before, those lines were left out.
 - **Broken timing shifts in lyrics files.** A lyrics file whose `[offset:]` tag moves the lyrics by more than an hour (a broken number) is now read without it, like a number too long to read already was. Before, the lines landed after the end of the song or all at its start, so the song showed no lyrics, or only its last line.
 - **Bottom bar, Record card and F3 on 26.3.** On 26.3, whose Debug Options screen (F3 + F6) has a **GUI Scale** of its own for F3 (on Auto it draws F3 smaller than the rest of the game, at 1280x720 with GUI scale 3 a third of the size), a bar at the bottom and a **Record card** in the bottom left now stay while F3 is open when its smaller text and charts end above them, and still step aside where they reach them. The top bar and a top corner card also keep just below the debug lines set to show always instead of a little further down. Before, F3 was measured as if it had the game's GUI scale, so the bar and the card hid with F3 open although F3 was nowhere near them.
+- **An Open song library key you set to no key.** With both **Open song library** and Iris's **Toggle Shaders** set to no key in Controls, the song library key stays on no key. Before, the first start that found no record of the one-time move off Iris's key (after an update from 0.6.2, or with `config/skylyrics.json` deleted or damaged) put it back on N.
 
 ### Faster
 

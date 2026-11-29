@@ -369,7 +369,7 @@ public final class SkyLyricsClient implements ClientModInitializer {
 		boolean moved = false;
 		for (KeyMapping other : client.options.keyMappings) {
 			if (other != ours && other.getName().equals("iris.keybind.toggleShaders")
-					&& KeyMigration.shouldMove(false, other.same(ours), ours.isDefault())) {
+					&& KeyMigration.shouldMove(false, ours.saveString(), ours.getDefaultKey().getName(), other.saveString())) {
 				ours.setKey(ours.getDefaultKey());
 				moved = true;
 			}
