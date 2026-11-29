@@ -1099,6 +1099,12 @@ public final class SkyLyricsScreen extends Screen {
 		if (focus == null) {
 			focus = rowBackOnTab(tabFocus[to]);
 		}
+		if (focus instanceof Row row && row != masterToggle) {
+			// Into view, as a Tab press does: the window may have changed size on the other tab, or the row it was on is
+			// hidden now and the next one that shows is elsewhere
+			layout();
+			scrollIntoView(row);
+		}
 		focusVisible = true;
 		// A new tab starts from the keyboard: the mouse has to move again before it picks a row
 		mouseMovedYet = false;

@@ -43,10 +43,24 @@ class SettingsKeyScrollTest {
 
 	/** Lets the scroll get where the keyboard sent it, as it does over a few frames, and lays the rows out there. */
 	private static void settle(SettingsScreenHarness s) throws Exception {
+		int tab = s.get("tab");
 		float[] target = s.get("scrollTarget");
 		float[] scroll = s.get("scroll");
-		scroll[0] = target[0];
+		scroll[tab] = target[tab];
 		s.call("layout");
+	}
+
+	/** Twelve settings on the first tab, the last one {@code last}; one on the second. */
+	private static List<Controls.Row> twoTabs(SettingsScreenHarness s, Controls.Row last) throws Exception {
+		List<Controls.Row> rows = new ArrayList<>();
+		for (int i = 0; i < 11; i++) {
+			rows.add(toggle("Setting " + i));
+		}
+		rows.add(last);
+		s.rows(new Controls.Card("Look", rows.toArray(Controls.Row[]::new)));
+		List<List<Controls.Card>> tabs = s.get("tabs");
+		tabs.set(1, List.of(new Controls.Card("Music", toggle("Volume"))));
+		return rows;
 	}
 
 	/** How many pixels of {@code row} the view cuts off at its top and bottom, 0 when it shows whole. */
@@ -68,6 +82,49 @@ class SettingsKeyScrollTest {
 			assertSame(picker, s.focus());
 			settle(s);
 			assertEquals(0, cut(s, picker), "the picker and its focus ring show whole, scroll " + ((float[]) s.get("scroll"))[0]);
+		}
+	}
+
+	@Test
+	void ctrlTabBackShowsTheRowTheKeyboardLandsOnWhenItsOwnRowWasHiddenMeanwhile() throws Exception {
+		// The keyboard on the last setting of a tab, scrolled to the bottom. On the next tab something hides that setting
+		// (Reset all, say): back with Ctrl+Shift+Tab, the keyboard goes round to the first setting, at the top of the tab
+		try (SettingsScreenHarness s = new SettingsScreenHarness()) {
+			boolean[] lastShows = {true};
+			List<Controls.Row> rows = twoTabs(s, toggle("Flash with the lyrics").when(() -> lastShows[0]));
+			for (int i = 0; i < rows.size(); i++) {
+				s.key(SettingsScreenHarness.TAB);
+			}
+			assertSame(rows.get(11), s.focus());
+			settle(s);
+			s.key(SettingsScreenHarness.TAB, SettingsScreenHarness.CTRL);
+			assertEquals(1, (int) s.get("tab"));
+			lastShows[0] = false;
+			s.key(SettingsScreenHarness.TAB, SettingsScreenHarness.CTRL | SettingsScreenHarness.SHIFT);
+			assertEquals(0, (int) s.get("tab"));
+			assertSame(rows.get(0), s.focus(), "the next setting that shows, round to the first");
+			settle(s);
+			assertEquals(0, cut(s, rows.get(0)), "the setting the keyboard is on shows, scroll " + ((float[]) s.get("scroll"))[0]);
+		}
+	}
+
+	@Test
+	void ctrlTabBackAfterTheWindowShrankOnAnotherTabShowsTheRowTheKeyboardIsOn() throws Exception {
+		try (SettingsScreenHarness s = new SettingsScreenHarness()) {
+			List<Controls.Row> rows = twoTabs(s, toggle("Last"));
+			for (int i = 0; i <= 6; i++) {
+				s.key(SettingsScreenHarness.TAB);
+			}
+			assertSame(rows.get(6), s.focus());
+			settle(s);
+			assertEquals(0, cut(s, rows.get(6)));
+			s.key(SettingsScreenHarness.TAB, SettingsScreenHarness.CTRL);
+			// 1280x720 with Force Unicode Font: GUI scale 4, a view 92 tall instead of 152
+			s.size(320, 180);
+			s.key(SettingsScreenHarness.TAB, SettingsScreenHarness.CTRL | SettingsScreenHarness.SHIFT);
+			assertSame(rows.get(6), s.focus(), "back on the setting it was on");
+			settle(s);
+			assertEquals(0, cut(s, rows.get(6)), "the setting the keyboard is on shows, scroll " + ((float[]) s.get("scroll"))[0]);
 		}
 	}
 
