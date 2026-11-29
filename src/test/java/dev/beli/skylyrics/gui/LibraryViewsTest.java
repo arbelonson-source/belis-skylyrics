@@ -182,4 +182,12 @@ class LibraryViewsTest {
 		assertFalse(LibraryViews.linesHit(atMiddle - 10, y + 2, atMiddle, y, 60, 2), "on the cover beside it");
 		assertFalse(LibraryViews.linesHit(atMiddle + 10, y + 2, atMiddle, y, 0, 1), "no line, nothing to click");
 	}
+
+	@Test
+	void pageUpAndPageDownMoveTheShelfByTheColumnsItShows() {
+		// Covers 84 wide, 92 apart: four whole columns in the 436 wide view of a 1920x1080 window at GUI scale 2, three at 320 wide
+		assertEquals(4, LibraryViews.shelfPageColumns(436, 92));
+		assertEquals(3, LibraryViews.shelfPageColumns(280, 92));
+		assertEquals(1, LibraryViews.shelfPageColumns(40, 92));
+	}
 }

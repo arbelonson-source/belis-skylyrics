@@ -176,4 +176,15 @@ class LibraryGridTest {
 		}
 		assertTrue(cut.isEmpty(), "the chosen card is cut by the edge of the view: " + cut);
 	}
+
+	@Test
+	void pageUpAndPageDownMoveByTheRowsTheViewShows() {
+		// 1920x1080 at GUI scale 2: two rows of six cards 88 high in a view 236 high
+		int viewW = LibraryScreen.viewWidth(LibraryScreen.panelW(960));
+		assertEquals(2, LibraryGrid.pageRows(LibraryScreen.viewHeight(540, 0), LibraryScreen.cellHeight(viewW), LibraryGrid.PAD));
+		// The smallest window shows one whole row, and a view too small for one still moves a row
+		int small = LibraryScreen.viewWidth(LibraryScreen.panelW(320));
+		assertEquals(1, LibraryGrid.pageRows(LibraryScreen.viewHeight(240, 0), LibraryScreen.cellHeight(small), LibraryGrid.PAD));
+		assertEquals(1, LibraryGrid.pageRows(40, 88, LibraryGrid.PAD));
+	}
 }

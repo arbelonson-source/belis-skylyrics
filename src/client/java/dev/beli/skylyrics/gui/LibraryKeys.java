@@ -1,5 +1,8 @@
 package dev.beli.skylyrics.gui;
 
+import com.mojang.blaze3d.platform.InputConstants;
+import org.jspecify.annotations.Nullable;
+
 import dev.beli.skylyrics.config.SkyLyricsConfig.LibraryView;
 
 /** Small keyboard and hover decisions of the song library, kept free of the screen so they can be tested. */
@@ -163,5 +166,46 @@ final class LibraryKeys {
 	 */
 	static boolean typingAfterRecentSearch() {
 		return true;
+	}
+
+	/** Home, End, Page Up and Page Down among the songs. */
+	enum Jump { HOME, END, PAGE_UP, PAGE_DOWN }
+
+	/** The jump a key makes among the songs, or null for any other key. */
+	static @Nullable Jump jumpOf(int key) {
+		return switch (key) {
+			case InputConstants.KEY_HOME -> Jump.HOME;
+			case InputConstants.KEY_END -> Jump.END;
+			case InputConstants.KEY_PAGEUP -> Jump.PAGE_UP;
+			case InputConstants.KEY_PAGEDOWN -> Jump.PAGE_DOWN;
+			default -> null;
+		};
+	}
+
+	/**
+	 * Home and End stay in the search box while it is being typed in, as Left and Right do (they are a text box's keys);
+	 * Page Up and Page Down leave it for the songs, as Up and Down do.
+	 */
+	static boolean jumpsWhileTyping(Jump jump) {
+		return jump == Jump.PAGE_UP || jump == Jump.PAGE_DOWN;
+	}
+
+	/**
+	 * Where a jump takes the keyboard among {@code count} cards from {@code selected} (-1 for none): Home to the first,
+	 * End to the last one loaded (the next page then loads, as after an arrow there), Page Up and Page Down {@code page}
+	 * cards back or on (a screenful: whole rows of the grid, columns of the shelf, the covers the carousel shows), never
+	 * past either end. With no card chosen yet they start at the first, as the arrows do; End still goes to the last.
+	 */
+	static int jump(Jump jump, int selected, int count, int page) {
+		if (count <= 0) {
+			return -1;
+		}
+		int from = Math.min(selected, count - 1);
+		return switch (jump) {
+			case HOME -> 0;
+			case END -> count - 1;
+			case PAGE_UP -> from < 0 ? 0 : Math.max(0, from - page);
+			case PAGE_DOWN -> from < 0 ? 0 : Math.min(count - 1, from + page);
+		};
 	}
 }

@@ -535,6 +535,15 @@ public final class LibraryScreen extends Screen {
 		return LibraryKeys.pastCard(view(), selected, cols, shelfRows, shelf.items.size());
 	}
 
+	/** How far Page Up and Page Down move the keyboard: the rows of the grid, the columns of the shelf or the covers of the carousel on show. */
+	private int pageStep(SkyLyricsConfig.LibraryView mode) {
+		return switch (mode) {
+			case GRID -> LibraryGrid.pageRows(viewH, cellH, GRID_PAD) * cols;
+			case SHELF -> LibraryViews.shelfPageColumns(viewW, shelfStride) * shelfRows;
+			case CAROUSEL -> LibraryViews.CAROUSEL_PAGE;
+		};
+	}
+
 	/** The line under the songs as the Narrator says it with the keyboard on it. */
 	private String footerWords(Shelf shelf) {
 		return Narration.footer(shelf.pending != null, Tr.t("Loading"), shelf.error, Tr.t("Try again"), Tr.t("button"));
@@ -2130,6 +2139,22 @@ public final class LibraryScreen extends Screen {
 		boolean hasSongs = !shelf.items.isEmpty();
 		if (footer && !footerShown(shelf)) {
 			footer = false;
+		}
+		LibraryKeys.Jump jump = LibraryKeys.jumpOf(event.key());
+		if (jump != null && hasSongs && (!typing || LibraryKeys.jumpsWhileTyping(jump))) {
+			// Home, End, Page Up and Page Down among the songs, from a header button too
+			if (staleResults()) {
+				return true;
+			}
+			typing = false;
+			stop = -1;
+			if (footer && (jump == LibraryKeys.Jump.END || jump == LibraryKeys.Jump.PAGE_DOWN)) {
+				return true; // already at the very end, on the line after the last card
+			}
+			footer = false;
+			selected = LibraryKeys.jump(jump, selected, shelf.items.size(), pageStep(mode));
+			reveal(shelf);
+			return true;
 		}
 		if (footer && arrow) {
 			// On the line under the songs: the arrow that came here stays, the others go back to the card it came from

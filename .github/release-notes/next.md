@@ -321,6 +321,7 @@
 - **The chosen song at the bottom of the grid.** In the song library's grid view, when Down scrolls the grid, the chosen song's artist name is no longer cut at the bottom edge of the list (it lost its lowest row of pixels, the foot of a "g" or a "y").
 - **Backspace after picking a recent search.** After you pick one of the recent searches under the song library's empty search box (with a click, or Enter), Backspace now takes letters off it right away, as typing adds them. Before, it did nothing until you typed a letter or clicked the box.
 - **More songs failing to load in the carousel.** In the song library's carousel view, when more of a long list fails to load, why now shows after the last cover, and a click on it (or Right, then Enter) tries again, as in the grid and shelf views. Before, the carousel just ended at its last cover with nothing on screen to say why (only the Narrator said it). "Loading…" also shows there now while more songs come, instead of under the covers.
+- **Home, End, Page Up and Page Down in the song library.** These keys now work in the song library's grid, shelf and carousel: Home goes to the first song, End to the last one loaded so far (press it again once more have come), and Page Up and Page Down move a screenful. Before, they did nothing.
 
 ### Faster
 

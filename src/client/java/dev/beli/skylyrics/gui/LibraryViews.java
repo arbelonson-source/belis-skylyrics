@@ -117,6 +117,14 @@ final class LibraryViews {
 		return Math.max(0, shelfWidth(count, rows, stride, gap) + (tailW > 0 ? TAIL_GAP + tailW : 0) - viewW);
 	}
 
+	/** Shelf: how many whole columns of covers {@code stride} apart fit in a view {@code viewW} wide, at least one. */
+	static int shelfPageColumns(int viewW, int stride) {
+		return Math.max(1, (viewW + LibraryGrid.GAP) / Math.max(1, stride));
+	}
+
+	/** Carousel: how many covers it shows (two on either side of the middle one), which Page Up and Page Down move by. */
+	static final int CAROUSEL_PAGE = 5;
+
 	/**
 	 * Carousel: where the line after the last cover starts, that cover {@code o} places from the middle ({@code mid}), the
 	 * covers {@code size} big: just after its right edge, so the line glides in with it.

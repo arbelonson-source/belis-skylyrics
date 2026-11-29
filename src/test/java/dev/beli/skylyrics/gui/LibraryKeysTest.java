@@ -2,8 +2,10 @@ package dev.beli.skylyrics.gui;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import org.junit.jupiter.api.Test;
 
 import dev.beli.skylyrics.config.SkyLyricsConfig;
@@ -212,5 +214,43 @@ class LibraryKeysTest {
 		assertTrue(LibraryKeys.backspaceEdits(typing, "deepslate lullaby"));
 		assertFalse(LibraryKeys.backspaceEdits(typing, ""), "nothing to take off");
 		assertFalse(LibraryKeys.backspaceEdits(false, "deepslate lullaby"), "with the keyboard on the songs, Backspace leaves the search alone");
+	}
+
+	@Test
+	void homeEndPageUpAndPageDownAreKeysOfTheSongs() {
+		// .github/checks/library.txt presses End in the grid and on the shelf, which did nothing
+		assertEquals(LibraryKeys.Jump.HOME, LibraryKeys.jumpOf(InputConstants.KEY_HOME));
+		assertEquals(LibraryKeys.Jump.END, LibraryKeys.jumpOf(InputConstants.KEY_END));
+		assertEquals(LibraryKeys.Jump.PAGE_UP, LibraryKeys.jumpOf(InputConstants.KEY_PAGEUP));
+		assertEquals(LibraryKeys.Jump.PAGE_DOWN, LibraryKeys.jumpOf(InputConstants.KEY_PAGEDOWN));
+		assertNull(LibraryKeys.jumpOf(InputConstants.KEY_DOWN));
+		assertNull(LibraryKeys.jumpOf(InputConstants.KEY_A));
+	}
+
+	@Test
+	void homeAndEndGoToTheEndsAndAPageMovesAScreenful() {
+		LibraryKeys.Jump home = LibraryKeys.Jump.HOME, end = LibraryKeys.Jump.END;
+		LibraryKeys.Jump up = LibraryKeys.Jump.PAGE_UP, down = LibraryKeys.Jump.PAGE_DOWN;
+		assertEquals(0, LibraryKeys.jump(home, 17, 24, 8));
+		assertEquals(23, LibraryKeys.jump(end, 3, 24, 8), "the last card loaded: the next page then loads, as after an arrow there");
+		assertEquals(11, LibraryKeys.jump(down, 3, 24, 8));
+		assertEquals(9, LibraryKeys.jump(up, 17, 24, 8));
+		assertEquals(23, LibraryKeys.jump(down, 20, 24, 8), "not past the last card");
+		assertEquals(0, LibraryKeys.jump(up, 5, 24, 8), "not before the first");
+		// No card chosen yet: they start at the first, as the arrows do, and End still goes to the last
+		assertEquals(0, LibraryKeys.jump(down, -1, 24, 8));
+		assertEquals(0, LibraryKeys.jump(up, -1, 24, 8));
+		assertEquals(23, LibraryKeys.jump(end, -1, 24, 8));
+		// Left over from a longer list swapped for this one
+		assertEquals(4, LibraryKeys.jump(down, 30, 5, 8));
+		assertEquals(-1, LibraryKeys.jump(end, -1, 0, 8), "an empty list");
+	}
+
+	@Test
+	void homeAndEndStayInTheSearchBoxWhilePageUpAndPageDownLeaveIt() {
+		assertFalse(LibraryKeys.jumpsWhileTyping(LibraryKeys.Jump.HOME));
+		assertFalse(LibraryKeys.jumpsWhileTyping(LibraryKeys.Jump.END));
+		assertTrue(LibraryKeys.jumpsWhileTyping(LibraryKeys.Jump.PAGE_UP));
+		assertTrue(LibraryKeys.jumpsWhileTyping(LibraryKeys.Jump.PAGE_DOWN));
 	}
 }

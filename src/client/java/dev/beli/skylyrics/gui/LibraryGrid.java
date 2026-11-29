@@ -68,6 +68,11 @@ final class LibraryGrid {
 		return scrollTarget;
 	}
 
+	/** How many whole rows of cards {@code cellH} tall fit in a view {@code viewH} tall with {@code pad} above and below, at least one. */
+	static int pageRows(int viewH, int cellH, int pad) {
+		return Math.max(1, (viewH - 2 * pad + GAP) / (cellH + GAP));
+	}
+
 	/** Room under the last row for one line: "Loading…" while the next page comes, or why it failed (a click on it, or Enter with the keyboard on it, tries again). */
 	static final int FOOTER = 16;
 
