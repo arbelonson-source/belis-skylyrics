@@ -1056,7 +1056,8 @@ public final class SkyLyricsScreen extends Screen {
 	}
 
 	private void scrollIntoView(Row row) {
-		int top = row.y - (viewY + 2) + Math.round(scroll[tab]);
+		// From the view's top, where the rows are cut off (the first row starts 2 px below it)
+		int top = row.y - viewY + Math.round(scroll[tab]);
 		scrollTarget[tab] = Focus.scrollIntoView(scrollTarget[tab], top, top + row.height(), viewH, 14, maxScroll());
 	}
 

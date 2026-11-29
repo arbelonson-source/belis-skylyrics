@@ -391,6 +391,7 @@
 - **Where you are in the tour, with the Narrator.** The Narrator now says which page of the welcome tour you're on ("Page 2 of 5") after each page's heading, as the dots under the page show.
 - **The timing keys with the Narrator.** Pressing **Lyrics are late** or **Lyrics are early** now has the Narrator say the song's new timing with the word for seconds ("+0.10 seconds", "+0,10 секунды" in Russian), as the **Timing** setting does. Before, it read out the short unit shown above the hotbar ("s", "сек.").
 - **Two pop-ups at once.** When news of an update and "SkyLyrics can't read your music player" come at the same moment (on a slow start, say), both pop-ups now show in the corner, one under the other. Before, the second took the place of the first, so the update news vanished from the screen (it was still read out by the Narrator and told in chat). SkyLyrics' pop-ups also no longer take the place of Minecraft's own reminder pop-ups, shown in some countries.
+- **The keyboard in the settings in a small window.** Moving to a setting with Tab or the Up and Down keys now always brings the whole setting into view when it fits, with less room around it if need be. Before, the room kept above it could push its bottom out of view: in a window 240 tall at your GUI scale (1280x720 at GUI scale 3, 640x480 at GUI scale 2) the ring round **Pick a look** lost its bottom edge, and in a shorter window (Force Unicode Font at 1280x720) a tall setting could lose up to 16 pixels of its bottom.
 
 ### Faster
 

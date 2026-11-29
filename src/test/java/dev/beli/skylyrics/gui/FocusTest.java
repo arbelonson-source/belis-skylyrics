@@ -66,6 +66,17 @@ class FocusTest {
 	}
 
 	@Test
+	void aRowThatFitsTheViewButNotWithItsMarginsShowsWhole() {
+		// 90 tall in a view 100 tall with 14 kept around rows: the room gives way, never the row, going down or up
+		for (float from : new float[] {0, 300}) {
+			float s = Focus.scrollIntoView(from, 100, 190, 100, 14, 400);
+			assertTrue(s <= 100 && s + 100 >= 190, "from " + from + ": scroll " + s);
+		}
+		// One as tall as the view fills it
+		assertEquals(100f, Focus.scrollIntoView(0, 100, 200, 100, 14, 400));
+	}
+
+	@Test
 	void aRowTallerThanTheViewShowsItsTop() {
 		assertEquals(190f, Focus.scrollIntoView(0, 200, 400, 100, 10, 400));
 	}
