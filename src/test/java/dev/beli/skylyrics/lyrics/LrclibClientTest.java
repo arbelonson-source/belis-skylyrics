@@ -635,6 +635,26 @@ class LrclibClientTest {
 		String inst = "{\"trackName\":\"A Made-Up Song\",\"artistName\":\"" + BAND + "\",\"duration\":210,\"instrumental\":true}";
 		assertFalse(findWith(TRACK, inst).found());
 	}
+
+	@Test
+	void aPlainCopyOfAnotherEditDoesNotStopTheNextSearches() throws Exception {
+		// The search by the whole credit finds only the album version's untimed words, 15 s off; the search by the first artist
+		// has this edit's timed words. The far untimed words ended the lookup, and the song showed with no timing
+		Track duet = song("A Made-Up Song", BAND + ", Guest Singer", 200);
+		String plain = "{\"trackName\":\"A Made-Up Song\",\"artistName\":\"" + BAND
+				+ ", Guest Singer\",\"duration\":215,\"plainLyrics\":\"Plain made-up words\",\"instrumental\":false}";
+		String timed = hit("A Made-Up Song", BAND, 200, "[00:01.00]timed");
+		searchByQuery = q -> q.contains("Guest") ? "[" + plain + "]" : "[" + timed + "]";
+		assertEquals("[00:01.00]timed", client.find(duet).synced());
+		// nor the search without the version tag
+		String remaster = plain.replace("A Made-Up Song", "A Made-Up Song (2011 Remaster)");
+		searchByQuery = q -> q.contains("Remaster") ? "[" + remaster + "]" : "[" + timed + "]";
+		assertEquals("[00:01.00]timed", client.find(song("A Made-Up Song (2011 Remaster)", BAND, 200)).synced());
+		// with no closer copy anywhere, the far untimed words still show
+		searchByQuery = q -> "[" + plain + "]";
+		assertEquals("Plain made-up words", client.find(duet).plain());
+	}
+
 	@Test
 	void anInstrumentalNamedAfterADashGetsItsInstrumentalCopyNotTheSungOne() throws Exception {
 		// Spotify's "Song - Acoustic Instrumental": searched as "Song", it got the sung song's lyrics; "Song - Instrumental"

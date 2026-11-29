@@ -195,24 +195,30 @@ public final class LrclibClient implements LyricsSource {
 		boolean titleOnly = artist.isEmpty();
 		String main = TitleCleaner.mainArtist(artist);
 
+		// Untimed words of another edit, 10 to 20 s off: the first search that finds only those keeps them here, and the next
+		// searches still run, as a later one can have this edit's own copy
+		@Nullable Result[] far = {null};
 		// 2. Search with title + artist, then title + main artist, then free text (which also checks the artist)
-		Result best = searchBest(Map.of("track_name", title, "artist_name", artist), seconds, title, null, titleOnly, wanted);
+		Result best = searchBest(Map.of("track_name", title, "artist_name", artist), seconds, title, null, titleOnly, far, wanted);
 		if (best == null && !artist.isEmpty() && !main.equals(artist)) {
-			best = searchBest(Map.of("track_name", title, "artist_name", main), seconds, title, null, false, wanted);
+			best = searchBest(Map.of("track_name", title, "artist_name", main), seconds, title, null, false, far, wanted);
 		}
 		if (best == null) {
-			best = searchBest(Map.of("q", (title + " " + main).trim()), seconds, title, main, titleOnly, wanted);
+			best = searchBest(Map.of("q", (title + " " + main).trim()), seconds, title, main, titleOnly, far, wanted);
 		}
 		if (best == null && weakExact == null) {
 			// "Song (2011 Remaster)" can find nothing although LRCLIB has "Song": ask once more without the version tag.
 			// The result check still uses the full title, so the same length limit and version rules apply.
 			String bare = TitleCleaner.withoutVersionBrackets(track.title());
 			if (!bare.isBlank() && !bare.equals(title)) {
-				best = searchBest(Map.of("track_name", bare, "artist_name", artist), seconds, title, null, titleOnly, wanted);
+				best = searchBest(Map.of("track_name", bare, "artist_name", artist), seconds, title, null, titleOnly, far, wanted);
 				if (best == null) {
-					best = searchBest(Map.of("q", (bare + " " + main).trim()), seconds, title, main, titleOnly, wanted);
+					best = searchBest(Map.of("q", (bare + " " + main).trim()), seconds, title, main, titleOnly, far, wanted);
 				}
 			}
+		}
+		if (best == null) {
+			best = far[0];
 		}
 		// Against a weak exact hit, a search hit wins only when it shows more: timed words beat plain words, which beat
 		// stamps with no words (shown as "instrumental"); the exact hit wins a tie
@@ -237,9 +243,11 @@ public final class LrclibClient implements LyricsSource {
 	 *                   where nothing else ties the result to the artist)
 	 * @param titleOnly no artist is known: several artists sharing the title means no match, and a known length
 	 *                  must match closely
+	 * @param far       where a best hit of untimed words 10 to 20 s off goes when it is empty, instead of being returned: it
+	 *                  is shown only when no search finds a closer copy
 	 */
 	private @Nullable Result searchBest(Map<String, String> query, double seconds, String title, @Nullable String mainArtist, boolean titleOnly,
-			BooleanSupplier wanted) throws IOException, InterruptedException {
+			@Nullable Result[] far, BooleanSupplier wanted) throws IOException, InterruptedException {
 		if (query.values().stream().allMatch(String::isBlank)) {
 			return null;
 		}
@@ -314,14 +322,21 @@ public final class LrclibClient implements LyricsSource {
 				best = o;
 			}
 		}
-		// A copy more than DURATION_MAX_S off was skipped above; a nearer one counts whatever its score, which only ranks the
-		// hits: another edit's untimed words, 10 to 20 s off, are still the song's words
+		// A copy more than DURATION_MAX_S off was skipped above
 		if (best == null) {
 			return null;
 		}
 		// Songs by different artists share this title and nothing tells them apart: better no lyrics than another
 		// song's (several uploads of the same artist's song are fine)
 		if (titleOnly && sameTitleArtists.size() > 1) {
+			return null;
+		}
+		// Only another edit's untimed words, 10 to 20 s off (the one way to score below 0): still the song's words, but a later
+		// search may find this edit's own copy, timed
+		if (bestScore < 0) {
+			if (far[0] == null) {
+				far[0] = toResult(best);
+			}
 			return null;
 		}
 		return toResult(best);
