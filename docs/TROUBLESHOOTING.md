@@ -22,8 +22,8 @@ Go through these in order:
      3. If your internet is fine, one of the sites may be down or busy, and the other doesn't have this song. The mod keeps trying while the song plays, and doesn't remember the song as "no lyrics", so the lyrics usually appear by themselves once a site is back. Try again in a few minutes, or play another song.
      4. A school, work or antivirus network can block one of the sites. Try another network, or allow `lrclib.net` and `music.163.com`. A proxy that asks for a password shows this too: the mod keeps trying, and the lyrics come once the proxy lets it through.
      5. On hotel or café Wi-Fi you often have to log in first, and until you do, the lyrics site gets an empty page or a redirect instead of lyrics. The mod counts that as a failed try, not as "no lyrics", so the song isn't remembered as having none. Log in to the Wi-Fi, then press **Retry** or play the song again, and the lyrics come back.
-   - **Instrumental, no words**: the song has no lyrics. A song whose lyrics are only music notes shows as instrumental too. So does a song where NetEase Cloud Music only has its "pure music, please enjoy" note.
-   - **Found, without timing**: the lyrics exist but without times for each line. When LRCLIB only has untimed lyrics, the mod also asks NetEase Cloud Music for timed ones, and it asks again after a week. They only show if **Untimed lyrics** (Music tab) is on (it is at first). Then the lines are spread evenly over the song.
+   - **Instrumental, no words**: the song has no lyrics. A song whose lyrics are only music notes, or only time stamps with no words, shows as instrumental too. So does a song where NetEase Cloud Music only has its "pure music, please enjoy" note. Unless LRCLIB itself marks the song as instrumental, the mod first looks for a copy with words, and it asks again after a week.
+   - **Found, without timing**: the lyrics exist but without times for each line. When LRCLIB only has untimed lyrics (or a copy whose time stamps have no words), the mod also asks NetEase Cloud Music for timed ones, and it asks again after a week. They only show if **Untimed lyrics** (Music tab) is on (it is at first). Then the lines are spread evenly over the song.
    - **A line shows as "line / translation"**: some lyrics files give a line and its translation (or romanization) the same time, so the mod shows both together. That is how the file is made.
 
 ## The lyrics are for the wrong song
@@ -97,7 +97,9 @@ If this shows the title and artist of your song, the mod can see it too. If `pla
 
 **mpv** needs the mpv-mpris plugin before it shows up.
 
-**A music player that stopped answering.** If one player is stuck (a frozen browser tab, say), the mod no longer waits for it: it goes on with the players that answer, and the lyrics and the other players keep working. If the song you want isn't followed, pause or close the stuck one, or set **Player** on the Music tab to the app you want.
+**A music player that stopped answering.** If one player is stuck (a frozen browser tab, say), the mod no longer waits for it: it goes on with the players that answer, and the lyrics and the other players keep working. If the song you want isn't followed, pause or close the stuck one, or set **Player** on the Music tab to the app you want. A player that is only slow to answer (a browser busy with a heavy page, say) doesn't put the lyrics ahead of the song.
+
+**Browsers that don't say where the song is.** Some browsers (and a few other players) never tell the mod how far into the song they are, so the mod counts the time itself from when the song shows up. A slow moment in the browser, or pressing Stop, doesn't send the lyrics back to the first line. When the same song plays again on repeat, the lyrics go back to the start about 2 seconds after it ends, if the browser gives the song's length.
 
 **Playback speed.** If you play a podcast or video faster or slower (1.5x, 2x), the lyrics keep time with it on Linux players and on Windows players that report their speed.
 
@@ -236,6 +238,7 @@ Two games can share one Minecraft folder (two instances, or a game and a test co
 
 - **Boxes in the lyrics.** Invisible left-to-right or right-to-left marks in copied lyrics no longer show as small boxes in the sky, the top bar or the **Record card**. They still set the word order. Hidden codes that force a direction on a whole line (copied from some websites) are removed, so the line no longer shows backwards.
 - **Numbers with the game in Hebrew or Arabic.** The **Record card**'s time left reads "-2:35", and the **Height**, **Distance** and **Size** sliders read the right way round ("-10°", "0.50×"). If you still see one the other way round, update to the newest version.
+- **Typing in a search box.** A Hebrew or Arabic search in the settings or the song library stays still while you type. The blinking "_" sits at the left end of the words, where the next letter appears.
 
 ## Very long words and fast lyrics
 
@@ -276,7 +279,7 @@ Your Minecraft folder is:
 - **Official launcher on macOS:** `~/Library/Application Support/minecraft`. In Finder, choose **Go → Go to Folder…**, paste that and press Return.
 - **Prism Launcher:** right-click the instance and choose **Folder**. The `config` folder and the hidden `.cache` folder are inside.
 
-To start over with all settings, use **Reset all** at the bottom of the settings screen: click it, then click again within 3 seconds while it says "Click again to reset" (a double-click counts as one click). It keeps your finished intro tour, your update choice, your Spotify app id (Client ID), your per-song timings and your recent searches. Or close Minecraft and delete `skylyrics.json`.
+To start over with all settings, use **Reset all** at the bottom of the settings screen: click it, then click again within 3 seconds while it says "Click again to reset" (a double-click counts as one click, and holding Enter or Space down counts as one press). It keeps your finished intro tour, your update choice, your Spotify app id (Client ID), your per-song timings and your recent searches. Or close Minecraft and delete `skylyrics.json`.
 
 Deleting the `skylyrics` cache folder is safe, but it holds more than lyrics. The mod looks up the lyrics and covers again next time, the **Recently heard** list starts empty, and you are signed out of Spotify Web. Your per-song timing fixes are kept in the settings file, not in the cache.
 
