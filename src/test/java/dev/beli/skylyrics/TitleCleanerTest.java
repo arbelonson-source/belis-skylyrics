@@ -458,6 +458,29 @@ class TitleCleanerTest {
 	}
 
 	@Test
+	void aVideoTitledSongThenArtistOnTheArtistsChannelIsNotSwapped() {
+		// "Cool Song | Some Band" or "Cool Song - Some Band" on the band's own channel: the song was taken for the artist and the
+		// band for the song, so the bar showed them the wrong way round and nothing was found
+		Track bar = TitleCleaner.clean(track("Cool Song | Some Band", "Some Band", "firefox"));
+		assertEquals("Some Band", bar.artist());
+		assertEquals("Cool Song", bar.title());
+		Track dash = TitleCleaner.clean(track("Cool Song - Some Band (Official Video)", "SomeBandVEVO", "firefox"));
+		assertEquals("Some Band", dash.artist());
+		assertEquals("Cool Song", dash.title());
+		// "Artist - Song" on the artist's channel, and a song named like its band, stay as they were
+		Track usual = TitleCleaner.clean(track("Some Band - Cool Song", "Some Band", "firefox"));
+		assertEquals("Some Band", usual.artist());
+		assertEquals("Cool Song", usual.title());
+		Track named = TitleCleaner.clean(track("Some Band - Some Band", "Some Band", "firefox"));
+		assertEquals("Some Band", named.artist());
+		assertEquals("Some Band", named.title());
+		// On another channel nothing tells, so the first part is the artist as before
+		Track other = TitleCleaner.clean(track("Cool Song - Some Band", "Music Uploads", "firefox"));
+		assertEquals("Cool Song", other.artist());
+		assertEquals("Some Band", other.title());
+	}
+
+	@Test
 	void anEmojiStyleSelectorNeverMakesItAnotherSong() {
 		// The player's title loses its selector (Track drops it, it draws as a box); a lyrics site's may still have it
 		same("Paper Hearts \u2764", "Paper Hearts \u2764\uFE0F");

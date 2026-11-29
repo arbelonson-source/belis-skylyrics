@@ -95,8 +95,11 @@ public final class TitleCleaner {
 			// "Topic" channels already give the real artist and song.
 			if (parts.length == 2 && !parts[0].isBlank() && !parts[1].isBlank()
 					&& !TOPIC.matcher(track.artist()).matches() && !VERSION_TAG.matcher(parts[1].trim()).matches() && !versionEnd(parts[1].trim())) {
-				artist = parts[0].trim();
-				title = parts[1].trim();
+				// "Song | Artist" on the artist's own channel: the channel names the second part, so that is the artist
+				String channel = key(artist);
+				boolean songFirst = !channel.isEmpty() && key(parts[1]).equals(channel) && !key(parts[0]).equals(channel);
+				artist = parts[songFirst ? 1 : 0].trim();
+				title = parts[songFirst ? 0 : 1].trim();
 			}
 		}
 		if (title.equals(track.title()) && artist.equals(track.artist())) {

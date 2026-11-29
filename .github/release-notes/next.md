@@ -378,6 +378,7 @@
 - **Spotify's acoustic, demo and album versions.** A song Spotify names "Song - Album Version", "Song - Acoustic", "Song - Demo", "Song - Bonus Track" or "Song - Recorded at …" now finds its lyrics when the lyrics site has them under the plain song name or as "Song (Acoustic)", as "Song - Live" and "Song - Remastered" already did. Before, such a song often had no lyrics.
 - **Video titles with full-width brackets.** A browser video named like "Artist - Song［Official Video］", "Song（Official Audio）" or "【MV】Artist - Song", as Japanese, Chinese and Korean channels write them, now loses that part as it does in plain brackets, so the top bar shows the real song and artist and the lyrics are found. Before, the bracket stayed in the song's name (or "【MV】" in the artist's) and the song often had no lyrics.
 - **Sped-up and slowed versions.** A version called "Song (Sped Up)", "Song (Slowed + Reverb)" or "Song (Nightcore)" no longer gets the original song's timed lyrics, which ran further behind (or ahead of) the music with every line; it shows lyrics only from a copy made for that version. The original song no longer gets a sped-up copy's lyrics either.
+- **"Song | Artist" videos.** A browser video titled "Song | Artist" or "Song - Artist" on that artist's own channel now shows the song and the artist the right way round, and its lyrics are found. Before, the song's name was taken for the artist and the artist's for the song.
 
 ### Faster
 
