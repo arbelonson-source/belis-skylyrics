@@ -81,6 +81,13 @@ public final class WindowsMediaSource implements MediaSource {
 
 	/** While nothing on screen shows the song, an answer from the helper is reused this long (the Spotify Web poller's quiet pace). */
 	static final long QUIET_POLL_NS = SpotifyPace.QUIET_NS;
+	/**
+	 * After an ask that saw a player still saying Playing on a report it wrote less than {@link #JUST_WRITTEN_MS} before, the
+	 * next ask comes this soon also while nobody looks. Such a report is taken for where the song paused when the next ask
+	 * finds it Paused (see sessions): asked 15 s later, that would be any pause in those 15 s, and a song start or a seek
+	 * just seen would send the lyrics back there. A second later it is a pause the player wrote just before it said so.
+	 */
+	private static final long RECHECK_NS = JUST_WRITTEN_MS * 1_000_000;
 
 	/** Asks the helper one question; tests swap in a stand-in. */
 	interface Requester {
@@ -122,6 +129,10 @@ public final class WindowsMediaSource implements MediaSource {
 	/** The last poll's answer, reused while nobody is looking; null when there is none worth reusing. */
 	private volatile @Nullable Snapshot cached;
 	private long cachedAt;
+	/** How long {@link #cached} is reused while nobody looks: {@link #QUIET_POLL_NS}, or {@link #RECHECK_NS} (see there). */
+	private long cachedFor = QUIET_POLL_NS;
+	/** Whether the last ask saw a player still saying Playing on a report it had just written (see {@link #RECHECK_NS}). */
+	private boolean sawJustWritten;
 	/** What the helper last answered a poll with since the reader was last closed, and the polls that failed since. */
 	private volatile @Nullable Snapshot lastRead;
 	private int failedSinceRead;
@@ -202,10 +213,12 @@ public final class WindowsMediaSource implements MediaSource {
 		boolean returned = lookingNow && !wasLooking; // the song may have changed while nobody looked: ask at once
 		wasLooking = lookingNow;
 		Snapshot reuse = cached;
+		long since = clock.getAsLong() - cachedAt;
 		// The snapshot carries the moment it was read, so the tracker's clock keeps counting from there
-		if (reuse != null && !lookingNow && !returned && clock.getAsLong() - cachedAt < QUIET_POLL_NS) {
+		if (reuse != null && !lookingNow && !returned && since < cachedFor) {
 			return reuse;
 		}
+		boolean early = reuse != null && !lookingNow && !returned && since < QUIET_POLL_NS; // asked again soon (see cachedFor)
 		cached = null; // a failed ask must not leave an old answer to reuse
 		restarting = null;
 		int generation = closes;
@@ -225,7 +238,7 @@ public final class WindowsMediaSource implements MediaSource {
 			}
 			restarting = starting;
 			return last;
-		} catch (Exception e) {
+		} catch (Exception | Error e) { // an Error too (no thread to start the helper on): the tracker counts every failed poll
 			failedSinceRead++;
 			throw e;
 		}
@@ -233,6 +246,8 @@ public final class WindowsMediaSource implements MediaSource {
 		if (generation == closes) { // a close() during the ask means this answer is from before it: use it once, don't keep it
 			cached = fresh;
 			cachedAt = clock.getAsLong();
+			// Once in a row: a player that writes its timeline all the time is not asked every second while nobody looks
+			cachedFor = sawJustWritten && !early ? RECHECK_NS : QUIET_POLL_NS;
 			lastRead = fresh;
 		}
 		return fresh;
@@ -248,6 +263,7 @@ public final class WindowsMediaSource implements MediaSource {
 		Map<String, Seen> next = new HashMap<>();
 		List<Session> sessions = sessions(requester.ask("poll"), wallMillis.getAsLong(), monoNanos.getAsLong() / 1_000_000, seen, next);
 		seen = next;
+		sawJustWritten = next.values().stream().anyMatch(s -> s.playing() && s.justWritten());
 		Session chosen = PlayerPicker.choose(sessions, Session::key, s -> s.track().player(), Session::playing,
 				preferredPlayer.get(), followKey(sessions, current));
 		currentSession = chosen;
@@ -290,14 +306,15 @@ public final class WindowsMediaSource implements MediaSource {
 	 *
 	 * @param baseMs      the position that count starts from: the reported one, or for a player that wrote no new position
 	 *                    when it paused, where the count had got to then
-	 * @param oldTimeline the timeline is still the last song's (a song change Windows passed on before the player wrote the
-	 *                    new song's timeline), so this song was given no length
-	 * @param timelineNew the timeline (length, position or update time) is not the one the poll before saw: the player just
-	 *                    wrote it, so a new title on it next poll is the song it was written for (a first sight doesn't count)
-	 * @param justWritten this poll first saw this report, less than {@link #JUST_WRITTEN_MS} after the player wrote it
+	 * @param oldTimeline   the timeline is still the last song's (a song change Windows passed on before the player wrote the
+	 *                      new song's timeline), so this song was given no length
+	 * @param nextTimeline  the length is not the one this title came with: the player wrote the next song's timeline before
+	 *                      Windows passed on its title, so a new title on it is the song it was written for
+	 * @param justWritten   this poll first saw this report, less than {@link #JUST_WRITTEN_MS} after the player wrote it
+	 * @param titleLengthMs the length this title came with (its first one that is not the last song's), 0 for none yet
 	 */
 	record Seen(String title, long lengthMs, boolean playing, long reportedMs, long polledMs, long countFromMs, long updatedRawMs, long baseMs,
-			boolean oldTimeline, boolean timelineNew, boolean justWritten) {
+			boolean oldTimeline, boolean nextTimeline, boolean justWritten, long titleLengthMs) {
 
 		/** Whether this is still the same song, so its count can go on. */
 		boolean sameSong(String title, long lengthMs) {
@@ -381,10 +398,15 @@ public final class WindowsMediaSource implements MediaSource {
 			// At a song change Windows can pass on the new title a moment before the player writes the new song's timeline.
 			// A timeline nothing in which moved since the last song's is still that song's: its length is not this one's (the
 			// lyrics would be looked up with it), so the song goes without one until the player writes its own. The other way
-			// round, a timeline the player wrote just before Windows passed on the new title is the new song's own
-			boolean timelineNew = prev != null && !prev.sameTimeline(length, reported, updated);
+			// round, the player can write the next song's timeline before Windows passes on its title: a length other than the
+			// one the last title came with is that song's, also some polls later. A timeline merely written again (a seek, a
+			// pause, a player that writes while playing) is still the last song's, and so is one just as long as it: when
+			// unsure, the song goes without a length rather than with a wrong one, which would never be looked up again
+			boolean sameTitle = prev != null && prev.title().equals(title);
+			boolean nextTimeline = sameTitle && length > 0 && prev.titleLengthMs() > 0 && length != prev.titleLengthMs();
 			boolean oldTimeline = prev != null && length > 0 && prev.sameTimeline(length, reported, updated)
-					&& (prev.oldTimeline() || !prev.title().equals(title) && !prev.timelineNew());
+					&& (prev.oldTimeline() || !sameTitle && !prev.nextTimeline());
+			long titleLength = oldTimeline ? 0 : sameTitle && prev.titleLengthMs() > 0 ? prev.titleLengthMs() : length;
 			long shownLength = oldTimeline ? 0 : length;
 			// Another song on the same player starts its own count
 			Seen same = prev != null && prev.sameSong(title, length) ? prev : null;
@@ -399,7 +421,8 @@ public final class WindowsMediaSource implements MediaSource {
 				// A player that writes no new position on a pause or a resume (one that never says when, or one that keeps the
 				// timeline it wrote when the song began) still says what it wrote last: the song stopped, and goes on, where
 				// our count got to. But a report the player wrote just before the poll before this one, still saying Playing,
-				// is where it paused: some players write that a moment before they say Paused
+				// is where it paused: some players write that a moment before they say Paused (poll() asks again a second after
+				// such a report also while nobody looks, so a song start or a seek just seen is not taken for a pause later)
 				boolean pausedThere = !playing && same.playing() && same.justWritten();
 				base = playing || !same.playing() || pausedThere ? same.baseMs()
 						: position(same.baseMs(), same.countFromMs(), true, shownLength, nowMs, rate);
@@ -413,7 +436,8 @@ public final class WindowsMediaSource implements MediaSource {
 				}
 				from = countFrom(playing, reported, updated > 0 ? monoMs - age : NO_TIME, nowMs, same);
 			}
-			after.put(key, new Seen(title, length, playing, reported, nowMs, from, updated, base, oldTimeline, timelineNew, justWritten));
+			after.put(key, new Seen(title, length, playing, reported, nowMs, from, updated, base, oldTimeline, nextTimeline, justWritten,
+					titleLength));
 			long position = position(base, from, playing, shownLength, nowMs, rate);
 			Track track = new Track(title, string(o, "artist"), string(o, "album"), shownLength, coverUrl(string(o, "cover")), playerKey(id));
 			out.add(new Session((int) number(o, "index"), id, TitleCleaner.clean(track), position, playing, rate));
