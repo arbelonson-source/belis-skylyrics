@@ -354,6 +354,7 @@
 - **Spotify Web while something without a name plays.** With Spotify Web, while Spotify plays something it doesn't tell apps the name of (an ad, or what it calls "unknown"; the bar shows nothing then), the play/pause key now pauses it instead of doing nothing, and the song after it shows within about a second instead of up to 4 seconds late.
 - **Play after Spotify sat paused a while.** With Spotify Web, when Spotify no longer counts any device as in use (the Spotify app on your computer was left paused a while), the play/pause key now starts it again on your computer, or on another device Spotify lists, as Play in the song library does. Before, the press did nothing.
 - **The song library when Spotify is busy.** When Spotify gets too many requests for a long while, or has a problem on its side, the song library now says so ("Spotify is getting too many requests, wait a moment", "Spotify is having problems right now"), as the Music tab does. Before, it said "Spotify didn't answer, try again", and trying again got the same answer.
+- **Leftover temp files next to a shared Recently heard list or sign-in.** When the **Recently heard** list or the Spotify sign-in is a link to a shared copy, a temp file that a game closed in the middle of saving leaves next to the shared copy is now cleaned up a day later, as it already was for the settings. Before, it stayed there for good.
 
 ### Faster
 
