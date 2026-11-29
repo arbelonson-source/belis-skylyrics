@@ -1,0 +1,127 @@
+# Pick a look after trying a setting and going back, fix/themes236 (Minecraft 1.21.11, the workflow's usual 1280x720).
+# Run it on the branch, and with -f mod_ref=main for the old code (the script then comes from the branch):
+#   gh workflow run screenshots.yml --ref fix/themes236 -f version=1.21.11 -f script=.github/checks/themes236.txt
+#   gh workflow run screenshots.yml --ref fix/themes236 -f version=1.21.11 -f mod_ref=main -f script=.github/checks/themes236.txt
+# Every shot is the settings' Look tab, whose first card (Themes) holds Pick a look: the picked look's tile has a violet
+# outline and its name shows in violet right of "Pick a look"; with no look picked it says "Custom" in grey and no tile
+# is outlined. Each look is set field by field (every setting a theme sets), then changed the way the settings leave it.
+#
+# What to look for (old code / branch):
+# 1. themes236-minimal: Minimal picked, on both.
+# 2. themes236-minimal-font: Minimal after Font Bold, then Minecraft again, which leaves Bold on underneath (the Font
+#    setting only sets Bold when Bold or Smooth is picked). Main: Custom. Branch: Minimal picked.
+# 3. themes236-dreamy-font: Dreamy after Font Bold, then Handwritten again. Main: Custom. Branch: Dreamy picked.
+# 4. themes236-karaoke: Karaoke picked, on both.
+# 5. themes236-karaoke-flow: Karaoke after Layout World, Flowing line on, then Layout Lines again (Lines hides Flowing
+#    line and has no flowing words). Main: Custom. Branch: Karaoke picked.
+# 6. themes236-karaoke-depth: Karaoke after Layout Arc, Depth off, then Lines again (only the Arc draws Depth).
+#    Main: Custom. Branch: Karaoke picked.
+# 7. themes236-karaoke-glow: Karaoke with a stronger Glow (Lines does draw it): Custom on both.
+# Not in a game here: the Narrator (no speech in the test game; it reads the same picked look as the tiles show).
+
+cmd time set noon
+look 0 -20
+sleep 6
+gui 1
+sleep 3
+
+# 1. Minimal
+set layout LINES
+set colorMode FIXED
+set color 16777215
+set smoothFont false
+set scriptFont false
+set boldFont false
+set roundFont false
+set depth false
+set glow 0
+set glowPick false
+set glowColor 16748504
+set pulse false
+set opacity 0.85
+set sky OFF
+set skyStrength 0.7
+set size 0.75
+set animation FADE
+set uppercase false
+set worldFlow false
+sleep 1
+shot themes236-minimal
+
+# 2. Font Bold, then Minecraft: smooth letters off again, Bold left on
+set smoothFont true
+set boldFont true
+set smoothFont false
+sleep 1
+shot themes236-minimal-font
+
+# 3. Dreamy, then Font Bold, then Handwritten again (Bold left on)
+set layout ARC
+set colorMode FIXED
+set color 16033535
+set smoothFont true
+set scriptFont true
+set boldFont false
+set roundFont false
+set depth true
+set glow 0.4
+set glowPick false
+set glowColor 16748504
+set pulse true
+set opacity 0.9
+set sky NEBULA
+set skyStrength 0.85
+set size 1.15
+set animation FADE
+set uppercase false
+set worldFlow false
+set scriptFont false
+set boldFont true
+set scriptFont true
+sleep 1
+shot themes236-dreamy-font
+
+# 4. Karaoke
+set layout LINES
+set colorMode FIXED
+set color 16769126
+set smoothFont true
+set scriptFont false
+set boldFont true
+set roundFont false
+set depth true
+set glow 0.9
+set glowPick false
+set glowColor 16748504
+set pulse true
+set opacity 1
+set sky SYNTHWAVE
+set skyStrength 0.65
+set size 1.5
+set animation RISE
+set uppercase true
+set worldFlow false
+sleep 1
+shot themes236-karaoke
+
+# 5. World, Flowing line on, Lines again
+set layout WORLD
+set worldFlow true
+set layout LINES
+sleep 1
+shot themes236-karaoke-flow
+
+# 6. Flowing line off again; Arc, Depth off, Lines again
+set worldFlow false
+set layout ARC
+set depth false
+set layout LINES
+sleep 1
+shot themes236-karaoke-depth
+
+# 7. Depth back on; a stronger glow
+set depth true
+set glow 1
+sleep 1
+shot themes236-karaoke-glow
+close

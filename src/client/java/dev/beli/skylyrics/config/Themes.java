@@ -253,11 +253,14 @@ public final class Themes {
 		return null;
 	}
 
+	/** Whether {@code b} looks like theme {@code a}: the same in every look setting that changes anything with {@code a}'s others. */
 	static boolean sameLook(SkyLyricsConfig a, SkyLyricsConfig b) {
+		if (font(a) != font(b)) {
+			return false;
+		}
 		try {
 			for (Field f : THEMED) {
-				if (f.getName().equals("color") && a.colorMode != ColorMode.FIXED || f.getName().equals("glowColor") && !a.glowPick
-						|| f.getName().equals("toneColor") && !a.twoTone) {
+				if (!counts(f.getName(), a)) {
 					continue;
 				}
 				Object x = f.get(a), y = f.get(b);
@@ -270,5 +273,32 @@ public final class Themes {
 		} catch (IllegalAccessException e) {
 			throw new IllegalStateException(e);
 		}
+	}
+
+	/**
+	 * Whether the look setting {@code name} changes anything with the rest of the theme's look. One that changes nothing
+	 * there must not make the look Custom: the settings hide it, so nothing on screen would tell why.
+	 */
+	private static boolean counts(String name, SkyLyricsConfig look) {
+		return switch (name) {
+			case "color" -> look.colorMode == ColorMode.FIXED;
+			case "glowColor" -> look.glowPick;
+			case "toneColor" -> look.twoTone;
+			// Compared as the one font they pick together (see font)
+			case "smoothFont", "scriptFont", "roundFont", "boldFont" -> false;
+			// Only the Arc draws the solid edge, and only World words flow
+			case "depth" -> look.layout == Layout.ARC;
+			case "worldFlow" -> look.layout == Layout.WORLD;
+			default -> true;
+		};
+	}
+
+	/**
+	 * The font the four font switches pick together, as the lyrics are drawn with it and the Font setting shows it: 0 Bold,
+	 * 1 Smooth, 2 Round, 3 Handwritten, 4 Minecraft. Picking Round, Handwritten or Minecraft leaves Bold as it was, as only
+	 * Bold and Smooth tell it apart.
+	 */
+	static int font(SkyLyricsConfig cfg) {
+		return !cfg.smoothFont ? 4 : cfg.scriptFont ? 3 : cfg.roundFont ? 2 : cfg.boldFont ? 0 : 1;
 	}
 }

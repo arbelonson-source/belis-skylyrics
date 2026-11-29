@@ -719,6 +719,21 @@ public final class LyricsRenderer {
 		return Math.min(Math.min(height / MENU_ROWS, MENU_MAX_SCALE * size), maxWidth / MENU_WRAP);
 	}
 
+	/** A title screen frame more than this after its last one is a new visit, whose lyrics fade in from nothing. */
+	static final long MENU_AWAY_NS = 500_000_000L;
+	/** When the title screen last drew a frame of its lyrics (0: never). */
+	private long menuFrameAt;
+
+	/**
+	 * The title screen lyrics' fade this frame, {@code sinceNs} after the title screen's last frame: on towards shown or
+	 * hidden within a visit, but from nothing when the title screen comes (back). The fade is the world's too: quitting
+	 * with the lyrics up showed the last line fading out under the buttons with Main menu off, and after a resource
+	 * reload (whose loading screen draws the title screen without its lyrics as it fades away) they popped in at full.
+	 */
+	static float menuFade(float visibility, boolean want, float dt, long sinceNs) {
+		return sinceNs < 0 || sinceNs > MENU_AWAY_NS ? 0 : approach(visibility, want ? 1 : 0, dt * 3f);
+	}
+
 	private void drawMenu(GuiGraphics g, float top, float bottom, float maxWidth) {
 		Minecraft mc = Minecraft.getInstance();
 		SkyLyricsConfig cfg = SkyLyricsConfig.get();
@@ -726,7 +741,8 @@ public final class LyricsRenderer {
 		float dt = step(mc, cfg, now);
 		long time = takeLyrics(cfg);
 		boolean want = cfg.enabled && cfg.titleScreenLyrics && hasLyrics && !(cfg.hideWhenPaused && !tracker.playing());
-		visibility = approach(visibility, want ? 1 : 0, dt * 3f);
+		visibility = menuFade(visibility, want, dt, now - menuFrameAt);
+		menuFrameAt = now;
 		updateColor(cfg, dt, now, shown.indexAt(time));
 		daylight = approach(daylight, 1, dt * 2f); // menus have no time of day, and the dark halo reads on any backdrop
 		float scale = menuScale(bottom - top, maxWidth, cfg.size);

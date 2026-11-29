@@ -45,6 +45,35 @@ class MenuRoomTest {
 		assertEquals(168, room.top());
 	}
 
+	private static final long MS = 1_000_000L;
+
+	@Test
+	void quittingWithTheLyricsUpShowsNoneOnTheTitleScreenWithMainMenuOff() {
+		// The world's lyrics were fully up (1) when you quit; the title screen's first frame comes a while after its last
+		// one (before the world). Main menu off: nothing, where the last line faded out under the buttons for a quarter
+		// of a second (0.7 on the first frame, as the step is at most 0.1 s)
+		assertEquals(0f, LyricsRenderer.menuFade(1, false, 0.1f, 60_000 * MS));
+		// Main menu on: they fade in from nothing too, rather than carry on from the world's fade
+		assertEquals(0f, LyricsRenderer.menuFade(1, true, 0.1f, 60_000 * MS));
+		assertEquals(0.05f, LyricsRenderer.menuFade(0, true, 1 / 60f, 17 * MS), 1e-4f);
+	}
+
+	@Test
+	void afterAResourceReloadTheTitleScreenLyricsFadeInAgain() {
+		// The loading screen draws the title screen under it while it fades away, without the lyrics: when it's gone they
+		// popped in at full
+		assertEquals(0f, LyricsRenderer.menuFade(1, true, 0.1f, 4_000 * MS));
+	}
+
+	@Test
+	void fromFrameToFrameTheTitleScreenLyricsFadeAsBefore() {
+		assertEquals(1f, LyricsRenderer.menuFade(1, true, 1 / 60f, 17 * MS));
+		// Hide when paused: the music paused on the title screen fades them out
+		assertEquals(1 - 0.05f, LyricsRenderer.menuFade(1, false, 1 / 60f, 17 * MS), 1e-4f);
+		// A stall of a fifth of a second is the same visit
+		assertEquals(0.7f, LyricsRenderer.menuFade(1, false, 0.1f, 200 * MS), 1e-4f);
+	}
+
 	@Test
 	void aNarrowWindowCapsTheSizeByWidth() {
 		// tall and narrow: lots of height, 266 wide: at most 250 / 260 of size 1, not 1.5

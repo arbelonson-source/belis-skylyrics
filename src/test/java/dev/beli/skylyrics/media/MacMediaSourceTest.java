@@ -245,8 +245,8 @@ class MacMediaSourceTest {
 		assertTrue(mu.contains("set streamLine to current stream title"));
 		assertTrue(mu.contains("return {s, d, pos, n, ar, al, \"\", \"\", streamLine}"));
 		// each read sits inside its own try
-		assertTrue(sp.replace("\t", "").contains("try\nset u to spotify url of t\nend try"));
-		assertTrue(mu.replace("\t", "").contains("try\nset streamLine to current stream title\nend try"));
+		assertTrue(sp.replace("\t", "").contains("try\nset u to spotify url of t\non error"));
+		assertTrue(mu.replace("\t", "").contains("try\nset streamLine to current stream title\non error"));
 	}
 
 	/**
@@ -291,26 +291,166 @@ class MacMediaSourceTest {
 	void aFrozenAppDoesNotHoldUpTheOtherOne() throws Exception {
 		FakeRunner runner = new FakeRunner();
 		MacMediaSource source = new MacMediaSource(() -> "", runner, 0);
-		runner.answer(SPOTIFY_PLAYING + MUSIC_PAUSED);
-		assertEquals("Song One", source.poll().track().title());
+		runner.answer(SPOTIFY_PAUSED + MUSIC_PLAYING);
+		assertEquals("Song Two", source.poll().track().title());
 
-		runner.answer("Spotify\terror\t-1712\tSpotify got an error: AppleEvent timed out.\n" + MUSIC_PAUSED);
+		runner.answer(SPOTIFY_TIMED_OUT + MUSIC_PLAYING);
 		Snapshot s = source.poll();
 		String spotify = part(runner.commands.getLast(), "Spotify");
 		assertTrue(spotify.startsWith("with timeout of " + MacMediaSource.ANSWER_LIMIT_S + " seconds\n") && spotify.endsWith("\nend timeout"), spotify);
 		assertTrue(spotify.contains(MacMediaSource.SPOTIFY.readScript()));
 		assertTrue(part(runner.commands.getLast(), "Music").startsWith("with timeout"));
 		// Music's answer waited behind Spotify's, so when it was read is unknown: the last reading stays for now
-		assertEquals("Song One", s.track().title());
+		assertEquals("Song Two", s.track().title());
 
 		for (int i = 0; i < 3; i++) {
-			runner.answer(MUSIC_PAUSED);
+			runner.answer(MUSIC_PLAYING);
 			assertEquals("Song Two", source.poll().track().title(), "Music, read on its own");
 			assertFalse(args(runner.commands.getLast()).contains("Spotify"), "the frozen app is left out for a moment");
 		}
 		source.close(); // like Reconnect: everything is asked again at once
 		runner.answer(SPOTIFY_PLAYING + MUSIC_PAUSED);
 		assertEquals("Song One", source.poll().track().title());
+	}
+
+	private static final String SPOTIFY_PAUSED = SPOTIFY_PLAYING.replace("playing", "paused");
+	private static final String MUSIC_PLAYING = MUSIC_PAUSED.replace("paused", "playing");
+	private static final String SPOTIFY_TIMED_OUT = "Spotify\terror\t-1712\tSpotify got an error: AppleEvent timed out.\n";
+
+	/** A source on a made-up clock (in ms from 0, as nanoseconds), with Spotify and Music both open. */
+	private static MacMediaSource onClock(FakeRunner runner, long[] nowMs) {
+		return new MacMediaSource(() -> "", runner, 0, app -> true, () -> true, () -> nowMs[0] * 1_000_000L);
+	}
+
+	/**
+	 * The followed app answering slowly once (a busy Mac, or one just woken up) is left out for a moment so it can't
+	 * hold the other app up. Meanwhile its last reading stands in for it: the lyrics used to switch to the song paused
+	 * in the other app for those seconds, and back again.
+	 */
+	@Test
+	void aSlowFollowedAppKeepsItsSongWhileLeftOut() throws Exception {
+		FakeRunner runner = new FakeRunner();
+		long[] now = {0};
+		MacMediaSource source = onClock(runner, now);
+		runner.answer(SPOTIFY_PLAYING + MUSIC_PAUSED);
+		Snapshot before = source.poll();
+		assertEquals("Song One", before.track().title());
+
+		now[0] = 1_000;
+		runner.answer(SPOTIFY_TIMED_OUT + MUSIC_PAUSED);
+		assertEquals(before, source.poll());
+		for (int i = 0; i < 3; i++) {
+			now[0] += 1_000;
+			runner.answer(MUSIC_PAUSED);
+			Snapshot s = source.poll();
+			assertFalse(args(runner.commands.getLast()).contains("Spotify"), "Spotify is still left out");
+			assertEquals(before, s, "Spotify's song as it was read (its clock runs on from there), not Music's paused one");
+		}
+		assertEquals("Spotify", source.displayName());
+
+		// Its time out is over: it is asked again, and read as usual
+		now[0] = 1_000 + 5_000;
+		runner.answer(SPOTIFY_PLAYING.replace("61.25", "66.5") + MUSIC_PAUSED);
+		Snapshot back = source.poll();
+		assertTrue(args(runner.commands.getLast()).contains("Spotify"));
+		assertEquals("Song One", back.track().title());
+		assertEquals(66_500, back.positionMs(), "a fresh reading");
+	}
+
+	/** An app that stays frozen gives its place up: its song isn't held on forever. */
+	@Test
+	void anAppThatStaysFrozenGivesItsPlaceUp() throws Exception {
+		FakeRunner runner = new FakeRunner();
+		long[] now = {0};
+		MacMediaSource source = onClock(runner, now);
+		runner.answer(SPOTIFY_PLAYING + MUSIC_PAUSED);
+		assertEquals("Song One", source.poll().track().title());
+		now[0] = 1_000;
+		runner.answer(SPOTIFY_TIMED_OUT + MUSIC_PAUSED);
+		source.poll();
+		now[0] = 2_000;
+		runner.answer(MUSIC_PAUSED);
+		assertEquals("Song One", source.poll().track().title(), "held while left out");
+
+		now[0] = 6_500; // asked again, still frozen
+		runner.answer(SPOTIFY_TIMED_OUT + MUSIC_PAUSED);
+		assertEquals("Song One", source.poll().track().title());
+		now[0] = 9_000;
+		runner.answer(MUSIC_PAUSED);
+		assertEquals("Song One", source.poll().track().title(), "still within the hold");
+		now[0] = 10_500; // more than the 10 s hold after Spotify last answered
+		runner.answer(MUSIC_PAUSED);
+		assertEquals("Song Two", source.poll().track().title(), "Spotify last answered too long ago");
+	}
+
+	/** Only the app that is left out stands in with its last reading: one that quit, or said it stopped, doesn't. */
+	@Test
+	void onlyAnAppLeftOutStandsIn() throws Exception {
+		FakeRunner runner = new FakeRunner();
+		long[] now = {0};
+		MacMediaSource source = onClock(runner, now);
+		runner.answer(SPOTIFY_PLAYING + MUSIC_PAUSED);
+		assertEquals("Song One", source.poll().track().title());
+		now[0] = 1_000;
+		runner.answer(MUSIC_PAUSED); // Spotify quit
+		assertEquals("Song Two", source.poll().track().title());
+
+		runner = new FakeRunner();
+		source = onClock(runner, now);
+		runner.answer(SPOTIFY_PLAYING + MUSIC_PAUSED);
+		source.poll();
+		now[0] = 2_000;
+		runner.answer("Spotify\tstopped\n" + MUSIC_PAUSED);
+		assertEquals("Song Two", source.poll().track().title());
+		now[0] = 3_000;
+		runner.answer(SPOTIFY_TIMED_OUT + MUSIC_PAUSED);
+		source.poll();
+		now[0] = 4_000;
+		runner.answer(MUSIC_PAUSED);
+		assertEquals("Song Two", source.poll().track().title(), "Spotify said it stopped before it froze");
+	}
+
+	/** Both apps slow at once (just woken up): the followed one's song stays while nothing is asked. */
+	@Test
+	void bothAppsSlowKeepTheFollowedSong() throws Exception {
+		FakeRunner runner = new FakeRunner();
+		long[] now = {0};
+		MacMediaSource source = onClock(runner, now);
+		runner.answer(SPOTIFY_PLAYING + MUSIC_PAUSED);
+		Snapshot before = source.poll();
+		now[0] = 1_000;
+		runner.answer(SPOTIFY_TIMED_OUT + "Music\terror\t-1712\tMusic got an error: AppleEvent timed out.\n");
+		assertEquals(before, source.poll());
+		now[0] = 2_000;
+		int runs = runner.starts;
+		assertEquals(before, source.poll(), "nothing playing, used to be: the lyrics went away and came back");
+		assertEquals(runs, runner.starts, "neither app is asked meanwhile");
+		source.close(); // like Reconnect: nothing is held on, everything is asked again
+		runner.answer(MUSIC_PAUSED);
+		assertEquals("Song Two", source.poll().track().title());
+	}
+
+	/**
+	 * Every field is read inside its own try, so one the app can't give stays empty; but a question that runs out of
+	 * the time limit ends the app's whole part as error -1712, the frozen app's answer. Taken like any other failure,
+	 * each field still to come cost the whole limit again: an app freezing halfway through a read held the other app
+	 * up for about 14 seconds instead of 2, and then came back as a song without a title.
+	 */
+	@Test
+	void aQuestionThatRunsOutOfTimeEndsTheWholePart() {
+		for (MacMediaSource.App app : List.of(MacMediaSource.SPOTIFY, MacMediaSource.MUSIC)) {
+			List<String> lines = app.readScript().lines().map(String::strip).toList();
+			int tries = 0;
+			for (int i = 0; i < lines.size(); i++) {
+				if (lines.get(i).equals("try")) {
+					tries++;
+					assertTrue(lines.get(i + 1).startsWith("set "), app.name() + ": one question per try: " + lines.get(i + 1));
+					assertEquals(List.of("on error errMsg number errNum", "if errNum is -1712 then error errMsg number errNum", "end try"),
+							lines.subList(i + 2, i + 5), app.name() + ", after " + lines.get(i + 1));
+				}
+			}
+			assertEquals(app == MacMediaSource.SPOTIFY ? 7 : 6, tries, app.name());
+		}
 	}
 
 	/**

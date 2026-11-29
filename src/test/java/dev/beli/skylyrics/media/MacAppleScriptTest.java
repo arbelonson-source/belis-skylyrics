@@ -232,6 +232,56 @@ class MacAppleScriptTest {
 		});
 	}
 
+	/**
+	 * An app that stops answering halfway through being read, with its fields read as the real parts read them ({@link
+	 * MacMediaSource#field}, each in a try of its own): once a question runs out of the limit, the whole part ends as error
+	 * -1712, which the source takes for a frozen app. A plain try took that time-out like any other failure: the rest of
+	 * the fields were asked on, each one costing the limit again, and the part came back as a reading with holes in it.
+	 *
+	 * <p>GitHub's Mac only: it shows a dialog in Finder for a few seconds, one test JVM at a time.
+	 */
+	@Test
+	void aFieldThatRunsOutOfTimeEndsThePart() throws Exception {
+		assumeMac();
+		assumeTrue("true".equals(System.getenv("CI")), "shows a dialog in Finder: on GitHub's Mac only");
+		assumeFinderOpen();
+		String answers = FINDER_STILL_OPEN + "tell application \"Finder\"\n\tset n to name\nend tell\nreturn {n}";
+		String reads = FINDER_STILL_OPEN + "tell application \"Finder\"\n\tset n to \"\"\n\tset y to \"\"\n"
+				+ MacMediaSource.field("n", "name")
+				+ MacMediaSource.field("y", "name of disk \"SkyLyrics test: no such disk\"")
+				+ "end tell\nreturn {\"playing\", n, y}";
+		String part = FINDER_STILL_OPEN + "tell application \"Finder\"\n\tset n to \"\"\n\tset x to \"\"\n\tset y to \"\"\n"
+				+ MacMediaSource.field("n", "name")
+				// Whether the dialog gave up (true), so a dialog that closed before the limit is told by its answer
+				+ MacMediaSource.field("x", "gave up of (display dialog \"SkyLyrics test: this closes by itself\" buttons {\"OK\"} giving up after 3)")
+				+ MacMediaSource.field("y", "name")
+				+ "end tell\nreturn {\"playing\", n, x, y}";
+		withFinderToMyself(() -> {
+			try {
+				assertEquals(List.of("Finder\tplaying\tFinder\t"), lines(osascript(List.of(FINDER, MacMediaSource.limited(reads)))),
+						"a field that answers is read, one that fails stays empty (and Finder may be asked at all)");
+				long start = System.nanoTime();
+				List<String> out = lines(osascript(List.of(FINDER, MacMediaSource.limited(part))));
+				long ms = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
+				assertEquals(1, out.size(), out.toString());
+				boolean timedOut = out.getFirst().startsWith("Finder\terror\t-1712\t");
+				// GitHub's Mac now and then closes the dialog by itself well before the limit (once after 610 ms): Finder
+				// then answered in time, the limit was never reached, and the run says nothing either way. A time-out the part
+				// carried on past comes later than the limit and with no answer from the dialog, so it still fails here
+				String[] f = out.getFirst().split("\t", -1);
+				boolean dialogAnswered = f.length == 5 && f[1].equals("playing") && !f[3].isEmpty();
+				assumeTrue(timedOut || !dialogAnswered && ms >= MacMediaSource.ANSWER_LIMIT_S * 1000L,
+						"Finder's dialog was over after " + ms + " ms, before the " + MacMediaSource.ANSWER_LIMIT_S
+								+ " s limit, so this run can't tell whether a field that runs out of time ends the part: " + out);
+				assertTrue(timedOut, "after " + ms + " ms: " + out);
+				assertEquals(-1712, parseAsMusic(out.getFirst()).failures().getFirst().code());
+			} finally {
+				waitUntilFinderAnswers(answers);
+			}
+			return null;
+		});
+	}
+
 	/** Finder's dialog stays up a moment after the limit: wait (a while at most) until Finder answers again. */
 	private static void waitUntilFinderAnswers(String answers) throws InterruptedException {
 		long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(15);
@@ -247,9 +297,13 @@ class MacAppleScriptTest {
 		}
 	}
 
-	/** Holds a lock shared by every test JVM on this Mac while {@code body} talks to Finder. */
+	/**
+	 * Holds a lock shared by every test JVM on this Mac while {@code body} talks to Finder. In /tmp, not java.io.tmpdir:
+	 * Gradle gives each version's test JVM a tmpdir of its own, so the versions' dialogs could overlap (one gave up after
+	 * 755 ms, before the 2 s limit it was there to hit).
+	 */
 	private static void withFinderToMyself(Callable<Void> body) throws Exception {
-		Path lockFile = Path.of(System.getProperty("java.io.tmpdir"), "skylyrics-finder-test.lock");
+		Path lockFile = Path.of("/tmp", "skylyrics-finder-test.lock");
 		try (FileChannel channel = FileChannel.open(lockFile, StandardOpenOption.CREATE, StandardOpenOption.WRITE);
 				FileLock lock = channel.lock()) {
 			body.call();

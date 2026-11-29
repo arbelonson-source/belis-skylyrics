@@ -186,6 +186,11 @@ public final class SpotifyWebSource implements MediaSource {
 	private long failDelayNs;
 	/** Quick re-asks still to make after Spotify answered empty right after a song (an ad, a device hand-off, a track change). */
 	private int recheck;
+	/**
+	 * Spotify said it plays something it doesn't name: an ad, or what it calls "unknown" (no item). Nothing shows for it,
+	 * but play/pause must pause it, and the song after it is asked for every second, as while a song plays.
+	 */
+	private volatile boolean unnamedPlays;
 	/** Quick asks still to make after a press Spotify took (Play, a seek, a song from the library); see {@link #pressTaken}. */
 	private volatile int afterPress;
 	/** Set to ask again right away (a control was used, or the sign-in changed). */
@@ -413,6 +418,7 @@ public final class SpotifyWebSource implements MediaSource {
 		grantedScopes = "";
 		accessToken = null;
 		last = Snapshot.NOTHING;
+		unnamedPlays = false;
 		problem = "";
 		pendingWrite = new Write(null);
 	}
@@ -735,7 +741,10 @@ public final class SpotifyWebSource implements MediaSource {
 		return !token.isEmpty() && token.chars().allMatch(c -> c > 0x20 && c < 0x7f);
 	}
 
-	/** What the player is told when Spotify's sign-in server answered {@code status} instead of a token: never the bare number. */
+	/**
+	 * What the player is told when Spotify answered {@code status} instead of what was asked for (a token at sign-in, a page of
+	 * the song library): never the bare number.
+	 */
 	static String answerText(int status) {
 		return status == 429 ? Tr.t("Spotify is getting too many requests, wait a moment")
 				: status >= 500 ? Tr.t("Spotify is having problems right now")
@@ -906,9 +915,7 @@ public final class SpotifyWebSource implements MediaSource {
 	}
 
 	private void load() {
-		if (loginFile.getParent() != null) {
-			dev.beli.skylyrics.util.Leftovers.cleanTemps(loginFile.getParent(), loginFile.getFileName().toString(), System.currentTimeMillis());
-		}
+		dev.beli.skylyrics.util.Leftovers.cleanTempsOf(loginFile, System.currentTimeMillis()); // a linked sign-in's are next to the shared copy
 		try {
 			if (Files.exists(loginFile)) {
 				// Only a plain file, or a link to one (a sign-in shared between game folders): a pipe there never ends, so
@@ -1112,7 +1119,8 @@ public final class SpotifyWebSource implements MediaSource {
 		if (pollNow) {
 			return true;
 		}
-		long wait = failures > 0 ? failDelayNs : SpotifyPace.intervalNs(last.playing() || recheck > 0 || afterPress > 0, looking);
+		boolean busy = last.playing() || unnamedPlays || recheck > 0 || afterPress > 0;
+		long wait = failures > 0 ? failDelayNs : SpotifyPace.intervalNs(busy, looking);
 		return now - askedNs >= wait;
 	}
 
@@ -1210,6 +1218,7 @@ public final class SpotifyWebSource implements MediaSource {
 						return Snapshot.NOTHING;
 					}
 					last = response.statusCode() == 200 ? staleGuard.apply(last, parse(response.body(), readAt)) : Snapshot.NOTHING;
+					unnamedPlays = response.statusCode() == 200 && last.track().isNone() && saysPlaying(object(response.body()));
 				}
 			}
 			case 429 -> {
@@ -1354,10 +1363,14 @@ public final class SpotifyWebSource implements MediaSource {
 		}
 		long length = number(item, "duration_ms");
 		long position = Math.max(0, Math.min(number(json, "progress_ms"), length > 0 ? length : Long.MAX_VALUE));
-		// A missing or null is_playing reads as paused
-		boolean playing = json.get("is_playing") instanceof JsonPrimitive p && p.isBoolean() && p.getAsBoolean();
+		boolean playing = saysPlaying(json);
 		Track track = TitleCleaner.clean(new Track(title, artist, album, length, bestImage(images), "Spotify", orEmpty(string(item, "uri"))));
 		return new Snapshot(track, position, playing, readAtNanos);
+	}
+
+	/** Whether the answer says something plays; a missing or null is_playing reads as paused. */
+	static boolean saysPlaying(@Nullable JsonObject json) {
+		return json != null && json.get("is_playing") instanceof JsonPrimitive p && p.isBoolean() && p.getAsBoolean();
 	}
 
 	/** The picture closest to 300 pixels wide, big enough for the bar and the sky without downloading 640. */
@@ -1426,11 +1439,27 @@ public final class SpotifyWebSource implements MediaSource {
 
 	// Controls, which Spotify only allows with Premium
 
+	private static final String PLAY = "/me/player/play";
+
+	/** The device the song library would start a song on (see {@link SpotifyLibrary#firstDevice}), or null when none is listed. */
+	private @Nullable String idleDevice() throws IOException, InterruptedException {
+		HttpResponse<String> devices = call("GET", "/me/player/devices", null);
+		return devices.statusCode() == 200 ? SpotifyLibrary.firstDevice(devices.body()) : null;
+	}
+
 	private void control(String method, String path) {
 		try {
 			// Through call(), so a token Spotify calls stale (the game's clock stood still while the computer slept) is
 			// renewed and the press sent again instead of lost, and a 429 holds the poller too
 			HttpResponse<String> response = call(method, path, null);
+			if (response.statusCode() == 404 && path.equals(PLAY)) {
+				// Spotify knows no device that plays (the app on the computer sat paused a while): start on one from its
+				// device list, as the song library does, instead of doing nothing
+				String device = idleDevice();
+				if (device != null) {
+					response = call(method, PLAY + "?device_id=" + SpotifyLibrary.encode(device), null);
+				}
+			}
 			if (response.statusCode() >= 300) {
 				LOG.debug("Spotify control {} answered {}", path, response.statusCode());
 			} else {
@@ -1446,13 +1475,14 @@ public final class SpotifyWebSource implements MediaSource {
 
 	@Override
 	public void playPause() {
-		control("PUT", playingNow() ? "/me/player/pause" : "/me/player/play");
+		control("PUT", playingNow() ? "/me/player/pause" : PLAY);
 	}
 
 	/**
-	 * Whether the song plays now, for play/pause. The last reading can be seconds old (4 s while paused, 15 s while nothing
-	 * on screen shows the song), and going by it after a pause or resume on the phone sends Spotify what it already does:
-	 * the press does nothing. So an older reading is renewed first; if that fails, the press goes by the last one.
+	 * Whether something plays now, for play/pause (an ad too: it can be paused). The last reading can be seconds old (4 s
+	 * while paused, 15 s while nothing on screen shows the song), and going by it after a pause or resume on the phone sends
+	 * Spotify what it already does: the press does nothing. So an older reading is renewed first; if that fails, the press
+	 * goes by the last one.
 	 */
 	private boolean playingNow() {
 		long now = System.nanoTime();
@@ -1466,7 +1496,7 @@ public final class SpotifyWebSource implements MediaSource {
 				Thread.currentThread().interrupt();
 			}
 		}
-		return last.playing();
+		return last.playing() || unnamedPlays;
 	}
 
 	@Override

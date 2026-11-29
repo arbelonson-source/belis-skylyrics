@@ -228,6 +228,11 @@ class SettingsHeldKeysTest {
 		MediaTracker tracker = new MediaTracker(player, () -> false);
 		try (SettingsScreenHarness s = new SettingsScreenHarness()) {
 			settle(tracker, player);
+			// settle() sees the player asked, which is before the tracker has taken in what it said: wait for the song itself
+			long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
+			while (tracker.track().isNone() && System.nanoTime() < until) {
+				Thread.sleep(5);
+			}
 			assertFalse(tracker.track().isNone(), "the song is playing");
 			s.tracker(tracker);
 			Class<?> type = Class.forName(SkyLyricsScreen.class.getName() + "$NowPlayingRow");

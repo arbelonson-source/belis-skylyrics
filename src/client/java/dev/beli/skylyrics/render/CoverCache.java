@@ -308,10 +308,11 @@ public final class CoverCache {
 			// shutting down: keep the flag so work() ends
 			Thread.currentThread().interrupt();
 		} catch (java.io.IOException e) {
-			if (e instanceof javax.imageio.IIOException) {
-				// The bytes arrived but won't decode (CMYK JPEG, truncated file): that's the cover's fault, so it counts
+			if (e instanceof javax.imageio.IIOException || e instanceof Refused) {
+				// The bytes arrived but won't decode (CMYK JPEG, truncated file), or the way to them is refused: that's the
+				// cover's fault, so it counts like a missing one
 				fail(cover);
-				LOG.debug("Couldn't decode cover {}: {}", cover.url, e.toString());
+				LOG.debug("Couldn't {} cover {}: {}", e instanceof Refused ? "load" : "decode", cover.url, e.toString());
 				return;
 			}
 			// Network trouble (offline, timeout): retried later, and not counted against the cover
@@ -484,6 +485,13 @@ public final class CoverCache {
 		}
 	}
 
+	/** Getting to the cover failed in a way that isn't network trouble, so trying again later won't help (see {@link #load}). */
+	private static final class Refused extends java.io.IOException {
+		Refused(java.io.IOException cause) {
+			super(cause.getMessage(), cause);
+		}
+	}
+
 	/** Whether a non-2xx answer counts against the cover; one that may pass (5xx, 429, 408, 407) is retried like network trouble instead. */
 	static boolean countsAsFailure(int status) {
 		return !CoverRetry.temporaryStatus(status);
@@ -495,7 +503,15 @@ public final class CoverCache {
 		if (cached != null) {
 			return cached;
 		}
-		HttpResponse<java.io.InputStream> response = dev.beli.skylyrics.util.Net.getFollowing(http(), URI.create(url), Duration.ofSeconds(10));
+		HttpResponse<java.io.InputStream> response;
+		try {
+			response = dev.beli.skylyrics.util.Net.getFollowing(http(), URI.create(url), Duration.ofSeconds(10));
+		} catch (java.io.IOException e) {
+			if (CoverRetry.temporary(e)) {
+				throw e;
+			}
+			throw new Refused(e); // a redirect refused (into the local network, down to http) or a redirect loop: that won't change
+		}
 		byte[] bytes;
 		try (java.io.InputStream body = response.body()) {
 			// A server that stalls mid-body would hold this worker for ever, so the stream is closed after a while
