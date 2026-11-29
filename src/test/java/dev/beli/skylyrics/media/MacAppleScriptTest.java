@@ -252,7 +252,8 @@ class MacAppleScriptTest {
 				+ "end tell\nreturn {\"playing\", n, y}";
 		String part = FINDER_STILL_OPEN + "tell application \"Finder\"\n\tset n to \"\"\n\tset x to \"\"\n\tset y to \"\"\n"
 				+ MacMediaSource.field("n", "name")
-				+ MacMediaSource.field("x", "display dialog \"SkyLyrics test: this closes by itself\" buttons {\"OK\"} giving up after 3")
+				// Whether the dialog gave up (true), so a dialog that closed before the limit is told by its answer
+				+ MacMediaSource.field("x", "gave up of (display dialog \"SkyLyrics test: this closes by itself\" buttons {\"OK\"} giving up after 3)")
 				+ MacMediaSource.field("y", "name")
 				+ "end tell\nreturn {\"playing\", n, x, y}";
 		withFinderToMyself(() -> {
@@ -263,7 +264,16 @@ class MacAppleScriptTest {
 				List<String> out = lines(osascript(List.of(FINDER, MacMediaSource.limited(part))));
 				long ms = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
 				assertEquals(1, out.size(), out.toString());
-				assertTrue(out.getFirst().startsWith("Finder\terror\t-1712\t"), "after " + ms + " ms: " + out);
+				boolean timedOut = out.getFirst().startsWith("Finder\terror\t-1712\t");
+				// GitHub's Mac now and then closes the dialog by itself well before the limit (once after 610 ms): Finder
+				// then answered in time, the limit was never reached, and the run says nothing either way. A time-out the part
+				// carried on past comes later than the limit and with no answer from the dialog, so it still fails here
+				String[] f = out.getFirst().split("\t", -1);
+				boolean dialogAnswered = f.length == 5 && f[1].equals("playing") && !f[3].isEmpty();
+				assumeTrue(timedOut || !dialogAnswered && ms >= MacMediaSource.ANSWER_LIMIT_S * 1000L,
+						"Finder's dialog was over after " + ms + " ms, before the " + MacMediaSource.ANSWER_LIMIT_S
+								+ " s limit, so this run can't tell whether a field that runs out of time ends the part: " + out);
+				assertTrue(timedOut, "after " + ms + " ms: " + out);
 				assertEquals(-1712, parseAsMusic(out.getFirst()).failures().getFirst().code());
 			} finally {
 				waitUntilFinderAnswers(answers);
