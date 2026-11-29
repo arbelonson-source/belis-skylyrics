@@ -291,6 +291,9 @@ public final class LrclibClient implements LyricsSource {
 				if (diff > DURATION_MAX_S || titleOnly && diff > NO_ARTIST_SLACK_S) {
 					continue; // showing another recording's timing is worse than none
 				}
+				if (shown.isEmpty() && diff > DURATION_SLACK_S) {
+					continue; // an instrumental mark from another recording: it would keep the backup site from being asked
+				}
 				if (diff <= DURATION_SLACK_S) {
 					score += 60 - (int) (diff * 5);
 				} else {
@@ -311,8 +314,9 @@ public final class LrclibClient implements LyricsSource {
 				best = o;
 			}
 		}
-		// Reject a match that's a totally different length; showing wrong lyrics is worse than none
-		if (best == null || bestScore < 0) {
+		// A copy more than DURATION_MAX_S off was skipped above; a nearer one counts whatever its score, which only ranks the
+		// hits: another edit's untimed words, 10 to 20 s off, are still the song's words
+		if (best == null) {
 			return null;
 		}
 		// Songs by different artists share this title and nothing tells them apart: better no lyrics than another

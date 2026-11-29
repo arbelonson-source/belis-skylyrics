@@ -381,6 +381,7 @@
 - **"Song | Artist" videos.** A browser video titled "Song | Artist" or "Song - Artist" on that artist's own channel now shows the song and the artist the right way round, and its lyrics are found. Before, the song's name was taken for the artist and the artist's for the song.
 - **K-pop and J-pop videos.** A browser video that puts its song in quotes or corner brackets, like "Artist 'Song' Official MV", "Artist - 'Song' M/V" or "Artist「Song」Music Video", now shows that song and artist in the top bar and finds its lyrics. Before, the whole title was taken for the song's name, by the label's channel, and the song had no lyrics.
 - **Songs tagged with several artists.** A song file whose artists are written as "Artist; Guest" or "Artist / Guest", as many tag editors join them, now has its lyrics looked up by the first artist too, as "Artist, Guest" already was. Before, LRCLIB was only asked about the whole list and the song often had no lyrics.
+- **Untimed lyrics of another edit.** When LRCLIB only has a song's words without timing, saved from a version 10 to 20 seconds longer or shorter than the one playing (the album version of a radio edit, say), those words now show. Before, they were turned away as another recording, though a timed copy that far off was taken, and the song had no lyrics.
 
 ### Faster
 

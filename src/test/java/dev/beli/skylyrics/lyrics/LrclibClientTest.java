@@ -618,4 +618,21 @@ class LrclibClientTest {
 		assertEquals("[00:01.00]right", client.find(song("A Made-Up Song", BAND + "; Guest Singer", 200)).synced());
 	}
 
+	@Test
+	void aPlainCopyOfAnotherEditIsStillShown() throws Exception {
+		// LRCLIB has only the words, untimed, of the album version, 15 s longer than the edit playing: a timed copy that far off
+		// was taken, but the untimed words (which have no timing to be off) were refused, and the song had no lyrics
+		String plain = "{\"trackName\":\"A Made-Up Song\",\"artistName\":\"" + BAND
+				+ "\",\"duration\":215,\"plainLyrics\":\"Plain made-up words\",\"instrumental\":false}";
+		assertEquals("Plain made-up words", findWith(TRACK, plain).plain());
+		assertEquals("Plain made-up words", findWith(TRACK, plain.replace("215", "185")).plain());
+		// a closer copy still wins, and past 20 s it is another recording, as for a timed copy
+		String close = "{\"trackName\":\"A Made-Up Song\",\"artistName\":\"" + BAND
+				+ "\",\"duration\":202,\"plainLyrics\":\"Closer made-up words\",\"instrumental\":false}";
+		assertEquals("Closer made-up words", findWith(TRACK, plain, close).plain());
+		assertFalse(findWith(TRACK, plain.replace("215", "221")).found());
+		// an instrumental mark still has to be close: it would keep the backup site from being asked
+		String inst = "{\"trackName\":\"A Made-Up Song\",\"artistName\":\"" + BAND + "\",\"duration\":210,\"instrumental\":true}";
+		assertFalse(findWith(TRACK, inst).found());
+	}
 }
