@@ -494,6 +494,37 @@ class TitleCleanerTest {
 		assertEquals("Some Band", other.title());
 	}
 
+	@Test
+	void aJapaneseVideoTitledSongSlashArtistIsSplit() {
+		// Japanese uploads put the song first and the artist after a slash, "Song / Artist" or "Song／Artist": the whole title was
+		// taken for the song's name, by the channel, and no lyrics were found
+		Track own = TitleCleaner.clean(track("紙の灯籠 / Mira Vale", "Glass Tide / Mira Vale", "firefox"));
+		assertEquals("Mira Vale", own.artist());
+		assertEquals("紙の灯籠", own.title());
+		Track wide = TitleCleaner.clean(track("【MV】紙の灯籠／Mira Vale【Official Music Video】", "Label Channel", "firefox"));
+		assertEquals("Mira Vale", wide.artist());
+		assertEquals("紙の灯籠", wide.title());
+		Track feat = TitleCleaner.clean(track("紙の灯籠 / Mira Vale feat. Guest Singer", "Label Channel", "firefox"));
+		assertEquals("Mira Vale feat. Guest Singer", feat.artist());
+		assertEquals("紙の灯籠", feat.title());
+		// a Latin title on the artist's own channel, either way round
+		Track latin = TitleCleaner.clean(track("Paper Lanterns / Mira Vale", "Mira Vale", "firefox"));
+		assertEquals("Mira Vale", latin.artist());
+		assertEquals("Paper Lanterns", latin.title());
+		Track first = TitleCleaner.clean(track("Mira Vale / Paper Lanterns", "Mira Vale Official", "firefox"));
+		assertEquals("Mira Vale", first.artist());
+		assertEquals("Paper Lanterns", first.title());
+		// A song whose own name has the slash stays whole: from a music site (it names an album), on another channel, on a topic
+		// channel, with no spaces round the slash, or with a version after it
+		for (Track t : new Track[] {new Track("Love / Hate", "Some Band", "Some Album", 200_000, "", "firefox"),
+				new Track("紙の灯籠 / 夜の歌", "Mira Vale", "Glass Tide", 200_000, "", "firefox"), track("Love / Hate", "Some Band", "firefox"),
+				track("1/3の灯籠", "Label Channel", "firefox"),
+				track("紙の灯籠 / Live", "Label Channel", "firefox"), track("Love / Hate", "Some Band", "spotify")}) {
+			assertSame(t, TitleCleaner.clean(t), t.toString());
+		}
+		assertEquals("紙の灯籠 / Mira Vale", TitleCleaner.clean(track("紙の灯籠 / Mira Vale", "Mira Vale - Topic", "firefox")).title());
+	}
+
 	private static void split(String video, String artist, String title) {
 		Track t = TitleCleaner.clean(track(video, "Label Channel", "firefox"));
 		assertEquals(artist, t.artist(), video);
