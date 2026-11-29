@@ -211,9 +211,9 @@ public final class LibraryScreen extends Screen {
 		// Without Spotify the library shows the songs heard lately, unless that is switched off
 		Library next = wantDemo ? new DemoLibrary() : mod.spotify().canBrowse() ? mod.library()
 				: cfg.recentSongs ? mod.heard() : null;
-		boolean same = next instanceof DemoLibrary ? library instanceof DemoLibrary : next == library;
-		if (!same && (next != null || library != null)) {
+		if (!keepsLists(library, next, heardClears) && (next != null || library != null)) {
 			library = next;
+			heardClears = next instanceof HeardLibrary heard ? heard.clears() : 0;
 			shelves.values().forEach(Shelf::cancel);
 			shelves.clear();
 			closeOpened();
@@ -225,6 +225,19 @@ public final class LibraryScreen extends Screen {
 		if (library instanceof HeardLibrary && section == Section.PLAYLISTS) {
 			section = Section.LIKED;
 		}
+	}
+
+	/** How many times Recently heard had been emptied when the lists on show were read from it (see {@link HeardLibrary#clears}). */
+	private int heardClears;
+
+	/**
+	 * Whether the lists on show stay as the library opens again (after a resize, or back from the settings it opened): the
+	 * same library as before (any made-up one is the same), and for Recently heard not emptied since its lists were read
+	 * ({@code clearsSeen}): the Music tab its strip opens has "Forget recently heard", and the forgotten songs stayed here.
+	 */
+	static boolean keepsLists(@Nullable Library shown, @Nullable Library next, int clearsSeen) {
+		boolean same = next instanceof DemoLibrary ? shown instanceof DemoLibrary : next == shown;
+		return same && !(next instanceof HeardLibrary heard && heard.clears() != clearsSeen);
 	}
 
 	/** A list being loaded page by page as you scroll. */
@@ -786,7 +799,8 @@ public final class LibraryScreen extends Screen {
 			out.add(new int[] {STOP_VIEW, i});
 		}
 		if (chipsShown()) {
-			for (int i = 0; i < recentSearches().size(); i++) {
+			// Only the chips on show: in a short window the older searches are left out (see chipPlaces)
+			for (int i = 0; i < recentChips().size(); i++) {
 				out.add(new int[] {STOP_CHIP, i});
 			}
 		}
@@ -1215,21 +1229,40 @@ public final class LibraryScreen extends Screen {
 
 	static final int RECENT = SkyLyricsConfig.MAX_RECENT_SEARCHES;
 
-	/** Where each recent search chip sits: x, y, width. */
+	/** Where each recent search chip on show sits: x, y, width. The first ones of {@link #recentSearches}, as many as fit. */
 	private List<int[]> recentChips() {
+		return chipPlaces(recentSearches(), viewX, viewY, viewW, viewH, (text, room) -> Ui.clip(font, text, room), font::width);
+	}
+
+	/**
+	 * Where the chips of the {@code recent} searches sit in a view at {@code viewX}, {@code viewY} that is {@code viewW}
+	 * by {@code viewH}: {x, y, width}, in rows 22 apart, for the first searches, as many as fit in the view with the
+	 * keyboard's ring round them. {@code clip} cuts a text to a room, {@code width} measures one.
+	 */
+	static List<int[]> chipPlaces(List<String> recent, int viewX, int viewY, int viewW, int viewH,
+			java.util.function.BiFunction<String, Integer, String> clip, java.util.function.ToIntFunction<String> width) {
 		List<int[]> out = new ArrayList<>();
 		int x = viewX + 20, y = viewY + 34, right = viewX + viewW - 20;
-		for (String q : recentSearches()) {
-			int w = Math.min(font.width(Ui.clip(font, q, 160)) + 16, right - viewX - 20);
+		// At most half a row, so two always fit side by side: in the smallest window six long searches took a row each,
+		// and the last ones hung out of the view, below the panel under the Recently heard strip
+		int most = Math.min(160 + 16, (right - viewX - 20 - CHIP_GAP) / 2);
+		for (String q : recent) {
+			int w = Math.min(width.applyAsInt(clip.apply(q, 160)) + 16, most);
 			if (x + w > right && x > viewX + 20) {
 				x = viewX + 20;
 				y += 22;
 			}
+			if (y + CHIP_H + 2 > viewY + viewH) {
+				// A short window (Force Unicode Font makes a 1280x720 one 320x180, leaving the songs 71 high under the strip): the older ones stay out
+				break;
+			}
 			out.add(new int[] {x, y, w});
-			x += w + 6;
+			x += w + CHIP_GAP;
 		}
 		return out;
 	}
+
+	private static final int CHIP_H = 16, CHIP_GAP = 6;
 
 	private void renderRecent(GuiGraphics g, Frame f) {
 		g.drawString(font, Ui.visual(Tr.t("Recent searches")), viewX + 20, viewY + 16, Ui.MUTED, false);

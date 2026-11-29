@@ -172,6 +172,30 @@ public final class SafeFile {
 	}
 
 	/**
+	 * Forces a finished file's bytes onto the disk, however they were written (streamed, through a handle that is closed
+	 * now), so a rename that follows can't survive a crash or power cut as a zero-length or half-written file. Nothing is
+	 * read: the bytes are already in the file. Throws when the system can't (then the file must not take another's place).
+	 */
+	public static void force(Path file) throws IOException {
+		try (java.nio.channels.FileChannel channel = java.nio.channels.FileChannel.open(file, java.nio.file.StandardOpenOption.WRITE)) {
+			channel.force(true);
+		}
+	}
+
+	/**
+	 * Forces a folder's names (a file just renamed into it) onto the disk, where the system lets a folder be opened for that:
+	 * Linux and macOS. Windows can't open a folder so (NTFS keeps its own log of names). True when it was done; never throws.
+	 */
+	public static boolean forceFolder(Path folder) {
+		try (java.nio.channels.FileChannel channel = java.nio.channels.FileChannel.open(folder, java.nio.file.StandardOpenOption.READ)) {
+			channel.force(true);
+			return true;
+		} catch (IOException | RuntimeException e) {
+			return false;
+		}
+	}
+
+	/**
 	 * Where a save of {@code file} has to go. A file that is a link (players share one settings file or sign-in between
 	 * game folders that way) is saved where the link points, so it stays a link: moving a temp file over the link itself
 	 * would put a plain file in its place, and the other game folders would stop seeing changes. The temp file belongs next

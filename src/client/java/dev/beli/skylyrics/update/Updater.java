@@ -115,7 +115,8 @@ public final class Updater {
 
 	private static void check(Updates mode, String runningVersion) throws Exception {
 		String mcKey = UpdateCheck.mcKey(runningVersion);
-		Path jar = ownJar();
+		Path mods = real(modsFolder(FabricLoader.getInstance().getGameDir(), System.getProperty(MODS_FOLDER)));
+		Path jar = ownJar(mods);
 		// A dev run has no Minecraft key; there is nothing to update. A jar that is not a plain file in mods (linked
 		// from elsewhere) still gets the notice, it just can't be swapped
 		if (mcKey == null) {
@@ -133,7 +134,7 @@ public final class Updater {
 				.resolve("update-refused.json");
 		notice = look(mode, () -> {
 			return fetchReply(api, LATEST, Updater::allowedApiRedirect);
-		}, http, jar, runningVersion, mcKey, memory, Updater::running);
+		}, http, jar, mods, runningVersion, mcKey, memory, Updater::running);
 	}
 
 	/**
@@ -217,6 +218,16 @@ public final class Updater {
 	 */
 	static Notice look(Updates mode, Latest latest, HttpClient http, Path jar, String runningVersion, String mcKey, Path memory,
 			UnaryOperator<String> running) throws Exception {
+		return look(mode, latest, http, jar, jar == null ? null : jar.getParent(), runningVersion, mcKey, memory, running);
+	}
+
+	/**
+	 * As above, with the mods folder given ({@code mods}, null when it isn't known). Without a jar of its own there, Install
+	 * still says the update is in when the release's jar already is: a second game started from the same folder a moment
+	 * after the first one finds its jar gone, because the first one's update has just replaced it.
+	 */
+	static Notice look(Updates mode, Latest latest, HttpClient http, Path jar, Path mods, String runningVersion, String mcKey,
+			Path memory, UnaryOperator<String> running) throws Exception {
 		if (mode == Updates.OFF || mcKey == null) {
 			return null;
 		}
@@ -231,6 +242,11 @@ public final class Updater {
 			return null;
 		}
 		if (jar == null && mode == Updates.INSTALL) {
+			Path there = mods == null ? null : mods.resolve(asset.name());
+			if (there != null && there.getFileName().toString().equals(asset.name()) && alreadyIn(there, asset)) {
+				LOG.info("Update {} is already in the mods folder: another game sharing it installed it", release.version());
+				return new Notice(release.version(), true);
+			}
 			LOG.info("Update {} not installed: the mod's jar is not a plain file in the mods folder, telling the player instead", release.version());
 			mode = Updates.NOTIFY;
 		}
@@ -285,13 +301,13 @@ public final class Updater {
 				.header("User-Agent", "belis-skylyrics-updater");
 	}
 
-	/** The jar this mod was loaded from, when it is a real .jar file inside the game's mods folder. */
-	private static Path ownJar() {
+	/** The jar this mod was loaded from, when it is a real .jar file inside the mods folder. */
+	private static Path ownJar(Path mods) {
 		ModContainer container = FabricLoader.getInstance().getModContainer(SkyLyricsClient.MOD_ID).orElse(null);
 		if (container == null) {
 			return null;
 		}
-		return ownJar(modsFolder(FabricLoader.getInstance().getGameDir(), System.getProperty(MODS_FOLDER)), container.getOrigin().getPaths());
+		return ownJar(mods, container.getOrigin().getPaths());
 	}
 
 	/** The Java setting that moves Fabric's mods folder away from the game folder ({@code -Dfabric.modsFolder=...}). */
@@ -390,10 +406,77 @@ public final class Updater {
 	/** As above, with the move of the jars given, so a test can make one fail. */
 	static boolean install(HttpClient http, Path oldJar, UpdateCheck.Asset asset, UnaryOperator<String> running,
 			dev.beli.skylyrics.util.SafeFile.Mover mover) throws Exception {
+		return install(http, oldJar, asset, running, mover, DISK);
+	}
+
+	/** Puts a file's bytes, or a folder's names, onto the disk itself; a seam so a test can see when it is done. */
+	interface Disk {
+		/** The file's bytes are on the disk when this returns; throws when the system can't promise it. */
+		void force(Path file) throws IOException;
+
+		/** The folder's names (a file just renamed into it) are on the disk, where the system can do that; never throws. */
+		void forceFolder(Path folder);
+	}
+
+	static final Disk DISK = new Disk() {
+		/** Tried again with growing pauses like the staging move: on Windows an antivirus scanning the fresh file may hold it a moment. */
+		@Override
+		public void force(Path file) throws IOException {
+			for (int failures = 0; ; ) {
+				try {
+					dev.beli.skylyrics.util.SafeFile.force(file);
+					return;
+				} catch (java.nio.file.NoSuchFileException e) {
+					throw e;
+				} catch (IOException e) {
+					if (++failures >= dev.beli.skylyrics.util.SafeFile.TRIES) {
+						throw e;
+					}
+					try {
+						Thread.sleep(dev.beli.skylyrics.util.SafeFile.PAUSE_MS << (failures - 1));
+					} catch (InterruptedException ie) {
+						Thread.currentThread().interrupt();
+						throw e;
+					}
+				}
+			}
+		}
+
+		@Override
+		public void forceFolder(Path folder) {
+			if (!dev.beli.skylyrics.util.SafeFile.forceFolder(folder)) {
+				LOG.debug("The mods folder's names could not be forced to the disk; the system writes them soon by itself");
+			}
+		}
+	};
+
+	/** True when the file is this release's jar, checked like a download (the checksum, the mod's id and version). */
+	static boolean alreadyIn(Path jar, UpdateCheck.Asset asset) {
+		try {
+			return Files.isRegularFile(jar) && valid(jar, asset.sha256(), expectedVersion(asset.name()));
+		} catch (Exception e) {
+			return false;
+		}
+	}
+
+	/**
+	 * As above, with the disk given. The download is forced onto the disk before it takes the old jar's place, and the folder
+	 * after: else a power cut in the half a minute or so before the system writes them by itself could leave the folder with
+	 * a zero-length jar, or none.
+	 */
+	static boolean install(HttpClient http, Path oldJar, UpdateCheck.Asset asset, UnaryOperator<String> running,
+			dev.beli.skylyrics.util.SafeFile.Mover mover, Disk disk) throws Exception {
 		Path dir = oldJar.getParent();
 		Path target = dir.resolve(asset.name());
-		if (!target.getFileName().toString().equals(asset.name()) || Files.exists(target)) {
+		if (!target.getFileName().toString().equals(asset.name())) {
 			return false;
+		}
+		// The jar this game runs from already has the new name: a swap killed half way left the old version under it
+		boolean underNewName = target.equals(oldJar);
+		if (!underNewName && Files.exists(target) && !Files.exists(oldJar) && alreadyIn(target, asset)) {
+			// A second game started from this folder a moment after the first, which has just put the update in place
+			LOG.info("Another game already installed {}", target.getFileName());
+			return true;
 		}
 		if (!allowedDownload(asset.url())) {
 			LOG.warn("Update not downloaded: {} is not a release file of this mod", asset.url());
@@ -421,43 +504,16 @@ public final class Updater {
 				Files.deleteIfExists(part);
 				throw new Incompatible(unmet);
 			}
+			// Before anything is moved, and before it gets the old jar's permissions (still our own private file, one that
+			// can be opened to write); streamed in, and forced as it lies in the file, never read into memory
+			disk.force(part);
 			if (windows()) {
 				return installLater(oldJar, part, target);
 			}
-			keepMode(oldJar, part);
-			// Like the Windows script: the old jar is set aside first, so a kill half way never leaves two jars with the mod's id
-			Path aside = oldJar.resolveSibling(oldJar.getFileName() + ".skylyrics-old");
-			boolean setAside = true;
-			try {
-				mover.move(oldJar, aside, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-			} catch (java.nio.file.NoSuchFileException e) {
-				setAside = false; // The other game removed it first: the new jar is ours to put in place
-			}
-			try {
-				mover.move(part, target); // never over a jar another game just installed
-			} catch (java.nio.file.FileAlreadyExistsException e) {
-				// The new version is already in place: putting the old jar back would leave two jars with the mod's id
-				if (setAside) {
-					try {
-						Files.deleteIfExists(aside);
-					} catch (IOException ex) {
-						LOG.info("Could not delete the old jar set aside: {}", LogText.of(ex));
-					}
-				}
-				LOG.info("Another game already installed {}", target.getFileName());
-				return false;
-			} catch (IOException | RuntimeException e) {
-				putBack(mover, aside, oldJar, setAside);
-				throw e;
-			}
-			if (setAside) {
-				try {
-					Files.deleteIfExists(aside);
-				} catch (IOException e) {
-					// The game ignores the .skylyrics-old name, and the next start sweeps it
-					LOG.info("Could not delete the old jar set aside: {}", LogText.of(e));
-				}
-			}
+			// The old jar's permissions, or, when another game sharing the folder has already swapped it, the new name's jar's
+			keepMode(!Files.exists(oldJar) && Files.exists(target) ? target : oldJar, part);
+			swap(mover, oldJar, part, target);
+			disk.forceFolder(dir);
 			LOG.info("Updated SkyLyrics: {} replaces {}", target.getFileName(), oldJar.getFileName());
 			return true;
 		} finally {
@@ -469,15 +525,59 @@ public final class Updater {
 		}
 	}
 
-	private static void putBack(dev.beli.skylyrics.util.SafeFile.Mover mover, Path aside, Path oldJar, boolean setAside) {
-		if (!setAside) {
-			return;
+	/**
+	 * Puts the checked download in the old jar's place on Linux and macOS in two renames, each of which leaves exactly one
+	 * .jar with the mod's id at every moment: first the old jar takes the new name, then the download takes that name over
+	 * it (a rename over a file swaps it in one step: there is no moment without one). So a game killed anywhere in between
+	 * leaves one jar, never none (Minecraft without the mod) or two (Fabric refuses to start). Killed after the first rename,
+	 * or when the second one fails, the old version is left working under the new name, and the next start's update check
+	 * finishes the job.
+	 * <p>
+	 * A second game sharing the folder may swap at the same moment, and this holds for any order of their four renames: the
+	 * old name is never made again once it is gone (so its name is not given back when the second rename fails), and the
+	 * second game's bytes are the first one's (the same checked release). The new name is made over the jar that has it, or
+	 * from nothing only when no other SkyLyrics jar is in the folder (the player removed the old one). A release can come out
+	 * between the two games' update checks: then the first game's rename takes the old jar to its release's name, and the
+	 * second game, finding the old jar gone and no jar under its own name, adds nothing (Fabric would load both) and tells the
+	 * player its release is out; its next start updates from the first game's jar.
+	 */
+	private static void swap(dev.beli.skylyrics.util.SafeFile.Mover mover, Path oldJar, Path part, Path target) throws IOException {
+		if (!target.equals(oldJar)) {
+			try {
+				// rename(2): the old name goes and the new one comes in the same step
+				mover.move(oldJar, target, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+			} catch (java.nio.file.NoSuchFileException e) {
+				// Another game sharing this folder renamed it first: its rename made the new name, and ours goes over it. No jar
+				// under the new name means the old one went elsewhere (another release, or the player): making it now could add a jar
+				if (!Files.exists(target, java.nio.file.LinkOption.NOFOLLOW_LINKS) && otherOwnJar(target)) {
+					throw new IOException("another SkyLyrics jar took the old one's place: " + target.getFileName() + " not added");
+				}
+			}
 		}
-		try {
-			mover.move(aside, oldJar);
+		// Atomic, not a plain replace: Java's plain replace deletes the target first, and a kill right then would leave no jar
+		mover.move(part, target, java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+	}
+
+	/**
+	 * True when the folder holds a .jar of this mod other than {@code target}: one Fabric would load next to it. A folder that
+	 * can't be read counts as holding one (adding a jar could make two). A hidden one counts too, though Fabric skips it: the
+	 * worst a wrong yes does is tell the player the release is out instead of installing it.
+	 */
+	private static boolean otherOwnJar(Path target) {
+		try (var files = Files.newDirectoryStream(target.getParent(), "*.jar")) {
+			for (Path f : files) {
+				try {
+					if (!f.equals(target) && Files.isRegularFile(f) && valid(f, null, null)) {
+						return true;
+					}
+				} catch (Exception e) {
+					// not a jar of this mod (not a zip, unreadable): Fabric couldn't load it as one either
+				}
+			}
 		} catch (IOException | RuntimeException e) {
-			LOG.warn("Could not put the old jar back: {}", LogText.of(e));
+			return true;
 		}
+		return false;
 	}
 
 	/** The stream's bytes, or null when there are more than max (a small jar can inflate a file to any size). */
@@ -745,7 +845,8 @@ public final class Updater {
 
 	/**
 	 * Deletes this mod's own leftovers in a folder: downloads (.part), Windows staged jars (.new) and the old jar set aside
-	 * by a swap (.skylyrics-old), whose name starts with belis-skylyrics-, and the swap scripts (skylyrics-update-*.bat) that versions
+	 * by the Windows swap or an earlier version's Linux and macOS one (.skylyrics-old), whose name starts with
+	 * belis-skylyrics-, and the swap scripts (skylyrics-update-*.bat) that versions
 	 * before 0.9 left in the temp or mods folder when the game was killed before they ran. Only those over a day old go:
 	 * a fresh one may be another game's running download. Returns how many were deleted.
 	 */

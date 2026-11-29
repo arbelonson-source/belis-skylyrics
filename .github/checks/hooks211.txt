@@ -1,0 +1,97 @@
+# The welcome tour at the smallest game window, keyboard only, in Hebrew and in an Arabic game (fix/hooks211).
+# fix/hooks211's two tour fixes can't be seen in a picture (what the Narrator says on the first page, and what is saved
+# when the game is closed with the tour open: IntroLeaveTest checks both). This checks what was found sound: every page
+# fits a 640x480 window at GUI scale 2 (320x240), right to left, with Tab, Shift+Tab and Enter only, and a language
+# change while it is open keeps the page and the keyboard's place. Branch and main look the same in every shot.
+# - hooks211-he-0: the first page in Hebrew, nothing focused yet; the panel inside the window with a margin.
+# - hooks211-he-0-tab: Shift+Tab: the white focus ring on the right button (Show me around, in Hebrew).
+# - hooks211-he-1: Enter: the look page, the ring on Next (bottom right). The "<" button on the left, ">" on the right,
+#   both pointing outwards, the look's name between them.
+# - hooks211-he-1-look: Shift+Tab twice, Enter: the next look's name, the ring stays on the ">" button.
+# - hooks211-he-2: Tab twice, Enter: the layout page, ring on Next; its text above the page dots, not cut with "...".
+# - hooks211-he-2-lines: Shift+Tab twice, Enter: the right layout button is the picked one ("> name <", arrows pointing
+#   in), the ring stays on it; the text under the buttons is the Lines text.
+# - hooks211-he-3: Tab twice, Enter: the songs page, every line above the Demo song button, the ring on Next.
+# - hooks211-he-4: Enter: the last page, the ring on Done (on the right), the two key rows above the dots.
+# - hooks211-en-4: the game switched to English with the tour still open: the same page in English, the ring still on Done.
+# - hooks211-ar-1, hooks211-ar-4: an Arabic game (the mod has no Arabic texts, so English ones): the look page with both
+#   look buttons pointing outwards, and the last page.
+# - hooks211-closed: Esc: the world, no screen.
+# Run it (1.21.11, and 26.3 for the newest screen code; the size makes GUI scale 2 the largest there is):
+#   gh workflow run screenshots.yml --ref main -f version=1.21.11 -f mod_ref=fix/hooks211 -f script=.github/checks/hooks211.txt -f size=640x480
+#   gh workflow run screenshots.yml --ref main -f version=26.3 -f mod_ref=fix/hooks211 -f script=.github/checks/hooks211.txt -f size=640x480
+
+cmd time set noon
+cmd weather clear
+look 0 -20
+sleep 6
+lang he_il
+sleep 15
+guiscale 2
+screen dev.beli.skylyrics.gui.IntroScreen
+sleep 3
+shot hooks211-he-0
+key tab shift
+sleep 1
+shot hooks211-he-0-tab
+key enter
+sleep 1
+shot hooks211-he-1
+key tab shift
+sleep 0.3
+key tab shift
+sleep 0.3
+key enter
+sleep 1
+shot hooks211-he-1-look
+key tab
+sleep 0.3
+key tab
+sleep 0.3
+key enter
+sleep 1
+shot hooks211-he-2
+key tab shift
+sleep 0.3
+key tab shift
+sleep 0.3
+key enter
+sleep 1
+shot hooks211-he-2-lines
+key tab
+sleep 0.3
+key tab
+sleep 0.3
+key enter
+sleep 1
+shot hooks211-he-3
+key enter
+sleep 1
+shot hooks211-he-4
+lang en_us
+sleep 15
+shot hooks211-en-4
+key escape
+sleep 1
+lang ar_sa
+sleep 15
+screen dev.beli.skylyrics.gui.IntroScreen
+sleep 3
+key tab shift
+sleep 0.3
+key enter
+sleep 1
+shot hooks211-ar-1
+key enter
+sleep 1
+key enter
+sleep 1
+key enter
+sleep 1
+shot hooks211-ar-4
+key escape
+sleep 1
+lang en_us
+sleep 15
+shot hooks211-closed
+guiscale 0
