@@ -103,7 +103,7 @@ public final class ScreenFault {
 			mc.setScreen(parent);
 		}
 		//?}
-		SkyLyricsClient.toast(mc, screen.getTitle(), Component.literal(Tr.t("Something went wrong, try again")));
+		SkyLyricsClient.toast(mc, SkyLyricsClient.Pop.SCREEN_FAULT, screen.getTitle(), Component.literal(Tr.t("Something went wrong, try again")));
 	}
 
 	/**

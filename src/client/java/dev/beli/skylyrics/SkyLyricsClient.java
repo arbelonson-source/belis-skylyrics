@@ -189,7 +189,9 @@ public final class SkyLyricsClient implements ClientModInitializer {
 		hud = new NowPlayingHud(tracker, lyrics, art);
 		card = new RecordCard(tracker, art, hud);
 
-		listen(tracker, art::load, heard::record, lyrics::load, hud::flash);
+		// The player's name as the Now playing line gives it ("Brave"; to the Linux reader every Chromium-based browser is "chromium"),
+		// set by the tracker before it tells of the song
+		listen(tracker, art::load, track -> heard.record(track, tracker.sourceName()), lyrics::load, hud::flash);
 		tracker.start(500);
 
 		registerKeys();
@@ -442,7 +444,7 @@ public final class SkyLyricsClient implements ClientModInitializer {
 					: update.downloaded() ? Tr.t("SkyLyrics %s downloaded", update.version())
 					: Tr.t("SkyLyrics %s is out", update.version()));
 			Component body = Component.literal(blocked ? Tr.t("Update %s to get it", update.what()) : update.downloaded() ? Tr.t("Restart Minecraft to use it") : Tr.t("Get it from the GitHub page"));
-			toast(client, title, body);
+			toast(client, Pop.UPDATE, title, body);
 			updateLine = Component.literal(blocked
 					? Tr.t("SkyLyrics %s needs %s: update %s to get it", update.version(), update.needs(), update.what())
 					: update.downloaded()
@@ -453,7 +455,7 @@ public final class SkyLyricsClient implements ClientModInitializer {
 			KeyMapping settingsKey = openSettingsKey();
 			Component title = Component.literal(tracker.networkDown() ? Tr.t("SkyLyrics can't reach the internet or Spotify") : Tr.t("SkyLyrics can't read your music player"));
 			Component body = Component.literal(Tr.t("Open the settings (%s) → Music to see why", settingsKey == null ? "J" : settingsKey.getTranslatedKeyMessage().getString()));
-			toast(client, title, body);
+			toast(client, Pop.PLAYER, title, body);
 		}
 		if (client.player != null && updateLine != null) {
 			Component line = updateLine;
@@ -564,14 +566,26 @@ public final class SkyLyricsClient implements ClientModInitializer {
 	}
 
 	/**
+	 * The kinds of pop-up the mod shows, each with a place of its own: a pop-up takes the place of one of its kind still
+	 * showing (the music player's, when its reason changes), never one of another kind or Minecraft's own. All in the
+	 * place of Minecraft's periodic notices, the update news and "can't read your music player" coming at once on a slow
+	 * start left only the second on screen.
+	 */
+	public enum Pop {
+		UPDATE, PLAYER, SCREEN_FAULT;
+
+		final SystemToast.SystemToastId id = new SystemToast.SystemToastId();
+	}
+
+	/**
 	 * A pop-up in the corner, also read out by the Narrator: Minecraft doesn't read pop-ups, and the one saying the music
 	 * player can't be read is told nowhere else.
 	 */
-	public static void toast(Minecraft client, Component title, Component body) {
+	public static void toast(Minecraft client, Pop kind, Component title, Component body) {
 		//? if >=26.2 {
-		/*SystemToast.addOrUpdate(client.gui.toastManager(), SystemToast.SystemToastId.PERIODIC_NOTIFICATION, title, body);
+		/*SystemToast.addOrUpdate(client.gui.toastManager(), kind.id, title, body);
 		*///?} else {
-		SystemToast.addOrUpdate(client.getToastManager(), SystemToast.SystemToastId.PERIODIC_NOTIFICATION, title, body);
+		SystemToast.addOrUpdate(client.getToastManager(), kind.id, title, body);
 		//?}
 		narrate(client, title.copy().append(", ").append(body), false);
 	}

@@ -85,8 +85,23 @@ public final class HeardLibrary implements Library {
 		}
 	};
 
-	/** One remembered song. */
-	record Entry(String title, String artist, String album, long lengthMs, String coverUrl, String uri, String player) {
+	/**
+	 * One remembered song.
+	 *
+	 * @param player     the reader's id of the player it was heard in ("spotify", "chromium"), which opens it again
+	 * @param playerName the name the Now playing line gave that player ("Brave": every Chromium-based browser is "chromium"
+	 *                   to the Linux reader), "" when not known (a list written before it was kept)
+	 */
+	record Entry(String title, String artist, String album, long lengthMs, String coverUrl, String uri, String player, String playerName) {
+		Entry(String title, String artist, String album, long lengthMs, String coverUrl, String uri, String player) {
+			this(title, artist, album, lengthMs, coverUrl, uri, player, "");
+		}
+
+		/** The player as the Now playing line named it, else as its id names it. */
+		String shownPlayer() {
+			return playerName.isEmpty() ? MprisSource.prettyName(player) : playerName;
+		}
+
 		String key() {
 			return (artist + " – " + title).toLowerCase(Locale.ROOT);
 		}
@@ -157,11 +172,19 @@ public final class HeardLibrary implements Library {
 	 * Does nothing when the feature is off, for nothing playing, or for the built-in demo song. Safe from any thread.
 	 */
 	public void record(Track track) {
+		record(track, "");
+	}
+
+	/**
+	 * {@link #record(Track)}, with the name the Now playing line gives its player ({@code ""} when not known), for the
+	 * song library to name it by: "Brave isn't open", not "Chrome isn't open".
+	 */
+	public void record(Track track, String playerName) {
 		if (!enabled.getAsBoolean() || track.isNone() || track.sameSong(DemoSource.TRACK)) {
 			return;
 		}
 		Entry fresh = new Entry(clip(track.title()), clip(track.artist()), clip(track.album()), Math.max(0, track.lengthMs()),
-				remoteCover(clip(track.artUrl())), clip(track.uri()), clip(track.player()));
+				remoteCover(clip(track.artUrl())), clip(track.uri()), clip(track.player()), clip(Track.clean(playerName)));
 		synchronized (lock) {
 			Entry old = null;
 			for (int i = 0; i < songs.size(); i++) {
@@ -174,7 +197,8 @@ public final class HeardLibrary implements Library {
 				// The same song heard again: keep what the earlier time knew if this time doesn't say
 				fresh = new Entry(fresh.title, fresh.artist, fresh.album.isEmpty() ? old.album : fresh.album,
 						fresh.lengthMs > 0 ? fresh.lengthMs : old.lengthMs, fresh.coverUrl.isEmpty() ? remoteCover(old.coverUrl) : fresh.coverUrl,
-						fresh.uri.isEmpty() ? old.uri : fresh.uri, fresh.player.isEmpty() ? old.player : fresh.player);
+						fresh.uri.isEmpty() ? old.uri : fresh.uri, fresh.player.isEmpty() ? old.player : fresh.player,
+						fresh.player.isEmpty() || fresh.playerName.isEmpty() && fresh.player.equals(old.player) ? old.playerName : fresh.playerName);
 			}
 			songs.addFirst(fresh);
 			while (songs.size() > CAP) {
@@ -365,6 +389,9 @@ public final class HeardLibrary implements Library {
 			o.addProperty("cover", e.coverUrl);
 			o.addProperty("uri", e.uri);
 			o.addProperty("player", e.player);
+			if (!e.playerName.isEmpty()) {
+				o.addProperty("playerName", e.playerName); // older versions read only the fields they know, so they skip it
+			}
 			array.add(o);
 		}
 		JsonObject root = new JsonObject();
@@ -475,7 +502,7 @@ public final class HeardLibrary implements Library {
 					continue;
 				}
 				Entry entry = new Entry(title, text(o, "artist"), text(o, "album"), Math.max(0, number(o, "lengthMs")),
-						text(o, "cover"), text(o, "uri"), text(o, "player"));
+						text(o, "cover"), text(o, "uri"), text(o, "player"), text(o, "playerName"));
 				if (out.size() < CAP && keys.add(entry.key())) {
 					out.add(entry);
 				}
@@ -566,7 +593,7 @@ public final class HeardLibrary implements Library {
 		return CompletableFuture.supplyAsync(() -> switch (start(chosen)) {
 			case STARTED -> "";
 			// By the name the Now playing line gives it ("Spotify", "Amberol"), not its inside one ("spotify", "io.bassi.Amberol")
-			case NOT_RUNNING -> Tr.t("%s isn't open, so it can't play this", MprisSource.prettyName(chosen.player));
+			case NOT_RUNNING -> Tr.t("%s isn't open, so it can't play this", chosen.shownPlayer());
 			case CANT -> Tr.t("This player can't start songs from here");
 		});
 	}

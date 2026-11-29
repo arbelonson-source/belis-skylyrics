@@ -202,10 +202,12 @@ class MacAppleScriptTest {
 		assumeFinderOpen();
 		String answers = FINDER_STILL_OPEN + "tell application \"Finder\"\n\tset n to name\nend tell\nreturn {n}";
 		String delays = FINDER_STILL_OPEN + "tell application \"Finder\"\n\tdelay 2.5\nend tell\nreturn {\"stopped\"}";
+		// Says whether the dialog gave up (true), so a dialog that was over too soon is told by its answer
 		String slow = FINDER_STILL_OPEN + "tell application \"Finder\"\n"
-				+ "\tdisplay dialog \"SkyLyrics test: this closes by itself\" buttons {\"OK\"} giving up after 3\n"
-				+ "end tell\nreturn {\"stopped\"}";
+				+ "\tset r to " + DIALOG + "\n"
+				+ "end tell\nreturn {\"stopped\", gave up of r}";
 		withFinderToMyself(() -> {
+			String[] inconclusive = {null};
 			try {
 				assertEquals(List.of("Finder\tFinder"), lines(osascript(List.of(FINDER, MacMediaSource.limited(answers)))),
 						"Finder answers within the limit (and may be asked at all)");
@@ -221,13 +223,21 @@ class MacAppleScriptTest {
 							List<String> out = lines(osascript(List.of(FINDER, MacMediaSource.limited(slow))));
 							long ms = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
 							assertEquals(1, out.size(), out.toString());
-							assertTrue(out.getFirst().startsWith("Finder\terror\t-1712\t"), "after " + ms + " ms: " + out);
-							MacMediaSource.Failure failure = parseAsMusic(out.getFirst()).failures().getFirst();
-							assertEquals(-1712, failure.code());
+							boolean timedOut = out.getFirst().startsWith("Finder\terror\t-1712\t");
+							String[] f = out.getFirst().split("\t", -1);
+							inconclusive[0] = endedEarly(timedOut, f.length == 3 && f[1].equals("stopped") && !f[2].isEmpty(), ms, out,
+									"whether the limit cuts an app that is slow to answer");
+							if (inconclusive[0] == null) {
+								assertTrue(timedOut, "after " + ms + " ms: " + out);
+								MacMediaSource.Failure failure = parseAsMusic(out.getFirst()).failures().getFirst();
+								assertEquals(-1712, failure.code());
+							}
 						});
 			} finally {
 				waitUntilFinderAnswers(answers);
 			}
+			// Out here, as assertAll takes a skip for a failure; a failed delay check above fails the test either way
+			assumeTrue(inconclusive[0] == null, inconclusive[0]);
 			return null;
 		});
 	}
@@ -252,8 +262,8 @@ class MacAppleScriptTest {
 				+ "end tell\nreturn {\"playing\", n, y}";
 		String part = FINDER_STILL_OPEN + "tell application \"Finder\"\n\tset n to \"\"\n\tset x to \"\"\n\tset y to \"\"\n"
 				+ MacMediaSource.field("n", "name")
-				// Whether the dialog gave up (true), so a dialog that closed before the limit is told by its answer
-				+ MacMediaSource.field("x", "gave up of (display dialog \"SkyLyrics test: this closes by itself\" buttons {\"OK\"} giving up after 3)")
+				// Whether the dialog gave up (true), so a dialog that was over too soon is told by its answer
+				+ MacMediaSource.field("x", "gave up of (" + DIALOG + ")")
 				+ MacMediaSource.field("y", "name")
 				+ "end tell\nreturn {\"playing\", n, x, y}";
 		withFinderToMyself(() -> {
@@ -265,14 +275,10 @@ class MacAppleScriptTest {
 				long ms = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
 				assertEquals(1, out.size(), out.toString());
 				boolean timedOut = out.getFirst().startsWith("Finder\terror\t-1712\t");
-				// GitHub's Mac now and then closes the dialog by itself well before the limit (once after 610 ms): Finder
-				// then answered in time, the limit was never reached, and the run says nothing either way. A time-out the part
-				// carried on past comes later than the limit and with no answer from the dialog, so it still fails here
 				String[] f = out.getFirst().split("\t", -1);
-				boolean dialogAnswered = f.length == 5 && f[1].equals("playing") && !f[3].isEmpty();
-				assumeTrue(timedOut || !dialogAnswered && ms >= MacMediaSource.ANSWER_LIMIT_S * 1000L,
-						"Finder's dialog was over after " + ms + " ms, before the " + MacMediaSource.ANSWER_LIMIT_S
-								+ " s limit, so this run can't tell whether a field that runs out of time ends the part: " + out);
+				String inconclusive = endedEarly(timedOut, f.length == 5 && f[1].equals("playing") && !f[3].isEmpty(), ms, out,
+						"whether a field that runs out of time ends the part");
+				assumeTrue(inconclusive == null, inconclusive);
 				assertTrue(timedOut, "after " + ms + " ms: " + out);
 				assertEquals(-1712, parseAsMusic(out.getFirst()).failures().getFirst().code());
 			} finally {
@@ -282,7 +288,35 @@ class MacAppleScriptTest {
 		});
 	}
 
-	/** Finder's dialog stays up a moment after the limit: wait (a while at most) until Finder answers again. */
+	/**
+	 * How long the test dialog stays up when nobody clicks: longer than the time limit ({@link
+	 * MacMediaSource#ANSWER_LIMIT_S}), so a limit that works always comes first.
+	 */
+	private static final int DIALOG_S = 3;
+	private static final String DIALOG = "display dialog \"SkyLyrics test: this closes by itself\" buttons {\"OK\"} giving up after "
+			+ DIALOG_S;
+
+	/**
+	 * Why a run whose dialog should have run out of the time limit says nothing about the limit, or null when it does.
+	 * GitHub's Mac now and then ends the dialog early (once after 610 ms): it answered before its own {@link #DIALOG_S}
+	 * were up, or the run was over before the limit could be reached. A limit that doesn't cut a slow answer still fails:
+	 * the dialog then answers once its own time is up, later than both, and a time-out that the part carried on past
+	 * leaves the dialog's answer empty and comes after the limit.
+	 */
+	private static String endedEarly(boolean timedOut, boolean dialogAnswered, long ms, List<String> out, String what) {
+		if (timedOut || ms >= DIALOG_S * 1000L || !dialogAnswered && ms >= MacMediaSource.ANSWER_LIMIT_S * 1000L) {
+			return null;
+		}
+		return "Finder's dialog was over after " + ms + " ms, before its own " + DIALOG_S + " s were up, so this run never ran into the "
+				+ MacMediaSource.ANSWER_LIMIT_S + " s limit and can't tell " + what + ": " + out;
+	}
+
+	/**
+	 * Finder's dialog stays up a moment after the limit: wait (a while at most) until Finder answers again. On GitHub's
+	 * Mac this comes back before the dialog is gone (the name of an app may well be answered without asking it), and the
+	 * lock is let go with the dialog still up. When the lock was held until the dialog had given up instead
+	 * (fix/macslow247), the next version's first real question to Finder timed out both times, so the timing stays as it is.
+	 */
 	private static void waitUntilFinderAnswers(String answers) throws InterruptedException {
 		long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(15);
 		while (System.nanoTime() < until) {
