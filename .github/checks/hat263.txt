@@ -1,0 +1,69 @@
+# Antennae, flower crown and music notes with Glow with the lyrics off (fix/hat263). Minecraft 1.21.11 and 26.3, the
+# workflow's usual 1280x720. Run it on the branch, and with -f mod_ref=main for the old code (the script then comes
+# from the branch):
+#   gh workflow run screenshots.yml --ref fix/hat263 -f version=1.21.11 -f script=.github/checks/hat263.txt
+#   gh workflow run screenshots.yml --ref fix/hat263 -f version=1.21.11 -f mod_ref=main -f script=.github/checks/hat263.txt
+#   (and the same two with -f version=26.3)
+# Your own player from the front (F5 twice) at noon, a white wall two blocks in front pulling the camera in so the head
+# fills more of the picture. Every shot is framed the same, so main's and the branch's line up.
+#
+# What to look for (main / branch):
+# 1. hat263-antennae-flare_00.._09: Glow with the lyrics on, from the moment a line starts, 0.1 s apart: the glowing
+#    balls swell and settle back (the same on both). _09 is their size between lines.
+# 2. hat263-antennae-off: Glow with the lyrics off. Branch: the balls are the size of 1's _09. Main: about a sixth
+#    bigger than that (half a swell), all the time.
+# 3. hat263-antennae-off-line_00.._09: Glow off across a line start: the balls don't change on either; main's stay bigger.
+# 4. hat263-flowers-flare_09 and hat263-flowers-off: the flower crown's flowers, the same difference (main's an eighth
+#    wider with Glow off).
+# 5. hat263-notes-flare_09 and hat263-notes-off: the music notes, the same (main's a tenth bigger with Glow off). The
+#    notes circle the head, so they sit somewhere else in each shot: compare a note's size, not where it is.
+# Not in a game here: Hide Lightning Flashes (the hook can't set it). It hands the hat the same "no flares" as Glow off,
+# so it had the same bigger balls, flowers and notes on main (HatLayerTest).
+
+cmd weather clear
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+cmd effect give @p minecraft:resistance 600 255 true
+cmd execute as @p at @p run fill ~-4 ~ ~-4 ~4 ~4 ~4 minecraft:air
+cmd execute as @p at @p run fill ~-4 ~-1 ~-4 ~4 ~-1 ~4 minecraft:smooth_stone
+cmd execute as @p at @p run fill ~-4 ~ ~2 ~4 ~4 ~2 minecraft:white_concrete
+set hat ANTENNAE
+set hatPulse true
+view 2
+look 0 -25
+sleep 10
+
+# 1. Glow on: a flare and back
+burstat hat263-antennae-flare 10 100
+wait burst hat263-antennae-flare wrote
+# 2. and 3. Glow off
+set hatPulse false
+sleep 2
+shot hat263-antennae-off
+burstat hat263-antennae-off-line 10 100
+wait burst hat263-antennae-off-line wrote
+
+# 4. The flower crown
+set hat FLOWER_CROWN
+set hatPulse true
+sleep 2
+burstat hat263-flowers-flare 10 100
+wait burst hat263-flowers-flare wrote
+set hatPulse false
+sleep 2
+shot hat263-flowers-off
+
+# 5. The music notes
+set hat MUSIC_NOTES
+set hatPulse true
+sleep 2
+burstat hat263-notes-flare 10 100
+wait burst hat263-notes-flare wrote
+set hatPulse false
+sleep 2
+shot hat263-notes-off
+
+set hatPulse true
+set hat NONE
+view 0
