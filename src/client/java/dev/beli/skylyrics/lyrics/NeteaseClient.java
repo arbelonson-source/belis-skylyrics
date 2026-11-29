@@ -259,7 +259,8 @@ public final class NeteaseClient implements LyricsSource {
 		boolean[] drop = new boolean[lines.length];
 		boolean any = false;
 		for (int i = 0; i < lines.length; i++) {
-			String t = lines[i].strip();
+			// Past a byte order mark or an unseen space in front, as the parser reads the line: else the credits there showed
+			String t = LrcParser.withoutLeadingUnseen(lines[i]).strip();
 			if (listedHanCredit(t)) {
 				drop[i] = any = true;
 			} else if (!t.isEmpty() && !onlyBrackets(t)) {
