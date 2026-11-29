@@ -939,6 +939,41 @@ class LyricsServiceTest {
 	}
 
 	@Test
+	void aDamagedSavedFileIsLookedUpAgainAndSavedOver() throws Exception {
+		// The game killed or the disk full mid-save, or a power cut right after one (the save isn't forced to the disk): what
+		// is left in the file is never shown as lyrics, breaks nothing, and the song is asked about and saved whole again
+		Path file = saveAged(OLD_SONG, PLAIN);
+		byte[][] damaged = {
+			new byte[0],
+			new byte[512], // all zeros
+			"{\"synced\":\"[00:01.00]Half a sa".getBytes(StandardCharsets.UTF_8),
+			"{\"synced\":\"[00:01.00]A line\",\"plain\":null,\"instrumental\":false,\"savedAt\":17".getBytes(StandardCharsets.UTF_8),
+			{'{', '"', (byte) 0xC3, (byte) 0x28, '"', '}'}, // not UTF-8
+			"null".getBytes(StandardCharsets.UTF_8),
+			"[]".getBytes(StandardCharsets.UTF_8),
+			"{}".getBytes(StandardCharsets.UTF_8),
+			"{\"savedAt\":\"soon\"}".getBytes(StandardCharsets.UTF_8),
+		};
+		for (byte[] bytes : damaged) {
+			Files.write(file, bytes);
+			String what = new String(bytes, StandardCharsets.UTF_8);
+			AtomicInteger asks = new AtomicInteger();
+			service = new LyricsService(x -> {
+				asks.incrementAndGet();
+				return BETTER;
+			}, cache);
+			service.load(OLD_SONG);
+			waitFor(() -> service.state() != LyricsService.State.LOADING);
+			settle();
+			service.shutdownAndWait(5, TimeUnit.SECONDS);
+			assertEquals(LyricsService.State.READY, service.state(), what);
+			assertTrue(service.lyrics().lines().get(0).text().contains("Main version"), what);
+			assertEquals(1, asks.get(), what);
+			assertTrue(readFile(file).contains("Main version"), what);
+		}
+	}
+
+	@Test
 	void tidyingTakesASongDatedFarAheadOfTheClockFirst() throws IOException {
 		// Saved while the PC's clock was set a year ahead and not played since: it counted as the newest and stayed until that
 		// date came, while songs played last week went
