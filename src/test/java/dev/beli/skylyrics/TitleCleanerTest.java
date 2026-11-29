@@ -126,6 +126,10 @@ class TitleCleanerTest {
 	void mainArtistIsTheFirstOne() {
 		assertEquals("A", TitleCleaner.mainArtist("A, B & C"));
 		assertEquals("A", TitleCleaner.mainArtist("A feat. B"));
+		// a name with ", The" in it is one artist, as on the title card
+		assertEquals("Tyler, The Creator", TitleCleaner.mainArtist("Tyler, The Creator"));
+		assertEquals("Tyler, The Creator", TitleCleaner.mainArtist("Tyler, The Creator, Someone Else & Another"));
+		assertEquals("A", TitleCleaner.mainArtist("A, Theodora"));
 	}
 
 	@Test

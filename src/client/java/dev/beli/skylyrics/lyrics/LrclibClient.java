@@ -65,6 +65,14 @@ public final class LrclibClient implements LyricsSource {
 			return !parsed.isEmpty() || parsed.instrumental();
 		}
 
+		/**
+		 * Whether the synced text has timed words to show. Time stamps with no words ("[00:01.00]" lines only) are
+		 * {@link #hasSynced} too, but show the plain words or "instrumental": a weak answer, like plain text.
+		 */
+		public boolean hasTimedLines() {
+			return synced != null && !LrcParser.parseSynced(synced).isEmpty();
+		}
+
 		public boolean found() {
 			return instrumental || hasSynced() || plain != null;
 		}
@@ -136,7 +144,9 @@ public final class LrclibClient implements LyricsSource {
 		String artist = track.artist();
 		double seconds = track.lengthMs() / 1000.0;
 
-		Result plainOnly = null; // an exact hit with no synced text: kept in case the search finds a synced copy
+		// An exact hit with no timed words (plain text only, or time stamps with no words): kept in case the search finds
+		// a copy with timed words
+		Result weakExact = null;
 		// 1. Exact match (fast, uses LRCLIB's own matching)
 		if (!artist.isEmpty() && seconds > 0) {
 			Map<String, String> q = new LinkedHashMap<>();
@@ -162,10 +172,10 @@ public final class LrclibClient implements LyricsSource {
 			if (exact != null && exact.isJsonObject()) {
 				Result r = toResult(exact.getAsJsonObject());
 				if (r.found()) {
-					if (r.hasSynced() || r.instrumental()) {
+					if (r.hasTimedLines() || r.instrumental()) {
 						return r;
 					}
-					plainOnly = r;
+					weakExact = r;
 				}
 			}
 		}
@@ -183,7 +193,7 @@ public final class LrclibClient implements LyricsSource {
 		if (best == null) {
 			best = searchBest(Map.of("q", (title + " " + main).trim()), seconds, title, main, titleOnly);
 		}
-		if (best == null && plainOnly == null) {
+		if (best == null && weakExact == null) {
 			// "Song (2011 Remaster)" can find nothing although LRCLIB has "Song": ask once more without the version tag.
 			// The result check still uses the full title, so the same length limit and version rules apply.
 			String bare = TitleCleaner.withoutVersionBrackets(track.title());
@@ -194,10 +204,18 @@ public final class LrclibClient implements LyricsSource {
 				}
 			}
 		}
-		if (best != null && (best.hasSynced() || plainOnly == null)) {
+		// Against a weak exact hit, a search hit wins only when it shows more: timed words beat plain words, which beat
+		// stamps with no words (shown as "instrumental"); the exact hit wins a tie
+		if (best != null && (weakExact == null || shows(best, track.lengthMs()) > shows(weakExact, track.lengthMs()))) {
 			return best;
 		}
-		return plainOnly != null ? plainOnly : Result.NOT_FOUND;
+		return weakExact != null ? weakExact : Result.NOT_FOUND;
+	}
+
+	/** What an answer shows, as the search scores it: 2 timed words, 1 untimed words, 0 neither (instrumental). */
+	private static int shows(Result r, long lengthMs) {
+		Lyrics shown = LyricsService.parse(r, lengthMs);
+		return shown.isEmpty() ? 0 : shown.synced() ? 2 : 1;
 	}
 
 	/** Added to a hit whose title matches exactly (version brackets aside) when the song's length is unknown. */

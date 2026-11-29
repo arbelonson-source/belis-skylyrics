@@ -180,4 +180,39 @@ class LyricsOffTest {
 		assertEquals(LyricsService.State.NOT_FOUND, service.state(), "its saved answer, as for any song that starts");
 		assertEquals(2, asked.size());
 	}
+
+	@Test
+	void lyricsTurnedOffWhileASongIsLookedUpSendItNowhereElse() throws Exception {
+		on.set(true);
+		java.util.concurrent.CountDownLatch mainAsked = new java.util.concurrent.CountDownLatch(1);
+		java.util.concurrent.CountDownLatch answer = new java.util.concurrent.CountDownLatch(1);
+		List<String> backupAsked = new CopyOnWriteArrayList<>();
+		// The main site is slow to answer, and has nothing; the backup site (NetEase) would be asked next
+		LyricsSource main = track -> {
+			asked.add(track.key());
+			mainAsked.countDown();
+			if (!answer.await(20, TimeUnit.SECONDS)) {
+				throw new IOException("the test never let the main site answer");
+			}
+			return LrclibClient.Result.NOT_FOUND;
+		};
+		LyricsSource backup = track -> {
+			backupAsked.add(track.key());
+			return new LrclibClient.Result(SYNCED, null, false);
+		};
+		service = new LyricsService(new FallbackSource(main, backup), cache, attempt -> 30, on::get);
+		service.load(SONG);
+		assertTrue(mainAsked.await(20, TimeUnit.SECONDS), "the lookup started");
+		on.set(false);
+		service.wake(); // the next game tick
+		answer.countDown();
+		settle();
+		assertEquals(List.of(), backupAsked, "nothing more went out once Lyrics were off");
+		assertEquals(LyricsService.State.IDLE, service.state(), "the song waits for Lyrics, as one that starts while they're off");
+		on.set(true);
+		service.wake();
+		waitFor(() -> service.state() == LyricsService.State.READY, "the lyrics once Lyrics are on");
+		assertEquals(List.of(SONG.key()), backupAsked);
+		assertFalse(service.lyrics().isEmpty());
+	}
 }

@@ -72,9 +72,12 @@ public final class LyricsService {
 			return new LrclibClient.Result(synced, plain, instrumental, false, backup);
 		}
 
-		/** Whether this answer is worth asking about again after {@link #WEAK_TTL_MS}: plain text only, or the backup's. */
+		/**
+		 * Whether this answer is worth asking about again after {@link #WEAK_TTL_MS}: no timed words (plain text only, or time
+		 * stamps with no words), or the backup's.
+		 */
 		boolean weak() {
-			return backup || !result().hasSynced() && !instrumental;
+			return backup || !result().hasTimedLines() && !instrumental;
 		}
 	}
 
@@ -121,6 +124,8 @@ public final class LyricsService {
 	 * answer, as that Retry would. Guarded by {@link #fetchLock}.
 	 */
 	private boolean parkedRetry;
+	/** Whether {@link #pendingFetch} asks past the saved answer, as a Retry does. Guarded by {@link #fetchLock}. */
+	private boolean pendingSkipCache;
 
 	public LyricsService(LyricsSource client, Path cacheDir) {
 		this(client, cacheDir, () -> true);
@@ -204,6 +209,7 @@ public final class LyricsService {
 			current = filledIn && found(now.lyrics) ? new Snapshot(newTrack, now.lyrics, now.state)
 					: new Snapshot(newTrack, Lyrics.NONE, State.LOADING);
 			pendingFetch = executor.submit(() -> fetch(newTrack, gen, false, 0));
+			pendingSkipCache = false;
 		}
 	}
 
@@ -219,11 +225,19 @@ public final class LyricsService {
 
 	/**
 	 * Lyrics were turned back on: looks up the song that started while they were off, or whose retry they stopped. Cheap
-	 * enough for every tick: only a known song waiting with nothing asked yet ({@link State#IDLE}) is looked up.
+	 * enough for every tick: only a known song waiting with nothing asked yet ({@link State#IDLE}) is looked up. While they
+	 * are off, a lookup still running is stopped (see {@link #stopForLyricsOff}).
 	 */
 	public void wake() {
 		Snapshot now = current;
-		if (now.state != State.IDLE || now.track.isNone() || !lookUp.getAsBoolean()) {
+		if (!lookUp.getAsBoolean()) {
+			Future<?> pending = pendingFetch;
+			if (pending != null && !pending.isDone()) {
+				stopForLyricsOff();
+			}
+			return;
+		}
+		if (now.state != State.IDLE || now.track.isNone()) {
 			return;
 		}
 		synchronized (fetchLock) {
@@ -239,9 +253,29 @@ public final class LyricsService {
 			current = new Snapshot(t, now.lyrics, State.LOADING);
 			try {
 				pendingFetch = executor.submit(() -> fetch(t, gen, skipCache, 0));
+				pendingSkipCache = skipCache;
 			} catch (RejectedExecutionException ignored) {
 				// shutting down
 			}
+		}
+	}
+
+	/**
+	 * Lyrics went off while this song was looked up, or while a retry or a second look waited: the lookup is stopped, as
+	 * its next request (the next search, or the backup site) would still send the song out, and the song waits for
+	 * {@link #wake} like one that started while they were off. What the stopped lookup would still show is dropped.
+	 */
+	private void stopForLyricsOff() {
+		synchronized (fetchLock) {
+			Future<?> pending = pendingFetch;
+			if (pending == null || pending.isDone() || lookUp.getAsBoolean()) {
+				return;
+			}
+			generation.incrementAndGet();
+			pending.cancel(true);
+			Snapshot now = current;
+			current = new Snapshot(now.track, now.lyrics, State.IDLE);
+			parkedRetry = pendingSkipCache;
 		}
 	}
 
@@ -277,6 +311,7 @@ public final class LyricsService {
 			}
 			current = new Snapshot(t, now.lyrics, State.LOADING);
 			pendingFetch = executor.submit(() -> fetch(t, gen, true, 0));
+			pendingSkipCache = true;
 		}
 	}
 
@@ -391,6 +426,7 @@ public final class LyricsService {
 				current = new Snapshot(current.track, current.lyrics, State.ERROR);
 				try {
 					pendingFetch = executor.schedule(() -> fetch(t, gen, skipCache, failures + 1), delay, TimeUnit.MILLISECONDS);
+					pendingSkipCache = skipCache;
 				} catch (RejectedExecutionException ignored) {
 					// shutting down
 				}
@@ -411,6 +447,7 @@ public final class LyricsService {
 						recheck(t, gen, file, old);
 					}
 				});
+				pendingSkipCache = false;
 			} catch (RejectedExecutionException ignored) {
 				// shutting down
 			}
@@ -475,9 +512,9 @@ public final class LyricsService {
 			if (result.stopgap()) {
 				return;
 			}
-			boolean oldSynced = old.result().hasSynced();
+			boolean oldSynced = old.result().hasTimedLines();
 			boolean better = found(parse(result, t.lengthMs()))
-					&& (result.hasSynced() ? !oldSynced || !result.fromBackup() : !oldSynced && old.backup && !result.fromBackup());
+					&& (result.hasTimedLines() ? !oldSynced || !result.fromBackup() : !oldSynced && old.backup && !result.fromBackup());
 			if (better) {
 				writeCache(file, CacheEntry.of(result));
 				apply(t, gen, result);

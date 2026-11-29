@@ -55,10 +55,12 @@ public final class FallbackSource implements LyricsSource {
 		skipping = true;
 	}
 
-	/** Main lyrics site is being skipped: use the backup, and ask main once anyway for a song the backup lacks. */
+	/**
+	 * Main lyrics site is being skipped: use the backup, and ask main once anyway for a song the backup lacks. Main's own
+	 * failure is what is thrown, so a "too many requests" still makes the next try wait as long as the site asked.
+	 */
 	private LrclibClient.Result whileSkipping(Track track) throws IOException, InterruptedException {
-		IOException skipped = new IOException("Main lyrics source is down, trying again soon");
-		boolean backupFailed = false;
+		Exception backupFailure = null;
 		try {
 			LrclibClient.Result result = backup.find(track);
 			if (result.found()) {
@@ -66,8 +68,7 @@ public final class FallbackSource implements LyricsSource {
 			}
 		} catch (IOException | RuntimeException backupDown) {
 			cancelledOrThrow(backupDown);
-			skipped.addSuppressed(backupDown);
-			backupFailed = true;
+			backupFailure = backupDown;
 		}
 		LrclibClient.Result result;
 		try {
@@ -76,27 +77,31 @@ public final class FallbackSource implements LyricsSource {
 			cancelledOrThrow(mainDown);
 			if (saysSiteIsDown(mainDown)) {
 				startSkip(); // still down: keep skipping
-				throw skipped;
 			}
-			throw mainDown instanceof IOException io ? io : new IOException(mainDown);
+			IOException failure = mainDown instanceof IOException io ? io : new IOException(mainDown);
+			if (backupFailure != null) {
+				failure.addSuppressed(backupFailure);
+			}
+			throw failure;
 		}
+		boolean backupFailed = backupFailure != null;
 		skipping = false; // main answered, so it is up again
 		return backupFailed && !result.found() ? result.asStopgap() : result;
 	}
 
 	/**
-	 * Main had nothing, or only plain text: the backup may do better. Its answer replaces a plain-only one only
-	 * when it is synced; a backup that fails never loses the main answer.
+	 * Main had nothing, or no timed words (plain text, or time stamps with no words): the backup may do better. Its answer
+	 * replaces such a weak one only when it has timed words; a backup that fails never loses the main answer.
 	 */
 	private LrclibClient.Result withBackup(Track track, LrclibClient.Result result) throws InterruptedException {
-		boolean plainOnly = result.found() && !result.hasSynced() && !result.instrumental();
+		boolean plainOnly = result.found() && !result.hasTimedLines() && !result.instrumental();
 		if (result.found() && !plainOnly) {
 			return result;
 		}
 		try {
 			LrclibClient.Result other = backup.find(track);
 			if (plainOnly) {
-				return other.hasSynced() ? other.asFromBackup() : result;
+				return other.hasTimedLines() ? other.asFromBackup() : result;
 			}
 			return other.found() ? other.asFromBackup() : other;
 		} catch (IOException | RuntimeException backupDown) {
