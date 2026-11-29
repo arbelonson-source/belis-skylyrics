@@ -593,9 +593,50 @@ public final class LyricsRenderer {
 			budget.forgive();
 		}
 		wasReloading = reloading;
-		budget.update(dt, mc.getFramerateLimitTracker().getFramerateLimit());
+		boolean vsync = mc.options.enableVsync().get();
+		if (vsync && (!screenHzRead || now - screenHzAt > SCREEN_HZ_NS)) {
+			screenHz = screenHz(mc);
+			screenHzRead = true;
+			screenHzAt = now;
+		}
+		budget.update(dt, FrameBudget.target(mc.getFramerateLimitTracker().getFramerateLimit(), vsync, screenHz));
 		light = cfg.effects == SkyLyricsConfig.Effects.LIGHT || cfg.effects == SkyLyricsConfig.Effects.AUTO && budget.light();
 		return dt;
+	}
+
+	/** The screen's refresh rate is read again this often, so moving the window to another screen is noticed within a second. */
+	private static final long SCREEN_HZ_NS = 1_000_000_000L;
+	private float screenHz;
+	private boolean screenHzRead;
+	private long screenHzAt;
+
+	/**
+	 * The refresh rate of the screen the game is on, for {@link FrameBudget#target}: in fullscreen the screen it fills (at the
+	 * mode it set there), in a window the screen it covers most, so a window moved to another screen counts that one. 0 when
+	 * it can't be read, which keeps the frame rate limit alone.
+	 */
+	private static float screenHz(Minecraft mc) {
+		try {
+			//? if >=26.3 {
+			/*com.mojang.blaze3d.platform.VideoMode mode = mc.getWindow().getActiveVideoMode();
+			return mode == null ? 0 : mode.getRefreshRate();
+			*///?} else {
+			com.mojang.blaze3d.platform.Monitor monitor = mc.getWindow().findBestMonitor();
+			if (monitor == null) {
+				return 0;
+			}
+			//? if >=26.2 {
+			/*long handle = monitor.monitor();
+			*///?} else {
+			long handle = monitor.getMonitor();
+			//?}
+			// The screen's mode now, not the one the game noted at start: fullscreen can set another one
+			org.lwjgl.glfw.GLFWVidMode mode = handle == 0 ? null : org.lwjgl.glfw.GLFW.glfwGetVideoMode(handle);
+			return mode == null ? 0 : mode.refreshRate();
+			//?}
+		} catch (RuntimeException | LinkageError e) {
+			return 0;
+		}
 	}
 
 	/** Whether the resource loading screen is up. */

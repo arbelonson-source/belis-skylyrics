@@ -28,6 +28,20 @@ final class FrameBudget {
 	 */
 	static final float DIP = 0.5f;
 
+	/**
+	 * The most frames a second the game can draw, for {@link #update}: its frame rate limit ({@code limit}, which already
+	 * holds the game's own slowdown out of a world, minimised or away), and with VSync on no more than the screen refreshes
+	 * ({@code screenHz}, 0 or less when it can't be read: then the limit alone, as before). VSync holds the game to the
+	 * screen, which the limit doesn't know: on a 50 Hz screen the frame rate could never get past {@link #SMOOTH_FPS}, so
+	 * one slow moment left the effects light for good, and on a 30 Hz screen it was under {@link #SLOW_FPS} all the time.
+	 */
+	static int target(int limit, boolean vsync, float screenHz) {
+		if (!vsync || !(screenHz > 0)) {
+			return limit;
+		}
+		return Math.min(limit, Math.max(1, Math.round(screenHz)));
+	}
+
 	private float frame; // smoothed seconds per frame
 	private float timer;
 	private float wait = FIRST_WAIT;
@@ -38,7 +52,8 @@ final class FrameBudget {
 
 	/**
 	 * @param dt    seconds since the last frame
-	 * @param limit the game's current frame rate limit, so a capped or throttled game isn't mistaken for a slow one
+	 * @param limit the most frames a second the game can draw now (see {@link #target}), so a capped, throttled or
+	 *              VSync-held game isn't mistaken for a slow one
 	 */
 	void update(float dt, int limit) {
 		if (dt <= 0) {
