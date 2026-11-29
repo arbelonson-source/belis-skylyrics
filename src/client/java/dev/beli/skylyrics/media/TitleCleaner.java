@@ -124,11 +124,19 @@ public final class TitleCleaner {
 		});
 	}
 
+	/**
+	 * A version tag after a dash, as Spotify names its versions ("Song - Remastered 2011", "Song - Album Version", "Song -
+	 * Acoustic", "Song - Recorded at ..."): a version of the same song, like those in brackets. Not "Instrumental": that
+	 * recording has no words.
+	 */
+	private static final Pattern DASH_VERSION = Pattern.compile("(?i)\\s+[-\u2013\u2014]\\s+(\\d{4}\\s*)?(remaster(ed)?|mono|stereo|single|radio edit"
+			+ "|live|version|edit|from .*|album version|acoustic|demo|bonus track|recorded\\s+(live\\s+)?(at|in|from|for|on))\\b.*$");
+
 	/** A stricter version used only for looking lyrics up: "Song - Remastered 2011" -> "Song". */
 	public static String forSearch(String title) {
 		String t = withoutNoise(capped(title));
 		t = NOISE_TAIL.matcher(t.trim()).replaceFirst("");
-		t = t.replaceAll("(?i)\\s+[-\u2013\u2014]\\s+(\\d{4}\\s*)?(remaster(ed)?|mono|stereo|single|radio edit|live|version|edit|from .*)\\b.*$", "");
+		t = DASH_VERSION.matcher(t).replaceAll("");
 		String bracketed = GUEST_BRACKETS.matcher(t).replaceAll("");
 		// A title that is only a credit ("(feat. X)") is all there is to search for.
 		t = bracketed.isBlank() ? t : bracketed;

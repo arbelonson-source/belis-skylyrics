@@ -405,6 +405,24 @@ class TitleCleanerTest {
 	}
 
 	@Test
+	void spotifysOtherVersionTagsAfterTheDashAreLeftOutOfTheSearch() {
+		// Spotify names versions "Song - Album Version", "Song - Acoustic", "Song - Demo", "Song - Bonus Track" and "Song - Recorded
+		// at ...": those were searched for whole, and neither the site's "Song" nor its "Song (Acoustic)" counted as the song
+		for (String tail : new String[] {"Album Version", "Acoustic", "Acoustic Version", "Demo", "Demo Version", "Bonus Track",
+				"Recorded at Harbor Studios", "Recorded Live at the Glass Hall"}) {
+			assertEquals("Paper Lanterns", TitleCleaner.forSearch("Paper Lanterns - " + tail), tail);
+			same("Paper Lanterns - " + tail, "Paper Lanterns");
+		}
+		same("Paper Lanterns - Acoustic", "Paper Lanterns (Acoustic)");
+		same("Paper Lanterns - Demo", "Paper Lanterns [Demo]");
+		// A word that only starts like one, and an instrumental (another recording), stay
+		assertEquals("Paper Lanterns - Demolition", TitleCleaner.forSearch("Paper Lanterns - Demolition"));
+		assertEquals("Paper Lanterns - Recorded Memories", TitleCleaner.forSearch("Paper Lanterns - Recorded Memories"));
+		assertEquals("Paper Lanterns - Instrumental", TitleCleaner.forSearch("Paper Lanterns - Instrumental"));
+		different("Paper Lanterns - Instrumental", "Paper Lanterns");
+	}
+
+	@Test
 	void anEmojiStyleSelectorNeverMakesItAnotherSong() {
 		// The player's title loses its selector (Track drops it, it draws as a box); a lyrics site's may still have it
 		same("Paper Hearts \u2764", "Paper Hearts \u2764\uFE0F");

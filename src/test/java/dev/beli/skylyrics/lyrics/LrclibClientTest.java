@@ -589,4 +589,13 @@ class LrclibClientTest {
 			assertEquals("A made-up first line", r.plain(), before);
 		}
 	}
+	@Test
+	void spotifysAlbumVersionOrAcousticTagStillFindsTheSong() throws Exception {
+		// Spotify's "Song - Album Version" is "Song" on LRCLIB, its "Song - Acoustic" is "Song (Acoustic)": neither was taken
+		assertEquals("[00:01.00]right", findWith(song("Paper Lanterns - Album Version", BAND, 200),
+				hit("Paper Lanterns", BAND, 200, "[00:01.00]right")).synced());
+		assertEquals("[00:01.00]right", findWith(song("Paper Lanterns - Acoustic", BAND, 200),
+				hit("Paper Lanterns", BAND, 230, "[00:01.00]studio"), hit("Paper Lanterns (Acoustic)", BAND, 200, "[00:01.00]right")).synced());
+	}
+
 }
