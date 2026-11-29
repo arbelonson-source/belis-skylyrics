@@ -63,6 +63,16 @@ public final class WindowsMediaSource implements MediaSource {
 	private static final long EARLY_EXIT_NS = 10_000_000_000L;
 	/** Unanswered questions in a row before the helper counts as stuck and is restarted. */
 	private static final int MAX_MISSED = 3;
+	/**
+	 * Failed polls in a row the tracker keeps a song through (MediaTracker's EMPTY_POLLS_HELD). A helper started again after
+	 * no more than these keeps the song read last (see {@link #poll}); after more, the tracker has let it go.
+	 */
+	static final int SONG_HELD_POLLS = 3;
+	/**
+	 * A report the player wrote less than this before a poll first saw it, while it still said Playing, can be where it paused:
+	 * some players write that a moment before they say Paused (about one poll while the song is shown).
+	 */
+	private static final long JUST_WRITTEN_MS = 1_000;
 	/** Firefox shows up under a hash of its install folder instead of a name. */
 	private static final Pattern HASH_ID = Pattern.compile("[0-9A-Fa-f]{16}");
 	/** Put in the queue when the helper's output ends. Compared by identity. */
@@ -112,6 +122,11 @@ public final class WindowsMediaSource implements MediaSource {
 	/** The last poll's answer, reused while nobody is looking; null when there is none worth reusing. */
 	private volatile @Nullable Snapshot cached;
 	private long cachedAt;
+	/** What the helper last answered a poll with since the reader was last closed, and the polls that failed since. */
+	private volatile @Nullable Snapshot lastRead;
+	private int failedSinceRead;
+	/** Set while polls answer with {@link #lastRead} because the helper is being started again: what the Status line says. */
+	private volatile @Nullable Throwable restarting;
 
 	private volatile @Nullable Process process;
 	/** Guards handing a started helper over against close(), which must not wait for a poll in flight. */
@@ -192,13 +207,41 @@ public final class WindowsMediaSource implements MediaSource {
 			return reuse;
 		}
 		cached = null; // a failed ask must not leave an old answer to reuse
+		restarting = null;
 		int generation = closes;
-		Snapshot fresh = ask();
+		Snapshot fresh;
+		try {
+			fresh = ask();
+		} catch (SpotifyWebSource.NotSetUp starting) {
+			// The helper is being started again after it stopped or got stuck. The tracker has kept the song through the polls
+			// that failed until then; one more would make it let the song go, and announce it (and load its lyrics) again once
+			// the new helper answers. So until then the last reading stands, and the Status line says the reader is starting.
+			// Not after more failed polls than the tracker keeps a song through: a song it has let go of is not brought back.
+			// A start that fails (its own time limit) is a failed poll like any other.
+			Snapshot last = lastRead;
+			if (last == null || generation != closes || failedSinceRead > SONG_HELD_POLLS) {
+				failedSinceRead++;
+				throw starting;
+			}
+			restarting = starting;
+			return last;
+		} catch (Exception e) {
+			failedSinceRead++;
+			throw e;
+		}
+		failedSinceRead = 0;
 		if (generation == closes) { // a close() during the ask means this answer is from before it: use it once, don't keep it
 			cached = fresh;
 			cachedAt = clock.getAsLong();
+			lastRead = fresh;
 		}
 		return fresh;
+	}
+
+	/** While the helper is being started again and polls answer with the last reading: that the reader is starting. */
+	@Override
+	public @Nullable Throwable failing() {
+		return restarting;
 	}
 
 	private Snapshot ask() throws Exception {
@@ -249,9 +292,12 @@ public final class WindowsMediaSource implements MediaSource {
 	 *                    when it paused, where the count had got to then
 	 * @param oldTimeline the timeline is still the last song's (a song change Windows passed on before the player wrote the
 	 *                    new song's timeline), so this song was given no length
+	 * @param timelineNew the timeline (length, position or update time) is not the one the poll before saw: the player just
+	 *                    wrote it, so a new title on it next poll is the song it was written for (a first sight doesn't count)
+	 * @param justWritten this poll first saw this report, less than {@link #JUST_WRITTEN_MS} after the player wrote it
 	 */
 	record Seen(String title, long lengthMs, boolean playing, long reportedMs, long polledMs, long countFromMs, long updatedRawMs, long baseMs,
-			boolean oldTimeline) {
+			boolean oldTimeline, boolean timelineNew, boolean justWritten) {
 
 		/** Whether this is still the same song, so its count can go on. */
 		boolean sameSong(String title, long lengthMs) {
@@ -334,33 +380,40 @@ public final class WindowsMediaSource implements MediaSource {
 			Seen prev = before.get(key);
 			// At a song change Windows can pass on the new title a moment before the player writes the new song's timeline.
 			// A timeline nothing in which moved since the last song's is still that song's: its length is not this one's (the
-			// lyrics would be looked up with it), so the song goes without one until the player writes its own
+			// lyrics would be looked up with it), so the song goes without one until the player writes its own. The other way
+			// round, a timeline the player wrote just before Windows passed on the new title is the new song's own
+			boolean timelineNew = prev != null && !prev.sameTimeline(length, reported, updated);
 			boolean oldTimeline = prev != null && length > 0 && prev.sameTimeline(length, reported, updated)
-					&& (!prev.title().equals(title) || prev.oldTimeline());
+					&& (prev.oldTimeline() || !prev.title().equals(title) && !prev.timelineNew());
 			long shownLength = oldTimeline ? 0 : length;
 			// Another song on the same player starts its own count
 			Seen same = prev != null && prev.sameSong(title, length) ? prev : null;
 			boolean sameReport = same != null && same.reportedMs() == reported && same.updatedRawMs() == updated;
 			long from;
 			long base = reported;
+			boolean justWritten = false;
 			if (sameReport && playing && same.playing()) {
 				from = same.countFromMs(); // the same report as last time: keep counting, whatever the wall clock did
 				base = same.baseMs();
 			} else if (sameReport) {
 				// A player that writes no new position on a pause or a resume (one that never says when, or one that keeps the
 				// timeline it wrote when the song began) still says what it wrote last: the song stopped, and goes on, where
-				// our count got to
-				base = playing || !same.playing() ? same.baseMs() : position(same.baseMs(), same.countFromMs(), true, shownLength, nowMs, rate);
+				// our count got to. But a report the player wrote just before the poll before this one, still saying Playing,
+				// is where it paused: some players write that a moment before they say Paused
+				boolean pausedThere = !playing && same.playing() && same.justWritten();
+				base = playing || !same.playing() || pausedThere ? same.baseMs()
+						: position(same.baseMs(), same.countFromMs(), true, shownLength, nowMs, rate);
 				from = playing ? nowMs : NO_TIME;
 			} else {
 				// A first sight of this report: its age on the wall clock, once, then on the steady clock
 				long age = updated > 0 ? Math.max(0, wallMs - updated) : 0;
+				justWritten = updated > 0 && age < JUST_WRITTEN_MS;
 				if (length > 0) {
 					age = Math.min(age, length);
 				}
 				from = countFrom(playing, reported, updated > 0 ? monoMs - age : NO_TIME, nowMs, same);
 			}
-			after.put(key, new Seen(title, length, playing, reported, nowMs, from, updated, base, oldTimeline));
+			after.put(key, new Seen(title, length, playing, reported, nowMs, from, updated, base, oldTimeline, timelineNew, justWritten));
 			long position = position(base, from, playing, shownLength, nowMs, rate);
 			Track track = new Track(title, string(o, "artist"), string(o, "album"), shownLength, coverUrl(string(o, "cover")), playerKey(id));
 			out.add(new Session((int) number(o, "index"), id, TitleCleaner.clean(track), position, playing, rate));
@@ -561,9 +614,18 @@ public final class WindowsMediaSource implements MediaSource {
 				}
 				starting = s;
 			}
-			Thread t = new Thread(s, "SkyLyrics Windows media start");
-			t.setDaemon(true);
-			t.start();
+			try {
+				Thread t = new Thread(s, "SkyLyrics Windows media start");
+				t.setDaemon(true);
+				t.start();
+			} catch (RuntimeException | Error e) {
+				synchronized (startLock) { // no thread to run it (out of memory): the next poll tries a start of its own
+					if (starting == s) {
+						starting = null;
+					}
+				}
+				throw e;
+			}
 		}
 		Started ready;
 		try {
@@ -1004,6 +1066,7 @@ public final class WindowsMediaSource implements MediaSource {
 	public void close() {
 		closes++;
 		cached = null;
+		lastRead = null; // a song from before the demo or Spotify Web is not brought back while the helper starts again
 		Start s;
 		synchronized (startLock) {
 			s = starting;
