@@ -399,3 +399,32 @@ clean	vlc	SomaFM - Groove Salad		https://ice1.somafm.com/groovesalad-128-mp3		So
 clean	vlc	Daft Punk - One More Time		http://stream.radioparadise.com/mp3-192		One More Time	Daft Punk	One More Time
 clean	vlc	Daft Punk - One More Time		http://nas.local/music/Daft%20Punk/Discovery/One%20More%20Time.mp3		One More Time	Daft Punk	One More Time
 clean	mpv	Live - Lightning Crashes		http://live.example.com/live.mp3		Lightning Crashes	Live	Lightning Crashes
+# NetEase sped-up and slowed copies
+same	稻香	稻香 (加速版)	false
+same	稻香	稻香 (降速版)	false
+same	稻香	稻香 (慢速版)	false
+same	稻香	稻香 (减速版)	false
+same	稻香	稻香 (倍速版)	false
+same	稻香	稻香 (1.25倍速)	false
+same	Song	Song (加速版)	false
+same	Song (Sped Up)	Song (加速版)	true
+same	Song (Slowed + Reverb)	Song (降速版)	true
+same	心跳加速	心跳加速 (Live)	true
+same	Heartbeat (心跳加速)	Heartbeat	true
+same	加速度	加速度	true
+# Japanese "Song / Artist" videos
+clean	firefox	夜に駆ける / YOASOBI	Ayase / YOASOBI			夜に駆ける	YOASOBI	夜に駆ける
+clean	firefox	KICK BACK／米津玄師	Kenshi Yonezu 米津玄師			KICK BACK	米津玄師	KICK BACK
+clean	firefox	【MV】Bling-Bang-Bang-Born / Creepy Nuts	Creepy Nuts			Bling-Bang-Bang-Born	Creepy Nuts	Bling-Bang-Bang-Born
+clean	firefox	ヴァンパイア / DECO*27 feat. 初音ミク	DECO*27			ヴァンパイア	DECO*27 feat. 初音ミク	ヴァンパイア
+clean	firefox	1/3の純情な感情 / SIAM SHADE	SIAM SHADE Official			1/3の純情な感情	SIAM SHADE	1/3の純情な感情
+clean	firefox	ただ君に晴れ / ヨルシカ	J-Pop Uploads			ただ君に晴れ	ヨルシカ	ただ君に晴れ
+clean	firefox	Creepy Nuts / Bling-Bang-Bang-Born	Creepy Nuts			Bling-Bang-Bang-Born	Creepy Nuts	Bling-Bang-Bang-Born
+clean	firefox	Love / Hate	Some Band			Love / Hate	Some Band	Love / Hate
+clean	firefox	Love / Hate	Some Band		Some Album	Love / Hate	Some Band	Love / Hate
+clean	firefox	夜に駆ける / YOASOBI	YOASOBI		THE BOOK	夜に駆ける / YOASOBI	YOASOBI	夜に駆ける / YOASOBI
+clean	firefox	夜に駆ける / YOASOBI	YOASOBI - Topic			夜に駆ける / YOASOBI	YOASOBI	夜に駆ける / YOASOBI
+clean	firefox	1/3の純情な感情	SIAM SHADE Official			1/3の純情な感情	SIAM SHADE	1/3の純情な感情
+clean	firefox	夜に駆ける / Live	Some Channel			夜に駆ける / Live	Some Channel	夜に駆ける / Live
+clean	firefox	AC/DC - Back In Black (Official 4K Video)	acdcVEVO			Back In Black	AC/DC	Back In Black
+clean	spotify	Love / Hate	Some Band		Some Album	Love / Hate	Some Band	Love / Hate

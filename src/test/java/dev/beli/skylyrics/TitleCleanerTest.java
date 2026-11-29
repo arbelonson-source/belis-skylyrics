@@ -458,6 +458,20 @@ class TitleCleanerTest {
 	}
 
 	@Test
+	void netEasesSpedUpAndSlowedCopiesAreNotTheSong() {
+		// NetEase names them "Song (加速版)" (sped up), "(降速版)", "(减速版)" or "(慢速版)" (slowed), "(倍速版)", "(1.25倍速)" (times the speed)
+		for (String version : new String[] {"(加速版)", "(降速版)", "(减速版)", "(減速版)", "(慢速版)", "(倍速版)", "(1.25倍速)"}) {
+			different("Paper Lanterns", "Paper Lanterns " + version);
+			different("紙の灯籠", "紙の灯籠" + version);
+		}
+		same("Paper Lanterns (Sped Up)", "Paper Lanterns (加速版)");
+		same("Paper Lanterns (Slowed)", "Paper Lanterns (慢速版)");
+		// "加速" (faster) on its own is a word songs are named with, as in 心跳加速 (heartbeat racing)
+		same("心跳加速 (Heartbeat)", "心跳加速");
+		same("Heartbeat (心跳加速)", "Heartbeat");
+	}
+
+	@Test
 	void aVideoTitledSongThenArtistOnTheArtistsChannelIsNotSwapped() {
 		// "Cool Song | Some Band" or "Cool Song - Some Band" on the band's own channel: the song was taken for the artist and the
 		// band for the song, so the bar showed them the wrong way round and nothing was found
@@ -478,6 +492,37 @@ class TitleCleanerTest {
 		Track other = TitleCleaner.clean(track("Cool Song - Some Band", "Music Uploads", "firefox"));
 		assertEquals("Cool Song", other.artist());
 		assertEquals("Some Band", other.title());
+	}
+
+	@Test
+	void aJapaneseVideoTitledSongSlashArtistIsSplit() {
+		// Japanese uploads put the song first and the artist after a slash, "Song / Artist" or "Song／Artist": the whole title was
+		// taken for the song's name, by the channel, and no lyrics were found
+		Track own = TitleCleaner.clean(track("紙の灯籠 / Mira Vale", "Glass Tide / Mira Vale", "firefox"));
+		assertEquals("Mira Vale", own.artist());
+		assertEquals("紙の灯籠", own.title());
+		Track wide = TitleCleaner.clean(track("【MV】紙の灯籠／Mira Vale【Official Music Video】", "Label Channel", "firefox"));
+		assertEquals("Mira Vale", wide.artist());
+		assertEquals("紙の灯籠", wide.title());
+		Track feat = TitleCleaner.clean(track("紙の灯籠 / Mira Vale feat. Guest Singer", "Label Channel", "firefox"));
+		assertEquals("Mira Vale feat. Guest Singer", feat.artist());
+		assertEquals("紙の灯籠", feat.title());
+		// a Latin title on the artist's own channel, either way round
+		Track latin = TitleCleaner.clean(track("Paper Lanterns / Mira Vale", "Mira Vale", "firefox"));
+		assertEquals("Mira Vale", latin.artist());
+		assertEquals("Paper Lanterns", latin.title());
+		Track first = TitleCleaner.clean(track("Mira Vale / Paper Lanterns", "Mira Vale Official", "firefox"));
+		assertEquals("Mira Vale", first.artist());
+		assertEquals("Paper Lanterns", first.title());
+		// A song whose own name has the slash stays whole: from a music site (it names an album), on another channel, on a topic
+		// channel, with no spaces round the slash, or with a version after it
+		for (Track t : new Track[] {new Track("Love / Hate", "Some Band", "Some Album", 200_000, "", "firefox"),
+				new Track("紙の灯籠 / 夜の歌", "Mira Vale", "Glass Tide", 200_000, "", "firefox"), track("Love / Hate", "Some Band", "firefox"),
+				track("1/3の灯籠", "Label Channel", "firefox"),
+				track("紙の灯籠 / Live", "Label Channel", "firefox"), track("Love / Hate", "Some Band", "spotify")}) {
+			assertSame(t, TitleCleaner.clean(t), t.toString());
+		}
+		assertEquals("紙の灯籠 / Mira Vale", TitleCleaner.clean(track("紙の灯籠 / Mira Vale", "Mira Vale - Topic", "firefox")).title());
 	}
 
 	private static void split(String video, String artist, String title) {

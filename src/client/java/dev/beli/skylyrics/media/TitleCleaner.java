@@ -150,6 +150,10 @@ public final class TitleCleaner {
 				title = unquoted(parts[songFirst ? 0 : 1].trim());
 			} else if (!topic) {
 				String[] quoted = quotedSong(title);
+				// "Song / Artist" from a video only: a music site names an album, and its "Love / Hate" is a song's own name
+				if (quoted == null && track.album().isBlank()) {
+					quoted = slashSong(title, channel);
+				}
 				if (quoted != null) {
 					artist = quoted[0];
 					title = quoted[1];
@@ -237,6 +241,50 @@ public final class TitleCleaner {
 			}
 		}
 		return null;
+	}
+
+	/** The slash of "Song / Artist" or "Song\uFF0FArtist"; a half-width one only with spaces round it, as in "AC/DC" or "1/3" it is a name's. */
+	private static final Pattern SLASH = Pattern.compile("\\s*\uFF0F\\s*|\\s+/\\s+");
+
+	/**
+	 * A video title "Song / Artist", as Japanese uploads write it: {artist, song}, or null. The channel tells which part is the
+	 * artist, also "Artist / Song" on that artist's own channel; on another channel only a title in Chinese characters or
+	 * Japanese kana is read so, as an English "Love / Hate" is a song's own name. A version after the slash ("Song / Live") is
+	 * the song's.
+	 */
+	private static String @Nullable [] slashSong(String title, String channel) {
+		String[] parts = SLASH.split(title, 2);
+		if (parts.length != 2 || parts[0].isBlank() || parts[1].isBlank()) {
+			return null;
+		}
+		String first = parts[0].strip();
+		String second = parts[1].strip();
+		if (VERSION_TAG.matcher(second).matches() || versionEnd(second)) {
+			return null;
+		}
+		boolean secondIsChannel = channelNames(channel, second);
+		if (channelNames(channel, first) && !secondIsChannel) {
+			return new String[] {first, unquoted(second)};
+		}
+		return secondIsChannel || hanOrKana(title) ? new String[] {second, unquoted(first)} : null;
+	}
+
+	/** Whether the channel's {@link #key} is the part's, or one holds the other ("Ayase / YOASOBI" holds "YOASOBI"). */
+	private static boolean channelNames(String channel, String part) {
+		String k = key(part);
+		if (channel.isEmpty() || k.isEmpty()) {
+			return false;
+		}
+		return k.equals(channel) || k.length() >= 3 && channel.contains(k) || channel.length() >= 3 && k.contains(channel);
+	}
+
+	/** Whether the text has Chinese characters or Japanese kana. */
+	private static boolean hanOrKana(String s) {
+		return s.codePoints().anyMatch(c -> {
+			Character.UnicodeScript script = Character.UnicodeScript.of(c);
+			return script == Character.UnicodeScript.HAN || script == Character.UnicodeScript.HIRAGANA
+					|| script == Character.UnicodeScript.KATAKANA;
+		});
 	}
 
 	/** The song's name out of its quotes, when the quotes hold all of it ("'Song' M/V" after "Artist - "); else as it was. */
@@ -406,8 +454,13 @@ public final class TitleCleaner {
 		return noVocalsTag(t);
 	}
 
-	/** A version played faster or slower than the song ("Sped Up", "Slowed + Reverb", "Nightcore"). */
-	private static final Pattern RETIMED = Pattern.compile("(?i)\\b(sped[ -]?up|speed[ -]?up|slowed|nightcore|daycore)\\b");
+	/**
+	 * A version played faster or slower than the song ("Sped Up", "Slowed + Reverb", "Nightcore"), also as NetEase names it:
+	 * 加速版 (sped-up version), 降速版, 减速版 or 慢速版 (slowed), 变速版 (speed changed), 倍速 ("1.25倍速", times the speed). The
+	 * speed words need 版 after them: 加速 (faster) alone is a word songs are named with ("心跳加速").
+	 */
+	private static final Pattern RETIMED = Pattern.compile("(?i)\\b(sped[ -]?up|speed[ -]?up|slowed|nightcore|daycore)\\b"
+			+ "|(?:加速|降速|减速|減速|慢速|变速|變速)版|倍速");
 
 	/**
 	 * Whether the title names a sped-up or slowed version: the same words, but the song's timed lyrics run behind or ahead of
