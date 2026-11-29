@@ -390,6 +390,7 @@
 - **The tour after picking a look, with the keyboard.** In the welcome tour, after picking a look with the "<" or ">" button and moving on with Tab, resizing the window (or pressing F11) now keeps the keyboard on the button it had moved to. Before, it jumped back to that look button, so Enter picked another look instead of going on.
 - **Where you are in the tour, with the Narrator.** The Narrator now says which page of the welcome tour you're on ("Page 2 of 5") after each page's heading, as the dots under the page show.
 - **The timing keys with the Narrator.** Pressing **Lyrics are late** or **Lyrics are early** now has the Narrator say the song's new timing with the word for seconds ("+0.10 seconds", "+0,10 секунды" in Russian), as the **Timing** setting does. Before, it read out the short unit shown above the hotbar ("s", "сек.").
+- **The top bar and Record card on arrival.** With **Hide in the Nether** or **Hide in the End** on, arriving there through a portal, a respawn or joining a world no longer shows the top bar and the **Record card** see-through for a moment before they go (Minecraft 1.21.6 and newer, which draw neither while the world loads). They stay hidden from the first moment, as with **Hide in multiplayer** joining a server, or **Hide underwater** joining a world under water. Likewise after F1: when the song changed while F1 hid the screen and its name had already gone again, letting go of F1 no longer brings back the old song's name for a moment.
 
 ### Faster
 
