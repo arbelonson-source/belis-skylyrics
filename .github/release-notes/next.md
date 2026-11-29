@@ -364,6 +364,8 @@
 - **Double-click on Preview.** A double-click on **Preview** in the settings now shows the preview, instead of hiding the settings for a blink and bringing them straight back.
 - **Enter after a click in the settings.** After a click on **Reset all**, **Preview** or the **Lyrics** switch at the bottom of the side bar, Enter or Space presses that one, as after a click on a setting. Before, Enter after a click on Reset all (for its "Click again to reset") changed the setting you had clicked before instead, which may have been out of sight.
 - **The Narrator after a click on a tab.** Clicking a tab in the settings (or the song name at the top, which opens the Music tab) now has the Narrator say which tab opened, as Ctrl+Tab does. Before, it said nothing.
+- **World words looking down.** In the World layout (with **Flowing line** off, as it starts), looking steeply down (diving with an elytra, flying or swimming down, standing at a cliff edge) now brings each new word up in the upper part of the screen, as at the horizon. Before, looking down past about 80 degrees put every new word above the top edge of the screen, out of sight.
+- **A flowing line after a teleport.** In the World layout with **Flowing line** on, teleporting in the middle of a line (an ender pearl, a /tp command) now starts the rest of the line on a fresh row where you are. Before, it carried on half way along its row, with the start of that row empty because its first words were left behind, and a line coming just after a teleport started lower, under where the left-behind line had been.
 
 ### Faster
 
