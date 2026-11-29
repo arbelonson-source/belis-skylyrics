@@ -312,6 +312,7 @@
 - **Turning Shooting stars off.** A shooting star already crossing the sky when you turn **Shooting stars** off now finishes its flight and fades out as usual, instead of vanishing in one frame. No new ones start.
 - **Songs whose lyrics site copy has only time stamps.** When LRCLIB's closest copy of a song has time stamps but no words in them, SkyLyrics now goes on looking for a copy with timed words (on LRCLIB, then on the backup site), and asks again after a week, like it does for lyrics without times. Before, it stopped at that copy and showed the words spread evenly over the song, or "instrumental", for good.
 - **Artists with ", The" in their name.** A band named like "Tyler, The Creator" is now looked up by its whole name. Before, the lookup cut the name at the comma, so a song with the same title by another artist with "Tyler" in their name could show its lyrics.
+- **Turning Lyrics off during a lookup.** Turning **Lyrics** off while a song's lyrics are still being looked up now stops that lookup, so the song goes to no other lyrics site after that; it is looked up when you turn Lyrics back on. Before, the rest of the searches went out, and the backup site was still asked.
 
 ### Faster
 
