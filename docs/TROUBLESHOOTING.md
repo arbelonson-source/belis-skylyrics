@@ -67,7 +67,7 @@ The mod reads the media controls that Windows shows when you press a media key o
 - a school or work computer blocks PowerShell scripts, or
 - an antivirus program blocks it. Allowing Minecraft (Java) to run PowerShell fixes this.
 
-The helper writes its own error messages to `.cache\skylyrics\windows\windows-media.log` in your Minecraft folder. That file is useful to include if you [ask for help](#still-stuck). If the helper fails, or starts but never answers, the mod tries again on its own, first after 15 seconds and then less and less often, up to every 5 minutes.
+The helper writes its own error messages to `.cache\skylyrics\windows\windows-media.log` in your Minecraft folder. That file is useful to include if you [ask for help](#still-stuck). If the helper fails, or starts but never answers, the mod tries again on its own, first after 15 seconds and then less and less often, up to every 5 minutes. While the helper is slow to start (an antivirus can hold it up for most of a minute after the computer starts), **Status** says "Starting Windows PowerShell…".
 
 **"The Windows music reader is missing from the mod. Download SkyLyrics again"** means the SkyLyrics file in your `mods` folder is incomplete or damaged (a download cut short, or a copy someone repacked). Download the jar for your Minecraft version again from the [Releases page](https://github.com/arbelonson-source/belis-skylyrics/releases) and put it in place of the old one.
 
@@ -247,6 +247,7 @@ Both can update SkyLyrics too. When both install the same update, both say it is
 ## Very long words and fast lyrics
 
 - **A very long word or web address in the top bar** shows its start while it is sung, not its end.
+- **A line too tall for the screen** (a long line at a big **Size**, with a low FOV or in a narrow window, cut into many rows) scrolls to the words being sung in **Arc** and **Lines**: it starts with its first row at the top of the screen and ends with its last row at the bottom.
 - **A word too wide for the screen** in the **Arc** layout (a very long word at a big **Size**, or a long stretch of Thai, which has no spaces between its words) is drawn smaller so it fits.
 - **Fast lyrics (rap).** In **World** and **Arc**, all the words of a short, quick line now show: World lets the last words out before the next line takes over, and Arc fades in the words not yet out as the line leaves. In **Lines** and **Arc**, a line shorter than the move to the next one (under about half a second) finishes moving in before the next one comes, so the lines no longer jump with **Rise** or vanish half way with **Fade**, **Pop** and **Slide**.
 
