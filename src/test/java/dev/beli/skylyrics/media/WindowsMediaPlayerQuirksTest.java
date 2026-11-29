@@ -13,8 +13,9 @@ import com.google.gson.JsonObject;
 import org.junit.jupiter.api.Test;
 
 /**
- * What real Windows players put in Windows' media controls that a tidy player doesn't: Spotify's ads. The helper is a
- * stand-in that answers with JSON as windows-media.ps1 does, so these run on every system.
+ * What real Windows players put in Windows' media controls that a tidy player doesn't: Spotify's ads, and a file with no
+ * tags that VLC names after the file (its media controls plugin sends VLC's title, the file name when there is no title
+ * tag, and an empty artist). The helper is a stand-in that answers with JSON as windows-media.ps1 does, so these run on every system.
  */
 class WindowsMediaPlayerQuirksTest {
 	private static JsonObject session(int index, String id, String title, String artist, String album, String status, long endMs) {
@@ -108,5 +109,42 @@ class WindowsMediaPlayerQuirksTest {
 		WindowsMediaSource.Session ad = read(spotifyAd());
 		assertTrue(ad.playing(), "but Spotify plays");
 		assertEquals("spotify", ad.track().player());
+	}
+
+	private static Track vlcFile(String id, String title, String artist) {
+		return read(session(0, id, title, artist, "", "Playing", 180_000)).track();
+	}
+
+	/**
+	 * A music file whose tags give no song name, played in VLC: the title is the file name, with ".mp3" in it, and there
+	 * is no artist. It now shows the song and band from the file name, and its lyrics are looked up that way, as the Linux
+	 * reader does for mpv and VLC.
+	 */
+	@Test
+	void aFileWithNoTagsIsNamedFromItsFileName() {
+		Track named = vlcFile("vlc.exe", "Made Up Band - Made Up Song.mp3", "");
+		assertEquals("Made Up Song", named.title());
+		assertEquals("Made Up Band", named.artist());
+		assertEquals("vlc", named.player());
+		Track store = vlcFile("VideoLAN.VLC_paz6r1rewnh0a!App", "Made Up Band \u2013 Made Up Song.FLAC", "");
+		assertEquals("Made Up Song", store.title(), "the Store VLC, a long dash, a capital ending");
+		assertEquals("Made Up Band", store.artist());
+
+		// A track number is no band; a name with no dash is the song alone
+		Track numbered = vlcFile("vlc.exe", "07 - Made Up Song.m4a", "");
+		assertEquals("Made Up Song", numbered.title());
+		assertEquals("", numbered.artist());
+		assertEquals("Made Up Song", vlcFile("vlc.exe", "Made Up Song.opus", "").title());
+
+		// An artist tag but no title tag: the file name loses its ending, the artist stays the tag's
+		Track tagged = vlcFile("vlc.exe", "Made Up Song.ogg", "Made Up Band");
+		assertEquals("Made Up Song", tagged.title());
+		assertEquals("Made Up Band", tagged.artist());
+
+		// A tagged song keeps its name, also with a dash in it; a name that is only an ending stays as it is
+		Track song = vlcFile("vlc.exe", "Made Up Song - Part Two", "");
+		assertEquals("Made Up Song - Part Two", song.title());
+		assertEquals("", song.artist());
+		assertEquals(".mp3", vlcFile("vlc.exe", ".mp3", "").title());
 	}
 }

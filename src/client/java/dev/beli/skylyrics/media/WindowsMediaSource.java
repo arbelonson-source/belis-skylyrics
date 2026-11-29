@@ -464,7 +464,7 @@ public final class WindowsMediaSource implements MediaSource {
 			String album = string(o, "album");
 			String player = playerKey(id);
 			Track track = spotifyAd(player, title, artist, album) ? new Track("", "", "", 0, "", player)
-					: TitleCleaner.clean(new Track(title, artist, album, shownLength, coverUrl(string(o, "cover")), player));
+					: TitleCleaner.clean(fromFileName(new Track(title, artist, album, shownLength, coverUrl(string(o, "cover")), player)));
 			out.add(new Session((int) number(o, "index"), id, track, position, playing, rate));
 		}
 		return out;
@@ -484,6 +484,40 @@ public final class WindowsMediaSource implements MediaSource {
 	static boolean spotifyAd(String player, String title, String artist, String album) {
 		return player.equals("spotify") && album.isEmpty()
 				&& (SPOTIFY_AD_TITLE.matcher(title).matches() || SPOTIFY_AD_ARTIST.matcher(artist).matches());
+	}
+
+	/** The ending of a sound or video file's name ("Song.flac"). */
+	private static final Pattern MEDIA_ENDING = Pattern.compile("(?i)\\.(mp3|flac|ogg|oga|opus|m4a|m4b|aac|alac|wav|wave|wma|ape|wv|mpc|spx|tta"
+			+ "|aif|aiff|aifc|dsf|dff|ac3|dts|mka|mkv|mp4|m4v|webm|mov|avi|wmv|flv|mpg|mpeg|ts|3gp)$");
+	/** "Band - Song" in a file name. */
+	private static final Pattern FILE_DASH = Pattern.compile("\\s+[-\u2013\u2014]\\s+");
+	/** "07" in "07 - Song.mp3": a track number, not a band. */
+	private static final Pattern TRACK_NUMBER = Pattern.compile("\\d{1,3}");
+
+	/**
+	 * A song named after its file. A file with no title tag gets its file name as the title ("Band - Song.mp3": VLC's media
+	 * controls plugin sends VLC's title, which is then the file name), and with no artist tag no artist. Shown so it had
+	 * ".mp3" in it, and looked up so it never got lyrics; now the ending goes, and with no artist "Band - Song" is "Song" by
+	 * "Band", as the Linux reader does for mpv and VLC. Only a title that ends like a file is taken for one.
+	 */
+	static Track fromFileName(Track track) {
+		var ending = MEDIA_ENDING.matcher(track.title());
+		if (!ending.find()) {
+			return track;
+		}
+		String title = track.title().substring(0, ending.start()).strip();
+		if (title.isEmpty()) {
+			return track;
+		}
+		String artist = track.artist();
+		String[] parts = FILE_DASH.split(title, 2);
+		if (artist.isEmpty() && parts.length == 2 && !parts[0].isBlank() && !parts[1].isBlank()) {
+			title = parts[1].strip();
+			if (!TRACK_NUMBER.matcher(parts[0].strip()).matches()) {
+				artist = parts[0].strip();
+			}
+		}
+		return new Track(title, artist, track.album(), track.lengthMs(), track.artUrl(), track.player(), track.uri());
 	}
 
 	/**
