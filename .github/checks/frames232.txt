@@ -1,0 +1,63 @@
+# A Lines line taller than the screen, fix/frames232 (Minecraft 1.21.11, the workflow's 1280x720 then a 600x1000 window,
+# the usual FOV 70, Lines in the Sky, Karaoke fill on, a made-up 277-letter test line on the demo song, sung over 12 s).
+# At Size 3 a row is about 10 degrees tall and rows are cut about half as wide as at Size 1 (so they fit across the
+# screen), so the line comes out about 12 rows tall against about 8 rows of screen (row counts are a guess: the font's
+# widths taken as about 5 units a letter). Main centres it on its spot, just above the crosshair, so its first and last
+# two rows or so are past the top and bottom edges; the branch scrolls it to the words being sung, as Arc does.
+# The fill (the brighter letters) shows where the singing is. Each shot, the branch against main:
+# - frames232-size1 (Size 1, 6 s in): the same on both: the whole line on screen in about six rows, about half filled.
+# - frames232-start (Size 3, about 2.5 s in, the fill in the first two or three rows): main: the line's top row or two,
+#   the filled words among them, past the top edge, cut or out of sight; branch: the top row a little under the top
+#   edge, every filled word in view; the rows below reach under the bottom edge (they come later).
+# - frames232-middle (Size 3, about 6.5 s in, the fill half way): nearly the same on both, the filled words' end near the
+#   middle of the screen; the branch's line sits about a row higher.
+# - frames232-late (Size 3, about 11.5 s in, the fill in the last row or two): main: the last row or two, where the
+#   singing is, past the bottom edge, out of sight; branch: scrolled up, the last row a little above the bottom edge,
+#   its filled words in view, the first rows above the top edge (sung already).
+# - frames232-short (Size 3, the short line "Glow on"): one row in the middle of the screen, the same on both.
+# - frames232-narrow-start and frames232-narrow-late (Size 2 in a tall 600x1000 window, whose narrow rows make the line
+#   over 20 rows tall against about 12 of screen): as -start and -late, with more cut off on main.
+# Not here: Auto effects with VSync on a screen under 58 Hz (the other fix on this branch): a runner's screen can't be
+# set to 50 Hz. FrameBudgetVsyncTest covers it.
+# Run it, and with -f mod_ref=main for the old code (the script comes from --ref):
+#   gh workflow run screenshots.yml --ref fix/frames232 -f version=1.21.11 -f script=.github/checks/frames232.txt
+#   gh workflow run screenshots.yml --ref fix/frames232 -f version=1.21.11 -f mod_ref=main -f script=.github/checks/frames232.txt
+
+cmd weather clear
+cmd time set midnight
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+set layout LINES
+set placement SKY
+set karaoke true
+look 0 -20
+sleep 6
+fastlines 20000 Paper kites are climbing over the harbour while the ferry lights blink twice and the old clock tower counts the waves that roll beneath the pier where the gulls fall asleep and the lamps keep humming softly to the boats that never seem to leave the bay until the stars come out | Glow on
+set size 1
+seek 5
+sleep 1.4
+shot frames232-size1
+set size 3
+seek 1
+sleep 1.4
+shot frames232-start
+seek 5
+sleep 1.4
+shot frames232-middle
+seek 10
+sleep 1.4
+shot frames232-late
+seek 21
+sleep 1.4
+shot frames232-short
+
+resize 600x1000
+set size 2
+sleep 2
+seek 1
+sleep 1.4
+shot frames232-narrow-start
+seek 10
+sleep 1.4
+shot frames232-narrow-late
+resize 1280x720

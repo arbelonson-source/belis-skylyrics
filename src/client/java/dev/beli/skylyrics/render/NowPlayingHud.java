@@ -1805,8 +1805,18 @@ public final class NowPlayingHud {
 	}
 
 	private static String cut(Font font, Style style, String text, int maxW) {
-		float room = maxW - LyricsFont.drawnWidth(font, style, "…");
-		return dev.beli.skylyrics.util.TextCut.prefix(text, t -> LyricsFont.drawnWidth(font, style, t) <= room).stripTrailing() + "…";
+		return cut(font.getSplitter(), style, text, maxW);
+	}
+
+	/**
+	 * {@link #cut(Font, Style, String, int)} measured with {@code splitter}: the start of the text in reading order, then
+	 * "…". Where the "…" shows is left to {@link #visual}, which lays a cut Hebrew or Arabic name out right to left (its
+	 * first letter decides, digits and marks aside, in any game language), so the "…" lands on the left, at the end of
+	 * the name as it is read (CutTitleSideTest).
+	 */
+	static String cut(net.minecraft.client.StringSplitter splitter, Style style, String text, int maxW) {
+		float room = maxW - LyricsFont.drawnWidth(splitter, style, "…");
+		return dev.beli.skylyrics.util.TextCut.prefix(text, t -> LyricsFont.drawnWidth(splitter, style, t) <= room).stripTrailing() + "…";
 	}
 
 	/** {@link #roundRect} in GUI units, drawn in real pixels. */

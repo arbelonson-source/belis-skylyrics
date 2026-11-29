@@ -4,23 +4,26 @@ package dev.beli.skylyrics.mixin;
 import com.mojang.blaze3d.font.GlyphBitmap;
 import com.mojang.blaze3d.font.GlyphInfo;
 import net.minecraft.client.gui.font.GlyphStitcher;
+import net.minecraft.client.gui.font.glyphs.BakedSheetGlyph;
 //?} else {
 /*import com.mojang.blaze3d.font.SheetGlyphInfo;
 import net.minecraft.client.gui.font.FontSet;
+import net.minecraft.client.gui.font.glyphs.BakedGlyph;
 *///?}
-import dev.beli.skylyrics.render.RgbaGlyph;
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import dev.beli.skylyrics.render.SmoothPages;
 import net.minecraft.resources.Identifier;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
-import org.spongepowered.asm.mixin.Unique;
-import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * Where a font's letters are put onto its pages. Letters of our own fonts are marked to be stored as full pictures
- * (see {@link RgbaGlyph}) before Minecraft picks a page for them; every other font is left alone.
+ * Where a font's letters are put onto its pages. Letters of our own TrueType fonts are marked to be stored as full
+ * pictures (see {@link dev.beli.skylyrics.render.RgbaGlyph}) before Minecraft picks a page for them, and only they go on
+ * the smooth pages; a letter our fonts borrow from Minecraft's font goes on a sharp page of its own (see
+ * {@link SmoothPages}). Every other font is left alone. The pages hear which kind of letter is coming only until the
+ * stitch returns (or throws), so no other font's page is ever made while it is up.
  */
 //? if >=1.21.9 {
 @Mixin(GlyphStitcher.class)
@@ -33,43 +36,28 @@ abstract class GlyphStitcherMixin {
 	@Final
 	private Identifier texturePrefix;
 
-	@Inject(method = "stitch", at = @At("HEAD"))
-	private void skylyrics$picturesForOurFonts(GlyphInfo info, GlyphBitmap bitmap, CallbackInfoReturnable<?> cir) {
-		skylyrics$mark(bitmap, texturePrefix);
+	@WrapMethod(method = "stitch")
+	private BakedSheetGlyph skylyrics$pagesByKind(GlyphInfo info, GlyphBitmap bitmap, Operation<BakedSheetGlyph> original) {
+		boolean before = SmoothPages.begin(texturePrefix.getNamespace(), bitmap);
+		try {
+			return original.call(info, bitmap);
+		} finally {
+			SmoothPages.end(before);
+		}
 	}
-	//?} else if >=1.21.5 {
+	//?} else {
 	/*@Shadow
 	@Final
 	private Identifier name;
 
-	@Inject(method = "stitch", at = @At("HEAD"))
-	private void skylyrics$picturesForOurFonts(SheetGlyphInfo bitmap, CallbackInfoReturnable<?> cir) {
-		skylyrics$mark(bitmap, name);
-	}
-	*///?} else {
-	/*@Shadow
-	@Final
-	private Identifier name;
-
-	@com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod(method = "stitch")
-	private net.minecraft.client.gui.font.glyphs.BakedGlyph skylyrics$picturesForOurFonts(SheetGlyphInfo bitmap,
-			com.llamalad7.mixinextras.injector.wrapoperation.Operation<net.minecraft.client.gui.font.glyphs.BakedGlyph> original) {
-		skylyrics$mark(bitmap, name);
-		// 1.21.4's font pages have no name: tell the page about to be made whose letters it is for, and only until
-		// stitch returns (or throws), so no other font's page is ever made while the flag is up
-		dev.beli.skylyrics.render.FontPageFlag.ours = "skylyrics".equals(name.getNamespace());
+	@WrapMethod(method = "stitch")
+	private BakedGlyph skylyrics$pagesByKind(SheetGlyphInfo bitmap, Operation<BakedGlyph> original) {
+		boolean before = SmoothPages.begin(name.getNamespace(), bitmap);
 		try {
 			return original.call(bitmap);
 		} finally {
-			dev.beli.skylyrics.render.FontPageFlag.ours = false;
+			SmoothPages.end(before);
 		}
 	}
 	*///?}
-
-	@Unique
-	private static void skylyrics$mark(Object bitmap, Identifier font) {
-		if (bitmap instanceof RgbaGlyph glyph && "skylyrics".equals(font.getNamespace())) {
-			glyph.skylyrics$asPicture();
-		}
-	}
 }

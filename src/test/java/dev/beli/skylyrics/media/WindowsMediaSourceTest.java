@@ -86,6 +86,41 @@ class WindowsMediaSourceTest {
 		assertEquals("foobar2000", WindowsMediaSource.prettyName(WindowsMediaSource.playerKey("C:\\Program Files\\foobar2000\\foobar2000.exe")));
 	}
 
+	private static String shownAs(String appId) {
+		return WindowsMediaSource.prettyName(WindowsMediaSource.playerKey(appId));
+	}
+
+	/**
+	 * Other common Windows players whose app id makes a wrong name ("Mpc-hc64", "Potplayermini64", "App" for Apple TV,
+	 * "Amazonmobilellc.amazonmusic") are named their own way, and the ones that came out right stay so.
+	 */
+	@Test
+	void moreCommonPlayersAreNamedTheirOwnWay() {
+		assertEquals("MPC-HC", shownAs("mpc-hc64.exe"));
+		assertEquals("MPC-HC", shownAs("C:\\Program Files\\MPC-HC\\mpc-hc64.exe"));
+		assertEquals("MPC-HC", shownAs("mpc-hc.exe"));
+		assertEquals("MPC-BE", shownAs("C:\\Program Files\\MPC-BE x64\\mpc-be64.exe"));
+		assertEquals("PotPlayer", shownAs("C:\\Program Files\\DAUM\\PotPlayer\\PotPlayerMini64.exe"));
+		assertEquals("PotPlayer", shownAs("PotPlayerMini.exe"));
+		assertEquals("MediaMonkey", shownAs("C:\\Program Files\\MediaMonkey\\MediaMonkey.exe"));
+		assertEquals("mpv", shownAs("mpv.exe"));
+		assertEquals("Amazon Music", shownAs("C:\\Users\\Someone\\AppData\\Local\\Amazon Music\\Amazon Music.exe"));
+		assertEquals("Amazon Music", shownAs("AmazonMobileLLC.AmazonMusic_kc6t79cpj4tp0!AmazonMobileLLC.AmazonMusic"));
+		assertEquals("YouTube Music", shownAs("com.github.th-ch.youtube-music"));
+		assertEquals("Movies & TV", shownAs("Microsoft.ZuneVideo_8wekyb3d8bbwe!Microsoft.ZuneVideo"));
+		assertEquals("Apple TV", shownAs("AppleInc.AppleTVWin_nzyj5cx40ttqa!App"));
+		assertEquals("Windows Media Player", shownAs("Microsoft.Windows.MediaPlayer32"));
+		assertEquals("Apple Music", shownAs("AppleInc.AppleMusicWin_nzyj5cx40ttqa!App"));
+		assertEquals("Media Player", shownAs("Microsoft.ZuneMusic_8wekyb3d8bbwe!Microsoft.ZuneMusic"));
+		for (String right : List.of("Winamp", "Deezer", "Opera", "Brave", "Vivaldi", "Plexamp", "Qobuz", "Chromium")) {
+			assertEquals(right, shownAs(right + ".exe"));
+		}
+		// The Player setting's choices still pick the same players
+		assertFalse(WindowsMediaSource.playerKey("Microsoft.Windows.MediaPlayer32").contains("media player"),
+				"the old Windows Media Player is not the Media Player choice (the Windows 11 app), as before");
+		assertTrue(WindowsMediaSource.playerKey("Chromium.exe").contains("chrom"));
+	}
+
 	@Test
 	void pathsAreQuotedForPowerShell() {
 		assertEquals("'C:\\Users\\O''Brien\\[modpack] 1.21'", WindowsMediaSource.quote(Path.of("C:\\Users\\O'Brien\\[modpack] 1.21")));
@@ -379,6 +414,119 @@ class WindowsMediaSourceTest {
 				assertThrows(IOException.class, source::poll);
 			}
 			assertEquals(1, starts[0], "started once, then waited");
+		} finally {
+			source.close();
+		}
+	}
+
+	/**
+	 * A stand-in helper that says it is ready only once {@code go} exists (as a PowerShell held up by an antivirus scan
+	 * would after a while), then answers every poll with one song and writes every other command to {@code commands}.
+	 */
+	private static String slowHelper(Path go, Path commands, Path pid) {
+		return "echo $$ > '" + pid + "'; while [ ! -e '" + go + "' ]; do sleep 0.05; done; printf '{\"ready\":true}\\n'; "
+				+ "while read n cmd rest; do case \"$cmd\" in "
+				+ "poll) printf '{\"seq\":%s,\"ok\":true,\"sessions\":[{\"index\":0,\"id\":\"Spotify.exe\",\"title\":\"Song\",\"status\":\"Playing\",\"positionMs\":1000,\"startMs\":0,\"endMs\":0,\"updatedMs\":0}]}\\n' \"$n\";; "
+				+ "*) echo \"$cmd $rest\" >> '" + commands + "'; printf '{\"seq\":%s,\"ok\":true}\\n' \"$n\";; esac; done";
+	}
+
+	/** Polls until the helper has started (bounded), and returns the first reading. */
+	private static Snapshot pollUntilStarted(WindowsMediaSource source) throws Exception {
+		long until = System.nanoTime() + 30_000_000_000L;
+		while (true) {
+			try {
+				return source.poll();
+			} catch (IOException e) {
+				assertTrue(MediaTracker.setupPending(e) && System.nanoTime() < until, "only ever starting: " + e.getMessage());
+				Thread.sleep(50);
+			}
+		}
+	}
+
+	private static boolean gone(Path pidFile) throws IOException, InterruptedException {
+		long pid = Long.parseLong(Files.readString(pidFile).strip());
+		long until = System.nanoTime() + 10_000_000_000L;
+		while (ProcessHandle.of(pid).map(ProcessHandle::isAlive).orElse(false)) {
+			if (System.nanoTime() > until) {
+				return false;
+			}
+			Thread.sleep(20);
+		}
+		return true;
+	}
+
+	private static void waitFor(Path file) throws InterruptedException {
+		long until = System.nanoTime() + 20_000_000_000L;
+		while (!Files.exists(file)) {
+			assertTrue(System.nanoTime() < until, "no " + file.getFileName());
+			Thread.sleep(20);
+		}
+	}
+
+	/**
+	 * The first start after boot can take most of a minute (antivirus scans PowerShell). It goes on in the background: a
+	 * poll waits only a moment for it and says the reader is starting (no failing reader, so no "can't read" toast), and
+	 * play/pause or next pressed meanwhile is not held up behind it. Once it is ready the controls reach the player.
+	 */
+	@Test
+	@Timeout(60)
+	void aSlowStartHoldsUpNoPollAndNoControl() throws Exception {
+		assumeTrue(!WINDOWS && Files.isExecutable(Path.of("/bin/sh")), "needs a POSIX shell for the stand-in helper");
+		Path go = dir.resolve("go"), commands = dir.resolve("commands"), pid = dir.resolve("helper.pid");
+		int[] starts = {0};
+		WindowsMediaSource source = new WindowsMediaSource(() -> "", dir, (script, covers) -> {
+			starts[0]++;
+			return List.of("/bin/sh", "-c", slowHelper(go, commands, pid));
+		}, 20_000, REPLY_MS);
+		source.startWaitMs = 200;
+		try {
+			long began = System.nanoTime();
+			for (int i = 0; i < 3; i++) {
+				IOException starting = assertThrows(IOException.class, source::poll);
+				assertEquals("Starting Windows PowerShell…", starting.getMessage());
+				assertTrue(MediaTracker.setupPending(starting), "nothing failed yet: the tracker shows no error toast for it");
+				source.playPause();
+				source.next();
+			}
+			assertTrue(System.nanoTime() - began < 10_000_000_000L, "no poll or control waited for the start");
+			assertEquals(1, starts[0], "one start going on, not one per poll");
+			Files.createFile(go);
+			assertEquals("Song", pollUntilStarted(source).track().title());
+			assertEquals(1, starts[0]);
+			source.playPause();
+			assertEquals(List.of("toggle 0 Spotify.exe"), Files.readAllLines(commands),
+					"only the control pressed once the player was known; none pressed during the start is sent late");
+		} finally {
+			source.close();
+		}
+	}
+
+	/**
+	 * Turning on the demo song (or picking Spotify Web) while the helper is still starting stops that start: no PowerShell
+	 * is left to idle while the demo plays. The next poll starts a fresh one.
+	 */
+	@Test
+	@Timeout(60)
+	void standByWhileTheHelperIsStartingLeavesNoHelperRunning() throws Exception {
+		assumeTrue(!WINDOWS && Files.isExecutable(Path.of("/bin/sh")), "needs a POSIX shell for the stand-in helper");
+		Path go = dir.resolve("go"), commands = dir.resolve("commands"), pid = dir.resolve("helper.pid");
+		int[] starts = {0};
+		WindowsMediaSource source = new WindowsMediaSource(() -> "", dir, (script, covers) -> {
+			starts[0]++;
+			return List.of("/bin/sh", "-c", slowHelper(go, commands, pid));
+		}, 20_000, REPLY_MS);
+		source.startWaitMs = 200;
+		try {
+			long began = System.nanoTime();
+			assertThrows(IOException.class, source::poll);
+			assertTrue(System.nanoTime() - began < 10_000_000_000L, "the poll did not wait for the start");
+			waitFor(pid);
+			source.standBy();
+			assertTrue(gone(pid), "the helper that was starting is stopped");
+			Files.delete(pid);
+			Files.createFile(go);
+			assertEquals("Song", pollUntilStarted(source).track().title(), "the demo is off again: a fresh helper");
+			assertEquals(2, starts[0]);
 		} finally {
 			source.close();
 		}
@@ -893,6 +1041,79 @@ class WindowsMediaSourceTest {
 		assertEquals(60_000, p[1]);
 		assertEquals(0, p[2], "the new song starts at its beginning");
 		assertEquals(1_000, p[3]);
+	}
+
+	/**
+	 * A player that writes its timeline once, when the song starts, and keeps it through a pause (its update time stays the
+	 * song's start): it pauses where the count got to, not back at 0, and plays on from there. One that writes its pause is
+	 * believed.
+	 */
+	@Test
+	void aPlayerThatKeepsTheStartOfSongTimelinePausesWhereItsCountGotTo() {
+		long[] p = positions(
+				poll("Playing", 0, 10_000), 10_000L, // the song started at 10 s
+				poll("Playing", 0, 10_000), 40_000L,
+				poll("Paused", 0, 10_000), 41_000L, // paused, and the player still says 0 since 10 s
+				poll("Paused", 0, 10_000), 50_000L,
+				poll("Playing", 0, 10_000), 60_000L, // played again, the timeline still the song's start
+				poll("Playing", 0, 10_000), 62_000L,
+				poll("Paused", 33_500, 62_500), 63_000L); // this pause it does write
+		assertEquals(30_000, p[1]);
+		assertEquals(31_000, p[2], "paused where the count got to, not back at the start");
+		assertEquals(31_000, p[3], "and stays there");
+		assertEquals(31_000, p[4], "played again from the pause");
+		assertEquals(33_000, p[5]);
+		assertEquals(33_500, p[6], "a pause the player writes is believed");
+	}
+
+	/** One poll answer with one player that says when it updated, playing the given song on the given timeline. */
+	private static JsonObject pollTimeline(String title, long positionMs, long endMs, long updatedMs) {
+		return JsonParser.parseString("""
+				{"seq":1,"ok":true,"sessions":[{"id":"Spotify.exe","title":"%s","artist":"Made Up Band","status":"Playing","positionMs":%d,"startMs":0,"endMs":%d,"updatedMs":%d}]}"""
+				.formatted(title, positionMs, endMs, updatedMs)).getAsJsonObject();
+	}
+
+	/** Runs polls through sessions() the way poll() does, and returns the song length each one gives. */
+	private static List<Long> lengths(Object... pollsAndTimes) {
+		Map<String, WindowsMediaSource.Seen> seen = new HashMap<>();
+		List<Long> out = new java.util.ArrayList<>();
+		for (int i = 0; i < pollsAndTimes.length / 2; i++) {
+			Map<String, WindowsMediaSource.Seen> next = new HashMap<>();
+			out.add(WindowsMediaSource.sessions((JsonObject) pollsAndTimes[2 * i], (Long) pollsAndTimes[2 * i + 1], seen, next)
+					.getFirst().track().lengthMs());
+			seen = next;
+		}
+		return out;
+	}
+
+	/**
+	 * At a song change Windows can pass on the new title a moment before the player writes the new song's timeline. That
+	 * timeline, nothing in which moved, is still the last song's: the new song gets no length from it (it would be looked up
+	 * with the last song's) until the player writes one of its own.
+	 */
+	@Test
+	void aNewTitleOnTheLastSongsTimelineHasNoLengthUntilItsOwnComes() {
+		assertEquals(List.of(200_000L, 0L, 0L, 180_000L, 180_000L), lengths(
+				pollTimeline("First", 60_000, 200_000, 5_000), 10_000L,
+				pollTimeline("Second", 60_000, 200_000, 5_000), 10_500L, // the new title, the last song's timeline
+				pollTimeline("Second", 60_000, 200_000, 5_000), 11_000L, // still
+				pollTimeline("Second", 300, 180_000, 11_200), 11_500L, // its own
+				pollTimeline("Second", 300, 180_000, 11_200), 12_000L));
+	}
+
+	/** A song change whose timeline comes with it keeps its length, also when it is as long as the last song. */
+	@Test
+	void aNewTitleWithItsOwnTimelineKeepsItsLength() {
+		assertEquals(List.of(200_000L, 180_000L), lengths(
+				pollTimeline("First", 60_000, 200_000, 5_000), 10_000L,
+				pollTimeline("Second", 0, 180_000, 10_400), 10_500L));
+		assertEquals(List.of(200_000L, 200_000L), lengths(
+				pollTimeline("First", 60_000, 200_000, 5_000), 10_000L,
+				pollTimeline("Second", 0, 200_000, 10_400), 10_500L));
+		assertEquals(List.of(200_000L, 200_000L, 200_000L), lengths(
+				pollTimeline("First", 60_000, 200_000, 5_000), 10_000L,
+				pollTimeline("First", 60_000, 200_000, 5_000), 10_500L,
+				pollTimeline("First", 60_000, 200_000, 5_000), 11_000L));
 	}
 
 	@Test
