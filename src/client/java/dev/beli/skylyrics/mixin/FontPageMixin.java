@@ -1,8 +1,7 @@
 package dev.beli.skylyrics.mixin;
 
-import java.util.function.Supplier;
+import dev.beli.skylyrics.render.SmoothPages;
 import net.minecraft.client.gui.font.FontTexture;
-import net.minecraft.client.gui.font.GlyphRenderTypes;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -14,9 +13,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /**
  * Minecraft packs a font's letters onto 256-pixel pages. Ours are drawn six times over size so they stay sharp up
  * close, so one font spills over several pages, and every switch from one page to the next inside a line ends a draw
- * call; with shaders each of those is costly, and the glow's extra copies multiply them. Our own pages (named
- * "skylyrics:...") are 1024 pixels, so a whole font fits on one. Left out when ImmediatelyFast is installed, since it
- * enlarges every font page itself (see {@link SkyLyricsMixinPlugin}).
+ * call; with shaders each of those is costly, and the glow's extra copies multiply them. The pages for our own smooth
+ * letters (see {@link SmoothPages}) are 1024 pixels, so a whole font fits on one. Left out when ImmediatelyFast is
+ * installed, since it enlarges every font page itself (see {@link SkyLyricsMixinPlugin}).
  */
 @Mixin(FontTexture.class)
 abstract class FontPageMixin {
@@ -27,14 +26,9 @@ abstract class FontPageMixin {
 	private int skylyrics$page;
 
 	@Inject(method = "<init>", at = @At("CTOR_HEAD"))
-	//? if >=1.21.5 {
-	private void skylyrics$pickSize(Supplier<String> name, GlyphRenderTypes renderTypes, boolean colored,
-			CallbackInfo ci) {
-		if (name.get().startsWith("skylyrics:")) {
-	//?} else {
-	/*private void skylyrics$pickSize(GlyphRenderTypes renderTypes, boolean colored, CallbackInfo ci) {
-		if (dev.beli.skylyrics.render.FontPageFlag.ours) {
-	*///?}
+	private void skylyrics$pickSize(CallbackInfo ci) {
+		// Only the pages for our own smooth letters: a page for the pixel letters our fonts borrow keeps Minecraft's size
+		if (SmoothPages.newPageSmooth()) {
 			skylyrics$page = SKYLYRICS_PAGE;
 		}
 	}

@@ -1,0 +1,108 @@
+# Borrowed letters with Font on Smooth, fix/rtl229 (1280x720, night, made-up test lines on the demo song). Our fonts
+# have no Japanese, Korean or Thai letters and none of ☀☂☕⚡★, so those are borrowed from Minecraft's pixel font, but
+# Minecraft puts them on our font's own pages, which are smooth-filtered: blown up in the sky they came out blurred.
+# The test line is "夜空に歌う 별빛 노래 ดาวบนฟ้า ☀☂☕⚡★" (Japanese, Korean, Thai, symbols); Depth, Shadow and Glow are off
+# so only the letters show. Run it on 1.21.11 (and 1.21.8 for part 3), the branch against the old code:
+# 1. World layout, Size 3, the words close in front of you:
+#    rtl229-world-smooth: Font on Smooth. Old code: the borrowed letters are soft, their pixel steps smeared into
+#    grey ramps, blurred like a picture blown up. Branch: hard square pixel steps with sharp edges, as in -pixel.
+#    rtl229-world-pixel: Font on Minecraft (smoothFont false): sharp blocky letters on both (the look to match).
+#    rtl229-world-english: Font on Smooth, "Glow on the open water": smooth letters with soft round edges on both
+#    (our own letters must stay smooth on the branch).
+# 2. Lines layout in the Sky, Size 3: rtl229-lines-smooth and rtl229-lines-pixel, read as in 1: on the branch the
+#    borrowed letters in -smooth are as sharp as in -pixel; with the old code they are blurred in -smooth.
+#    rtl229-lines-mixed: "Glow ☀ 夜空 on": on the branch "Glow" and "on" smooth, ☀ and 夜空 sharp, side by side.
+# 3. The top bar and Record card at GUI scale 4, the same letters as the song's name: rtl229-bar-smooth (on) and
+#    rtl229-bar-pixel (off). Only on 1.21.8 and 1.21.10 does the old code blur them here (on 1.21.11 and the 26.x
+#    versions Minecraft draws all screen text with sharp pixels, so these two look the same on both).
+# 4. Cut song names, unchanged by this branch (a unit test shows the "…" already lands at the name's reading end):
+#    rtl229-cut-hebrew-en: English game, a long Hebrew name in the bar and on the card: it ends in "…" on its LEFT side
+#    (Hebrew reads from the right). rtl229-cut-english-he: Hebrew game, a long English name: "…" on its RIGHT side.
+# Run it, and with -f mod_ref=main for the old code (the script comes from --ref):
+#   gh workflow run screenshots.yml --ref fix/rtl229 -f version=1.21.11 -f script=.github/checks/rtl229.txt
+#   gh workflow run screenshots.yml --ref fix/rtl229 -f version=1.21.11 -f mod_ref=main -f script=.github/checks/rtl229.txt
+
+cmd weather clear
+cmd time set midnight
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+set nowPlayingHud false
+set depth false
+set shadow false
+set glow 0
+set sky OFF
+set constellations false
+
+# 1: World layout up close
+set layout WORLD
+set size 3
+set worldFlow true
+set worldTilt 0
+set worldDistance 0.5
+set worldClearMiddle false
+look 0 0
+sleep 6
+set smoothFont true
+fastlines 8000 夜空に歌う 별빛 노래 ดาวบนฟ้า ☀☂☕⚡★
+seek 0
+sleep 6.5
+shot rtl229-world-smooth
+set smoothFont false
+seek 0
+sleep 6.5
+shot rtl229-world-pixel
+set smoothFont true
+fastlines 8000 Glow on the open water
+seek 0
+sleep 6.5
+shot rtl229-world-english
+
+# 2: Lines in the Sky
+set layout LINES
+set placement SKY
+set showPrevious false
+set showNext false
+look 0 -22
+fastlines 8000 夜空に歌う 별빛 노래 ดาวบนฟ้า ☀☂☕⚡★
+seek 1
+sleep 3
+shot rtl229-lines-smooth
+set smoothFont false
+sleep 1
+shot rtl229-lines-pixel
+set smoothFont true
+fastlines 8000 Glow ☀ 夜空 on
+seek 1
+sleep 3
+shot rtl229-lines-mixed
+
+# 3: the top bar and the Record card
+set size 1
+set nowPlayingHud true
+set barLyrics false
+set hudOnlyOnChange false
+set recordCard true
+set cardLyrics false
+set cardCorner BOTTOM_RIGHT
+guiscale 4
+song 夜空に歌う 별빛 노래 | ดาวบนฟ้า ☀☂☕⚡★
+sleep 3
+shot rtl229-bar-smooth
+set smoothFont false
+sleep 1
+shot rtl229-bar-pixel
+set smoothFont true
+
+# 4: cut song names in an English and a Hebrew game
+guiscale 3
+song שיר ארוך מאוד על הים הכחול בלילה שקט | להקת הירח
+sleep 3
+shot rtl229-cut-hebrew-en
+lang he_il
+wait resources reloaded
+song Paper Lanterns Drifting Over The Quiet River Tonight | Mira Vale
+sleep 3
+shot rtl229-cut-english-he
+lang en_us
+wait resources reloaded
+song
