@@ -589,4 +589,80 @@ class LrclibClientTest {
 			assertEquals("A made-up first line", r.plain(), before);
 		}
 	}
+	@Test
+	void spotifysAlbumVersionOrAcousticTagStillFindsTheSong() throws Exception {
+		// Spotify's "Song - Album Version" is "Song" on LRCLIB, its "Song - Acoustic" is "Song (Acoustic)": neither was taken
+		assertEquals("[00:01.00]right", findWith(song("Paper Lanterns - Album Version", BAND, 200),
+				hit("Paper Lanterns", BAND, 200, "[00:01.00]right")).synced());
+		assertEquals("[00:01.00]right", findWith(song("Paper Lanterns - Acoustic", BAND, 200),
+				hit("Paper Lanterns", BAND, 230, "[00:01.00]studio"), hit("Paper Lanterns (Acoustic)", BAND, 200, "[00:01.00]right")).synced());
+	}
+
+	@Test
+	void aSpedUpVersionDoesNotGetTheSongsTimedLyrics() throws Exception {
+		// A sped-up upload 16 s shorter than the song: within the 20 s a copy may be off, so the song's own timed lines were
+		// shown over it, further behind the music with every line
+		Track fast = song("Paper Lanterns (Sped Up)", BAND, 104);
+		assertFalse(findWith(fast, hit("Paper Lanterns", BAND, 120, "[00:01.00]too slow")).found());
+		assertEquals("[00:01.00]right", findWith(fast, hit("Paper Lanterns", BAND, 120, "[00:01.00]too slow"),
+				hit("Paper Lanterns (Sped Up)", BAND, 104, "[00:01.00]right")).synced());
+		// and the song itself never gets the sped-up copy
+		assertFalse(findWith(song("Paper Lanterns", BAND, 120), hit("Paper Lanterns (Sped Up)", BAND, 104, "[00:01.00]too fast")).found());
+	}
+
+	@Test
+	void anArtistListJoinedWithSemicolonsIsAlsoSearchedByItsFirstArtist() throws Exception {
+		// A file tagged "Made Up Band; Guest Singer", as many taggers join several artists. Like LRCLIB, a search naming that whole
+		// list finds nothing, and the list was never cut to its first artist, so the song had no lyrics
+		searchByQuery = q -> q.contains("Guest") ? "[]" : "[" + hit("A Made-Up Song", BAND, 200, "[00:01.00]right") + "]";
+		assertEquals("[00:01.00]right", client.find(song("A Made-Up Song", BAND + "; Guest Singer", 200)).synced());
+	}
+
+	@Test
+	void aPlainCopyOfAnotherEditIsStillShown() throws Exception {
+		// LRCLIB has only the words, untimed, of the album version, 15 s longer than the edit playing: a timed copy that far off
+		// was taken, but the untimed words (which have no timing to be off) were refused, and the song had no lyrics
+		String plain = "{\"trackName\":\"A Made-Up Song\",\"artistName\":\"" + BAND
+				+ "\",\"duration\":215,\"plainLyrics\":\"Plain made-up words\",\"instrumental\":false}";
+		assertEquals("Plain made-up words", findWith(TRACK, plain).plain());
+		assertEquals("Plain made-up words", findWith(TRACK, plain.replace("215", "185")).plain());
+		// a closer copy still wins, and past 20 s it is another recording, as for a timed copy
+		String close = "{\"trackName\":\"A Made-Up Song\",\"artistName\":\"" + BAND
+				+ "\",\"duration\":202,\"plainLyrics\":\"Closer made-up words\",\"instrumental\":false}";
+		assertEquals("Closer made-up words", findWith(TRACK, plain, close).plain());
+		assertFalse(findWith(TRACK, plain.replace("215", "221")).found());
+		// an instrumental mark still has to be close: it would keep the backup site from being asked
+		String inst = "{\"trackName\":\"A Made-Up Song\",\"artistName\":\"" + BAND + "\",\"duration\":210,\"instrumental\":true}";
+		assertFalse(findWith(TRACK, inst).found());
+	}
+
+	@Test
+	void aPlainCopyOfAnotherEditDoesNotStopTheNextSearches() throws Exception {
+		// The search by the whole credit finds only the album version's untimed words, 15 s off; the search by the first artist
+		// has this edit's timed words. The far untimed words ended the lookup, and the song showed with no timing
+		Track duet = song("A Made-Up Song", BAND + ", Guest Singer", 200);
+		String plain = "{\"trackName\":\"A Made-Up Song\",\"artistName\":\"" + BAND
+				+ ", Guest Singer\",\"duration\":215,\"plainLyrics\":\"Plain made-up words\",\"instrumental\":false}";
+		String timed = hit("A Made-Up Song", BAND, 200, "[00:01.00]timed");
+		searchByQuery = q -> q.contains("Guest") ? "[" + plain + "]" : "[" + timed + "]";
+		assertEquals("[00:01.00]timed", client.find(duet).synced());
+		// nor the search without the version tag
+		String remaster = plain.replace("A Made-Up Song", "A Made-Up Song (2011 Remaster)");
+		searchByQuery = q -> q.contains("Remaster") ? "[" + remaster + "]" : "[" + timed + "]";
+		assertEquals("[00:01.00]timed", client.find(song("A Made-Up Song (2011 Remaster)", BAND, 200)).synced());
+		// with no closer copy anywhere, the far untimed words still show
+		searchByQuery = q -> "[" + plain + "]";
+		assertEquals("Plain made-up words", client.find(duet).plain());
+	}
+
+	@Test
+	void anInstrumentalNamedAfterADashGetsItsInstrumentalCopyNotTheSungOne() throws Exception {
+		// Spotify's "Song - Acoustic Instrumental": searched as "Song", it got the sung song's lyrics; "Song - Instrumental"
+		// didn't take LRCLIB's "Song (Instrumental)"
+		String inst = "{\"trackName\":\"Paper Lanterns (Instrumental)\",\"artistName\":\"" + BAND + "\",\"duration\":200,\"instrumental\":true}";
+		assertFalse(findWith(song("Paper Lanterns - Acoustic Instrumental", BAND, 200), hit("Paper Lanterns", BAND, 200, "[00:01.00]sung")).found());
+		LrclibClient.Result r = findWith(song("Paper Lanterns - Instrumental", BAND, 200), hit("Paper Lanterns", BAND, 200, "[00:01.00]sung"), inst);
+		assertTrue(r.instrumental());
+		assertEquals(null, r.synced());
+	}
 }
