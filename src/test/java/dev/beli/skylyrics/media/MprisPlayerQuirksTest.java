@@ -19,11 +19,13 @@ import org.freedesktop.dbus.types.Variant;
 import org.junit.jupiter.api.Test;
 
 /**
- * What real Linux players send over MPRIS that a tidy player doesn't: Spotify's ads.
+ * What real Linux players send over MPRIS that a tidy player doesn't: Spotify's ads, and a file with no tags in mpv or
+ * VLC (the title is the file name).
  */
 class MprisPlayerQuirksTest {
 	private static final String SPOTIFY = "org.mpris.MediaPlayer2.spotify";
 	private static final String VLC = "org.mpris.MediaPlayer2.vlc";
+	private static final String MPV = "org.mpris.MediaPlayer2.mpv";
 
 	private static Map<String, Variant<?>> properties(String status, Map<String, Variant<?>> meta) {
 		return Map.of("PlaybackStatus", new Variant<>(status), "Position", new Variant<>(10_000_000L),
@@ -188,5 +190,89 @@ class MprisPlayerQuirksTest {
 		} finally {
 			source.close();
 		}
+	}
+
+	private static Track fileTrack(String bus, Map<String, Variant<?>> meta) {
+		MprisSource.Reading r = MprisSource.reading(bus, properties("Playing", meta), () -> 0L);
+		assertNotNull(r);
+		return r.track();
+	}
+
+	/**
+	 * mpv and VLC name a file that has no title tag after the file itself ("Band - Song.mp3") and send no artist: shown so
+	 * (with ".mp3") and looked up so, it never got lyrics. A player that sends no title at all, only the file's address,
+	 * showed nothing.
+	 */
+	@Test
+	void aFileWithNoTagsIsNamedFromItsFileName() {
+		Track mpv = fileTrack(MPV, Map.of(
+				"xesam:title", new Variant<>("Made Up Band - Made Up Song.mp3"),
+				"xesam:url", new Variant<>("file:///home/someone/Music/Made%20Up%20Band%20-%20Made%20Up%20Song.mp3"),
+				"mpris:length", new Variant<>(200_000_000L)));
+		assertEquals("Made Up Song", mpv.title());
+		assertEquals("Made Up Band", mpv.artist());
+		assertEquals(200_000, mpv.lengthMs());
+
+		// VLC: an empty artist list, letters outside ASCII escaped in the address
+		Track vlc = fileTrack(VLC, Map.of(
+				"xesam:title", new Variant<>("Made Up Band – Café Song.flac"),
+				"xesam:artist", new Variant<>(new String[] {""}, "as"),
+				"xesam:url", new Variant<>("file:///home/someone/Music/Made%20Up%20Band%20%E2%80%93%20Caf%C3%A9%20Song.flac")));
+		assertEquals("Café Song", vlc.title());
+		assertEquals("Made Up Band", vlc.artist());
+
+		// No title at all, only the address (a plain path here, as older mpv scripts send)
+		Track bare = fileTrack(MPV, Map.of("xesam:url", new Variant<>("/home/someone/Music/Made Up Song.ogg")));
+		assertEquals("Made Up Song", bare.title());
+		assertEquals("", bare.artist());
+
+		// A track number in front is not the artist
+		Track numbered = fileTrack(MPV, Map.of(
+				"xesam:title", new Variant<>("07 - Made Up Song.opus"),
+				"xesam:url", new Variant<>("file:///home/someone/Music/07%20-%20Made%20Up%20Song.opus")));
+		assertEquals("Made Up Song", numbered.title());
+		assertEquals("", numbered.artist());
+
+		// An address a player didn't escape is still read
+		Track unescaped = fileTrack(VLC, Map.of(
+				"xesam:title", new Variant<>("Made Up Band - Made Up Song.m4a"),
+				"xesam:url", new Variant<>("file:///home/someone/My Music/Made Up Band - Made Up Song.m4a")));
+		assertEquals("Made Up Song", unescaped.title());
+		assertEquals("Made Up Band", unescaped.artist());
+	}
+
+	@Test
+	void aTaggedFileOrAStreamKeepsWhatThePlayerSays() {
+		// Tags: the title and artist stay as they are, whatever the file is called
+		Track tagged = fileTrack(MPV, Map.of(
+				"xesam:title", new Variant<>("Made Up Song"),
+				"xesam:artist", new Variant<>(new String[] {"Made Up Band"}, "as"),
+				"xesam:url", new Variant<>("file:///home/someone/Music/track01.mp3")));
+		assertEquals("Made Up Song", tagged.title());
+		assertEquals("Made Up Band", tagged.artist());
+		// A title tag that merely has a dash in it is no file name
+		Track dashed = fileTrack(MPV, Map.of(
+				"xesam:title", new Variant<>("Made Up Song - Part Two"),
+				"xesam:url", new Variant<>("file:///home/someone/Music/track02.mp3")));
+		assertEquals("Made Up Song - Part Two", dashed.title());
+		assertEquals("", dashed.artist());
+		// Only the file name went: an artist tag stays the artist
+		Track artistOnly = fileTrack(VLC, Map.of(
+				"xesam:title", new Variant<>("Made Up Song.wav"),
+				"xesam:artist", new Variant<>(new String[] {"Made Up Band"}, "as"),
+				"xesam:url", new Variant<>("file:///home/someone/Music/Made%20Up%20Song.wav")));
+		assertEquals("Made Up Song", artistOnly.title());
+		assertEquals("Made Up Band", artistOnly.artist());
+		// A web stream is not a file: its title stays
+		Track stream = fileTrack(MPV, Map.of(
+				"xesam:title", new Variant<>("stream.mp3"),
+				"xesam:url", new Variant<>("https://radio.example/stream.mp3")));
+		assertEquals("stream.mp3", stream.title());
+		// A file name without a known media ending keeps it
+		Track odd = fileTrack(MPV, Map.of(
+				"xesam:title", new Variant<>("Made Up Band - Vol.2"),
+				"xesam:url", new Variant<>("file:///home/someone/Music/Made%20Up%20Band%20-%20Vol.2")));
+		assertEquals("Vol.2", odd.title());
+		assertEquals("Made Up Band", odd.artist());
 	}
 }

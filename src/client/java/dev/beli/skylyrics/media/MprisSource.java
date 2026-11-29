@@ -638,6 +638,19 @@ public final class MprisSource implements MediaSource {
 		String art = string(meta.get("mpris:artUrl"));
 		String trackId = string(meta.get("mpris:trackid"));
 		String url = string(meta.get("xesam:url"));
+		String file = fileName(url);
+		if (!file.isEmpty() && (title.isEmpty() || title.equals(file))) {
+			// No title tag: mpv and VLC name the song after its file ("Band - Song.mp3"), and some players send only the
+			// address. Shown so it had ".mp3" in it, and looked up so it never got lyrics; with no title it showed nothing
+			title = MEDIA_ENDING.matcher(file).replaceFirst("").strip();
+			String[] parts = FILE_DASH.split(title, 2);
+			if (artist.isEmpty() && parts.length == 2 && !parts[0].isBlank() && !parts[1].isBlank()) {
+				title = parts[1].strip();
+				if (!TRACK_NUMBER.matcher(parts[0].strip()).matches()) {
+					artist = parts[0].strip();
+				}
+			}
+		}
 
 		String player = playerId(busName);
 		double rate = value(all.get("Rate")) instanceof Number n ? n.doubleValue() : 1.0;
@@ -657,6 +670,34 @@ public final class MprisSource implements MediaSource {
 	static boolean spotifyAd(String trackId, String url) {
 		return trackId.startsWith("/com/spotify/ad/") || trackId.startsWith("spotify:ad:")
 				|| url.startsWith("https://open.spotify.com/ad/") || url.startsWith("spotify:ad:");
+	}
+
+	/** The ending of a sound or video file's name ("Song.flac"). */
+	private static final Pattern MEDIA_ENDING = Pattern.compile("(?i)\\.(mp3|flac|ogg|oga|opus|m4a|m4b|aac|alac|wav|wave|wma|ape|wv|mpc|spx|tta"
+			+ "|aif|aiff|aifc|dsf|dff|ac3|dts|mka|mkv|mp4|m4v|webm|mov|avi|wmv|flv|mpg|mpeg|ts|3gp)$");
+	/** "Band - Song" in a file name. */
+	private static final Pattern FILE_DASH = Pattern.compile("\\s+[-\u2013\u2014]\\s+");
+	/** "07" in "07 - Song.mp3": a track number, not a band. */
+	private static final Pattern TRACK_NUMBER = Pattern.compile("\\d{1,3}");
+
+	/**
+	 * The file name in a local file's address ("file:///a/Band%20-%20Song.mp3", or a bare path "/a/Band - Song.mp3" as some
+	 * mpv scripts send it), "" for anything else (a web stream's title is its own).
+	 */
+	static String fileName(String url) {
+		String path;
+		if (url.startsWith("file://")) {
+			try {
+				path = new java.net.URI(url).getPath();
+			} catch (java.net.URISyntaxException e) {
+				path = url.substring("file://".length()); // a player that didn't escape the spaces
+			}
+		} else if (url.startsWith("/")) {
+			path = url;
+		} else {
+			return "";
+		}
+		return path == null ? "" : path.substring(path.lastIndexOf('/') + 1).strip();
 	}
 
 	private static final Pattern SPOTIFY_SONG_URL = Pattern.compile("https://open\\.spotify\\.com/(track|episode)/([A-Za-z0-9]+)(?:[?#].*)?");
