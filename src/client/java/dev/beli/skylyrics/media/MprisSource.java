@@ -45,6 +45,7 @@ public final class MprisSource implements MediaSource {
 	private static final String PREFIX = "org.mpris.MediaPlayer2.";
 	private static final String PATH = "/org/mpris/MediaPlayer2";
 	private static final String PLAYER_IFACE = "org.mpris.MediaPlayer2.Player";
+	private static final String APP_IFACE = "org.mpris.MediaPlayer2";
 
 	@DBusInterfaceName(PLAYER_IFACE)
 	public interface Player extends DBusInterface {
@@ -79,6 +80,11 @@ public final class MprisSource implements MediaSource {
 
 		/** One player's state, or null when it has nothing to show. Throws when it can't be read. */
 		@Nullable Reading read(String busName) throws Exception;
+
+		/** One player's org.mpris.MediaPlayer2 properties (Identity, DesktopEntry...): what app it is. */
+		default Map<String, Variant<?>> appProperties(String busName) throws Exception {
+			return Map.of();
+		}
 	}
 
 	private final Reader reader;
@@ -100,6 +106,11 @@ public final class MprisSource implements MediaSource {
 			@Override
 			public @Nullable Reading read(String busName) throws Exception {
 				return MprisSource.read(connection(), busName);
+			}
+
+			@Override
+			public Map<String, Variant<?>> appProperties(String busName) throws Exception {
+				return connection().getRemoteObject(busName, PATH, Properties.class).GetAll(APP_IFACE);
 			}
 		};
 	}
@@ -407,6 +418,11 @@ public final class MprisSource implements MediaSource {
 	/** Reads still running from an earlier poll (a stuck player); only touched on the media thread. */
 	private final Map<String, Future<Answered>> asked = new HashMap<>();
 	private final Map<String, Remembered> lastGood = new HashMap<>();
+	/**
+	 * The browser's own name for a bus name every browser of its kind shares (see {@link #browserName}), "" when it didn't
+	 * say. Filled by the reads, once per bus name, so a stuck browser holds up no poll.
+	 */
+	private final Map<String, String> browserNames = new java.util.concurrent.ConcurrentHashMap<>();
 	/** How many polls in a row the followed player has answered with nothing (a blip between songs). */
 	private int emptyPolls;
 	/** Polls (half a second apart, so about a second in all) the followed player may answer with nothing before another player takes over. */
@@ -458,6 +474,7 @@ public final class MprisSource implements MediaSource {
 		}
 		asked.clear();
 		lastGood.clear();
+		browserNames.clear();
 	}
 
 	private Snapshot pollLocked() throws Exception {
@@ -483,6 +500,7 @@ public final class MprisSource implements MediaSource {
 			return true;
 		});
 		lastGood.keySet().retainAll(names);
+		browserNames.keySet().retainAll(names);
 
 		// Ask every player at once; one that's stuck only costs ANSWER_WAIT_MS, and is not asked again until it answers
 		Set<String> fresh = new HashSet<>();
@@ -490,7 +508,9 @@ public final class MprisSource implements MediaSource {
 			if (!asked.containsKey(name)) {
 				asked.put(name, readers.submit(() -> {
 					Reading answer = reader.read(name);
-					return new Answered(answer, nanos.getAsLong());
+					long at = nanos.getAsLong();
+					learnBrowserName(name, answer);
+					return new Answered(answer, at);
 				}));
 				fresh.add(name);
 			}
@@ -587,7 +607,8 @@ public final class MprisSource implements MediaSource {
 		lastPositionAtNs = at != null ? at : nanos.getAsLong();
 		lastPlaying = chosen.playing;
 		lastRate = chosen.rate;
-		currentDisplayName = prettyName(chosen.track.player());
+		String browser = browserNames.get(chosen.busName);
+		currentDisplayName = browser == null || browser.isEmpty() ? prettyName(chosen.track.player()) : browser;
 		if (chosen.ad) {
 			return Snapshot.NOTHING; // no song to show, but the buttons reach Spotify, which plays the ad
 		}
@@ -728,6 +749,62 @@ public final class MprisSource implements MediaSource {
 		long dots = id.chars().filter(c -> c == '.').count();
 		int first = id.indexOf('.');
 		return dots == 1 && first > 0 ? id.substring(0, first) : id;
+	}
+
+	/** The bus names every browser built on Chromium, or on Firefox, takes: they don't say which browser it is. */
+	private static final Set<String> SHARED_BROWSER_IDS = Set.of("chromium", "firefox");
+
+	/** Asks a browser under a shared bus name for its own name, once per bus name; another player's bus name says who it is. */
+	private void learnBrowserName(String busName, @Nullable Reading answer) {
+		if (answer == null || browserNames.containsKey(busName) || !SHARED_BROWSER_IDS.contains(answer.track.player())) {
+			return;
+		}
+		String shown = "";
+		try {
+			shown = browserName(answer.track.player(), reader.appProperties(busName));
+		} catch (Exception e) {
+			if (Thread.currentThread().isInterrupted()) {
+				return; // a poll that no longer waits for it: asked again next time
+			}
+			// It doesn't say: the name its bus name gives
+		}
+		browserNames.put(busName, shown);
+	}
+
+	/** Browsers known by a word of their DesktopEntry or Identity ("brave-browser", "com.brave.Browser", "Microsoft Edge"). */
+	private static final String[][] BROWSER_WORDS = {
+			{"brave", "Brave"}, {"edge", "Edge"}, {"vivaldi", "Vivaldi"}, {"opera", "Opera"},
+			{"librewolf", "LibreWolf"}, {"floorp", "Floorp"}, {"waterfox", "Waterfox"}, {"zen", "Zen"},
+			{"chromium", "Chromium"}, {"chrome", "Chrome"}, {"firefox", "Firefox"}};
+	/** Longest browser name shown: one this reader doesn't know may call itself anything. */
+	static final int BROWSER_NAME_MAX = 24;
+
+	/**
+	 * The name of the browser behind a shared bus name ({@code player} "chromium" or "firefox"), from its
+	 * org.mpris.MediaPlayer2 properties, or "" when they don't say. Chromium takes "chromium.instance&lt;pid&gt;" for Chrome,
+	 * Brave, Edge, Vivaldi and Opera alike, its Identity the product name and its DesktopEntry the .desktop file's
+	 * ("brave-browser"); Firefox's forks keep "firefox.instance_...", their Identity the vendor and app name ("Mozilla
+	 * firefox") and their DesktopEntry the app name.
+	 */
+	static String browserName(String player, Map<String, Variant<?>> app) {
+		String entry = Track.clean(string(app.get("DesktopEntry")));
+		String identity = Track.clean(string(app.get("Identity")));
+		for (String text : List.of(entry, identity)) {
+			List<String> words = List.of(text.toLowerCase(Locale.ROOT).split("[^\\p{L}]+"));
+			for (String[] known : BROWSER_WORDS) {
+				if (words.contains(known[0])) {
+					return known[1];
+				}
+			}
+		}
+		// One not listed: Chromium's Identity is the product's own name; a Firefox build's starts with the vendor, so its
+		// DesktopEntry's last part says more ("mercury", "io.example.Mercury")
+		String other = player.equals("chromium") ? identity
+				: entry.substring(entry.lastIndexOf('.') + 1).split("[^\\p{L}\\p{N}]+", 2)[0];
+		if (other.isEmpty()) {
+			return "";
+		}
+		return Track.cap(Character.toUpperCase(other.charAt(0)) + other.substring(1), BROWSER_NAME_MAX);
 	}
 
 	static String prettyName(String player) {
