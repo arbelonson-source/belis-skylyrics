@@ -76,7 +76,13 @@ final class SynthwaveSky {
 	private static final SkyFrame SUN_FRAME = new SkyFrame().aim(SUN_YAW, SUN_ELEV);
 	private static final SkyFrame SWIRL_FRAME = new SkyFrame().aim(0, SWIRL_ELEV);
 
+	/**
+	 * The dome, the swirl and the sun's glow and halo, far to near, each without what a nearer one paints over (see
+	 * {@link SkyMesh#cut}), so that below full strength the sky is equally see-through everywhere.
+	 */
 	static final SkyMesh DOME_MESH, SWIRL_MESH, SUN_MESH;
+	/** The dome, the swirl and the sun's glow whole, as they were before being cut: what the sky at full strength must still look like. */
+	static final SkyMesh DOME_WHOLE, SWIRL_WHOLE, SUN_WHOLE;
 	static final float[] STAR_YAW = new float[STAR_COUNT], STAR_ELEV = new float[STAR_COUNT];
 	static final float[] STAR_SIZE = new float[STAR_COUNT], STAR_ALPHA = new float[STAR_COUNT];
 	static final int[] STAR_SKY = new int[STAR_COUNT];
@@ -92,14 +98,14 @@ final class SynthwaveSky {
 	static final int[] FACE_ROW_RGB;
 
 	static {
-		DOME_MESH = new SkyMesh(DOME_ROWS.length, DOME_COLUMNS + 1).asDome(DOME_ROWS, DOME_COLUMNS);
+		DOME_WHOLE = new SkyMesh(DOME_ROWS.length, DOME_COLUMNS + 1).asDome(DOME_ROWS, DOME_COLUMNS);
 		for (int i = 0; i < DOME_ROWS.length; i++) {
 			double e = DOME_ROWS[i] * DEG;
 			// Plain gradient: where the dome meets the swirl and the sun, their own meshes paint over it
 			int rgb = skyColor(DOME_ROWS[i]);
 			for (int j = 0; j <= DOME_COLUMNS; j++) {
 				double yaw = 2 * Math.PI * j / DOME_COLUMNS;
-				DOME_MESH.set(i, j, (float) (-Math.cos(e) * Math.sin(yaw)), (float) Math.sin(e),
+				DOME_WHOLE.set(i, j, (float) (-Math.cos(e) * Math.sin(yaw)), (float) Math.sin(e),
 						(float) (Math.cos(e) * Math.cos(yaw)), rgb);
 			}
 		}
@@ -107,8 +113,14 @@ final class SynthwaveSky {
 		for (int i = 0; i <= SWIRL_RINGS; i++) {
 			swirlRings[i] = (float) Math.tan(i * SWIRL_STEP * DEG);
 		}
-		SWIRL_MESH = SkyMesh.polar(SWIRL_FRAME, swirlRings, SWIRL_SEGMENTS, SynthwaveSky::background);
-		SUN_MESH = SkyMesh.polar(SUN_FRAME, sunRings(), SUN_SEGMENTS, SynthwaveSky::background);
+		SWIRL_WHOLE = SkyMesh.polar(SWIRL_FRAME, swirlRings, SWIRL_SEGMENTS, SynthwaveSky::background);
+		SUN_WHOLE = SkyMesh.polar(SUN_FRAME, sunRings(), SUN_SEGMENTS, SynthwaveSky::background);
+		// The glow and halo low round the sun reach below the horizon, where they take the dome's place: split at the horizon,
+		// they don't fade above it, and they end where the dome ends, at the bottom of the fade, so they fade out just as it does
+		SUN_MESH = SUN_WHOLE.cut(SkyCut.horizon(), SkyCut.belowHorizon(DOME_WHOLE.belowRow(0)));
+		// The sun's glow and halo are drawn over the swirl, and both over the dome
+		SWIRL_MESH = SWIRL_WHOLE.cut(SUN_WHOLE.outline());
+		DOME_MESH = DOME_WHOLE.cut(SWIRL_WHOLE.outline(), SUN_WHOLE.outline());
 
 		SkyFrame f = new SkyFrame();
 		float lo = (float) Math.sin(10 * DEG), hi = (float) Math.sin(80 * DEG);
@@ -262,10 +274,13 @@ final class SynthwaveSky {
 	/** As above, leaving out the parts of the sky the camera {@code view} can't see. */
 	void draw(SkyCanvas c, float radius, float baseYaw, float level, double time, float pixel, SkyView view) {
 		float cos = (float) Math.cos(baseYaw * DEG), sin = (float) Math.sin(baseYaw * DEG);
-		c.fadeBelowHorizon(HORIZON_FADE);
+		// Evenly, so that where the sun's glow takes the dome's place below the horizon, with its corners part way down, the
+		// sky fades out just as the dome does beside it
+		c.fadeBelowHorizonEvenly(HORIZON_FADE);
 		DOME_MESH.draw(c, cos, sin, radius * DOME, level, view);
 		SWIRL_MESH.draw(c, cos, sin, radius * SWIRL, level, view);
 		SUN_MESH.draw(c, cos, sin, radius * SUN_SKY, level, view);
+		c.fadeBelowHorizon(HORIZON_FADE);
 		stars(c, radius * STARS, baseYaw, level, time, pixel, view);
 		frame.aim(baseYaw + SUN_YAW, SUN_ELEV);
 		if (view.capVisible(frame.dx, frame.dy, frame.dz, SUN_REACH)) {

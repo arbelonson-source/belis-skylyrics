@@ -54,7 +54,13 @@ final class MoonlitSky {
 	/** No stars this close to the moon's middle, in moon radii: its light washes them out. */
 	private static final float STAR_CLEAR = 1.6f;
 
+	/**
+	 * The dome, the moon's glow and its face, far to near, each without what a nearer one (the cloud band too) paints over
+	 * (see {@link SkyMesh#cut}), so that below full strength the sky is equally see-through everywhere.
+	 */
 	static final SkyMesh DOME_MESH, GLOW_MESH, DISC_MESH;
+	/** The dome and the glow whole, as they were before being cut: what the sky at full strength must still look like. */
+	static final SkyMesh DOME_WHOLE, GLOW_WHOLE;
 	static final float[] STAR_YAW = new float[STAR_COUNT], STAR_ELEV = new float[STAR_COUNT];
 	static final float[] STAR_SIZE = new float[STAR_COUNT], STAR_ALPHA = new float[STAR_COUNT];
 	static final int[] STAR_SKY = new int[STAR_COUNT];
@@ -65,7 +71,7 @@ final class MoonlitSky {
 
 	static {
 		// The plain gradient: coarse triangles would smear the glow past the edge of the glow's own rings
-		DOME_MESH = SkyMesh.dome(DOME_ROWS, DOME_COLUMNS, (x, y, z) -> skyColor((float) Math.toDegrees(Math.asin(y))));
+		DOME_WHOLE = SkyMesh.dome(DOME_ROWS, DOME_COLUMNS, (x, y, z) -> skyColor((float) Math.toDegrees(Math.asin(y))));
 
 		// Just under the moon's rim, then closer together near the rim where the glow falls fastest
 		float[] glow = new float[GLOW_RINGS + 2];
@@ -74,7 +80,7 @@ final class MoonlitSky {
 			float t = (float) k / GLOW_RINGS;
 			glow[k + 1] = (1 + (GLOW_END - 1) * t * t) * TAN_MOON;
 		}
-		GLOW_MESH = SkyMesh.polar(MOON_FRAME, glow, GLOW_SEGMENTS, MoonlitSky::background);
+		GLOW_WHOLE = SkyMesh.polar(MOON_FRAME, glow, GLOW_SEGMENTS, MoonlitSky::background);
 
 		// Closer together towards the rim, where the face darkens
 		float[] disc = new float[DISC_RINGS + 1];
@@ -82,6 +88,11 @@ final class MoonlitSky {
 			disc[k] = (float) Math.sin(Math.PI / 2 * k / DISC_RINGS) * TAN_MOON;
 		}
 		DISC_MESH = SkyMesh.polar(MOON_FRAME, disc, DISC_SEGMENTS, MoonlitSky::face);
+		// The cloud band is drawn over the glow, the face over the glow's inner edge, and all of them over the dome (the
+		// face also over the glow's hole, which reaches just under the moon's rim)
+		SkyCut.Cover band = SkyMesh.dome(CLOUD_ROWS, CLOUD_COLUMNS, (x, y, z) -> 0).belowTop();
+		GLOW_MESH = GLOW_WHOLE.cut(band, DISC_MESH.outline());
+		DOME_MESH = DOME_WHOLE.cut(GLOW_WHOLE.outline(), band);
 
 		SkyFrame f = new SkyFrame();
 		float lo = (float) Math.sin(CLOUD_TOP * DEG), hi = (float) Math.sin(82 * DEG);

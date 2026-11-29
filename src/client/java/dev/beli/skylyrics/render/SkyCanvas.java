@@ -12,6 +12,8 @@ abstract class SkyCanvas {
 	private int corner;
 	/** Sine of the depth below the horizon where shapes have faded out; 0 = no fading. */
 	private float horizonFade;
+	/** Whether they fade in step with the depth (see {@link #fadeBelowHorizonEvenly}) rather than easing in and out. */
+	private boolean fadeEvenly;
 	/**
 	 * How many quads have come through {@link #vertex}, each worked out afresh: its corners faded below the horizon and
 	 * its facing found (and with {@link #at} each corner pushed out onto the sphere, a square root). Quads kept from frame
@@ -30,6 +32,11 @@ abstract class SkyCanvas {
 	/** Sine of the depth below the horizon where shapes fade out (see {@link #fadeBelowHorizon}); 0 = no fading. */
 	final float horizonFade() {
 		return horizonFade;
+	}
+
+	/** Whether shapes fade in step with the depth below the horizon (see {@link #fadeBelowHorizonEvenly}). */
+	final boolean fadesEvenly() {
+		return fadeEvenly;
 	}
 
 	/** See {@link #freshQuads}. */
@@ -51,13 +58,30 @@ abstract class SkyCanvas {
 	 */
 	final void fadeBelowHorizon(float degrees) {
 		horizonFade = (float) Math.sin(Math.toRadians(degrees));
+		fadeEvenly = false;
+	}
+
+	/**
+	 * Like {@link #fadeBelowHorizon}, but each corner keeps a share of its alpha that falls in step with its depth (the sine
+	 * of it). Across a flat quad on the sky that is the same as fading its top and bottom alone, so a sky built of pieces
+	 * cut from one quad, or of layers side by side with corners in different places, fades just as the one quad would.
+	 * Eased in and out, a corner part way down would bend the fade there.
+	 */
+	final void fadeBelowHorizonEvenly(float degrees) {
+		fadeBelowHorizon(degrees);
+		fadeEvenly = true;
+	}
+
+	/** How much of its alpha a corner {@code below} the horizon (the sine of its depth) keeps, for a {@code fade} of that depth. */
+	static float keep(float below, float fade, boolean evenly) {
+		return 1 - (evenly ? SkyColors.clamp01(below / fade) : SkyColors.smooth(below / fade));
 	}
 
 	/** Adds one corner; every fourth call completes a quad. Corners go round the quad in either direction. */
 	final void vertex(float x, float y, float z, int argb) {
 		if (horizonFade > 0 && y < 0) {
 			float below = -y / (float) Math.sqrt(x * x + y * y + z * z);
-			float keep = 1 - SkyColors.smooth(below / horizonFade);
+			float keep = keep(below, horizonFade, fadeEvenly);
 			argb = Math.round((argb >>> 24) * keep) << 24 | argb & 0xFFFFFF;
 		}
 		qx[corner] = x;

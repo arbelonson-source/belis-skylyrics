@@ -129,6 +129,14 @@ class SkyCanvasTest {
 		assertTrue(half > 100 && half < 155, "half way down the fade: " + half);
 		assertEquals(0, c.alphaAt(-3), "gone at the end of the fade");
 		assertEquals(0, c.alphaAt(-20), "and below it");
+		assertTrue(c.alphaAt(-0.75f) > 205, "eased in: a quarter of the way down it has hardly started");
+		c.fadeBelowHorizonEvenly(3);
+		assertEquals(255, c.alphaAt(0), "fading evenly, nothing fades on the horizon");
+		// 1 - sin 0.75 / sin 3 of 255, and 1 - sin 1.5 / sin 3
+		assertTrue(Math.abs(c.alphaAt(-0.75f) - 191) <= 1, "a quarter of the way down, a quarter gone: " + c.alphaAt(-0.75f));
+		assertTrue(Math.abs(c.alphaAt(-1.5f) - 127) <= 1, "half way down, half: " + c.alphaAt(-1.5f));
+		assertEquals(0, c.alphaAt(-3), "gone at the end of the fade");
+		assertEquals(0, c.alphaAt(-20), "and below it");
 		c.fadeBelowHorizon(0);
 		assertEquals(255, c.alphaAt(-20), "no fade asked for: the quad is left alone");
 	}

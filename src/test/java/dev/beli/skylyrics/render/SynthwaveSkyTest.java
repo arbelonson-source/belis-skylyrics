@@ -118,7 +118,8 @@ class SynthwaveSkyTest {
 			float[] p = corners.get(i);
 			float elev = (float) Math.toDegrees(Math.asin(p[1] / Math.sqrt(p[0] * p[0] + p[1] * p[1] + p[2] * p[2])));
 			int alpha = colours.get(i) >>> 24;
-			if (elev <= -SynthwaveSky.HORIZON_FADE + 0.01f) {
+			// The sky fades in step with the depth: a hundredth of a degree above the end a corner still keeps a 255th
+			if (elev <= -SynthwaveSky.HORIZON_FADE + 0.001f) {
 				below++;
 				assertEquals(0, alpha, "corner at " + elev + " degrees");
 			} else if (elev >= 0) {

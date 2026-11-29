@@ -1,0 +1,110 @@
+# The painted skies fading evenly, fix/sky246 (Minecraft 1.21.11, 1280x720, GUI scale 2 as the test world starts, the
+# demo song; render distance 12, no vanilla clouds, up on a slab at y 200, the lyrics facing north).
+# Synthwave and Moonlight are built in layers: a dome with the plain sky colours, and nearer pieces over it where the sky
+# has more to show (Synthwave: the sun's glow and halo, about 37 degrees round the sun, and the dark swirl, about 40
+# degrees round a point high above where the lyrics face; Moonlight: the moon's glow, about 18 degrees round the moon,
+# and the cloud band below 15 degrees all round). Below full strength every layer is as see-through as the sky is faded,
+# so with the old code those pieces showed more strongly than the sky round them, with a hard edge where each ended.
+# The branch cuts away what a nearer piece covers, so every direction has one layer. At Strength 0.35 the sky stands at
+# half strength all night, where the old code's pieces are three quarters opaque against the rest's half.
+# Below the horizon the sky fades out over 3 degrees (seen from the slab just above the land, past the end of the loaded
+# world). The sun's glow reaches down there, and on the branch it takes the dome's place there too, fading out just as the
+# sky beside it does. (The first branch run left the dome under it, two layers again: a lighter strip just above the land
+# under the sun, as wide as the old circle, its top a straight line along the horizon and its ends upright.)
+#
+# 1. sky246-synth-sun (Synthwave, Strength 0.35, midnight, looking at the striped sun low in the south-west): with the old
+#    code a darker purple disc round the sun, its edge a circle about 37 degrees out (left and right of the sun, and
+#    crossing the sky above it), lighter sky outside it; on the branch the sky is even, the glow fading smoothly into it,
+#    and just above the land under the sun no lighter strip with a straight top and upright ends (the first branch run's).
+#    The sun's striped face itself is stronger than the sky round it on both (it is drawn over the glow): not this fix.
+#    sky246-synth-up (looking north, 45 degrees up, at the dark swirl): with the old code a circle about 40 degrees round
+#    the swirl, darker inside, its edge an arc low across the view (about 22 degrees up straight ahead); on the branch no
+#    edge. The sun's circle may show at the bottom right on the old code too.
+# 2. sky246-moon-moon (Moonlight, looking at the moon): with the old code a disc about 18 degrees round the moon, more
+#    opaque than the sky round it, and a straight line all round the sky 15 degrees up, darker below it (the cloud band);
+#    on the branch neither. sky246-moon-east (looking east, low): the old code's line at 15 degrees runs across the view.
+# 3. sky246-synth-dusk (Synthwave at Strength 0.7, time 12300, about a fifth of its strength, looking at the sun): the
+#    same as 1 on the old code (a disc round the sun with a circular edge), even on the branch, no strip above the land.
+# 4. sky246-synth-full and sky246-moon-full (Strength 0.7, midnight: full strength): the same on both, pixel for pixel
+#    apart from the stars' twinkle and the clouds' drift, but for two things on Synthwave. In the gaps between the stripes
+#    at the bottom of the sun, where it touches the horizon, the glow behind is a little brighter on the branch (its pieces
+#    reaching below the horizon faded a little above it too). And just above the land under the sun, the old code's glow is
+#    lighter than the sky beside it, with faint upright edges where the old circle's sides were (the same two layers, at
+#    full strength); on the branch it fades out into the land just as the sky beside it does, a little darker there.
+#
+# Run it on the branch, and with -f mod_ref=main for the old code:
+#   gh workflow run screenshots.yml --ref fix/sky246 -f version=1.21.11 -f script=.github/checks/sky246.txt
+#   gh workflow run screenshots.yml --ref fix/sky246 -f version=1.21.11 -f mod_ref=main -f script=.github/checks/sky246.txt
+# If there is time, the branch on 1.21.1 and 26.3 too: they must look like the branch's 1.21.11 shots in kind.
+
+# A clear night that stays put, nothing but the sky under test
+cmd weather clear
+cmd time set midnight
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+set direction NORTH
+set skyStrength 0.35
+set skySpeed SLOW
+set shootingStars false
+set twinkle false
+set skyPulse false
+set constellations false
+set layout LINES
+set placement SKY
+option clouds off
+option renderDistance 12
+hud off
+
+# Up on a slab at y 200, so no hill stands in front of the sun or the moon (the terrain differs between runs)
+cmd execute at @p run fill ~-2 199 ~-2 ~2 199 ~2 minecraft:stone
+cmd execute as @p at @s run tp @s ~ 200 ~
+sleep 4
+
+# 1. Synthwave at half strength: the sun right of where the lyrics face, then the swirl high above them
+set sky SYNTHWAVE
+look 206 -12
+sleep 8
+shot sky246-synth-sun
+look 180 -45
+sleep 2
+shot sky246-synth-up
+
+# 2. Moonlight at half strength: the moon left of where the lyrics face, then low in the east
+set sky MOONLIGHT
+look 148 -18
+sleep 6
+shot sky246-moon-moon
+look 270 -8
+sleep 2
+shot sky246-moon-east
+
+# 3. Synthwave at dusk, at its usual strength
+set skyStrength 0.7
+set sky SYNTHWAVE
+cmd time set 12300
+look 206 -12
+sleep 6
+shot sky246-synth-dusk
+
+# 4. Full strength: no change
+cmd time set midnight
+sleep 4
+shot sky246-synth-full
+set sky MOONLIGHT
+look 148 -18
+sleep 6
+shot sky246-moon-full
+
+# Back as the test world starts
+option clouds fancy
+option renderDistance 6
+set skySpeed NORMAL
+set shootingStars true
+set twinkle true
+set constellations true
+set sky AURORA
+set layout WORLD
+set direction FOLLOW
+cmd time set midnight
+look 0 -28
+sleep 2
