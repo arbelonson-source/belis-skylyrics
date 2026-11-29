@@ -1,5 +1,7 @@
 package dev.beli.skylyrics.gui;
 
+import dev.beli.skylyrics.config.SkyLyricsConfig.LibraryView;
+
 /** Small keyboard and hover decisions of the song library, kept free of the screen so they can be tested. */
 final class LibraryKeys {
 	private LibraryKeys() {
@@ -113,8 +115,8 @@ final class LibraryKeys {
 
 	/**
 	 * Whether an arrow takes the keyboard onto the line under the songs that says why the next page failed (where Enter
-	 * tries again, as a click does): the arrow toward that line ({@code towardIt}: Down under the grid, Right after the
-	 * shelf's last column), from a card it can't move past ({@code stuck}), while the line shows ({@code failed}).
+	 * tries again, as a click does): the arrow toward that line ({@code towardIt}, see {@link #towardFooter}), from a card
+	 * it can't move past ({@code stuck}), while the line shows ({@code failed}).
 	 */
 	static boolean ontoFooter(boolean towardIt, boolean stuck, boolean failed) {
 		return towardIt && stuck && failed;
@@ -123,6 +125,31 @@ final class LibraryKeys {
 	/** Whether Enter (or Space) presses Try again: on the line under the songs, or in an empty list that failed to load. */
 	static boolean triesAgain(boolean onFooter, boolean emptyAndFailed) {
 		return onFooter || emptyAndFailed;
+	}
+
+	/**
+	 * The arrow that goes past the last card onto the line after the songs: Down under the grid, Right after the shelf's
+	 * last column, and Right (or Down, which also goes on to the next cover there) after the carousel's last cover.
+	 */
+	static boolean towardFooter(LibraryView view, boolean right, boolean down) {
+		return switch (view) {
+			case GRID -> down;
+			case SHELF -> right;
+			case CAROUSEL -> right || down;
+		};
+	}
+
+	/**
+	 * Where the arrow that reached the line after the songs takes the keyboard once the page tried again has come: on
+	 * from card {@code selected} the way it went, onto the first new card (a row down in a grid {@code cols} wide, a column
+	 * on along a shelf {@code shelfRows} high, the next cover in the carousel).
+	 */
+	static int pastCard(LibraryView view, int selected, int cols, int shelfRows, int count) {
+		return switch (view) {
+			case GRID -> LibraryGrid.move(selected, cols, count);
+			case SHELF -> LibraryViews.shelfMove(selected, 1, 0, shelfRows, count);
+			case CAROUSEL -> LibraryGrid.move(selected, 1, count);
+		};
 	}
 
 	/** Backspace takes the last letter off the search: with the keyboard in the search box, and something in it. */

@@ -6,6 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
+import dev.beli.skylyrics.config.SkyLyricsConfig;
+
 class LibraryKeysTest {
 	@Test
 	void spacePlaysTheSelectedSongWhenNotTyping() {
@@ -175,6 +177,31 @@ class LibraryKeysTest {
 		// hasn't moved doesn't take the choice
 		assertEquals(2, LibraryKeys.afterShelfFrame(2, 5, false));
 		assertEquals(-1, LibraryKeys.afterShelfFrame(-1, 5, false));
+	}
+
+	@Test
+	void rightPastTheCarouselsLastCoverGoesOntoTheLineThatSaysWhyTheNextPageFailed() {
+		// The carousel just ended at its last cover when the next page failed: nothing on screen said why (only the
+		// Narrator did) and no key tried again. Right (or Down, which also goes on to the next cover there) now reaches the
+		// line after the last cover, as Down does under the grid and Right after the shelf's last column
+		var carousel = SkyLyricsConfig.LibraryView.CAROUSEL;
+		assertTrue(LibraryKeys.towardFooter(carousel, true, false), "Right, the way the carousel runs");
+		assertTrue(LibraryKeys.towardFooter(carousel, false, true), "Down, which goes on to the next cover there too");
+		assertFalse(LibraryKeys.towardFooter(carousel, false, false), "Left and Up go back to the cover");
+		assertTrue(LibraryKeys.towardFooter(SkyLyricsConfig.LibraryView.GRID, false, true));
+		assertFalse(LibraryKeys.towardFooter(SkyLyricsConfig.LibraryView.GRID, true, false));
+		assertTrue(LibraryKeys.towardFooter(SkyLyricsConfig.LibraryView.SHELF, true, false));
+		assertFalse(LibraryKeys.towardFooter(SkyLyricsConfig.LibraryView.SHELF, false, true));
+	}
+
+	@Test
+	void onceThePageTriedAgainComesTheKeyboardGoesOnToItsFirstCover() {
+		// The keyboard is on the line after cover 11 and Enter tried again: 12 more came. It goes on the way the arrow went,
+		// to cover 12 in the carousel (not a grid row further, to 15, which it doesn't show next), a row down in the grid
+		// four wide, a column on along the shelf two high
+		assertEquals(12, LibraryKeys.pastCard(SkyLyricsConfig.LibraryView.CAROUSEL, 11, 4, 2, 24));
+		assertEquals(15, LibraryKeys.pastCard(SkyLyricsConfig.LibraryView.GRID, 11, 4, 2, 24));
+		assertEquals(13, LibraryKeys.pastCard(SkyLyricsConfig.LibraryView.SHELF, 11, 4, 2, 24));
 	}
 
 	@Test

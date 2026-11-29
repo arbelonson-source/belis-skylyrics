@@ -98,7 +98,10 @@ final class LibraryViews {
 	/** Room between the shelf's last column and the line after it. */
 	static final int TAIL_GAP = 8;
 
-	/** The line after the shelf's last column: "Loading…" while the next page comes, else why it failed (a click on it, or Enter with the keyboard on it, tries again), else nothing. */
+	/**
+	 * The line after the shelf's last column (and the carousel's last cover): "Loading…" while the next page comes, else
+	 * why it failed (a click on it, or Enter with the keyboard on it, tries again), else nothing.
+	 */
 	static String tailText(boolean loading, String error, String loadingText) {
 		return loading ? loadingText : error;
 	}
@@ -114,6 +117,34 @@ final class LibraryViews {
 		return Math.max(0, shelfWidth(count, rows, stride, gap) + (tailW > 0 ? TAIL_GAP + tailW : 0) - viewW);
 	}
 
+	/**
+	 * Carousel: where the line after the last cover starts, that cover {@code o} places from the middle ({@code mid}), the
+	 * covers {@code size} big: just after its right edge, so the line glides in with it.
+	 */
+	static int carouselTailX(float mid, float o, int size) {
+		return Math.round(mid + spread(o, size) + size * scale(o) * squash(o) / 2) + TAIL_GAP;
+	}
+
+	/** Carousel: room for that line's words, from where it starts with the last cover in the middle to the right edge of a view {@code viewW} wide. */
+	static int carouselTailRoom(int viewW, int size) {
+		return Math.max(1, viewW / 2 - (size + 1) / 2 - TAIL_GAP);
+	}
+
+	/** Carousel: how many lines of why the next page failed fit beside a cover this big (at least the 3 the grid allows). */
+	static int carouselTailLines(int size) {
+		return Math.max(3, size / 10);
+	}
+
+	/** Carousel: where the first of {@code lines} lines after the last cover sits, together centred on the covers drawn from {@code top}. */
+	static int carouselTailY(int top, int size, int lines) {
+		return top + size / 2 - 4 - 5 * (lines - 1);
+	}
+
+	/** Whether the mouse is on {@code lines} lines 10 apart, {@code w} wide, the first drawn at {@code x}, {@code lineY}: a little slack round the text. */
+	static boolean linesHit(double mx, double my, int x, int lineY, int w, int lines) {
+		return w > 0 && Ui.inside(mx, my, x - 4, lineY - 4, w + 8, 17 + 10 * (lines - 1));
+	}
+
 	/** Whether the mouse is on the line after the last column (drawn at {@code lineY}, {@code tailW} wide). */
 	static boolean tailHit(double mx, double my, int viewX, int left, int width, int tailW, int lineY) {
 		return tailHit(mx, my, viewX, left, width, tailW, lineY, 1);
@@ -122,7 +153,7 @@ final class LibraryViews {
 	/** The same for {@code lines} lines 10 apart, the first drawn at {@code lineY}. */
 	static boolean tailHit(double mx, double my, int viewX, int left, int width, int tailW, int lineY, int lines) {
 		// a little slack around the text, like the grid's error line
-		return tailW > 0 && Ui.inside(mx, my, tailX(viewX, left, width) - 4, lineY - 4, tailW + 8, 17 + 10 * (lines - 1));
+		return linesHit(mx, my, tailX(viewX, left, width), lineY, tailW, lines);
 	}
 
 	/** Moves the selection by whole columns and rows, staying put at an edge. */
