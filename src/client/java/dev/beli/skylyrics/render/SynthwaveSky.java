@@ -81,7 +81,7 @@ final class SynthwaveSky {
 	 * {@link SkyMesh#cut}), so that below full strength the sky is equally see-through everywhere.
 	 */
 	static final SkyMesh DOME_MESH, SWIRL_MESH, SUN_MESH;
-	/** The dome and the swirl whole, as they were before being cut: what the sky at full strength must still look like. */
+	/** The dome, the swirl and the sun's glow whole, as they were before being cut: what the sky at full strength must still look like. */
 	static final SkyMesh DOME_WHOLE, SWIRL_WHOLE, SUN_WHOLE;
 	static final float[] STAR_YAW = new float[STAR_COUNT], STAR_ELEV = new float[STAR_COUNT];
 	static final float[] STAR_SIZE = new float[STAR_COUNT], STAR_ALPHA = new float[STAR_COUNT];
