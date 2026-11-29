@@ -288,7 +288,9 @@ public final class TitleCleaner {
 			return null;
 		}
 		boolean secondIsChannel = channelNames(channel, second);
-		if (channelNames(channel, first) && !secondIsChannel) {
+		// the song's own brackets may name the channel's owner ("Song (Some DJ Remix) / Artist" on Some DJ's channel): not the artist
+		String firstOutside = ANY_BRACKET.matcher(first).replaceAll(" ").strip();
+		if (channelNames(channel, firstOutside.isEmpty() ? first : firstOutside) && !secondIsChannel) {
 			return new String[] {first, unquoted(second)};
 		}
 		return secondIsChannel || !wide && hanOrKana(title) ? new String[] {second, unquoted(first)} : null;
