@@ -539,6 +539,44 @@ class LyricsServiceTest {
 	}
 
 	@Test
+	void anAnswerSavedWhileTheClockWasAheadIsAskedAboutAgain() throws Exception {
+		// Saved while the PC's clock was set a year ahead, then put right: "no lyrics" stood until that date came, and plain
+		// words were never asked about again, as their age came out below zero
+		long now = System.currentTimeMillis();
+		Lyrics none = LyricsService.parse(LrclibClient.Result.NOT_FOUND, 0);
+		assertFalse(LyricsService.keepCached(none, now + 365 * DAY_MS, now));
+		assertFalse(LyricsService.keepCached(none, Long.MIN_VALUE, now), "a stamp so far back its age runs over");
+		// A little ahead (another PC's clock on a shared folder, a start before the clock is set) is just recent
+		assertTrue(LyricsService.keepCached(none, now + 3_600_000, now));
+		for (LrclibClient.Result saved : new LrclibClient.Result[] {LrclibClient.Result.NOT_FOUND, PLAIN}) {
+			Path dir = Files.createDirectories(cache.resolve(saved == PLAIN ? "plain" : "none"));
+			service.shutdown();
+			service = new LyricsService(x -> saved, dir);
+			service.load(OLD_SONG);
+			waitFor(() -> service.state() == LyricsService.State.READY || service.state() == LyricsService.State.NOT_FOUND);
+			service.shutdownAndWait(5, TimeUnit.SECONDS);
+			Path file;
+			try (var files = Files.list(dir)) {
+				file = files.filter(f -> f.toString().endsWith(".json")).findFirst().orElseThrow();
+			}
+			stampFile(file, System.currentTimeMillis() + 365 * DAY_MS);
+			AtomicInteger asks = new AtomicInteger();
+			service = new LyricsService(x -> {
+				asks.incrementAndGet();
+				return BETTER;
+			}, dir);
+			service.load(OLD_SONG);
+			waitFor(() -> service.state() == LyricsService.State.READY || service.state() == LyricsService.State.NOT_FOUND);
+			settle(); // the second look at the plain words, if one runs, has run by the time the worker is idle
+			service.shutdownAndWait(5, TimeUnit.SECONDS);
+			String what = saved == PLAIN ? "plain words" : "no lyrics";
+			assertEquals(1, asks.get(), what);
+			assertTrue(readFile(file).contains("Main version"), what);
+			assertTrue(savedAt(file) <= System.currentTimeMillis(), what + ": saved again with the right date");
+		}
+	}
+
+	@Test
 	void aSavedCopyOfOnlyTimeStampsIsAskedAboutAgainLikePlainLyrics() throws Exception {
 		// Time stamps with no words show the plain words (or "instrumental"): a weak answer, asked about again after a week
 		// in case timed words have come in. It counted as synced lyrics and was kept as it was for ever.
@@ -898,6 +936,60 @@ class LyricsServiceTest {
 			assertEquals(i >= 2, Files.exists(dir.resolve(String.format("%024x.json", i))), "song " + i);
 		}
 		assertTrue(Files.exists(login));
+	}
+
+	@Test
+	void aDamagedSavedFileIsLookedUpAgainAndSavedOver() throws Exception {
+		// The game killed or the disk full mid-save, or a power cut right after one (the save isn't forced to the disk): what
+		// is left in the file is never shown as lyrics, breaks nothing, and the song is asked about and saved whole again
+		Path file = saveAged(OLD_SONG, PLAIN);
+		byte[][] damaged = {
+			new byte[0],
+			new byte[512], // all zeros
+			"{\"synced\":\"[00:01.00]Half a sa".getBytes(StandardCharsets.UTF_8),
+			"{\"synced\":\"[00:01.00]A line\",\"plain\":null,\"instrumental\":false,\"savedAt\":17".getBytes(StandardCharsets.UTF_8),
+			{'{', '"', (byte) 0xC3, (byte) 0x28, '"', '}'}, // not UTF-8
+			"null".getBytes(StandardCharsets.UTF_8),
+			"[]".getBytes(StandardCharsets.UTF_8),
+			"{}".getBytes(StandardCharsets.UTF_8),
+			"{\"savedAt\":\"soon\"}".getBytes(StandardCharsets.UTF_8),
+		};
+		for (byte[] bytes : damaged) {
+			Files.write(file, bytes);
+			String what = new String(bytes, StandardCharsets.UTF_8);
+			AtomicInteger asks = new AtomicInteger();
+			service = new LyricsService(x -> {
+				asks.incrementAndGet();
+				return BETTER;
+			}, cache);
+			service.load(OLD_SONG);
+			waitFor(() -> service.state() != LyricsService.State.LOADING);
+			settle();
+			service.shutdownAndWait(5, TimeUnit.SECONDS);
+			assertEquals(LyricsService.State.READY, service.state(), what);
+			assertTrue(service.lyrics().lines().get(0).text().contains("Main version"), what);
+			assertEquals(1, asks.get(), what);
+			assertTrue(readFile(file).contains("Main version"), what);
+		}
+	}
+
+	@Test
+	void tidyingTakesASongDatedFarAheadOfTheClockFirst() throws IOException {
+		// Saved while the PC's clock was set a year ahead and not played since: it counted as the newest and stayed until that
+		// date came, while songs played last week went
+		Path dir = Files.createDirectories(cache.resolve("ahead"));
+		long now = System.currentTimeMillis();
+		long[] times = {now + 365 * DAY_MS, now - 7 * DAY_MS, now - DAY_MS, now + 60_000};
+		for (int i = 0; i < times.length; i++) {
+			Path song = Files.writeString(dir.resolve(String.format("%024x.json", i)), "{}");
+			song.toFile().setLastModified(times[i]);
+		}
+		LyricsService.tidyDisk(dir, 3);
+		assertFalse(Files.exists(dir.resolve(String.format("%024x.json", 0))), "the year-ahead song goes");
+		// A minute ahead (a FAT stick rounds times up, a network drive's clock runs a little fast) is still just saved
+		for (int i = 1; i < times.length; i++) {
+			assertTrue(Files.exists(dir.resolve(String.format("%024x.json", i))), "song " + i);
+		}
 	}
 
 	@Test

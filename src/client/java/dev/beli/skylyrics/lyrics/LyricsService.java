@@ -373,7 +373,7 @@ public final class LyricsService {
 				file.toFile().setLastModified(System.currentTimeMillis()); // played again, so kept longer
 				if (cached.v < CACHE_VERSION && found(parse(result, t.lengthMs()))) {
 					unchecked = cached;
-				} else if (cached.weak() && found(parse(result, t.lengthMs())) && System.currentTimeMillis() - cached.savedAt >= WEAK_TTL_MS) {
+				} else if (cached.weak() && found(parse(result, t.lengthMs())) && aged(cached.savedAt, System.currentTimeMillis(), WEAK_TTL_MS)) {
 					stale = cached;
 				}
 			} else {
@@ -614,7 +614,22 @@ public final class LyricsService {
 	 * text that parses to nothing) only until the not-found time is up.
 	 */
 	static boolean keepCached(Lyrics parsed, long savedAtMs, long nowMs) {
-		return found(parsed) || nowMs - savedAtMs < NOT_FOUND_TTL_MS;
+		return found(parsed) || !aged(savedAtMs, nowMs, NOT_FOUND_TTL_MS);
+	}
+
+	/**
+	 * How far ahead of the clock a saved date or a file's time may be and still count as just saved (another PC's clock on a
+	 * shared folder, a FAT stick rounding file times up).
+	 */
+	static final long AHEAD_SLACK_MS = 24L * 60 * 60 * 1000;
+
+	/**
+	 * Whether an answer saved at {@code savedAtMs} is at least {@code ttlMs} old. One dated more than {@link #AHEAD_SLACK_MS}
+	 * ahead of the clock was saved while the PC's clock was set ahead: it counts as old, instead of standing until that date.
+	 */
+	static boolean aged(long savedAtMs, long nowMs, long ttlMs) {
+		long age = nowMs - savedAtMs;
+		return age >= ttlMs || age < -AHEAD_SLACK_MS;
 	}
 
 	private Path cacheFile(Track t) {
@@ -696,8 +711,11 @@ public final class LyricsService {
 		}
 		// Read each time once: another game touching a file mid-sort would otherwise break the sort's contract and throw
 		java.util.Map<File, Long> times = new java.util.HashMap<>();
+		long now = System.currentTimeMillis();
 		for (File f : files) {
-			times.put(f, f.lastModified());
+			long time = f.lastModified();
+			// Dated far ahead of the clock (saved while it was set ahead): it would count as the newest until that date, so it goes first
+			times.put(f, time - now > AHEAD_SLACK_MS ? 0 : time);
 		}
 		Arrays.sort(files, Comparator.comparingLong(times::get));
 		for (int i = 0; i < files.length - keep; i++) {
