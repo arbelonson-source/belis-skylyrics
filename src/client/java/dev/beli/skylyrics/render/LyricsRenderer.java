@@ -265,7 +265,7 @@ public final class LyricsRenderer {
 	private ArcKey arcKey;
 
 	/** A frame laid out by the world pass, waiting for the HUD pass to draw it on screen. */
-	private record Pending(List<Spot> spots, float scale, float wrapWidth, long time, long now) {}
+	private record Pending(List<Spot> spots, float scale, float wrapWidth, float view, long time, long now) {}
 
 	/** One block of text and where it sits around the camera; {@code arc} is null for the stacked lines. */
 	private record Spot(Vector3f offset, Quaternionf orientation, @Nullable ArcShot arc) {}
@@ -454,9 +454,13 @@ public final class LyricsRenderer {
 		float wrapWidth = sky ? SKY_WRAP : 190;
 		double tanHalf = tanHalfWide(mc.options.fov().get(), mc.getWindow().getWidth(), mc.getWindow().getHeight());
 		boolean arcRows = cfg.layout == Layout.ARC && !shown.instrumental();
+		float linesView = Float.POSITIVE_INFINITY;
 		if (!arcRows) {
 			// The stacked lines' rows have to fit across the view at this size
 			wrapWidth = rowWidth(wrapWidth, angular, tanHalf);
+			// And a line taller than the screen scrolls to the words being sung. Floating, the lines sit a little above the crosshair
+			float above = FollowAnchor.floating(cfg.placement, cfg.layout, shown.instrumental()) ? FollowAnchor.floatingPitch(0, cfg.height) : 0;
+			linesView = linesView(sky, cfg.size, mc.options.fov().get(), above);
 		} else {
 			// And so do an Arc line's: a bigger Size or a narrower view cuts the lines into more rows again
 			float room = arcRoom(sky, cfg.size, tanHalf);
@@ -492,7 +496,7 @@ public final class LyricsRenderer {
 		}
 
 		if (ScreenLayer.active(cfg) && ScreenLayer.ready()) {
-			pending = new Pending(spots, scale, wrapWidth, time, now);
+			pending = new Pending(spots, scale, wrapWidth, linesView, time, now);
 			return;
 		}
 
@@ -503,9 +507,9 @@ public final class LyricsRenderer {
 		//?}
 		Font.DisplayMode mode = cfg.seeThroughBlocks ? Font.DisplayMode.SEE_THROUGH : Font.DisplayMode.NORMAL;
 		//? if >=26.1 {
-		/*Draw draw = new Draw(new WorldCanvas(context.submitNodeCollector(), pose, mode), mc.font, cfg, rgb(), wrapWidth);
+		/*Draw draw = new Draw(new WorldCanvas(context.submitNodeCollector(), pose, mode), mc.font, cfg, rgb(), wrapWidth, linesView);
 		*///?} else {
-		Draw draw = new Draw(new WorldCanvas(context.commandQueue(), pose, mode), mc.font, cfg, rgb(), wrapWidth);
+		Draw draw = new Draw(new WorldCanvas(context.commandQueue(), pose, mode), mc.font, cfg, rgb(), wrapWidth, linesView);
 		//?}
 		for (Spot spot : spots) {
 			if (!LyricsInView.worthDrawing(spot.offset(), 1.2f * wrapWidth * scale, 5f * ROW_H * scale)) {
@@ -730,7 +734,8 @@ public final class LyricsRenderer {
 			return;
 		}
 		wrapAt(mc, cfg, MENU_WRAP);
-		Draw draw = new Draw(new ScreenCanvas(g, mc.font), mc.font, cfg, rgb(), MENU_WRAP);
+		// The title screen's lines are sized to fit the room under the buttons: none scrolls
+		Draw draw = new Draw(new ScreenCanvas(g, mc.font), mc.font, cfg, rgb(), MENU_WRAP, Float.POSITIVE_INFINITY);
 		g.pose().pushMatrix();
 		try {
 			g.pose().translate(g.guiWidth() / 2f, (top + bottom) / 2f);
@@ -1164,7 +1169,7 @@ public final class LyricsRenderer {
 		}
 		Minecraft mc = Minecraft.getInstance();
 		SkyLyricsConfig cfg = SkyLyricsConfig.get();
-		Draw draw = new Draw(new ScreenCanvas(g, mc.font), mc.font, cfg, rgb(), frame.wrapWidth());
+		Draw draw = new Draw(new ScreenCanvas(g, mc.font), mc.font, cfg, rgb(), frame.wrapWidth(), frame.view());
 		for (Spot spot : frame.spots()) {
 			Vector3f at = ScreenLayer.project(spot.offset(), g.guiWidth(), g.guiHeight());
 			if (at == null) {
@@ -1358,7 +1363,9 @@ public final class LyricsRenderer {
 		if (alpha <= 0.01f) {
 			return;
 		}
-		record Item(String text, float r, float scale, float alpha, float highlight, float sung, int maxChars, float wordsT, float flareT) {
+		// through: how far the singing is through the line, 0 to 1, for a line too tall for the view to scroll by
+		record Item(String text, float r, float scale, float alpha, float highlight, float sung, float through, int maxChars, float wordsT,
+				float flareT) {
 		}
 		List<Item> items = new ArrayList<>();
 		for (int i = center - 2; i <= center + 2; i++) {
@@ -1372,6 +1379,7 @@ public final class LyricsRenderer {
 			}
 			String text;
 			float sung;
+			float through = i < center ? 1 : 0;
 			if (i < 0) {
 				// Before the first line: little notes that fill up until the singing starts. A wait too short for them
 				// keeps its place all the same, so the first line waits below it and rises from there
@@ -1399,6 +1407,10 @@ public final class LyricsRenderer {
 						sung = progress(time, line.timeMs(), shown.sungEnd(i));
 					} else {
 						sung = 0;
+					}
+					if (i == center) {
+						// The singing's place even without the karaoke fill, which lights the whole line at once
+						through = Mth.clamp(progress(time, line.timeMs(), shown.sungEnd(i)), 0, 1);
 					}
 				}
 			}
@@ -1432,19 +1444,25 @@ public final class LyricsRenderer {
 				}
 			}
 			float stale = slotFade(shown, center, i, time);
-			items.add(new Item(text, r, scale, a * alpha * stale, highlight, sung, maxChars, wordsT, flareT));
+			items.add(new Item(text, r, scale, a * alpha * stale, highlight, sung, through, maxChars, wordsT, flareT));
 		}
 		if (items.isEmpty()) {
 			return;
 		}
 
-		float[] rs = new float[items.size()], heights = new float[items.size()];
+		float[] rs = new float[items.size()], heights = new float[items.size()], leans = new float[items.size()];
 		for (int k = 0; k < items.size(); k++) {
 			Item it = items.get(k);
 			rs[k] = it.r;
-			heights[k] = draw.rows(it.text).size() * ROW_H * it.scale;
+			List<String> rows = draw.rows(it.text);
+			heights[k] = rows.size() * ROW_H * it.scale;
+			if (heights[k] > draw.view) {
+				// Taller than the view: scroll to the words being sung
+				LineInfo info = draw.info(it.text, rows);
+				leans[k] = linesLean(info.starts, info.total, it.through, ROW_H * it.scale, draw.view);
+			}
 		}
-		float[] ys = stack(rs, heights);
+		float[] ys = stack(rs, heights, leans);
 		for (int k = 0; k < items.size(); k++) {
 			Item it = items.get(k);
 			draw.line(it.text, ys[k], it.scale, it.alpha, it.highlight, it.sung, it.maxChars, it.wordsT, it.flareT);
@@ -1491,6 +1509,15 @@ public final class LyricsRenderer {
 	 * moved so the point r = 0 sits at the anchor.
 	 */
 	static float[] stack(float[] r, float[] heights) {
+		return stack(r, heights, new float[r.length]);
+	}
+
+	/**
+	 * {@link #stack(float[], float[])} looking at each line {@code lean[k]} below its middle instead of at its middle (see
+	 * {@link #linesLean}): the stack is placed so the spot is there, and between two lines the look slides from one's
+	 * place to the other's as the stack scrolls.
+	 */
+	static float[] stack(float[] r, float[] heights, float[] lean) {
 		int n = r.length;
 		float[] centers = new float[n];
 		float y = 0;
@@ -1498,21 +1525,62 @@ public final class LyricsRenderer {
 			centers[k] = y + heights[k] / 2;
 			y += heights[k] + GAP;
 		}
-		float focus = centers[0] - r[0] * (n > 1 ? centers[1] - centers[0] : 0);
+		// Where each line is looked at: its middle, moved by its lean
+		float look0 = centers[0] + lean[0];
+		float focus = look0 - r[0] * (n > 1 ? centers[1] + lean[1] - look0 : 0);
 		for (int k = 0; k + 1 < n; k++) {
 			float r0 = r[k], r1 = r[k + 1];
+			float at0 = centers[k] + lean[k], at1 = centers[k + 1] + lean[k + 1];
 			if (r0 <= 0 && r1 >= 0) {
-				focus = Mth.lerp(-r0 / (r1 - r0), centers[k], centers[k + 1]);
+				focus = Mth.lerp(-r0 / (r1 - r0), at0, at1);
 				break;
 			}
 			if (k + 2 == n) {
-				focus = centers[k + 1] - r1 * (centers[k + 1] - centers[k]);
+				focus = at1 - r1 * (at1 - at0);
 			}
 		}
 		for (int k = 0; k < n; k++) {
 			centers[k] -= focus;
 		}
 		return centers;
+	}
+
+	/**
+	 * How far below its middle a Lines line is looked at (see {@link #stack(float[], float[], float[])}), so that a line
+	 * taller than the view ({@code view} units, see {@link #linesView}) scrolls to the words being sung, as a tall Arc line
+	 * does: 0 for a line that fits, which stays centred as always. A tall one starts with its top row at the top of the
+	 * view, then keeps the row being sung at the spot, sliding along with the singing ({@code through}, 0 to 1 of the way
+	 * through the line), and ends with its bottom row at the bottom of the view. {@code starts} are where its rows start
+	 * among its {@code total} letters, and {@code rowH} is one row's height.
+	 */
+	static float linesLean(int[] starts, int total, float through, float rowH, float view) {
+		int rows = starts.length;
+		float height = rows * rowH;
+		// Less than a row of room: the spot is at the screen's edge, where no scroll brings the words in, so it stays as it was
+		if (rows == 0 || !(height > view) || !(view >= rowH)) {
+			return 0;
+		}
+		float sung = Mth.clamp(through, 0, 1) * total;
+		int row = 0;
+		while (row + 1 < rows && starts[row + 1] <= sung) {
+			row++;
+		}
+		int end = row + 1 < rows ? starts[row + 1] : total;
+		float into = Mth.clamp((sung - starts[row]) / Math.max(1, end - starts[row]), 0, 1);
+		float most = (height - view) / 2;
+		return Mth.clamp((row + into + 0.5f) * rowH - height / 2, -most, most);
+	}
+
+	/**
+	 * How tall the view is where the Lines layout's line sits, in its own units, for {@link #linesLean}: the screen's height
+	 * at a row {@link #rowAngle} tall, kept to {@link #FIT_SHARE} of it like the rows' width. Floating, the spot is
+	 * {@code above} degrees above (or below) the crosshair, so the room on its short side counts twice; in the sky you look
+	 * at the lines themselves. {@code fovDeg} is the FOV slider (vertical).
+	 */
+	static float linesView(boolean sky, float size, double fovDeg, float above) {
+		double unit = Math.tan(rowAngle(sky, size) * DEG) / ROW_H;
+		double view = 2 * FIT_SHARE * Math.tan(Math.max(0, fovDeg / 2 - Math.abs(above)) * DEG) / unit;
+		return Double.isNaN(view) ? Float.POSITIVE_INFINITY : (float) view;
 	}
 
 	static float slotAlpha(SkyLyricsConfig cfg, float r) {
@@ -1669,13 +1737,16 @@ public final class LyricsRenderer {
 		final SkyLyricsConfig cfg;
 		final int color;
 		final float wrapWidth;
+		/** How tall the view is where the Lines layout sits (see {@link #linesView}); a taller line scrolls. */
+		final float view;
 		final Style base;
-		Draw(Canvas canvas, Font font, SkyLyricsConfig cfg, int color, float wrapWidth) {
+		Draw(Canvas canvas, Font font, SkyLyricsConfig cfg, int color, float wrapWidth, float view) {
 			this.canvas = canvas;
 			this.font = font;
 			this.cfg = cfg;
 			this.color = color;
 			this.wrapWidth = wrapWidth;
+			this.view = view;
 			this.base = LyricsFont.sky(cfg);
 		}
 
