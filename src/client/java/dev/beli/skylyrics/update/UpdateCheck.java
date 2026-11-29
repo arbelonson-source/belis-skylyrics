@@ -86,7 +86,34 @@ public final class UpdateCheck {
 		if (pa.length != pb.length) {
 			return pa.length == 1 ? 1 : -1;
 		}
-		return pa.length == 1 ? 0 : pa[1].compareTo(pb[1]);
+		return pa.length == 1 ? 0 : comparePre(pa[1], pb[1]);
+	}
+
+	/**
+	 * The parts after the dash, as semver orders them: dot by dot, numbers as numbers (rc.10 after rc.9, which a plain text
+	 * order puts the other way round), a number before a word, and with all else equal fewer parts first.
+	 */
+	private static int comparePre(String a, String b) {
+		String[] x = a.split("\\.", -1);
+		String[] y = b.split("\\.", -1);
+		for (int i = 0; i < Math.min(x.length, y.length); i++) {
+			boolean nx = !x[i].isEmpty() && x[i].chars().allMatch(c -> c >= '0' && c <= '9');
+			boolean ny = !y[i].isEmpty() && y[i].chars().allMatch(c -> c >= '0' && c <= '9');
+			int c;
+			if (nx && ny) {
+				String dx = x[i].replaceFirst("^0+(?=.)", "");
+				String dy = y[i].replaceFirst("^0+(?=.)", "");
+				c = dx.length() != dy.length() ? Integer.compare(dx.length(), dy.length()) : dx.compareTo(dy);
+			} else if (nx != ny) {
+				c = nx ? -1 : 1;
+			} else {
+				c = x[i].compareTo(y[i]);
+			}
+			if (c != 0) {
+				return c;
+			}
+		}
+		return Integer.compare(x.length, y.length);
 	}
 
 	/** The version without a leading v or the +build part. */

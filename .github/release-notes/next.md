@@ -313,6 +313,7 @@
 - **Power cut after an update.** A power cut or a crash in the half minute or so after SkyLyrics installed its own update could leave an empty SkyLyrics file in your mods folder, or none, so Minecraft started without it. The new version is now written all the way onto the disk before it takes the old one's place.
 - **Update news with two games open.** When you start two Minecraft games from the same game folder within a few seconds and both install the same SkyLyrics update, the second one no longer tells you to get it from the GitHub page: it says the update is downloaded and to restart Minecraft, because it is already in.
 - **Closing the game during an update.** On Linux and Mac, closing or killing Minecraft at the very moment SkyLyrics swaps in its update can no longer leave your mods folder without SkyLyrics. It never leaves two copies either (Minecraft refuses to start with two). Closed right in the middle, the old version keeps working, and the next start finishes the update.
+- **Test versions in the update check.** A version like 1.0.0-rc.10 now counts as newer than 1.0.0-rc.9, so someone on rc.9 is told about it. Before, the numbers after the dash were compared like words, and rc.10 came before rc.9.
 
 ### Faster
 
