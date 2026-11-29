@@ -185,6 +185,9 @@ public final class LyricsRenderer {
 	private float cr = -1, cg, cb;
 
 	private Lyrics shown = Lyrics.NONE;
+	/** With All caps on, the shown song's lines in capitals and the texts they were made from, by line; see {@link #capitals}. */
+	private Lyrics capsOf = Lyrics.NONE;
+	private String[] capsFrom = new String[0], caps = new String[0];
 	private long frozenTime;
 	private final LineClock clock = new LineClock();
 	private final Map<String, List<String>> wrapCache = new HashMap<>();
@@ -1397,9 +1400,9 @@ public final class LyricsRenderer {
 					sung = Mth.clamp((time - line.timeMs()) / (float) Math.max(1, end - line.timeMs()), 0, 1);
 				} else {
 					//? if >=26.1 {
-					/*text = cfg.uppercase ? WorldWords.capitals(line.drawString()) : line.drawString();
+					/*text = cfg.uppercase ? capitals(i, line.drawString()) : line.drawString();
 					*///?} else {
-					text = cfg.uppercase ? WorldWords.capitals(line.text()) : line.text();
+					text = cfg.uppercase ? capitals(i, line.text()) : line.text();
 					//?}
 					if (i < center || i == center && (!cfg.karaoke || !shown.synced())) {
 						sung = i == center || i < center ? 1 : 0;
@@ -1731,6 +1734,28 @@ public final class LyricsRenderer {
 		}
 	}
 
+	/**
+	 * Line {@code index} of the shown song ({@code raw}, its text) in capitals, for All caps. Made once per line while the
+	 * song shows: the rows and the arc ask for every line in view every frame, and building it each time made a few
+	 * hundred bytes per line per frame. Kept for the shown song's lines only, dropped with it.
+	 */
+	private String capitals(int index, String raw) {
+		if (capsOf != shown) {
+			capsOf = shown;
+			int n = shown.lines().size();
+			capsFrom = new String[n];
+			caps = new String[n];
+		}
+		if (index < 0 || index >= caps.length) {
+			return WorldWords.capitals(raw);
+		}
+		if (capsFrom[index] != raw) {
+			capsFrom[index] = raw;
+			caps[index] = WorldWords.capitals(raw);
+		}
+		return caps[index];
+	}
+
 	private final class Draw {
 		final Canvas canvas;
 		final Font font;
@@ -1851,9 +1876,9 @@ public final class LyricsRenderer {
 			int index = shot.index();
 			LyricLine line = shown.get(index);
 			//? if >=26.1 {
-			/*String text = cfg.uppercase ? WorldWords.capitals(line.drawString()) : line.drawString();
+			/*String text = cfg.uppercase ? capitals(index, line.drawString()) : line.drawString();
 			*///?} else {
-			String text = cfg.uppercase ? WorldWords.capitals(line.text()) : line.text();
+			String text = cfg.uppercase ? capitals(index, line.text()) : line.text();
 			//?}
 			// Looked up by text, then by line number: no key string is built per frame
 			List<ArcSlot> slots = arcCache.computeIfAbsent(text, k -> new ArrayList<>(1));
