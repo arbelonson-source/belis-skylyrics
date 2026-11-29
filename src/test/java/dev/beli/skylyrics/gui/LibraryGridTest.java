@@ -4,6 +4,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
+import java.util.List;
+
+import net.minecraft.util.Mth;
 import org.junit.jupiter.api.Test;
 
 class LibraryGridTest {
@@ -135,5 +139,41 @@ class LibraryGridTest {
 		assertEquals(2, LibraryGrid.move(9, 1, 3), "Right");
 		assertEquals(2, LibraryGrid.move(9, -1, 3), "Left");
 		assertEquals(2, LibraryGrid.move(9, -6, 3), "Up");
+	}
+
+	@Test
+	void downNeverCutsTheBottomOfTheChosenCardsArtistLine() {
+		// The grid is drawn 3 px below the view's top (room for a hovered card's glow), but Down scrolled as if it started at
+		// the top: the chosen card ended 3 px below the view, and its artist line lost its bottom row of pixels
+		List<String> cut = new ArrayList<>();
+		for (int[] screen : new int[][] {{320, 240}, {320, 180}, {426, 240}, {640, 360}, {960, 540}}) {
+			for (int strip : new int[] {0, LibraryViews.BANNER_ONE, LibraryViews.BANNER_TWO}) {
+				int viewW = LibraryScreen.viewWidth(LibraryScreen.panelW(screen[0]));
+				int viewH = LibraryScreen.viewHeight(screen[1], strip);
+				int cols = LibraryGrid.columns(viewW), cellH = LibraryScreen.cellHeight(viewW);
+				if (cellH + 2 * LibraryGrid.PAD > viewH) {
+					continue; // no card fits whole: the smallest window under the two-line Recently heard strip
+				}
+				int songs = 48;
+				float max = Math.max(0, LibraryGrid.contentHeight(songs, cols, cellH, LibraryGrid.PAD, false, false) - viewH);
+				float target = 0;
+				// Down from the first card to the last row, then Up back to the top
+				List<Integer> picks = new ArrayList<>();
+				for (int i = 0; i < songs; i += cols) {
+					picks.add(i);
+				}
+				for (int i = songs - 1 - (songs - 1) % cols; i >= 0; i -= cols) {
+					picks.add(i);
+				}
+				for (int picked : picks) {
+					target = Mth.clamp(LibraryGrid.reveal(target, picked, cols, cellH, viewH, LibraryGrid.PAD), 0, max);
+					int top = LibraryGrid.PAD + (picked / cols) * (cellH + LibraryGrid.GAP) - Math.round(target);
+					if (top < 0 || top + cellH > viewH) {
+						cut.add(screen[0] + "x" + screen[1] + " strip " + strip + ": card " + picked + " drawn " + top + " to " + (top + cellH) + " in a view " + viewH + " high");
+					}
+				}
+			}
+		}
+		assertTrue(cut.isEmpty(), "the chosen card is cut by the edge of the view: " + cut);
 	}
 }

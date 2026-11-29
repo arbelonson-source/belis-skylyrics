@@ -551,7 +551,7 @@ public final class LibraryScreen extends Screen {
 	}
 
 	/** Room above and below the grid, so a hovered card's glow isn't cut off at the edge. */
-	private static final int GRID_PAD = 3;
+	private static final int GRID_PAD = LibraryGrid.PAD;
 
 	private float maxScroll(Shelf shelf) {
 		if (view() == SkyLyricsConfig.LibraryView.SHELF) {
@@ -2160,7 +2160,7 @@ public final class LibraryScreen extends Screen {
 		if (view() == SkyLyricsConfig.LibraryView.CAROUSEL) {
 			return;
 		}
-		shelf.scrollTarget = LibraryGrid.reveal(shelf.scrollTarget, selected, cols, cellH, viewH);
+		shelf.scrollTarget = LibraryGrid.reveal(shelf.scrollTarget, selected, cols, cellH, viewH, GRID_PAD);
 	}
 
 	//? if >=1.21.9 {

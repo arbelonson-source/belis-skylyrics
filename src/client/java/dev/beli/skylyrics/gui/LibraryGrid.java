@@ -49,14 +49,21 @@ final class LibraryGrid {
 		return next < 0 ? loaded : loaded + Math.max(0, total - next);
 	}
 
-	/** Scrolls the least that brings card {@code selected} of a grid {@code cols} wide wholly into a view {@code viewH} tall. */
-	static float reveal(float scrollTarget, int selected, int cols, int cellH, int viewH) {
+	/** Room above and below the grid, so a hovered card's glow isn't cut off at the edge. */
+	static final int PAD = 3;
+
+	/**
+	 * Scrolls the least that brings card {@code selected} of a grid {@code cols} wide wholly into a view {@code viewH} tall,
+	 * the grid being drawn {@code pad} below the view's top: with that room kept above and below the card, as at the grid's
+	 * two ends. Without the room below, Down left the chosen card {@code pad} past the view's bottom, its artist line cut.
+	 */
+	static float reveal(float scrollTarget, int selected, int cols, int cellH, int viewH, int pad) {
 		int y = (selected / cols) * (cellH + GAP);
 		if (y < scrollTarget) {
 			return y;
 		}
-		if (y + cellH > scrollTarget + viewH) {
-			return y + cellH - viewH;
+		if (y + cellH + 2 * pad > scrollTarget + viewH) {
+			return y + cellH + 2 * pad - viewH;
 		}
 		return scrollTarget;
 	}
