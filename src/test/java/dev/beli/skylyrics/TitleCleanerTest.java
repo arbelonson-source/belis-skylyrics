@@ -641,6 +641,18 @@ class TitleCleanerTest {
 	}
 
 	@Test
+	void aKoreanWordThatEndsInTheWordForLyricsStays() {
+		// 가사 (lyrics) also ends 불가사의 (a wonder) and the name 아가사 (Agatha): a song's Korean name in brackets was dropped as noise
+		assertEquals("Paper Lanterns (불가사의)", TitleCleaner.forSearch("Paper Lanterns (불가사의)"));
+		assertEquals("Paper Lanterns (아가사)", TitleCleaner.forSearch("Paper Lanterns (아가사)"));
+		Track t = TitleCleaner.clean(track("Mira Vale - Paper Lanterns (불가사의)", "Label Channel", "firefox"));
+		assertEquals("Paper Lanterns (불가사의)", t.title());
+		// the word itself, alone or after a space, is still noise
+		assertEquals("Paper Lanterns", TitleCleaner.forSearch("Paper Lanterns [한글 가사]"));
+		assertEquals("Paper Lanterns", TitleCleaner.forSearch("Paper Lanterns (가사포함)"));
+	}
+
+	@Test
 	void anEmojiStyleSelectorNeverMakesItAnotherSong() {
 		// The player's title loses its selector (Track drops it, it draws as a box); a lyrics site's may still have it
 		same("Paper Hearts \u2764", "Paper Hearts \u2764\uFE0F");

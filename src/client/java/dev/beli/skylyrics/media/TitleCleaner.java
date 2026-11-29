@@ -27,11 +27,12 @@ public final class TitleCleaner {
 	/**
 	 * "(Official Video)", "[Lyrics]", "(4K Remaster)", "(PV)" …, also in the full-width brackets and 【】 of Japanese, Chinese and
 	 * Korean uploads, with their own words: 公式 and 官方 (official), 歌詞 and 歌词 (lyrics), 字幕 and 中字 (subtitles), 高音質 and
-	 * 高音质 (high quality), 뮤직비디오 (music video), 가사 (lyrics). Those have no word edges to look for, so they count anywhere in a bracket.
+	 * 高音质 (high quality), 뮤직비디오 (music video), 가사 (lyrics). Those have no word edges to look for, so they count anywhere in a bracket;
+	 * 가사 only where no Korean syllable comes before it, as it also ends 불가사의 (a wonder) and the name 아가사.
 	 */
 	private static final Pattern NOISE = Pattern.compile(
 			"\\s*[(\\[（［【〔][^)\\]）］】〕]*"
-					+ "(?:\\b(official|video|lyrics?|audio|visuali[sz]er|hd|hq|4k|mv|m/v|pv|clip|explicit)\\b|公式|官方|歌詞|歌词|字幕|中字|高音質|高音质|뮤직비디오|가사)"
+					+ "(?:\\b(official|video|lyrics?|audio|visuali[sz]er|hd|hq|4k|mv|m/v|pv|clip|explicit)\\b|公式|官方|歌詞|歌词|字幕|中字|高音質|高音质|뮤직비디오|(?<![가-힣])가사)"
 					+ "[^)\\]）］】〕]*[)\\]）］】〕]",
 			Pattern.CASE_INSENSITIVE);
 	private static final Pattern ARTIST_NOISE = Pattern.compile("(?i)(\\s*-\\s*topic|vevo|\\s+official)$");
