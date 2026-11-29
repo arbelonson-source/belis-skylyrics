@@ -54,6 +54,7 @@ class WindowsDemoStandByTest {
 		MediaTracker tracker = new MediaTracker(chosen, demoMode);
 		try {
 			runPolls(tracker, polls, 2);
+			awaitTitle(tracker, "Song");
 			assertEquals("Song", tracker.track().title(), "the player is read");
 			long pid = Long.parseLong(Files.readString(pidFile).strip());
 			assertTrue(alive(pid), "the helper runs");
@@ -74,6 +75,7 @@ class WindowsDemoStandByTest {
 
 			demo.set(false);
 			runPolls(tracker, polls, 2);
+			awaitTitle(tracker, "Song");
 			assertEquals("Song", tracker.track().title(), "the player is read again once the demo is off");
 			assertEquals(2, starts.get(), "by a fresh helper");
 		} finally {
@@ -88,6 +90,19 @@ class WindowsDemoStandByTest {
 			tracker.refresh();
 		}
 		awaitChoices(polls, target);
+	}
+
+	/**
+	 * Waits (a while at most) for the tracker to show {@code title}. The stand-in's song has no artist, and the tracker
+	 * waits a read for one before it shows a new song: the second of {@link #runPolls}' two polls is the one that shows
+	 * it, and that one may still be reading when its choice is counted. No poll is asked for here, so this only lets that
+	 * last one finish.
+	 */
+	private static void awaitTitle(MediaTracker tracker, String title) throws InterruptedException {
+		long until = System.nanoTime() + 30_000_000_000L;
+		while (!title.equals(tracker.track().title()) && System.nanoTime() < until) {
+			Thread.sleep(5);
+		}
 	}
 
 	/** Waits until {@code target} polls (or controls) have picked their source. */
