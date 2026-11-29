@@ -30,7 +30,9 @@ final class PaintedSkyType {
 
 	/**
 	 * The fragment shader the painted sky is drawn with when no shader pack is on, as a shader id: the file is
-	 * {@code shaders/<path>.fsh} in its namespace.
+	 * {@code shaders/<path>.fsh} in its namespace. Each version's jar holds only its own version's painted sky shader
+	 * files (paintedSkyShaders in build.gradle.kts): from 1.21.2 on Minecraft reads every shader file it finds as it loads
+	 * its resources, and one importing a file that version doesn't have stops it loading any.
 	 */
 	//? if >=26.3 {
 	/*static final String FRAGMENT = "minecraft:core/position_color";
