@@ -14,11 +14,13 @@ public final class Leftovers {
 	}
 
 	/**
-	 * Deletes files in the folder named exactly {@code <base>.<digits>.tmp} that are over a day old. A fresh one may be
-	 * another game's save in progress, and nothing else is touched. Returns how many were deleted; never throws.
+	 * Deletes files in the folder named exactly {@code <base>.<digits>.tmp} that are over a day old, and {@code <base>.tmp}:
+	 * the one name 0.8.0 and older saved the settings, the Spotify sign-in and the Windows helper through, which nothing
+	 * replaces any more (the sign-in's holds a token). A fresh one may be another game's save in progress, and nothing else
+	 * is touched. Returns how many were deleted; never throws.
 	 */
 	public static int cleanTemps(Path dir, String base, long nowMs) {
-		return cleanTemps(dir, Pattern.compile(Pattern.quote(base) + "\\.\\d+\\.tmp"), nowMs);
+		return cleanTemps(dir, Pattern.compile(Pattern.quote(base) + "(\\.\\d+)?\\.tmp"), nowMs);
 	}
 
 	/**

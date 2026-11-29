@@ -270,7 +270,12 @@ public final class WindowsMediaSource implements MediaSource {
 		List<Session> sessions = sessions(requester.ask("poll"), wallMillis.getAsLong(), monoNanos.getAsLong() / 1_000_000, seen, next);
 		seen = next;
 		sawJustWritten = next.values().stream().anyMatch(s -> s.playing() && s.justWritten());
-		Session chosen = PlayerPicker.choose(sessions, Session::key, s -> s.track().player(), Session::playing,
+		// A Spotify ad (a player with no song, see sessions) comes after the songs: it keeps Spotify followed (or picked), it
+		// never beats a song that plays
+		List<Session> candidates = new ArrayList<>(sessions.size());
+		sessions.stream().filter(s -> !s.track().isNone()).forEach(candidates::add);
+		sessions.stream().filter(s -> s.track().isNone()).forEach(candidates::add);
+		Session chosen = PlayerPicker.choose(candidates, Session::key, s -> s.track().player(), Session::playing,
 				preferredPlayer.get(), followKey(sessions, current));
 		currentSession = chosen;
 		if (chosen == null) {
@@ -279,6 +284,9 @@ public final class WindowsMediaSource implements MediaSource {
 		}
 		current = chosen.key();
 		currentDisplayName = prettyName(chosen.track().player());
+		if (chosen.track().isNone()) {
+			return Snapshot.NOTHING; // an ad: no song to show, but the buttons reach Spotify, which plays it
+		}
 		return new Snapshot(chosen.track(), chosen.positionMs(), chosen.playing(), System.nanoTime(), chosen.rate());
 	}
 
@@ -452,10 +460,64 @@ public final class WindowsMediaSource implements MediaSource {
 			after.put(key, new Seen(title, length, playing, reported, nowMs, from, updated, base, oldTimeline, justWritten, titleLength,
 					nextSince));
 			long position = position(base, from, playing, shownLength, nowMs, rate);
-			Track track = new Track(title, string(o, "artist"), string(o, "album"), shownLength, coverUrl(string(o, "cover")), playerKey(id));
-			out.add(new Session((int) number(o, "index"), id, TitleCleaner.clean(track), position, playing, rate));
+			String artist = string(o, "artist");
+			String album = string(o, "album");
+			String player = playerKey(id);
+			Track track = spotifyAd(player, title, artist, album) ? new Track("", "", "", 0, "", player)
+					: TitleCleaner.clean(fromFileName(new Track(title, artist, album, shownLength, coverUrl(string(o, "cover")), player)));
+			out.add(new Session((int) number(o, "index"), id, track, position, playing, rate));
 		}
 		return out;
+	}
+
+	/** The titles of Spotify's ads in Windows' media controls: "Advertisement", or the app's own name for its own ads. */
+	private static final Pattern SPOTIFY_AD_TITLE = Pattern.compile("(?i)advertisement|spotify|spotify\\s*[-\u2013\u2014]\\s*advertisement");
+	/** "Advertisement" where the artist goes ("Advertisement • 2 of 3"), with the advertiser's name as the title. */
+	private static final Pattern SPOTIFY_AD_ARTIST = Pattern.compile("(?i)advertisement\\b.*");
+
+	/**
+	 * Whether the Spotify app plays an ad. Windows' media controls carry no song address (the Linux reader goes by Spotify's
+	 * "/com/spotify/ad/" track id, the Mac one by its "spotify:ad:" address), so it goes by what an ad says: no album, which
+	 * every Spotify song has, and "Advertisement" or "Spotify" as the title, or "Advertisement" where the artist goes. Shown as
+	 * a song, an ad got a lyrics lookup and a place in Recently heard.
+	 */
+	static boolean spotifyAd(String player, String title, String artist, String album) {
+		return player.equals("spotify") && album.isEmpty()
+				&& (SPOTIFY_AD_TITLE.matcher(title).matches() || SPOTIFY_AD_ARTIST.matcher(artist).matches());
+	}
+
+	/** The ending of a sound or video file's name ("Song.flac"). */
+	private static final Pattern MEDIA_ENDING = Pattern.compile("(?i)\\.(mp3|flac|ogg|oga|opus|m4a|m4b|aac|alac|wav|wave|wma|ape|wv|mpc|spx|tta"
+			+ "|aif|aiff|aifc|dsf|dff|ac3|dts|mka|mkv|mp4|m4v|webm|mov|avi|wmv|flv|mpg|mpeg|ts|3gp)$");
+	/** "Band - Song" in a file name. */
+	private static final Pattern FILE_DASH = Pattern.compile("\\s+[-\u2013\u2014]\\s+");
+	/** "07" in "07 - Song.mp3": a track number, not a band. */
+	private static final Pattern TRACK_NUMBER = Pattern.compile("\\d{1,3}");
+
+	/**
+	 * A song named after its file. A file with no title tag gets its file name as the title ("Band - Song.mp3": VLC's media
+	 * controls plugin sends VLC's title, which is then the file name), and with no artist tag no artist. Shown so it had
+	 * ".mp3" in it, and looked up so it never got lyrics; now the ending goes, and with no artist "Band - Song" is "Song" by
+	 * "Band", as the Linux reader does for mpv and VLC. Only a title that ends like a file is taken for one.
+	 */
+	static Track fromFileName(Track track) {
+		var ending = MEDIA_ENDING.matcher(track.title());
+		if (!ending.find()) {
+			return track;
+		}
+		String title = track.title().substring(0, ending.start()).strip();
+		if (title.isEmpty()) {
+			return track;
+		}
+		String artist = track.artist();
+		String[] parts = FILE_DASH.split(title, 2);
+		if (artist.isEmpty() && parts.length == 2 && !parts[0].isBlank() && !parts[1].isBlank()) {
+			title = parts[1].strip();
+			if (!TRACK_NUMBER.matcher(parts[0].strip()).matches()) {
+				artist = parts[0].strip();
+			}
+		}
+		return new Track(title, artist, track.album(), track.lengthMs(), track.artUrl(), track.player(), track.uri());
 	}
 
 	/**
