@@ -534,9 +534,12 @@ public final class Updater {
 	 * finishes the job.
 	 * <p>
 	 * A second game sharing the folder may swap at the same moment, and this holds for any order of their four renames: the
-	 * old name is never made again once it is gone (so its name is not given back when the second rename fails), the new
-	 * name is only ever made over the jar that has it, and the second game's bytes are the first one's (the same checked
-	 * release).
+	 * old name is never made again once it is gone (so its name is not given back when the second rename fails), and the
+	 * second game's bytes are the first one's (the same checked release). The new name is made over the jar that has it, or
+	 * from nothing only when no other SkyLyrics jar is in the folder (the player removed the old one). A release can come out
+	 * between the two games' update checks: then the first game's rename takes the old jar to its release's name, and the
+	 * second game, finding the old jar gone and no jar under its own name, adds nothing (Fabric would load both) and tells the
+	 * player its release is out; its next start updates from the first game's jar.
 	 */
 	private static void swap(dev.beli.skylyrics.util.SafeFile.Mover mover, Path oldJar, Path part, Path target) throws IOException {
 		if (!target.equals(oldJar)) {
@@ -544,11 +547,37 @@ public final class Updater {
 				// rename(2): the old name goes and the new one comes in the same step
 				mover.move(oldJar, target, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
 			} catch (java.nio.file.NoSuchFileException e) {
-				// Another game sharing this folder renamed it first (or the player removed it): the new jar is still ours to put in place
+				// Another game sharing this folder renamed it first: its rename made the new name, and ours goes over it. No jar
+				// under the new name means the old one went elsewhere (another release, or the player): making it now could add a jar
+				if (!Files.exists(target, java.nio.file.LinkOption.NOFOLLOW_LINKS) && otherOwnJar(target)) {
+					throw new IOException("another SkyLyrics jar took the old one's place: " + target.getFileName() + " not added");
+				}
 			}
 		}
 		// Atomic, not a plain replace: Java's plain replace deletes the target first, and a kill right then would leave no jar
 		mover.move(part, target, java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+	}
+
+	/**
+	 * True when the folder holds a .jar of this mod other than {@code target}: one Fabric would load next to it. A folder that
+	 * can't be read counts as holding one (adding a jar could make two). A hidden one counts too, though Fabric skips it: the
+	 * worst a wrong yes does is tell the player the release is out instead of installing it.
+	 */
+	private static boolean otherOwnJar(Path target) {
+		try (var files = Files.newDirectoryStream(target.getParent(), "*.jar")) {
+			for (Path f : files) {
+				try {
+					if (!f.equals(target) && Files.isRegularFile(f) && valid(f, null, null)) {
+						return true;
+					}
+				} catch (Exception e) {
+					// not a jar of this mod (not a zip, unreadable): Fabric couldn't load it as one either
+				}
+			}
+		} catch (IOException | RuntimeException e) {
+			return true;
+		}
+		return false;
 	}
 
 	/** The stream's bytes, or null when there are more than max (a small jar can inflate a file to any size). */

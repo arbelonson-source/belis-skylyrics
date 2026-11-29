@@ -4,14 +4,18 @@ import static dev.beli.skylyrics.update.UpdaterSwapStepsTest.NAME;
 import static dev.beli.skylyrics.update.UpdaterSwapStepsTest.OLD;
 import static dev.beli.skylyrics.update.UpdaterSwapStepsTest.URL;
 import static dev.beli.skylyrics.update.UpdaterSwapStepsTest.jarBytes;
+import static dev.beli.skylyrics.update.UpdaterSwapStepsTest.jarOf;
 import static dev.beli.skylyrics.update.UpdaterSwapStepsTest.jars;
+import static dev.beli.skylyrics.update.UpdaterSwapStepsTest.latest;
 import static dev.beli.skylyrics.update.UpdaterSwapStepsTest.sha;
 import static dev.beli.skylyrics.update.UpdaterSwapStepsTest.windows;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
@@ -25,6 +29,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -258,5 +263,135 @@ class UpdaterTwoGamesTest {
 			assertEquals(List.of(NAME), jars(mods), "held before its move " + heldAt);
 			assertArrayEquals(data, Files.readAllBytes(mods.resolve(NAME)));
 		}
+	}
+
+	private static final String OTHER = "belis-skylyrics-0.1.5+1.21.11.jar";
+
+	/** The files left in the folder that aren't jars (a download left behind). */
+	private static List<String> others(Path mods) throws java.io.IOException {
+		try (var files = Files.list(mods)) {
+			return files.map(f -> f.getFileName().toString()).filter(n -> !n.endsWith(".jar")).sorted().toList();
+		}
+	}
+
+	/**
+	 * A release came out between the two games' update checks: the first game installs 0.1.5, the second 0.2.0. The first
+	 * one's swap takes the old jar to the 0.1.5 name while the second one is downloading (half way, the old version under the
+	 * 0.1.5 name, or done). The second one must not then make the 0.2.0 name from nothing: with 0.1.5 next to it Fabric
+	 * refuses to start. It leaves the first game's jar alone.
+	 */
+	@Test
+	void twoGamesInstallingTwoDifferentReleasesNeverLeaveTwoJars() throws Exception {
+		assumeFalse(windows(), "Windows swaps through a script after the game has quit");
+		byte[] data = jarBytes();
+		byte[] oldBytes = jarOf("0.1.0+1.21.11");
+		byte[] otherBytes = jarOf("0.1.5+1.21.11");
+		for (boolean otherDone : new boolean[] {false, true}) {
+			Path mods = Files.createDirectory(dir.resolve("mods-" + otherDone));
+			Path old = Files.write(mods.resolve(OLD), oldBytes);
+			int[] moves = {0};
+			SafeFile.Mover mover = (from, to, options) -> {
+				if (++moves[0] == 1) {
+					// The first game's swap to 0.1.5 lands just before ours starts
+					Files.move(old, mods.resolve(OTHER), StandardCopyOption.ATOMIC_MOVE);
+					if (otherDone) {
+						Path theirs = Files.write(mods.resolve(OTHER + ".theirs.part"), otherBytes);
+						Files.move(theirs, mods.resolve(OTHER), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+					}
+				}
+				Files.move(from, to, options);
+			};
+			boolean installed;
+			try {
+				installed = Updater.install(new GateNet(data, () -> { }), old, new UpdateCheck.Asset(NAME, URL, sha(data)), id -> null, mover);
+			} catch (java.io.IOException e) {
+				installed = false;
+			}
+			assertEquals(List.of(OTHER), jars(mods), "Fabric refuses two SkyLyrics jars (the other game finished: " + otherDone + ")");
+			assertFalse(installed, "not said to be in");
+			assertArrayEquals(otherDone ? otherBytes : oldBytes, Files.readAllBytes(mods.resolve(OTHER)), "the first game's jar is left as it was");
+			assertEquals(List.of(), others(mods), "no download left behind");
+		}
+	}
+
+	/**
+	 * The same, the first game's whole swap landing while the second one downloads: the second game is told 0.2.0 is out (get
+	 * it from GitHub), nothing is remembered as refused, and the next start, running 0.1.5, installs 0.2.0 as usual.
+	 */
+	@Test
+	void theGameWhoseOldJarAnotherReleaseTookIsToldTheNewOneIsOutAndGetsItAtTheNextStart() throws Exception {
+		assumeFalse(windows(), "Windows swaps through a script after the game has quit");
+		Path mods = Files.createDirectory(dir.resolve("mods"));
+		Path old = Files.write(mods.resolve(OLD), jarOf("0.1.0+1.21.11"));
+		Path memory = dir.resolve(".cache").resolve("update-refused.json");
+		byte[] data = jarBytes();
+		byte[] otherBytes = jarOf("0.1.5+1.21.11");
+		GateNet otherGameSwapsMeanwhile = new GateNet(data, () -> {
+			try {
+				Files.move(old, mods.resolve(OTHER), StandardCopyOption.ATOMIC_MOVE);
+				Files.move(Files.write(mods.resolve(OTHER + ".theirs.part"), otherBytes), mods.resolve(OTHER),
+						StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+			} catch (java.io.IOException e) {
+				throw new java.io.UncheckedIOException(e);
+			}
+		});
+		Updater.Notice n = Updater.look(Updates.INSTALL, () -> latest("0.2.0", NAME, data), otherGameSwapsMeanwhile, old, mods,
+				"0.1.0+1.21.11", "1.21.11", memory, id -> null);
+		assertEquals("0.2.0", n.version());
+		assertFalse(n.downloaded(), "0.2.0 isn't in: get it from GitHub");
+		assertNull(n.unmet(), "it needs nothing");
+		assertFalse(Files.exists(memory), "not remembered as refused");
+		assertEquals(List.of(OTHER), jars(mods));
+		assertEquals(List.of(), others(mods), "no download left behind");
+		// The next start runs the jar that is there: 0.1.5
+		GateNet net = new GateNet(data, () -> { });
+		Updater.Notice next = Updater.look(Updates.INSTALL, () -> latest("0.2.0", NAME, data), net, mods.resolve(OTHER), mods,
+				"0.1.5+1.21.11", "1.21.11", memory, id -> null);
+		assertTrue(next.downloaded(), "0.2.0 goes in at the next start");
+		assertEquals(1, net.requests.size());
+		assertEquals(List.of(NAME), jars(mods));
+		assertArrayEquals(data, Files.readAllBytes(mods.resolve(NAME)));
+	}
+
+	/**
+	 * The old jar is gone at the swap, and the mods folder can't be read to see whether another SkyLyrics jar took its place:
+	 * no jar is added (it could be the second one).
+	 */
+	@Test
+	void aSwapThatCanNotSeeWhatTookTheOldJarsPlaceAddsNoJar() throws Exception {
+		assumeFalse(windows(), "Windows swaps through a script after the game has quit");
+		assumeTrue(dir.getFileSystem().supportedFileAttributeViews().contains("posix"));
+		Path mods = Files.createDirectory(dir.resolve("mods"));
+		Path old = Files.write(mods.resolve(OLD), jarOf("0.1.0+1.21.11"));
+		byte[] data = jarBytes();
+		var unreadable = java.nio.file.attribute.PosixFilePermissions.fromString("-wx------");
+		Files.setPosixFilePermissions(mods, unreadable);
+		boolean listable;
+		try (var files = Files.newDirectoryStream(mods)) {
+			listable = true; // run as root: every folder can be read
+		} catch (java.nio.file.AccessDeniedException e) {
+			listable = false;
+		} finally {
+			Files.setPosixFilePermissions(mods, java.nio.file.attribute.PosixFilePermissions.fromString("rwx------"));
+		}
+		assumeFalse(listable, "a folder that can't be read");
+		SafeFile.Mover mover = (from, to, options) -> {
+			if (from.equals(old)) {
+				Files.delete(old);
+				Files.setPosixFilePermissions(mods, unreadable);
+			}
+			Files.move(from, to, options);
+		};
+		boolean installed;
+		try {
+			installed = Updater.install(new GateNet(data, () -> { }), old, new UpdateCheck.Asset(NAME, URL, sha(data)), id -> null, mover);
+		} catch (java.io.IOException e) {
+			installed = false;
+		} finally {
+			Files.setPosixFilePermissions(mods, java.nio.file.attribute.PosixFilePermissions.fromString("rwx------"));
+		}
+		assertEquals(List.of(), jars(mods), "no jar added");
+		assertFalse(installed);
+		assertEquals(List.of(), others(mods), "no download left behind");
 	}
 }

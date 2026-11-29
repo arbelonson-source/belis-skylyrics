@@ -304,19 +304,24 @@ class UpdaterChecksTest {
 	void anotherGameInstallingTheSameUpdateFirstLeavesOnlyTheNewJar() throws Exception {
 		Assumptions.assumeFalse(System.getProperty("os.name", "").toLowerCase().contains("win"));
 		byte[] data = jarBytes();
+		// The other game's copy of the release: a valid jar of the same version, with other bytes, so the test can tell whose is left
+		byte[] theirs = UpdaterSwapStepsTest.jarOf("0.2.0+1.21.11", "theirs.txt");
+		assertTrue(Updater.valid(Files.write(dir.resolve("theirs.check"), theirs), null, "0.2.0+1.21.11"));
+		Files.delete(dir.resolve("theirs.check"));
 		Path old = Files.writeString(dir.resolve("belis-skylyrics-0.1.0+1.21.11.jar"), "old");
 		Path target = dir.resolve(NAME);
 		int[] calls = {0};
 		dev.beli.skylyrics.util.SafeFile.Mover mover = (from, to, options) -> {
 			if (++calls[0] == 2) {
 				// The other game's install lands between our two moves: its download takes the new name over our old jar
-				Files.write(target, data);
+				Path part = Files.write(dir.resolve(NAME + ".theirs.part"), theirs);
+				Files.move(part, target, java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
 			}
 			Files.move(from, to, options);
 		};
 		// Ours goes over it in one step (the same checked release): the update is in, and it says so
 		assertTrue(Updater.install(new Net(data), old, new UpdateCheck.Asset(NAME, URL, sha(data)), id -> null, mover));
-		org.junit.jupiter.api.Assertions.assertArrayEquals(data, Files.readAllBytes(target));
+		org.junit.jupiter.api.Assertions.assertArrayEquals(data, Files.readAllBytes(target), "our download went over theirs");
 		try (var files = Files.list(dir)) {
 			assertEquals(List.of(NAME), files.map(f -> f.getFileName().toString()).toList(), "no old jar next to the new one");
 		}

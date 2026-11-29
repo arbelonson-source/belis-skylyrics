@@ -3,6 +3,8 @@ package dev.beli.skylyrics.update;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
+
 import org.junit.jupiter.api.Test;
 
 /**
@@ -27,5 +29,31 @@ class UpdateCheckPreReleaseTest {
 		assertTrue(UpdateCheck.compare("1.0.0-beta.11", "1.0.0-rc.1") < 0);
 		assertTrue(UpdateCheck.compare("1.0.0-rc.1", "1.0.0") < 0, "any dash version is older than the release itself");
 		assertEquals(0, UpdateCheck.compare("v1.0.0-rc.1", "1.0.0-rc.1+26.1"));
+	}
+
+	/** The tag against the running version, which carries the Minecraft key after a +. */
+	@Test
+	void tagsAndRunningVersionsCompareAsTheyRead() {
+		assertTrue(UpdateCheck.compare("v0.9.0", "0.8.0+1.21.11") > 0);
+		assertEquals(0, UpdateCheck.compare("V0.9.0", "0.9.0+1.21.11"));
+		assertEquals(0, UpdateCheck.compare("0.9", "0.9.0+1.21.11"), "a missing part is a zero");
+		assertTrue(UpdateCheck.compare("0.8.0", "0.8.0-rc.1+1.21.11") > 0, "the release is offered to a player on its rc");
+		assertTrue(UpdateCheck.compare("0.8.0-rc.1", "0.8.0+1.21.11") < 0, "an rc is never offered over its release");
+		assertEquals(0, UpdateCheck.compare("1.0.0-rc.1+1.21.11", "1.0.0-rc.1"), "what comes after the + doesn't count");
+		assertTrue(UpdateCheck.compare("1.0.0-rc.10", "1.0.0-rc.9+26.1-rc-1") > 0, "a dash in the Minecraft key is not part of the version");
+		assertTrue(UpdateCheck.compare("0.10.0", "0.9.9+1.21.11") > 0);
+	}
+
+	/** Every pair of a sorted list compares the way round the list has them: no two versions each count as newer than the other. */
+	@Test
+	void aSortedListOfVersionsComparesInItsOwnOrder() {
+		List<String> sorted = List.of("0.8.0-alpha", "0.8.0-alpha.1", "0.8.0-alpha.beta", "0.8.0-beta", "0.8.0-beta.2",
+				"0.8.0-beta.11", "0.8.0-rc.1", "0.8.0-rc.9", "0.8.0-rc.10", "0.8.0", "0.8.1-rc.1", "0.8.1", "0.10.0");
+		for (int i = 0; i < sorted.size(); i++) {
+			for (int j = 0; j < sorted.size(); j++) {
+				assertEquals(Integer.signum(Integer.compare(i, j)), Integer.signum(UpdateCheck.compare(sorted.get(i), sorted.get(j))),
+						sorted.get(i) + " against " + sorted.get(j));
+			}
+		}
 	}
 }

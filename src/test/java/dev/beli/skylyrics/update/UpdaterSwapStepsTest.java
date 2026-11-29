@@ -5,11 +5,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.HexFormat;
@@ -21,6 +23,7 @@ import java.util.zip.ZipOutputStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import dev.beli.skylyrics.config.SkyLyricsConfig.Updates;
 import dev.beli.skylyrics.util.SafeFile;
 
 /**
@@ -41,13 +44,34 @@ class UpdaterSwapStepsTest {
 	}
 
 	static byte[] jarBytes() throws IOException {
+		return jarOf("0.2.0+1.21.11");
+	}
+
+	/** A SkyLyrics jar at that version, as Fabric would see it. */
+	static byte[] jarOf(String version) throws IOException {
+		return jarOf(version, null);
+	}
+
+	/** As above, with one more (empty) file in it when {@code extra} isn't null: the same version with other bytes. */
+	static byte[] jarOf(String version, String extra) throws IOException {
 		java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
 		try (ZipOutputStream out = new ZipOutputStream(bytes)) {
 			out.putNextEntry(new ZipEntry("fabric.mod.json"));
-			out.write("{\"id\":\"skylyrics\",\"version\":\"0.2.0+1.21.11\"}".getBytes(StandardCharsets.UTF_8));
+			out.write(("{\"id\":\"skylyrics\",\"version\":\"" + version + "\"}").getBytes(StandardCharsets.UTF_8));
 			out.closeEntry();
+			if (extra != null) {
+				out.putNextEntry(new ZipEntry(extra));
+				out.closeEntry();
+			}
 		}
 		return bytes.toByteArray();
+	}
+
+	/** The release API's answer for one release with one jar. */
+	static String latest(String tag, String name, byte[] data) throws Exception {
+		String url = "https://github.com/arbelonson-source/belis-skylyrics/releases/download/v" + tag + "/" + name;
+		return "{\"tag_name\":\"v" + tag + "\",\"assets\":[{\"name\":\"" + name + "\",\"browser_download_url\":\"" + url
+				+ "\",\"digest\":\"sha256:" + sha(data) + "\"}]}";
 	}
 
 	static String sha(byte[] data) throws Exception {
@@ -185,5 +209,55 @@ class UpdaterSwapStepsTest {
 		assertTrue(Updater.install(new UpdaterChecksTest.Net(data), running, asset, id -> null, Files::move), "the update goes in at the next start");
 		assertEquals(List.of(NAME), jars(dir));
 		assertArrayEquals(data, Files.readAllBytes(dir.resolve(NAME)));
+	}
+
+	/**
+	 * The same through the next start's update check: Fabric says the old version is running (from the jar's own
+	 * fabric.mod.json), though its file has the new name, so the check doesn't go by the name and finishes the swap.
+	 */
+	@Test
+	void theNextStartsUpdateCheckFinishesAHalfSwap() throws Exception {
+		assumeFalse(windows(), "Windows swaps through a script after the game has quit");
+		Path halfSwapped = Files.write(dir.resolve(NAME), jarOf("0.1.0+1.21.11"));
+		byte[] data = jarBytes();
+		UpdaterChecksTest.Net net = new UpdaterChecksTest.Net(data);
+		Updater.Notice n = Updater.look(Updates.INSTALL, () -> latest("0.2.0", NAME, data), net, halfSwapped, dir,
+				"0.1.0+1.21.11", "1.21.11", null, id -> null);
+		assertTrue(n != null && n.downloaded(), "the update is in: restart");
+		assertEquals(List.of(NAME), jars(dir));
+		assertArrayEquals(data, Files.readAllBytes(dir.resolve(NAME)));
+		assertEquals(1, net.requests.size());
+	}
+
+	/** Half swapped to 0.2.0, and 0.3.0 is out by the next start: 0.3.0 goes in, and one jar is left. */
+	@Test
+	void aHalfSwapIsFinishedWithTheNewerReleaseWhenOneIsOutByTheNextStart() throws Exception {
+		assumeFalse(windows(), "Windows swaps through a script after the game has quit");
+		Path halfSwapped = Files.write(dir.resolve(NAME), jarOf("0.1.0+1.21.11"));
+		String newer = "belis-skylyrics-0.3.0+1.21.11.jar";
+		byte[] data = jarOf("0.3.0+1.21.11");
+		Updater.Notice n = Updater.look(Updates.INSTALL, () -> latest("0.3.0", newer, data), new UpdaterChecksTest.Net(data),
+				halfSwapped, dir, "0.1.0+1.21.11", "1.21.11", null, id -> null);
+		assertTrue(n.downloaded());
+		assertEquals(List.of(newer), jars(dir));
+		assertArrayEquals(data, Files.readAllBytes(dir.resolve(newer)));
+	}
+
+	/**
+	 * A read-only old jar (0444, as some launchers and modpack tools leave them): the download is forced onto the disk
+	 * while it is still our own writable file, so the update still goes in, and the new jar is read-only like the old one.
+	 */
+	@Test
+	void aReadOnlyOldJarIsStillReplacedAndTheNewOneIsReadOnlyToo() throws Exception {
+		assumeFalse(windows(), "Windows swaps through a script after the game has quit");
+		assumeTrue(dir.getFileSystem().supportedFileAttributeViews().contains("posix"));
+		Path old = Files.writeString(dir.resolve(OLD), "old");
+		Files.setPosixFilePermissions(old, PosixFilePermissions.fromString("r--r--r--"));
+		byte[] data = jarBytes();
+		assertTrue(Updater.install(new UpdaterChecksTest.Net(data), old, new UpdateCheck.Asset(NAME, URL, sha(data)), id -> null,
+				Files::move));
+		assertEquals(List.of(NAME), jars(dir));
+		assertArrayEquals(data, Files.readAllBytes(dir.resolve(NAME)));
+		assertEquals("r--r--r--", PosixFilePermissions.toString(Files.getPosixFilePermissions(dir.resolve(NAME))));
 	}
 }
