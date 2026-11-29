@@ -31,7 +31,7 @@ class WorldFlowTeleportTest {
 	}
 
 	private WorldWords words;
-	private final Eye eye = new Eye();
+	private final Eye camera = new Eye();
 	private long now = 1_000_000_000L;
 	private float sung;
 	private final String text;
@@ -48,7 +48,7 @@ class WorldFlowTeleportTest {
 		words.seed(12345);
 		words.tune(30, 6, 1, 1, 1, true, true, false, 1);
 		words.players(false, false);
-		eye.at(new Vec3(0, 80, 0));
+		camera.at(new Vec3(0, 80, 0));
 	}
 
 	@AfterEach
@@ -60,8 +60,8 @@ class WorldFlowTeleportTest {
 	/** One frame: the camera where it is, the line sung on by {@code letters}. */
 	private void frame(float letters) {
 		sung += letters;
-		words.glide(eye.position(), 0, 0, false, now);
-		words.update(0, text, sung, false, Float.NaN, Float.NaN, eye, null, null, Style.EMPTY, now);
+		words.glide(camera.position(), 0, 0, false, now);
+		words.update(0, text, sung, false, Float.NaN, Float.NaN, camera, null, null, Style.EMPTY, now);
 		now += FRAME;
 	}
 
@@ -83,7 +83,7 @@ class WorldFlowTeleportTest {
 		float cursor = before.cursor;
 		assertTrue(cursor > before.left + 5, "the row is under way: " + before.left + " to " + cursor);
 		// An ender pearl 30 blocks east, then sung on until the next piece is up
-		eye.at(new Vec3(30, 80, 0));
+		camera.at(new Vec3(30, 80, 0));
 		int pieces = before.pieces;
 		for (int k = 0; k < 400 && sentence() == before && before.pieces == pieces; k++) {
 			frame(1);
@@ -101,10 +101,10 @@ class WorldFlowTeleportTest {
 	void aTeleportBetweenLinesLetsTheNextLineStartAfreshInsteadOfUnderTheOldOne() throws Exception {
 		writeTo(3);
 		// The line ends; in the pause before the next one the old line is the one the next goes under
-		words.update(-1, null, 0, true, Float.NaN, Float.NaN, eye, null, null, Style.EMPTY, now);
+		words.update(-1, null, 0, true, Float.NaN, Float.NaN, camera, null, null, Style.EMPTY, now);
 		assertNotNull(field("last"), "the old line is kept for the next line of the verse to go under");
-		eye.at(new Vec3(0, 80, 40));
-		words.glide(eye.position(), 0, 0, false, now);
+		camera.at(new Vec3(0, 80, 40));
+		words.glide(camera.position(), 0, 0, false, now);
 		assertNull(field("last"), "after the teleport there is nothing up to go under");
 	}
 
@@ -113,16 +113,16 @@ class WorldFlowTeleportTest {
 		WorldWords.Sentence before = writeTo(3);
 		// Walking (a few blocks a second) and a jump of a few blocks in one frame
 		for (int k = 0; k < 30; k++) {
-			eye.at(eye.position().add(0.07, 0, 0));
+			camera.at(camera.position().add(0.07, 0, 0));
 			frame(0);
 		}
-		eye.at(eye.position().add(3, 0, 0));
+		camera.at(camera.position().add(3, 0, 0));
 		frame(0);
 		// Gliding, the words carried along
 		for (int k = 0; k < 30; k++) {
-			eye.at(eye.position().add(0.5, 0, 0));
-			words.glide(eye.position(), 0, 0, true, now);
-			words.update(0, text, sung, false, Float.NaN, Float.NaN, eye, null, null, Style.EMPTY, now);
+			camera.at(camera.position().add(0.5, 0, 0));
+			words.glide(camera.position(), 0, 0, true, now);
+			words.update(0, text, sung, false, Float.NaN, Float.NaN, camera, null, null, Style.EMPTY, now);
 			now += FRAME;
 		}
 		assertSame(before, sentence(), "still the same line");
