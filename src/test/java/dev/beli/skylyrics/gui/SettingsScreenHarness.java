@@ -233,6 +233,12 @@ final class SettingsScreenHarness implements AutoCloseable {
 	static final int RIGHT = InputConstants.KEY_RIGHT;
 	static final int DOWN = InputConstants.KEY_DOWN;
 	static final int CTRL = InputConstants.MOD_CONTROL;
+	/** The Shift bit of the key events: SDL's from 26.3 on, GLFW's before (1.21.4 to 1.21.8 have no MOD_SHIFT to read it from). */
+	//? if >=26.3 {
+	/*static final int SHIFT = InputConstants.MOD_SHIFT;
+	*///?} else {
+	static final int SHIFT = org.lwjgl.glfw.GLFW.GLFW_MOD_SHIFT;
+	//?}
 
 	// ---- What the screen did -------------------------------------------------------------------------------------
 

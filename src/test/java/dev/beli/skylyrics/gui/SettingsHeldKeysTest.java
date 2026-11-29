@@ -170,7 +170,7 @@ class SettingsHeldKeysTest {
 			s.key(InputConstants.KEY_PAGEDOWN, CTRL);
 			assertEquals(2, (int) s.get("tab"), "Ctrl+Page Down too (the search started on the Look tab)");
 			s.screen.search("lazy");
-			s.key(TAB, CTRL | InputConstants.MOD_SHIFT);
+			s.key(TAB, CTRL | SettingsScreenHarness.SHIFT);
 			assertEquals(1, (int) s.get("tab"), "and Ctrl+Shift+Tab goes back");
 			assertEquals(List.of(), s.errors());
 		}
