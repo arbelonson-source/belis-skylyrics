@@ -124,4 +124,17 @@ final class LibraryKeys {
 	static boolean triesAgain(boolean onFooter, boolean emptyAndFailed) {
 		return onFooter || emptyAndFailed;
 	}
+
+	/** Backspace takes the last letter off the search: with the keyboard in the search box, and something in it. */
+	static boolean backspaceEdits(boolean typing, String query) {
+		return typing && !query.isEmpty();
+	}
+
+	/**
+	 * Whether the keyboard is in the search box after a recent search is picked (a click on it, or Enter with the keyboard
+	 * on it): it is, as if the search had been typed there, so Backspace takes a letter off at once as typed letters go on.
+	 */
+	static boolean typingAfterRecentSearch() {
+		return true;
+	}
 }

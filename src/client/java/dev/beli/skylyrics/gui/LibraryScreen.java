@@ -834,6 +834,7 @@ public final class LibraryScreen extends Screen {
 				typedAt = 0;
 				stop = -1;
 				sayResults = true;
+				typing = LibraryKeys.typingAfterRecentSearch();
 			}
 		}
 	}
@@ -1781,6 +1782,7 @@ public final class LibraryScreen extends Screen {
 				if (Ui.inside(mx, my, c[0], c[1], c[2], 16)) {
 					edit(recentSearches().get(i));
 					typedAt = 0;
+					typing = LibraryKeys.typingAfterRecentSearch();
 					return true;
 				}
 			}
@@ -2023,7 +2025,7 @@ public final class LibraryScreen extends Screen {
 			return super.keyPressed(event);
 		}
 		if (typing) {
-			if (event.key() == InputConstants.KEY_BACKSPACE && !query.isEmpty()) {
+			if (event.key() == InputConstants.KEY_BACKSPACE && LibraryKeys.backspaceEdits(typing, query)) {
 				edit(event.hasControlDownWithQuirk() ? "" : query.substring(0, query.offsetByCodePoints(query.length(), -1)));
 				return true;
 			}

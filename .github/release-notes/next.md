@@ -319,6 +319,7 @@
 - **Long recent searches in a small window.** The recent searches under the song library's empty search box now always fit two side by side, and in a window too short for all of them (a 1280x720 window with **Force Unicode Font** on) the older ones stay out instead of being drawn below the library. Before, six long searches (a song's whole name each) in the smallest window (320x240) took a line each, and with **Recently heard** showing the last ones hung out below the library.
 - **Searching Recently heard while songs play.** A search of **Recently heard** that finds more than 50 songs no longer shows one of them twice when a new song is heard before you scroll to the next 50.
 - **The chosen song at the bottom of the grid.** In the song library's grid view, when Down scrolls the grid, the chosen song's artist name is no longer cut at the bottom edge of the list (it lost its lowest row of pixels, the foot of a "g" or a "y").
+- **Backspace after picking a recent search.** After you pick one of the recent searches under the song library's empty search box (with a click, or Enter), Backspace now takes letters off it right away, as typing adds them. Before, it did nothing until you typed a letter or clicked the box.
 
 ### Faster
 

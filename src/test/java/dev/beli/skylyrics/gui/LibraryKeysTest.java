@@ -176,4 +176,14 @@ class LibraryKeysTest {
 		assertEquals(2, LibraryKeys.afterShelfFrame(2, 5, false));
 		assertEquals(-1, LibraryKeys.afterShelfFrame(-1, 5, false));
 	}
+
+	@Test
+	void backspaceTakesALetterOffARecentSearchAsSoonAsItIsPicked() {
+		// A picked recent search filled the box, and letters typed next went on after it, but Backspace did nothing until a
+		// letter was typed or the box clicked: the keyboard was not in the box
+		boolean typing = LibraryKeys.typingAfterRecentSearch();
+		assertTrue(LibraryKeys.backspaceEdits(typing, "deepslate lullaby"));
+		assertFalse(LibraryKeys.backspaceEdits(typing, ""), "nothing to take off");
+		assertFalse(LibraryKeys.backspaceEdits(false, "deepslate lullaby"), "with the keyboard on the songs, Backspace leaves the search alone");
+	}
 }
