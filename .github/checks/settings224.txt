@@ -26,7 +26,8 @@
 #   the middle button shows ▶. Main: playing again, ❚❚ (the repeat pressed play).
 # Not in the pictures: holding Right on Now playing skips one song (the demo only starts over, which can't be told from
 # a picture), holding Enter on a button like Sign out presses it once, and a key let go on a screen a button opened (the
-# song library) counts as let go back on the settings. These are unit tested (SettingsHeldKeysTest, SettingsClicksTest).
+# song library) counts as let go back on the settings, and the Narrator names a tab that is clicked. These are unit
+# tested (SettingsHeldKeysTest, SettingsClicksTest).
 
 cmd weather clear
 cmd time set noon

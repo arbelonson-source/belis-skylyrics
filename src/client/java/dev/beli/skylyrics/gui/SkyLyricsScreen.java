@@ -1093,9 +1093,13 @@ public final class SkyLyricsScreen extends Screen {
 		// A new tab starts from the keyboard: the mouse has to move again before it picks a row
 		mouseMovedYet = false;
 		mouseFromX = Double.NaN;
-		announcement = Narration.tab(tabName(to), Tr.t("tab"), Tr.t("%s of %s", to + 1, TAB_COUNT),
-				focus instanceof Row row ? landing(row) : "");
+		announcement = tabSaid(to, focus instanceof Row row ? landing(row) : "");
 		afterKeyboardAction();
+	}
+
+	/** What the Narrator says as tab {@code i} opens: its name, "tab", its place, then {@code row}, where the keyboard landed. */
+	private String tabSaid(int i, String row) {
+		return Narration.tab(tabName(i), Tr.t("tab"), Tr.t("%s of %s", i + 1, TAB_COUNT), row);
 	}
 
 	/** The row the keyboard goes back to on this tab: {@code remembered} while it shows, else the next row that does (see {@link Focus#backOnTab}). */
@@ -1521,7 +1525,7 @@ public final class SkyLyricsScreen extends Screen {
 		validateFocus(); // a result from another tab lets go of the keyboard, one hidden on this tab hands it on
 		String where = focus instanceof Row row ? landing(row) : focusedNarration();
 		announcement = Narration.searchCleared(typed, Tr.t("Search cleared"), where,
-				Narration.tab(tabName(tab), Tr.t("tab"), Tr.t("%s of %s", tab + 1, TAB_COUNT), ""));
+				tabSaid(tab, ""));
 		afterKeyboardAction();
 	}
 
@@ -1786,6 +1790,8 @@ public final class SkyLyricsScreen extends Screen {
 		for (int i = 0; i < TAB_COUNT; i++) {
 			if (Ui.inside(mx, my, px + 6, tabsY + i * (TAB_H + 2), SIDEBAR_W - 12, TAB_H)) {
 				selectTab(i);
+				// as after Ctrl+Tab, the Narrator names the tab: the click leaves the keyboard on nothing there, so it said nothing
+				announcement = tabSaid(i, "");
 				return true;
 			}
 		}
@@ -1806,6 +1812,7 @@ public final class SkyLyricsScreen extends Screen {
 		}
 		if (pillW > 0 && Ui.inside(mx, my, pillX, py + 12, pillW, 16)) {
 			selectTab(MUSIC_TAB);
+			announcement = tabSaid(MUSIC_TAB, "");
 			return true;
 		}
 

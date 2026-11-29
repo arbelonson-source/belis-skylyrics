@@ -94,4 +94,17 @@ class SettingsClicksTest {
 			assertEquals("PREVIEW", s.focus());
 		}
 	}
+
+	@Test
+	void aClickOnATabHasTheNarratorSayWhichTab() throws Exception {
+		// Ctrl+Tab says the tab it opens; a click on one said nothing at all, as the keyboard was on nothing there
+		try (SettingsScreenHarness s = new SettingsScreenHarness(new Controls.Card("Sky", new Switch("Lazy follow").row))) {
+			int px = s.get("px");
+			int py = s.get("py");
+			s.click(px + 30, py + 56 + 22 + 10); // the second tab, Look
+			assertEquals(1, (int) s.get("tab"));
+			assertEquals("Look, tab, 2 of 5", s.narration());
+			assertEquals(List.of(), s.errors());
+		}
+	}
 }

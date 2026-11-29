@@ -338,6 +338,7 @@
 - **Ctrl+Tab in the settings search.** Ctrl+Tab (and Ctrl+Page Up or Page Down) in the search box now goes to the next tab, as the Narrator's key help says, instead of to the first setting found.
 - **Double-click on Preview.** A double-click on **Preview** in the settings now shows the preview, instead of hiding the settings for a blink and bringing them straight back.
 - **Enter after a click in the settings.** After a click on **Reset all**, **Preview** or the **Lyrics** switch at the bottom of the side bar, Enter or Space presses that one, as after a click on a setting. Before, Enter after a click on Reset all (for its "Click again to reset") changed the setting you had clicked before instead, which may have been out of sight.
+- **The Narrator after a click on a tab.** Clicking a tab in the settings (or the song name at the top, which opens the Music tab) now has the Narrator say which tab opened, as Ctrl+Tab does. Before, it said nothing.
 
 ### Faster
 
