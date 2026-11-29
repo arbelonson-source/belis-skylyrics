@@ -361,8 +361,8 @@ public final class IntroScreen extends Screen {
 			default -> new IntroPage(Tr.t("You're all set"), List.of(
 					Tr.t("In a world, press these keys. You can change them in Minecraft's Controls settings.")),
 					settingsKey == null && libraryKey == null ? List.of() : List.of(
-							Tr.t("Settings") + ": " + (settingsKey == null ? "-" : settingsKey),
-							Tr.t("Song library") + ": " + (libraryKey == null ? "-" : libraryKey)), "");
+							Tr.label(Tr.t("Settings"), settingsKey == null ? "-" : settingsKey),
+							Tr.label(Tr.t("Song library"), libraryKey == null ? "-" : libraryKey)), "");
 		};
 	}
 
