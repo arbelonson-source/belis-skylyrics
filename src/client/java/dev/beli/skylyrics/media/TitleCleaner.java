@@ -104,6 +104,11 @@ public final class TitleCleaner {
 	private static final Pattern STREAM = Pattern.compile("(?i)(https?|mms[htu]?|rtsp|rtmp|icyx?)://");
 	/** A spaced dash: "Artist - Song" in a stream's title, "Song - Instrumental" in Spotify's. */
 	private static final Pattern SPACED_DASH = Pattern.compile("\\s+[-\u2013\u2014]\\s+");
+	/**
+	 * "01" in "01 - Intro.mp3", a file a web server sends under its own name: a track number, not an artist. Up to two digits
+	 * or a leading 0; a station plays bands called "311" or "112", so three digits are a name.
+	 */
+	private static final Pattern TRACK_NUMBER = Pattern.compile("0\\d{0,2}|\\d{1,2}");
 
 	public static Track clean(Track track) {
 		String title = track.title();
@@ -138,7 +143,10 @@ public final class TitleCleaner {
 			String[] parts = SPACED_DASH.split(title, 2);
 			if (parts.length == 2 && !parts[0].isBlank() && !parts[1].isBlank() && !VERSION_TAG.matcher(parts[1].strip()).matches()
 					&& !versionEnd(parts[1].strip())) {
-				artist = parts[0].strip();
+				// a track number goes, as from the Linux reader's file names, and names no artist
+				if (!TRACK_NUMBER.matcher(parts[0].strip()).matches()) {
+					artist = parts[0].strip();
+				}
 				title = parts[1].strip();
 			}
 		}

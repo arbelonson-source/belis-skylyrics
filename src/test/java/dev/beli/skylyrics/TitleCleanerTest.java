@@ -567,6 +567,21 @@ class TitleCleanerTest {
 	}
 
 	@Test
+	void aWebFilesTrackNumberIsNoArtist() {
+		// mpv playing a file from a web server names it after the file, "01 - Intro.mp3": the track number was taken for the
+		// artist, as the Linux reader's own file names never take it
+		Track file = TitleCleaner.clean(new Track("01 - Paper Lanterns.mp3", "", "", 0, "", "mpv", "http://192.168.1.10:8200/MediaItems/22.mp3"));
+		assertEquals("", file.artist());
+		assertEquals("Paper Lanterns.mp3", file.title());
+		assertEquals("", TitleCleaner.clean(new Track("7 - Paper Lanterns", "", "", 0, "", "vlc", "http://radio.example/stream")).artist());
+		assertEquals("", TitleCleaner.clean(new Track("007 - Paper Lanterns", "", "", 0, "", "vlc", "http://radio.example/stream")).artist());
+		// a band named with a number, as stations play them ("311", "112"), is still the artist
+		Track band = TitleCleaner.clean(new Track("311 - Paper Lanterns", "", "", 0, "", "vlc", "http://radio.example/stream"));
+		assertEquals("311", band.artist());
+		assertEquals("Paper Lanterns", band.title());
+	}
+
+	@Test
 	void japaneseChineseAndKoreanNoiseWordsAreDroppedToo() {
 		// "【公式】" (official), "【歌詞付き】" (with lyrics), "(PV)", "【中文字幕】" (Chinese subtitles), "(가사)" (lyrics): they stayed in
 		// the song's name, and the song had no lyrics
