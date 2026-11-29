@@ -1,18 +1,15 @@
-# The Record card fading out after the music stops, with an album cover, fix/card268 (1280x720, GUI scale 2).
+# The Record card with an album cover, fix/card268 (1280x720, GUI scale 2).
 # The demo song has no cover, so this gives it one with the test hook's "songcover" command, which only the branch has:
-# run it on the branch alone (main ignores the command, so its card has no cover to lose). The before is the unit test
-# CardFadeCoverTest, which fails on main.
-# Run it: gh workflow run screenshots.yml --ref main -f version=1.21.11 -f mod_ref=fix/card268 -f script=.github/checks/card268.txt
+# run it on the branch alone (main ignores the command). Checks always play the demo song (game-check.sh refuses
+# "set demoMode false"), so the music stopping, and the card's fade after it, can't be shown here: the unit test
+# CardFadeCoverTest covers that fade and fails on main. This shows that the card still draws a cover with the change.
+# Run it: gh workflow run screenshots.yml --ref fix/card268 -f version=1.21.11 -f script=.github/checks/card268.txt
 # (and once with -f version=26.3)
 # What to look for:
 # 1. card268-cover-src: just the world with the card (plain purple label with a white dot); it becomes the cover next.
 # 2. card268-with-cover: the card's record has that picture as its turning label, and the progress line has the
 #    picture's colour instead of the usual purple.
-# 3. card268-stop-*: the demo song switched off, so the music stops and the card fades out over about a third of a
-#    second. In every frame where the card still shows, it keeps the picture on its record and the line in the same
-#    colour as in 2, with the song's name and times. Before the fix the label turned plain purple (with the white dot)
-#    and the line purple in the first frame of the fade.
-# 4. card268-gone: no card. card268-back: the demo song again without a cover, the card as in 1.
+# 3. card268-back: the cover taken away again, the card as in 1.
 # The game log must have no "Couldn't load album art" line and no error from SkyLyrics.
 
 cmd weather clear
@@ -32,13 +29,6 @@ songcover screenshots/card268-cover-src.png
 sleep 4
 shot card268-with-cover
 
-# 3. The music stops: the frames of the fade
-set demoMode false
-burst card268-stop 30 40
-sleep 4
-shot card268-gone
-
-set demoMode true
 songcover
 sleep 5
 shot card268-back
