@@ -47,6 +47,24 @@ final class ScreenKeys {
 		return ctrl && !alt || !canSearch || !typesCharacter(key);
 	}
 
+	/**
+	 * The settings tab a key goes to, like tabs in a browser: Ctrl+Tab and Ctrl+Page Down the next (1), Ctrl+Shift+Tab and
+	 * Ctrl+Page Up the one before (-1); 0 for any other key. Ctrl is the real Ctrl key, or the edit-shortcut key (Cmd on
+	 * a Mac).
+	 */
+	static int tabStep(KeyEvent event) {
+		if (!realCtrl(event) && !event.hasControlDownWithQuirk()) {
+			return 0;
+		}
+		if (event.isCycleFocus()) {
+			return event.hasShiftDown() ? -1 : 1;
+		}
+		if (event.key() == com.mojang.blaze3d.platform.InputConstants.KEY_PAGEUP) {
+			return -1;
+		}
+		return event.key() == com.mojang.blaze3d.platform.InputConstants.KEY_PAGEDOWN ? 1 : 0;
+	}
+
 	/** Which way the keyboard focus moves: Shift reverses only Tab, the arrows go by their own direction. */
 	static int focusDir(boolean cycleFocus, boolean shift, boolean up) {
 		return cycleFocus ? (shift ? -1 : 1) : (up ? -1 : 1);

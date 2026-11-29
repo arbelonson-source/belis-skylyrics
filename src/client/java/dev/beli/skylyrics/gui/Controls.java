@@ -284,6 +284,15 @@ final class Controls {
 			return false;
 		}
 
+		/**
+		 * Whether {@code event}, which this row took, pressed it once: flipped a switch, pressed a button, stepped a choice
+		 * (Enter and Space). The game hands on a held key's repeats as more presses, so the screen lets them press nothing
+		 * until the key is let go (see {@link HeldKey}); a held arrow keeps sliding a slider or stepping a choice.
+		 */
+		boolean presses(KeyEvent event) {
+			return event.isSelection() || event.isConfirmation();
+		}
+
 		int centerY() {
 			return y + height() / 2;
 		}

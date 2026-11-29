@@ -1,0 +1,147 @@
+# Keys held and clicks in the settings, fix/settings224. Minecraft 1.21.11, 1280x720 (the default size), GUI scale 3 =
+# 427x240, English, the demo song playing, the mouse resting in the middle of the window (it never moves, so a key with
+# nothing chosen goes to the first setting). "keydown X", a sleep of 0.8 s, "keydown X" again is a key held past the
+# computer's repeat delay: the press and its first repeat (the game hands repeats to a screen as more presses).
+# Run it on the branch, and with -f mod_ref=main for the old code (the script comes from --ref), and compare each shot:
+#   gh workflow run screenshots.yml --ref fix/settings224 -f version=1.21.11 -f script=.github/checks/settings224.txt
+#   gh workflow run screenshots.yml --ref fix/settings224 -f version=1.21.11 -f mod_ref=main -f script=.github/checks/settings224.txt
+#
+# - settings224-first-row-held: the Lyrics tab just opened, Enter held. Both: the white ring on Layout (the first
+#   row). Branch: Layout still on Arc. Main: the repeat stepped it to Lines.
+# - settings224-search-enter-held: "lazy" typed in the search, Enter held. Both: the ring on Lazy follow, the first
+#   result. Branch: its switch is off. Main: on (the repeat flipped it).
+# - settings224-switch-held: Lazy follow set off again, then Space held on it. Branch: on (flipped once). Main: off
+#   (flipped on, then off again by the repeat).
+# - settings224-search-esc-held: "glow" typed in the search, Esc held. Branch: the settings still open on the Lyrics tab,
+#   the search box empty. Main: the settings are gone (the repeat closed them), only the world and the lyrics.
+# - settings224-search-ctrl-tab: "glow" typed in the search, Ctrl+Tab. Branch: the Look tab (its name at the top and its
+#   highlight in the sidebar), the search box empty. Main: still the search results, the ring on the first (Glow).
+# - settings224-preview-double: a double-click on Preview (top right, two clicks 0.15 s apart). Branch: the preview:
+#   no panel, only the lyrics and the hint pill at the bottom. Main: the settings panel (the second click went back).
+# - settings224-reset-click-enter: the Display tab, Tab onto its first setting (Hide with F1, on), a click on Reset all,
+#   Enter at once. Both: the button reads "Click again to reset" (Enter that soon after the click asks again, as a
+#   double-click does, so nothing is reset on either). Branch: Hide with F1 still on, the ring on Reset all. Main: Hide
+#   with F1 turned off by the Enter, the ring on it.
+# - settings224-nowplaying-space-held: the Music tab, Tab onto Now playing, Space held. Branch: the demo song paused,
+#   the middle button shows ▶. Main: playing again, ❚❚ (the repeat pressed play).
+# Not in the pictures: holding Right on Now playing skips one song (the demo only starts over, which can't be told from
+# a picture), holding Enter on a button like Sign out presses it once, and a key let go on a screen a button opened (the
+# song library) counts as let go back on the settings. These are unit tested (SettingsHeldKeysTest, SettingsClicksTest).
+
+cmd weather clear
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+look 0 -20
+guiscale 3
+sleep 8
+set demoMode true
+set layout ARC
+set placement SKY
+set direction FOLLOW
+set lazyFollow false
+set hideWithF1 true
+sleep 1
+
+# A key held right after the settings open
+gui 0
+sleep 2
+keydown enter
+sleep 0.8
+keydown enter
+sleep 0.5
+shot settings224-first-row-held
+keyup enter
+close
+sleep 1
+set layout ARC
+sleep 1
+
+# Enter held in the search box, then Space held on the result it went to
+gui 0
+sleep 2
+search lazy
+sleep 1
+keydown enter
+sleep 0.8
+keydown enter
+sleep 0.5
+shot settings224-search-enter-held
+keyup enter
+sleep 0.5
+set lazyFollow false
+sleep 0.5
+keydown space
+sleep 0.8
+keydown space
+sleep 0.5
+shot settings224-switch-held
+keyup space
+close
+sleep 1
+set lazyFollow false
+
+# Esc held in the search box
+gui 0
+sleep 2
+search glow
+sleep 1
+keydown escape
+sleep 0.8
+keydown escape
+sleep 0.5
+shot settings224-search-esc-held
+keyup escape
+close
+sleep 1
+
+# Ctrl+Tab in the search box
+gui 0
+sleep 2
+search glow
+sleep 1
+key tab ctrl
+sleep 1
+shot settings224-search-ctrl-tab
+close
+sleep 1
+
+# A double-click on Preview (at 353-407 x 20-36), then a click a second later to go back
+gui 0
+sleep 2
+click 380 28
+sleep 0.15
+click 380 28
+sleep 1
+shot settings224-preview-double
+click 213 120
+sleep 1
+close
+sleep 1
+
+# Enter at once after a click on Reset all (at 116-178 x 208-224)
+gui 3
+sleep 2
+key tab
+sleep 0.5
+click 130 216
+key enter
+sleep 0.5
+shot settings224-reset-click-enter
+sleep 3.5
+close
+sleep 1
+set hideWithF1 true
+
+# Space held on Now playing
+gui 2
+sleep 2
+key tab
+sleep 0.5
+keydown space
+sleep 0.8
+keydown space
+sleep 1.5
+shot settings224-nowplaying-space-held
+keyup space
+close
