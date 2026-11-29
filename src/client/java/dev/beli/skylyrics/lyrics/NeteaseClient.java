@@ -117,27 +117,38 @@ public final class NeteaseClient implements LyricsSource {
 			return LrclibClient.Result.NOT_FOUND;
 		}
 		String artist = TitleCleaner.mainArtist(track.artist());
-		long id = bestMatch(title + " " + artist, track, wanted);
-		if (id < 0 && !artist.isBlank()) {
-			id = bestMatch(title, track, wanted);
+		java.util.List<Long> ids = bestMatches(title + " " + artist, track, wanted);
+		if (ids.isEmpty() && !artist.isBlank()) {
+			ids = bestMatches(title, track, wanted);
 		}
-		return id < 0 ? LrclibClient.Result.NOT_FOUND : lyrics(id, wanted);
+		// NetEase lists a song several times (the single, the album, a compilation), and some copies have no lyrics: the next
+		// one is asked then, up to MAX_COPIES
+		for (long id : ids) {
+			LrclibClient.Result r = lyrics(id, wanted);
+			if (r.found()) {
+				return r;
+			}
+		}
+		return LrclibClient.Result.NOT_FOUND;
 	}
 
 	/** Added to the rank (seconds off) of a song whose title only matches through its version brackets. */
 	private static final double EXACT_TITLE_RANK = 0.25;
+	/** How many matching copies of a song are asked for their lyrics, the best first, before it counts as having none here. */
+	static final int MAX_COPIES = 3;
 
-	private long bestMatch(String query, Track track, BooleanSupplier wanted) throws IOException, InterruptedException {
+	/** The ids of the copies that are the song, the best first (the closest in length, the same artist, the exact title). */
+	private java.util.List<Long> bestMatches(String query, Track track, BooleanSupplier wanted) throws IOException, InterruptedException {
 		JsonObject answer = get("/search/get?type=1&limit=20&s=" + URLEncoder.encode(query.strip(), StandardCharsets.UTF_8), wanted);
 		JsonObject result = object(answer, "result");
 		if (result == null || !(result.get("songs") instanceof JsonArray songs)) {
-			return -1;
+			return java.util.List.of();
 		}
 		String wantArtist = key(TitleCleaner.mainArtist(track.artist()));
 		String wantTitle = key(TitleCleaner.forSearch(track.title()));
 		double seconds = track.lengthMs() / 1000.0;
-		long best = -1;
-		double bestDiff = Double.MAX_VALUE;
+		// id -> rank; a stable sort keeps the reply's order between equal ranks, as the closest-first pick did
+		java.util.Map<Long, Double> ranks = new java.util.LinkedHashMap<>();
 		// With no artist tag only the length ties a song to the track: two artists that fit it means none, like on the main site
 		java.util.Set<String> fittingArtists = new java.util.HashSet<>();
 		for (JsonElement el : songs) {
@@ -160,12 +171,14 @@ public final class NeteaseClient implements LyricsSource {
 			if (ok && wantArtist.isEmpty()) {
 				fittingArtists.add(firstArtist(song));
 			}
-			if (ok && rank < bestDiff) {
-				best = songId;
-				bestDiff = rank;
+			if (ok && rank < ranks.getOrDefault(songId, Double.MAX_VALUE)) {
+				ranks.put(songId, rank);
 			}
 		}
-		return fittingArtists.size() > 1 ? -1 : best;
+		if (fittingArtists.size() > 1) {
+			return java.util.List.of();
+		}
+		return ranks.entrySet().stream().sorted(java.util.Map.Entry.comparingByValue()).limit(MAX_COPIES).map(java.util.Map.Entry::getKey).toList();
 	}
 
 	/** The song's first artist as a {@link #key}, or "" when it names none. */
