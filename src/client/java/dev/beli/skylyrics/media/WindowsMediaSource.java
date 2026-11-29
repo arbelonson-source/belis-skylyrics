@@ -50,6 +50,11 @@ public final class WindowsMediaSource implements MediaSource {
 	/** The very first start of the session gets longer: antivirus often scans PowerShell the first time. */
 	private static final long FIRST_START_TIMEOUT_MS = 45_000;
 	private static final long REPLY_TIMEOUT_MS = 4_000;
+	/**
+	 * The longest a poll or a control waits for the helper to start before going on without it (the poll then says the
+	 * reader is starting). Most starts are over by then; one an antivirus holds up can take most of a minute.
+	 */
+	private static final long START_WAIT_MS = 2_000;
 	/** After the helper fails to start, wait before trying again instead of starting PowerShell on every poll: this long the first time. */
 	private static final long RETRY_NS = 15_000_000_000L;
 	/** The longest wait between tries. A PC that blocks PowerShell (AppLocker, Constrained Language Mode) logs an event per try. */
@@ -83,6 +88,12 @@ public final class WindowsMediaSource implements MediaSource {
 	private final long startTimeoutMs;
 	/** How long a question waits for its answer; tests shorten it for questions a stand-in helper never answers. */
 	volatile long replyTimeoutMs;
+	/**
+	 * How long a poll or a control waits for a helper that is starting. The start itself goes on in the background for as
+	 * long as it may take, so a slow one holds up no control and no other poll (they all run on the tracker's one thread).
+	 * The game waits {@link #START_WAIT_MS}; tests that check how a start ends wait for all of it.
+	 */
+	volatile long startWaitMs = Long.MAX_VALUE;
 	private final BooleanSupplier looking;
 	/** "No update time" for a count start: a steady-clock value can be zero or below, so 0 cannot mean none. */
 	static final long NO_TIME = Long.MIN_VALUE;
@@ -103,6 +114,10 @@ public final class WindowsMediaSource implements MediaSource {
 	private long cachedAt;
 
 	private volatile @Nullable Process process;
+	/** Guards handing a started helper over against close(), which must not wait for a poll in flight. */
+	private final Object startLock = new Object();
+	/** The helper being started in the background (see {@link #ensureStarted}); null when none is. */
+	private volatile @Nullable Start starting;
 	private volatile @Nullable Writer input;
 	private BlockingQueue<String> replies = new LinkedBlockingQueue<>();
 	private long seq;
@@ -134,6 +149,7 @@ public final class WindowsMediaSource implements MediaSource {
 	/** @param looking whether anything on screen shows the song; when not, the helper is asked far less often */
 	public WindowsMediaSource(Supplier<String> preferredPlayer, Path dir, BooleanSupplier looking) {
 		this(preferredPlayer, dir, WindowsMediaSource::powershell, START_TIMEOUT_MS, REPLY_TIMEOUT_MS, looking, System::nanoTime, null);
+		startWaitMs = START_WAIT_MS;
 	}
 
 	/** Tests use a stand-in launcher, and longer timeouts for slow test machines. */
@@ -229,14 +245,22 @@ public final class WindowsMediaSource implements MediaSource {
 	 * What a poll said about one player: its state and reported position, when we asked, and the time its
 	 * position counts from (see {@link #countFrom}).
 	 *
-	 * @param baseMs the position that count starts from: the reported one, or for a player that never says when, where
-	 *               the count had got to when it paused without writing a new position
+	 * @param baseMs      the position that count starts from: the reported one, or for a player that wrote no new position
+	 *                    when it paused, where the count had got to then
+	 * @param oldTimeline the timeline is still the last song's (a song change Windows passed on before the player wrote the
+	 *                    new song's timeline), so this song was given no length
 	 */
-	record Seen(String title, long lengthMs, boolean playing, long reportedMs, long polledMs, long countFromMs, long updatedRawMs, long baseMs) {
+	record Seen(String title, long lengthMs, boolean playing, long reportedMs, long polledMs, long countFromMs, long updatedRawMs, long baseMs,
+			boolean oldTimeline) {
 
 		/** Whether this is still the same song, so its count can go on. */
 		boolean sameSong(String title, long lengthMs) {
 			return this.title.equals(title) && this.lengthMs == lengthMs;
+		}
+
+		/** Whether nothing in the timeline moved since this poll: the same length, position and update time. */
+		boolean sameTimeline(long lengthMs, long reportedMs, long updatedRawMs) {
+			return this.lengthMs == lengthMs && this.reportedMs == reportedMs && this.updatedRawMs == updatedRawMs;
 		}
 	}
 
@@ -308,6 +332,12 @@ public final class WindowsMediaSource implements MediaSource {
 			long updated = number(o, "updatedMs");
 			String key = id + "#" + (int) number(o, "index");
 			Seen prev = before.get(key);
+			// At a song change Windows can pass on the new title a moment before the player writes the new song's timeline.
+			// A timeline nothing in which moved since the last song's is still that song's: its length is not this one's (the
+			// lyrics would be looked up with it), so the song goes without one until the player writes its own
+			boolean oldTimeline = prev != null && length > 0 && prev.sameTimeline(length, reported, updated)
+					&& (!prev.title().equals(title) || prev.oldTimeline());
+			long shownLength = oldTimeline ? 0 : length;
 			// Another song on the same player starts its own count
 			Seen same = prev != null && prev.sameSong(title, length) ? prev : null;
 			boolean sameReport = same != null && same.reportedMs() == reported && same.updatedRawMs() == updated;
@@ -316,10 +346,11 @@ public final class WindowsMediaSource implements MediaSource {
 			if (sameReport && playing && same.playing()) {
 				from = same.countFromMs(); // the same report as last time: keep counting, whatever the wall clock did
 				base = same.baseMs();
-			} else if (sameReport && updated <= 0) {
-				// A player that never says when still says what it wrote last (often the start) after a pause or a resume:
-				// the song stopped, and goes on, where our count got to
-				base = playing || !same.playing() ? same.baseMs() : position(same.baseMs(), same.countFromMs(), true, length, nowMs, rate);
+			} else if (sameReport) {
+				// A player that writes no new position on a pause or a resume (one that never says when, or one that keeps the
+				// timeline it wrote when the song began) still says what it wrote last: the song stopped, and goes on, where
+				// our count got to
+				base = playing || !same.playing() ? same.baseMs() : position(same.baseMs(), same.countFromMs(), true, shownLength, nowMs, rate);
 				from = playing ? nowMs : NO_TIME;
 			} else {
 				// A first sight of this report: its age on the wall clock, once, then on the steady clock
@@ -329,9 +360,9 @@ public final class WindowsMediaSource implements MediaSource {
 				}
 				from = countFrom(playing, reported, updated > 0 ? monoMs - age : NO_TIME, nowMs, same);
 			}
-			after.put(key, new Seen(title, length, playing, reported, nowMs, from, updated, base));
-			long position = position(base, from, playing, length, nowMs, rate);
-			Track track = new Track(title, string(o, "artist"), string(o, "album"), length, coverUrl(string(o, "cover")), playerKey(id));
+			after.put(key, new Seen(title, length, playing, reported, nowMs, from, updated, base, oldTimeline));
+			long position = position(base, from, playing, shownLength, nowMs, rate);
+			Track track = new Track(title, string(o, "artist"), string(o, "album"), shownLength, coverUrl(string(o, "cover")), playerKey(id));
 			out.add(new Session((int) number(o, "index"), id, TitleCleaner.clean(track), position, playing, rate));
 		}
 		return out;
@@ -391,7 +422,14 @@ public final class WindowsMediaSource implements MediaSource {
 		if (a.contains("firefox") || HASH_ID.matcher(id).matches()) return "firefox";
 		if (a.contains("zunemusic")) return "media player";
 		if (a.contains("applemusic")) return "apple music";
-		for (String name : List.of("brave", "opera", "vivaldi", "vlc", "tidal", "deezer", "foobar2000", "musicbee", "aimp")) {
+		// Ids that make no name of their own: a packaged app's "…!App", a store id, an exe name with its build in it
+		if (a.contains("appletv")) return "apple tv";
+		if (a.contains("zunevideo")) return "movies & tv";
+		if (a.contains("windows.mediaplayer")) return "wmp"; // the old Windows Media Player, not the Media Player choice (the new app)
+		if (a.contains("amazonmusic") || a.contains("amazon music")) return "amazon music";
+		if (a.contains("youtube-music") || a.contains("youtube music") || a.contains("youtubemusic")) return "youtube music";
+		for (String name : List.of("brave", "opera", "vivaldi", "vlc", "tidal", "deezer", "foobar2000", "musicbee", "aimp",
+				"mpc-hc", "mpc-be", "potplayer", "mediamonkey")) {
 			if (a.contains(name)) {
 				return name;
 			}
@@ -419,6 +457,16 @@ public final class WindowsMediaSource implements MediaSource {
 			case "aimp" -> "AIMP";
 			case "itunes" -> "iTunes";
 			case "foobar2000" -> "foobar2000";
+			case "apple tv" -> "Apple TV";
+			case "movies & tv" -> "Movies & TV";
+			case "wmp" -> "Windows Media Player";
+			case "amazon music" -> "Amazon Music";
+			case "youtube music" -> "YouTube Music";
+			case "mpc-hc" -> "MPC-HC";
+			case "mpc-be" -> "MPC-BE";
+			case "potplayer" -> "PotPlayer";
+			case "mediamonkey" -> "MediaMonkey";
+			case "mpv" -> "mpv";
 			case "" -> "";
 			default -> Character.toUpperCase(player.charAt(0)) + player.substring(1);
 		};
@@ -483,25 +531,59 @@ public final class WindowsMediaSource implements MediaSource {
 		}
 	}
 
+	/**
+	 * Makes sure a helper runs, starting one if needed. The start goes on on a thread of its own: this waits for it only
+	 * {@link #startWaitMs}, then says the reader is starting. Everything here runs on the tracker's one thread, so a start
+	 * waited out here (antivirus can hold the first PowerShell after boot for most of a minute) would hold up every poll and
+	 * every play/pause, next and seek pressed meanwhile, and send those late.
+	 */
 	private void ensureStarted() throws IOException, InterruptedException {
 		Process p = process;
 		if (p != null && p.isAlive()) {
 			return;
 		}
-		boolean died = p != null;
-		stop();
-		if (died) {
-			// It said what was wrong and exited (the script does that when Windows' media controls fail for good)
-			backOffIfEarly();
-		}
-		if (System.nanoTime() < retryAt) {
-			throw new IOException(startError);
-		}
-		try {
-			start();
-		} catch (IOException | RuntimeException e) {
+		int generation = closes;
+		Start s = starting; // only this thread (polls and controls hold the lock on this) begins one
+		if (s == null) {
+			boolean died = p != null;
 			stop();
-			startError = detail(e);
+			if (died) {
+				// It said what was wrong and exited (the script does that when Windows' media controls fail for good)
+				backOffIfEarly();
+			}
+			if (System.nanoTime() < retryAt) {
+				throw new IOException(startError);
+			}
+			s = new Start(startLimitMs(startTimeoutMs, everReady));
+			synchronized (startLock) {
+				if (closes != generation) {
+					throw new IOException(Tr.t("The Windows music reader stopped")); // closed during this poll (the game is closing)
+				}
+				starting = s;
+			}
+			Thread t = new Thread(s, "SkyLyrics Windows media start");
+			t.setDaemon(true);
+			t.start();
+		}
+		Started ready;
+		try {
+			long waitMs = startWaitMs;
+			ready = waitMs == Long.MAX_VALUE ? s.done.get() : s.done.get(waitMs, TimeUnit.MILLISECONDS);
+		} catch (java.util.concurrent.TimeoutException e) {
+			// Not a failing reader (no error toast): the tracker treats it like a source still being set up
+			throw new SpotifyWebSource.NotSetUp(Tr.t("Starting %s…", "Windows PowerShell"));
+		} catch (java.util.concurrent.ExecutionException e) {
+			synchronized (startLock) {
+				if (starting != s) {
+					throw new IOException(Tr.t("The Windows music reader stopped")); // closed while it started: not a failed start
+				}
+				starting = null;
+			}
+			Throwable cause = e.getCause();
+			if (cause instanceof Error error) {
+				throw error;
+			}
+			startError = detail(cause);
 			failuresInARow++;
 			retryAt = System.nanoTime() + retryDelayNs(failuresInARow);
 			// A PC that can never run PowerShell fails the same way every time: say it once (and again only when it changes)
@@ -509,7 +591,63 @@ public final class WindowsMediaSource implements MediaSource {
 				loggedStartError = startError;
 				LOG.warn("Couldn't read Windows' media controls: {}", dev.beli.skylyrics.util.LogText.redact(startError, System.getProperty("user.home")));
 			}
-			throw new IOException(startError, e);
+			throw new IOException(startError, cause);
+		}
+		synchronized (startLock) {
+			if (starting != s) {
+				throw new IOException(Tr.t("The Windows music reader stopped")); // close() took it and stopped it
+			}
+			starting = null;
+			// Handed over under the lock, so a close() now either finds the start or the running helper, never neither
+			replies = ready.replies();
+			input = ready.input();
+			process = ready.process();
+			startedAt = ready.startedAt();
+		}
+		answered = false;
+		everReady = true;
+		LOG.info("Reading music from Windows' media controls");
+	}
+
+	/** A helper that has said it is ready, as its start hands it over. */
+	private record Started(Process process, Writer input, BlockingQueue<String> replies, long startedAt) {
+	}
+
+	/** One helper start, on a thread of its own; close() can stop it before it is handed over. */
+	private final class Start implements Runnable {
+		final java.util.concurrent.CompletableFuture<Started> done = new java.util.concurrent.CompletableFuture<>();
+		private final long limitMs;
+		private volatile @Nullable Process process;
+		private volatile @Nullable Writer input;
+		private volatile boolean cancelled;
+
+		Start(long limitMs) {
+			this.limitMs = limitMs;
+		}
+
+		@Override
+		public void run() {
+			try {
+				done.complete(launch(this, limitMs));
+			} catch (Throwable e) {
+				done.completeExceptionally(e);
+			}
+		}
+
+		/** Records the helper as soon as it runs, so a cancel can stop it; says whether it is still wanted. */
+		boolean began(Process p, Writer w) {
+			process = p;
+			input = w;
+			return !cancelled;
+		}
+
+		/** Stops the helper this start launched, now or (in {@link #began}) as soon as it has one. Waits for it to end. */
+		void cancel() {
+			cancelled = true;
+			Process p = process;
+			if (p != null) {
+				end(p, input);
+			}
 		}
 	}
 
@@ -528,7 +666,7 @@ public final class WindowsMediaSource implements MediaSource {
 		return everReady ? normalMs : Math.max(normalMs, FIRST_START_TIMEOUT_MS);
 	}
 
-	private static String detail(Exception e) {
+	private static String detail(Throwable e) {
 		return e.getMessage() == null || e.getMessage().isEmpty() ? e.toString() : e.getMessage();
 	}
 
@@ -596,7 +734,11 @@ public final class WindowsMediaSource implements MediaSource {
 		}
 	}
 
-	private void start() throws IOException, InterruptedException {
+	/**
+	 * Prepares the script, starts the helper and waits up to {@code limitMs} for it to say it is ready. Runs on the start's
+	 * own thread; a helper that doesn't get that far is stopped again.
+	 */
+	private Started launch(Start s, long limitMs) throws IOException, InterruptedException {
 		Path covers = dir.resolve("covers");
 		Path script = dir.resolve(SCRIPT);
 		byte[] bytes = scriptBytes(bundledScript);
@@ -622,27 +764,31 @@ public final class WindowsMediaSource implements MediaSource {
 		} catch (IOException e) {
 			throw new IOException(Tr.t("Couldn't start the Windows music reader. Check that Windows PowerShell is installed, then reopen the game. (%s)", e.getMessage()), e);
 		}
-		BlockingQueue<String> queue = new LinkedBlockingQueue<>();
-		replies = queue;
-		process = p;
-		input = new BufferedWriter(new OutputStreamWriter(p.getOutputStream(), StandardCharsets.UTF_8));
-		Thread reader = new Thread(() -> read(p, queue), "SkyLyrics Windows media");
-		reader.setDaemon(true);
-		reader.start();
-		startedAt = System.nanoTime();
-		answered = false;
+		Writer w = new BufferedWriter(new OutputStreamWriter(p.getOutputStream(), StandardCharsets.UTF_8));
+		try {
+			if (!s.began(p, w)) {
+				throw new IOException(Tr.t("The Windows music reader stopped")); // closed while it was being started
+			}
+			BlockingQueue<String> queue = new LinkedBlockingQueue<>();
+			Thread reader = new Thread(() -> read(p, queue), "SkyLyrics Windows media");
+			reader.setDaemon(true);
+			reader.start();
+			long startedAt = System.nanoTime();
 
-		String first = queue.poll(startLimitMs(startTimeoutMs, everReady), TimeUnit.MILLISECONDS);
-		JsonObject hello = first == null || first == END ? null : parse(first);
-		if (hello == null || !hello.has("ready") || !hello.get("ready").getAsBoolean()) {
-			String error = hello == null ? "" : helperError(hello);
-			throw new IOException(!error.isEmpty() ? error
-					: first == null ? Tr.t("The Windows music reader took too long to start. Reopen the game and give it a moment.")
-					: Tr.t("The Windows music reader stopped right away. Check that Windows PowerShell is installed, then reopen the game.")
-							+ lastLogLine(dir.resolve("windows-media.log")));
+			String first = queue.poll(limitMs, TimeUnit.MILLISECONDS);
+			JsonObject hello = first == null || first == END ? null : parse(first);
+			if (hello == null || !hello.has("ready") || !hello.get("ready").getAsBoolean()) {
+				String error = hello == null ? "" : helperError(hello);
+				throw new IOException(!error.isEmpty() ? error
+						: first == null ? Tr.t("The Windows music reader took too long to start. Reopen the game and give it a moment.")
+						: Tr.t("The Windows music reader stopped right away. Check that Windows PowerShell is installed, then reopen the game.")
+								+ lastLogLine(dir.resolve("windows-media.log")));
+			}
+			return new Started(p, w, queue, startedAt);
+		} catch (IOException | RuntimeException | InterruptedException e) {
+			end(p, w);
+			throw e;
 		}
-		everReady = true;
-		LOG.info("Reading music from Windows' media controls");
 	}
 
 	/**
@@ -693,9 +839,13 @@ public final class WindowsMediaSource implements MediaSource {
 		process = null;
 		input = null;
 		missed = 0; // a new helper must not inherit the old one's unanswered questions
-		if (p == null) {
-			return;
+		if (p != null) {
+			end(p, w);
 		}
+	}
+
+	/** Ends a helper and waits for it to be gone. */
+	private static void end(Process p, @Nullable Writer w) {
 		try {
 			if (w != null) {
 				w.close(); // the script ends by itself when its input closes
@@ -854,6 +1004,14 @@ public final class WindowsMediaSource implements MediaSource {
 	public void close() {
 		closes++;
 		cached = null;
+		Start s;
+		synchronized (startLock) {
+			s = starting;
+			starting = null;
+		}
+		if (s != null) {
+			s.cancel(); // a helper still starting would otherwise run on, unused, until the game closes
+		}
 		stop();
 		retryAt = 0;
 	}
