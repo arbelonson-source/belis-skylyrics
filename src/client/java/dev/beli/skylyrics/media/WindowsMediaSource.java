@@ -79,6 +79,11 @@ public final class WindowsMediaSource implements MediaSource {
 	 * made better (an estimate, or an ad before a video in a browser).
 	 */
 	private static final long NEXT_TIMELINE_MS = 20_000;
+	/**
+	 * A new title on the last song's timeline starts from the top when the count on that timeline is further along than
+	 * this (it counts the last song). Less may be the new song's own timeline, written a poll or two before its title.
+	 */
+	private static final long OWN_START_MS = 3_000;
 	/** Firefox shows up under a hash of its install folder instead of a name. */
 	private static final Pattern HASH_ID = Pattern.compile("[0-9A-Fa-f]{16}");
 	/** Put in the queue when the helper's output ends. Compared by identity. */
@@ -456,6 +461,15 @@ public final class WindowsMediaSource implements MediaSource {
 					age = Math.min(age, length);
 				}
 				from = countFrom(playing, reported, updated > 0 ? monoMs - age : NO_TIME, nowMs, same);
+			}
+			if (oldTimeline && !sameTitle && position(base, from, playing, 0, nowMs, rate) > OWN_START_MS) {
+				// The new title came on the last song's timeline, whose position is the last song's too: this song starts from
+				// the top now and counts on from there until the player writes its own. A count only a moment along may be this
+				// song's own timeline, written a poll before its title and as long as the last song: that one stays. Nor is the
+				// report where this song pauses, however fresh
+				base = 0;
+				from = playing ? nowMs : NO_TIME;
+				justWritten = false;
 			}
 			after.put(key, new Seen(title, length, playing, reported, nowMs, from, updated, base, oldTimeline, justWritten, titleLength,
 					nextSince));
