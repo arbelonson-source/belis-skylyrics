@@ -84,6 +84,18 @@ final class FollowAnchor {
 		return LyricsRenderer.tanHalfWide(mc.options.fov().get(), mc.getWindow().getWidth(), mc.getWindow().getHeight());
 	}
 
+	/**
+	 * The pitch floating lyrics (Lines, and an instrumental's note line) and the sparkles round them aim at: half the
+	 * Height above where you look ({@code camPitch}, negative looking up), at most 15 degrees. It isn't held within 90:
+	 * looking nearly straight up it runs on over the top, past -90, and the lyrics' turn (yaw, then this pitch) and the
+	 * sky effects' sphere carry on smoothly there, so the lyrics keep their place above the crosshair, upright, as at
+	 * any other pitch; the same looking down with a negative Height. Held within 85, they came down onto the crosshair
+	 * past 74 degrees up and sat 5 below it straight up.
+	 */
+	static float floatingPitch(float camPitch, float height) {
+		return camPitch - Math.min(height, 30) * 0.5f;
+	}
+
 	/** How fast the anchor moves per second; infinite means snap. */
 	static float speed(boolean lazy) {
 		return lazy ? LAZY_SPEED : Float.POSITIVE_INFINITY;
