@@ -56,15 +56,24 @@ class UpdaterSwapStepsTest {
 	static byte[] jarOf(String version, String extra) throws IOException {
 		java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
 		try (ZipOutputStream out = new ZipOutputStream(bytes)) {
-			out.putNextEntry(new ZipEntry("fabric.mod.json"));
+			out.putNextEntry(fixedTime(new ZipEntry("fabric.mod.json")));
 			out.write(("{\"id\":\"skylyrics\",\"version\":\"" + version + "\"}").getBytes(StandardCharsets.UTF_8));
 			out.closeEntry();
 			if (extra != null) {
-				out.putNextEntry(new ZipEntry(extra));
+				out.putNextEntry(fixedTime(new ZipEntry(extra)));
 				out.closeEntry();
 			}
 		}
 		return bytes.toByteArray();
+	}
+
+	/**
+	 * A zip entry stamps the time it was written, so two jars of one version made a second apart would have other bytes: the
+	 * same fixed time makes the same version the same bytes, however long a test takes.
+	 */
+	private static ZipEntry fixedTime(ZipEntry entry) {
+		entry.setTime(946_684_800_000L);
+		return entry;
 	}
 
 	/** The release API's answer for one release with one jar. */

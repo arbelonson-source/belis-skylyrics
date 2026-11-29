@@ -1,5 +1,7 @@
 package dev.beli.skylyrics.gui;
 
+import dev.beli.skylyrics.Formats;
+
 /** The words the Narrator says for the settings screen, built from texts that are already translated. */
 final class Narration {
 	private Narration() {
@@ -50,10 +52,16 @@ final class Narration {
 		return join(section, error, title, under, place);
 	}
 
-	/** A value as it is said aloud: "40%" is "40 percent", "-10°" "-10 degrees", "1.5×" "1.5 times", "+0.50 s" "+0.50 seconds". */
+	/**
+	 * A value as it is said aloud: "40%" is "40 percent", "-10°" "-10 degrees", "1.5×" "1.5 times", "+0.50 s" "+0.50
+	 * seconds". The units are the game language's ("40 %" in French, "+0,50 сек." in Russian, see {@link Formats}).
+	 */
 	static String speakable(String value, String percent, String degrees, String times, String seconds) {
-		return value.replace("%", " " + percent).replace("°", " " + degrees).replace("×", " " + times)
-				.replaceAll("(\\d) s$", "$1 " + java.util.regex.Matcher.quoteReplacement(seconds));
+		String said = value.replace(" %", "%").replace("%", " " + percent).replace("°", " " + degrees).replace("×", " " + times);
+		String unit = Formats.afterNumber(Formats.SECONDS);
+		int number = said.length() - unit.length();
+		return !unit.isEmpty() && number > 0 && said.endsWith(unit) && Character.isDigit(said.charAt(number - 1))
+				? said.substring(0, number) + " " + seconds : said;
 	}
 
 	/** What the Narrator says after Ctrl+Tab: the tab, and the row the keyboard lands on there when there is one. */

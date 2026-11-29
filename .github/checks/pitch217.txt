@@ -1,0 +1,105 @@
+# Floating lyrics looking steeply up and down, fix/pitch217 (Minecraft 1.21.11, 1280x720, the usual FOV 70, a clear
+# night held at time 15000 so the moon is low in the east and not behind the lyrics overhead, sky off with Twinkling
+# stars on so the sparkles round the lyrics show). The lyrics float half the Height (22, so 11 degrees, about 100
+# pixels) above the crosshair; main held their pitch within 85 degrees, so looking up past about 74 they crept down
+# onto the crosshair and below it. Facing south unless said. Each part, the branch against main:
+# 1. pitch217-lines-up60 / -up75 / -up85 / -up90 (Lines, Floating, the demo song): branch: in all four the line being
+#    sung sits at the same place on screen, about 100 pixels above the crosshair, upright, with the sparkles round it.
+#    Main: -up60 the same; -up75 about 10 pixels lower; -up85 the line on the crosshair; -up90 about 45 pixels (5
+#    degrees) below it. The sparkles stay about the lines on both (straight up they bunch round the top of the sky, so
+#    there they spread over the crosshair too, on both).
+# 2. pitch217-lines-up90-west (still straight up, turned to face west): the stars have turned round the crosshair,
+#    the lines haven't: as -up90 on each (branch above the crosshair, main below), upright and not mirrored.
+# 3. pitch217-lines-down60 / -down90 (looking down, Height 22): the same on both, about 100 pixels above the crosshair
+#    (the old limit never reached them). pitch217-low-down85 / -down90 (Height -10: the lines float 5 degrees below the
+#    crosshair): branch: about 45 pixels below the crosshair in both; main: -down85 on the crosshair, -down90 about 45
+#    pixels above it.
+# 4. pitch217-arc-up85 / -up90 (Arc, Floating, made-up test lines, each shot 1.5 s after a new line was put where you
+#    look): branch: the new line's middle 45 to 75 pixels (5 to 8 degrees) above the crosshair, at most about 10
+#    pixels to one side, leaning a few degrees at most; main: -up85 on the crosshair, -up90 about 45 pixels below it.
+#    pitch217-arcsky-up90 (Arc in the Sky, Direction Follow, which also puts a new line where you look): the same as
+#    -arc-up90 on each, in the sky's bigger letters.
+# 5. pitch217-world-up90 (World, Placement left on Floating, Direction Follow, looking straight up): the same on both.
+#    World words go by Direction, not Placement, and keep to their own limits: new words gather at most 75 degrees up,
+#    so here they sit about 15 degrees below the crosshair, in the lower part of the screen.
+# Not shot: Lazy follow (in the sky it keeps the Height), View lock (it keeps the pinned spot) and Elytra mode (World
+# words, and it needs gliding) don't go by the changed pitch; FollowAnchorTest and ViewLockTest still pass as before.
+# Run it, and with -f mod_ref=main for the old code (the script comes from --ref):
+#   gh workflow run screenshots.yml --ref fix/pitch217 -f version=1.21.11 -f script=.github/checks/pitch217.txt
+#   gh workflow run screenshots.yml --ref fix/pitch217 -f version=1.21.11 -f mod_ref=main -f script=.github/checks/pitch217.txt
+
+cmd weather clear
+cmd time set 15000
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+set sky OFF
+set constellations false
+set shootingStars false
+set twinkle true
+set layout LINES
+set placement FLOATING
+set direction FOLLOW
+set height 22
+set lazyFollow false
+set viewLock false
+look 0 -22
+sleep 8
+
+# 1: Lines, looking further and further up
+look 0 -60
+sleep 2
+shot pitch217-lines-up60
+look 0 -75
+sleep 2
+shot pitch217-lines-up75
+look 0 -85
+sleep 2
+shot pitch217-lines-up85
+look 0 -90
+sleep 2
+shot pitch217-lines-up90
+
+# 2: Straight up, turned round to face west
+look 90 -90
+sleep 3
+shot pitch217-lines-up90-west
+
+# 3: Looking down, with the usual Height and with the lines below the crosshair
+look 0 60
+sleep 2
+shot pitch217-lines-down60
+look 0 90
+sleep 2
+shot pitch217-lines-down90
+set height -10
+look 0 85
+sleep 2
+shot pitch217-low-down85
+look 0 90
+sleep 2
+shot pitch217-low-down90
+set height 22
+
+# 4: Arc, a new line put where you look
+set layout ARC
+fastlines 20000 Lantern light above | Glow on | Up we go | Higher still | Over the top
+look 0 -85
+seek 20.5
+sleep 1.5
+shot pitch217-arc-up85
+look 0 -90
+seek 40.5
+sleep 1.5
+shot pitch217-arc-up90
+set placement SKY
+seek 60.5
+sleep 1.5
+shot pitch217-arcsky-up90
+
+# 5: World words looking straight up
+set layout WORLD
+set placement FLOATING
+look 0 -90
+seek 80.5
+sleep 3
+shot pitch217-world-up90
