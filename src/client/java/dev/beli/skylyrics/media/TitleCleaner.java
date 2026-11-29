@@ -38,7 +38,8 @@ public final class TitleCleaner {
 					+ "[^)\\]）］】〕]*[)\\]）］】〕]",
 			Pattern.CASE_INSENSITIVE);
 	private static final Pattern ARTIST_NOISE = Pattern.compile("(?i)(\\s*-\\s*topic|vevo|\\s+official)$");
-	private static final Pattern DASH = Pattern.compile("\\s+[-\u2013\u2014|]\\s+");
+	/** Between artist and song in a video title: a dash, "|", or "_" as 1theK (원더케이) writes "[MV] Artist _ Song". */
+	private static final Pattern DASH = Pattern.compile("\\s+[-\u2013\u2014|_]\\s+");
 
 	private static final Pattern TOPIC = Pattern.compile("(?i).*\\s-\\s*topic$");
 	/**

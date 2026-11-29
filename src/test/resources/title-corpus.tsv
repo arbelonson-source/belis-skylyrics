@@ -484,3 +484,9 @@ search	Song ft.Guest	Song	Song
 search	Feat.Song	Feat.Song	Feat.Song
 search	Song Featherweight	Song Featherweight	Song Featherweight
 same	砂の惑星 feat.初音ミク	砂の惑星	true
+# Korean "[MV]" and "[Special Clip]" videos; 1theK (원더케이) writes "Artist _ Song"
+clean	firefox	[MV] IU(아이유) _ Palette(팔레트) (Feat. G-DRAGON)	1theK (원더케이)			Palette(팔레트) (Feat. G-DRAGON)	IU(아이유)	Palette(팔레트)
+clean	firefox	[MV] 10CM _ Phonecert(폰서트)	1theK (원더케이)			Phonecert(폰서트)	10CM	Phonecert(폰서트)
+clean	firefox	[MV] 볼빨간사춘기 - 우주를 줄게	1theK (원더케이)			우주를 줄게	볼빨간사춘기	우주를 줄게
+clean	firefox	[MV] BIBI - 밤양갱(Bam Yang Gang)	BIBI			밤양갱(Bam Yang Gang)	BIBI	밤양갱(Bam Yang Gang)
+clean	firefox	[Special Clip] SEVENTEEN - 아주 NICE	SEVENTEEN			아주 NICE	SEVENTEEN	아주 NICE
