@@ -519,6 +519,16 @@ class TitleCleanerTest {
 	}
 
 	@Test
+	void anArtistListJoinedWithSemicolonsOrSlashesIsCutToTheFirstArtist() {
+		// Many taggers join a file's artists with "; " or " / "
+		assertEquals("Made Up Band", TitleCleaner.mainArtist("Made Up Band; Guest Singer"));
+		assertEquals("Made Up Band", TitleCleaner.mainArtist("Made Up Band;Guest Singer"));
+		assertEquals("Made Up Band", TitleCleaner.mainArtist("Made Up Band / Guest Singer"));
+		// a name with a slash in it stays whole
+		assertEquals("AB/CD", TitleCleaner.mainArtist("AB/CD"));
+	}
+
+	@Test
 	void anEmojiStyleSelectorNeverMakesItAnotherSong() {
 		// The player's title loses its selector (Track drops it, it draws as a box); a lyrics site's may still have it
 		same("Paper Hearts \u2764", "Paper Hearts \u2764\uFE0F");

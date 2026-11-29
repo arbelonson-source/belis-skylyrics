@@ -377,10 +377,11 @@ public final class TitleCleaner {
 		return a.length() <= SHOWN_ARTIST_MAX ? a : CREDIT_SPLIT.split(a, 2)[0].trim();
 	}
 
-	private static final Pattern CREDIT_JOIN = Pattern.compile("\\s*(,|&|\\bfeat\\.?|\\bft\\.?|\\bx\\b)\\s*");
+	/** What joins two artists in a credit; a file's tags often join them with "; " or " / " too ("AB/CD" is one name). */
+	private static final Pattern CREDIT_JOIN = Pattern.compile("\\s*(,|&|;|\\bfeat\\.?|\\bft\\.?|\\bx\\b)\\s*|\\s+/\\s+");
 
 	/**
-	 * First artist only: "A, B & C" -> "A". A name that starts with one of the joining signs ("&Nova") keeps it: cut there
+	 * First artist only: "A, B & C" -> "A", "A; B" -> "A". A name that starts with one of the joining signs ("&Nova") keeps it: cut there
 	 * it would be empty, and a lookup by an empty artist takes any band's song of that title.
 	 */
 	public static String mainArtist(String artist) {

@@ -610,4 +610,12 @@ class LrclibClientTest {
 		assertFalse(findWith(song("Paper Lanterns", BAND, 120), hit("Paper Lanterns (Sped Up)", BAND, 104, "[00:01.00]too fast")).found());
 	}
 
+	@Test
+	void anArtistListJoinedWithSemicolonsIsAlsoSearchedByItsFirstArtist() throws Exception {
+		// A file tagged "Made Up Band; Guest Singer", as many taggers join several artists. Like LRCLIB, a search naming that whole
+		// list finds nothing, and the list was never cut to its first artist, so the song had no lyrics
+		searchByQuery = q -> q.contains("Guest") ? "[]" : "[" + hit("A Made-Up Song", BAND, 200, "[00:01.00]right") + "]";
+		assertEquals("[00:01.00]right", client.find(song("A Made-Up Song", BAND + "; Guest Singer", 200)).synced());
+	}
+
 }
