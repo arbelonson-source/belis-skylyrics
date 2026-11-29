@@ -400,8 +400,11 @@ public final class LyricsService {
 		} catch (InterruptedException e) {
 			Thread.currentThread().interrupt();
 			// Stopped by a new song or by wake(), which moved the generation on (so this does nothing), or by Lyrics going off
-			// before the next tick's wake() saw it: then the song waits for them, as one that started while they were off
-			park(gen, skipCache);
+			// before the next tick's wake() saw it: then the song waits for them, as one that started while they were off.
+			// Not when the game is closing (shutdown interrupts every lookup): the song stays as it was
+			if (!executor.isShutdown()) {
+				park(gen, skipCache);
+			}
 		} catch (Exception e) {
 			if (generation.get() != gen) {
 				return;
