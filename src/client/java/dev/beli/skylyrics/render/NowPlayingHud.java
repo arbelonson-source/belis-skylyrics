@@ -1713,12 +1713,18 @@ public final class NowPlayingHud {
 	}
 
 	private Content songInfo(Track track, LyricsService.State state) {
-		// Worked out from the song, its state and the language, so it is only built again when one of them changes
-		SongSource source = new SongSource(track.title(), track.artist(), tracker.sourceName(), state, Language.getInstance(), SkyLyricsConfig.get().demoMode);
+		// Worked out from the song, its state and the language, so it is only built again when one of them changes; the
+		// kept source is compared part by part, so a frame like the one before builds no new one to compare
+		String player = tracker.sourceName();
+		Object language = Language.getInstance();
+		boolean demo = SkyLyricsConfig.get().demoMode;
 		Content kept = songContent;
-		if (kept != null && source.equals(songSource)) {
+		SongSource was = songSource;
+		if (kept != null && was != null && Objects.equals(was.title(), track.title()) && Objects.equals(was.artist(), track.artist())
+				&& Objects.equals(was.source(), player) && was.state() == state && Objects.equals(was.language(), language) && was.demo() == demo) {
 			return kept;
 		}
+		SongSource source = new SongSource(track.title(), track.artist(), player, state, language, demo);
 		Content made = buildSongInfo(track, state, source.demo());
 		songSource = source;
 		songContent = made;
