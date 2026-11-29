@@ -287,9 +287,13 @@ class MacAppleScriptTest {
 		}
 	}
 
-	/** Holds a lock shared by every test JVM on this Mac while {@code body} talks to Finder. */
+	/**
+	 * Holds a lock shared by every test JVM on this Mac while {@code body} talks to Finder. In /tmp, not java.io.tmpdir:
+	 * Gradle gives each version's test JVM a tmpdir of its own, so the versions' dialogs could overlap (one gave up after
+	 * 755 ms, before the 2 s limit it was there to hit).
+	 */
 	private static void withFinderToMyself(Callable<Void> body) throws Exception {
-		Path lockFile = Path.of(System.getProperty("java.io.tmpdir"), "skylyrics-finder-test.lock");
+		Path lockFile = Path.of("/tmp", "skylyrics-finder-test.lock");
 		try (FileChannel channel = FileChannel.open(lockFile, StandardOpenOption.CREATE, StandardOpenOption.WRITE);
 				FileLock lock = channel.lock()) {
 			body.call();
