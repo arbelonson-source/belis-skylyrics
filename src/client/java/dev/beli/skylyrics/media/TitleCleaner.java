@@ -1,6 +1,8 @@
 package dev.beli.skylyrics.media;
 
 import java.text.Normalizer;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Matcher;
@@ -142,7 +144,12 @@ public final class TitleCleaner {
 			// On the artist's own channel "Artist - Live" is a song called "Live", not Spotify's "Song - Live" in a browser. A video
 			// names no album; a music site does, and there "Band - 2015 Remaster" by that band is the band's song called "Band"
 			boolean channelFirst = parts.length == 2 && track.album().isBlank() && !channel.isEmpty() && key(parts[0]).equals(channel);
-			if (parts.length == 2 && !parts[0].isBlank() && !parts[1].isBlank() && !topic
+			// A cover's singer is not the song's artist: a video only, as a music site's or a Topic channel's cover is a release
+			String[] cover = topic || !track.album().isBlank() ? null : coverSong(title, channel);
+			if (cover != null) {
+				artist = cover[0];
+				title = cover[1];
+			} else if (parts.length == 2 && !parts[0].isBlank() && !parts[1].isBlank() && !topic
 					&& (channelFirst || !VERSION_TAG.matcher(parts[1].trim()).matches() && !versionEnd(parts[1].trim()))) {
 				// "Song | Artist" on the artist's own channel: the channel names the second part, so that is the artist
 				boolean songFirst = !channel.isEmpty() && key(parts[1]).equals(channel) && !key(parts[0]).equals(channel);
@@ -267,6 +274,91 @@ public final class TitleCleaner {
 			return new String[] {first, unquoted(second)};
 		}
 		return secondIsChannel || hanOrKana(title) ? new String[] {second, unquoted(first)} : null;
+	}
+
+	/**
+	 * A cover's tag in brackets: 【歌ってみた】 ("I tried singing it", as Japanese singers name their covers), (Cover), [cover],
+	 * 【カバー】, "(Covered by X)", "【歌ってみた/X】"; group 1 is the singer X, when it names one. Only those words: "(Piano Cover)"
+	 * has no singing, and "(Cover Me Remix)" names a song.
+	 */
+	private static final Pattern COVER_BRACKET = Pattern.compile(
+			"\\s*[(\\[\uFF08\uFF3B\u3010\u3014]\\s*(?:歌ってみた|カバー|cover(?:ed)?(?:\\s+ver(?:sion|\\.)?)?)"
+					+ "(?:\\s*(?:\\bby\\s+|[/\uFF0F:\uFF1A]\\s*)([^)\\]\uFF09\uFF3D\u3011\u3015]*[^\\s)\\]\uFF09\uFF3D\u3011\u3015]))?\\s*[)\\]\uFF09\uFF3D\u3011\u3015]",
+			Pattern.CASE_INSENSITIVE);
+	/** 歌ってみた outside brackets: "Song 歌ってみた【Singer】", "「Song」を歌ってみた"; a bracket right after it names the singer (group 1). */
+	private static final Pattern COVER_WORD = Pattern.compile(
+			"(?<=\\S)\\s*を?歌ってみた\\s*(?:[(\\[\uFF08\uFF3B\u3010\u3014]([^)\\]\uFF09\uFF3D\u3011\u3015]+)[)\\]\uFF09\uFF3D\u3011\u3015])?");
+	/**
+	 * "covered by X" or "cover by X" ending the title: X (group 1) is the singer. Not after a dash: "Band - Covered by Roses" is a
+	 * song's name.
+	 */
+	private static final Pattern COVER_TAIL = Pattern.compile("(?i)(?<=[^\\s\\-\u2013\u2014|])\\s+cover(?:ed)?\\s+by\\s+(\\S.*)$");
+	/** A bracket ending the title, its words in group 1. */
+	private static final Pattern LAST_BRACKET = Pattern.compile(
+			"\\s*[(\\[\uFF08\uFF3B\u3010\u3014]([^)\\]\uFF09\uFF3D\u3011\u3015]*)[)\\]\uFF09\uFF3D\u3011\u3015]$");
+
+	/**
+	 * A cover video, "【歌ってみた】Song / Singer", "Song 歌ってみた【Singer】", "【cover】Song - Singer", "Song (Cover) / Singer": {artist,
+	 * song}, or null when the title has no cover tag. The singer is not the song's artist, so the artist is "" (the song is looked
+	 * up by its name and length: a cover is mostly sung over the song's own backing track) unless the title also names the song's
+	 * artist, as "【歌ってみた】KING / Kanaria【Singer】" does. The channel, or the title's "covered by", tells which name is the
+	 * singer's; the other is the artist's, after the slash in "Song / Artist" and before the dash in "Artist - Song (Cover)".
+	 */
+	private static String @Nullable [] coverSong(String title, String channel) {
+		List<String> singers = new ArrayList<>();
+		String t = title;
+		boolean cover = false;
+		for (Pattern tag : new Pattern[] {COVER_BRACKET, COVER_WORD, COVER_TAIL}) {
+			Matcher m = tag.matcher(t);
+			if (m.find()) {
+				cover = true;
+				if (m.group(1) != null) {
+					singers.add(m.group(1));
+				}
+				t = (t.substring(0, m.start()) + " " + t.substring(m.end())).strip();
+			}
+		}
+		if (!cover || t.isEmpty()) {
+			return null;
+		}
+		// "KING / Kanaria【Singer】": the singer's name in a bracket at the end goes too
+		Matcher last = LAST_BRACKET.matcher(t);
+		if (last.find() && last.start() > 0 && singer(last.group(1), channel, singers)) {
+			t = t.substring(0, last.start()).strip();
+		}
+		String[] parts = SLASH.split(t, 2);
+		boolean slash = parts.length == 2;
+		if (!slash) {
+			parts = DASH.split(t, 2);
+		}
+		if (parts.length != 2 || parts[0].isBlank() || parts[1].isBlank()) {
+			return new String[] {"", unquoted(t)};
+		}
+		String first = parts[0].strip();
+		String second = parts[1].strip();
+		if (VERSION_TAG.matcher(second).matches() || versionEnd(second)) {
+			return new String[] {"", t};
+		}
+		if (singer(second, channel, singers)) {
+			return new String[] {"", unquoted(first)};
+		}
+		if (singer(first, channel, singers)) {
+			return new String[] {"", unquoted(second)};
+		}
+		return slash ? new String[] {second, unquoted(first)} : new String[] {first, unquoted(second)};
+	}
+
+	/** Whether the part names the cover's singer: the channel, or a name the title gives the singer. */
+	private static boolean singer(String part, String channel, List<String> singers) {
+		if (channelNames(channel, part)) {
+			return true;
+		}
+		for (String s : singers) {
+			if (channelNames(key(s), part)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/** Whether the channel's {@link #key} is the part's, or one holds the other ("Ayase / YOASOBI" holds "YOASOBI"). */

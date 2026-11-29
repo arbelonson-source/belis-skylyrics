@@ -428,3 +428,24 @@ clean	firefox	1/3の純情な感情	SIAM SHADE Official			1/3の純情な感情	
 clean	firefox	夜に駆ける / Live	Some Channel			夜に駆ける / Live	Some Channel	夜に駆ける / Live
 clean	firefox	AC/DC - Back In Black (Official 4K Video)	acdcVEVO			Back In Black	AC/DC	Back In Black
 clean	spotify	Love / Hate	Some Band		Some Album	Love / Hate	Some Band	Love / Hate
+# Covers ("歌ってみた", "I tried singing it"): the singer, on their own channel, is not the song's artist; the song is
+# looked up by its name, or by its artist when the title names one
+clean	firefox	【歌ってみた】シャルル / Some Singer	Some Singer Ch.			シャルル		シャルル
+clean	firefox	シャルル 歌ってみた【Some Singer】	Some Singer Ch.			シャルル		シャルル
+clean	firefox	シャルル 歌ってみた【Some Singer】	Utaite Uploads			シャルル		シャルル
+clean	firefox	「シャルル」を歌ってみた【Some Singer】	Some Singer			シャルル		シャルル
+clean	firefox	【cover】Lemon - Some Singer	Some Singer			Lemon		Lemon
+clean	firefox	Lemon (Cover) / Some Singer	Some Singer			Lemon		Lemon
+clean	firefox	Lemon (Cover)	Some Singer			Lemon		Lemon
+clean	firefox	Some Singer - Lemon (Cover)	Some Singer			Lemon		Lemon
+clean	firefox	【歌ってみた】KING / Kanaria【Some Singer】	Some Singer Ch.			KING	Kanaria	KING
+clean	firefox	【歌ってみた】KING / Kanaria	Some Singer Ch.			KING	Kanaria	KING
+clean	firefox	KING / Kanaria covered by Some Singer	Some Singer			KING	Kanaria	KING
+clean	firefox	Lemon / 米津玄師 (Covered by Some Singer)	Some Singer			Lemon	米津玄師	Lemon
+clean	firefox	Billie Eilish - lovely (Cover)	Some Singer			lovely	Billie Eilish	lovely
+clean	firefox	Lemon (Cover)	Some Singer - Topic			Lemon (Cover)	Some Singer	Lemon (Cover)
+clean	firefox	Lemon (Cover)	Some Singer		Covers	Lemon (Cover)	Some Singer	Lemon (Cover)
+clean	firefox	Song (Piano Cover)	Some Pianist			Song (Piano Cover)	Some Pianist	Song (Piano Cover)
+clean	firefox	Bruce Springsteen - Cover Me	BruceSpringsteenVEVO			Cover Me	Bruce Springsteen	Cover Me
+clean	firefox	The Strokes - Under Cover of Darkness (Official Video)	TheStrokesVEVO			Under Cover of Darkness	The Strokes	Under Cover of Darkness
+clean	firefox	Some Band - Covered by Roses	Some Band			Covered by Roses	Some Band	Covered by Roses
