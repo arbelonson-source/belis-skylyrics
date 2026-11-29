@@ -232,6 +232,46 @@ class MacAppleScriptTest {
 		});
 	}
 
+	/**
+	 * An app that stops answering halfway through being read, with its fields read as the real parts read them ({@link
+	 * MacMediaSource#field}, each in a try of its own): once a question runs out of the limit, the whole part ends as error
+	 * -1712, which the source takes for a frozen app. A plain try took that time-out like any other failure: the rest of
+	 * the fields were asked on, each one costing the limit again, and the part came back as a reading with holes in it.
+	 *
+	 * <p>GitHub's Mac only: it shows a dialog in Finder for a few seconds, one test JVM at a time.
+	 */
+	@Test
+	void aFieldThatRunsOutOfTimeEndsThePart() throws Exception {
+		assumeMac();
+		assumeTrue("true".equals(System.getenv("CI")), "shows a dialog in Finder: on GitHub's Mac only");
+		assumeFinderOpen();
+		String answers = FINDER_STILL_OPEN + "tell application \"Finder\"\n\tset n to name\nend tell\nreturn {n}";
+		String reads = FINDER_STILL_OPEN + "tell application \"Finder\"\n\tset n to \"\"\n\tset y to \"\"\n"
+				+ MacMediaSource.field("n", "name")
+				+ MacMediaSource.field("y", "name of disk \"SkyLyrics test: no such disk\"")
+				+ "end tell\nreturn {\"playing\", n, y}";
+		String part = FINDER_STILL_OPEN + "tell application \"Finder\"\n\tset n to \"\"\n\tset x to \"\"\n\tset y to \"\"\n"
+				+ MacMediaSource.field("n", "name")
+				+ MacMediaSource.field("x", "display dialog \"SkyLyrics test: this closes by itself\" buttons {\"OK\"} giving up after 3")
+				+ MacMediaSource.field("y", "name")
+				+ "end tell\nreturn {\"playing\", n, x, y}";
+		withFinderToMyself(() -> {
+			try {
+				assertEquals(List.of("Finder\tplaying\tFinder\t"), lines(osascript(List.of(FINDER, MacMediaSource.limited(reads)))),
+						"a field that answers is read, one that fails stays empty (and Finder may be asked at all)");
+				long start = System.nanoTime();
+				List<String> out = lines(osascript(List.of(FINDER, MacMediaSource.limited(part))));
+				long ms = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
+				assertEquals(1, out.size(), out.toString());
+				assertTrue(out.getFirst().startsWith("Finder\terror\t-1712\t"), "after " + ms + " ms: " + out);
+				assertEquals(-1712, parseAsMusic(out.getFirst()).failures().getFirst().code());
+			} finally {
+				waitUntilFinderAnswers(answers);
+			}
+			return null;
+		});
+	}
+
 	/** Finder's dialog stays up a moment after the limit: wait (a while at most) until Finder answers again. */
 	private static void waitUntilFinderAnswers(String answers) throws InterruptedException {
 		long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(15);
