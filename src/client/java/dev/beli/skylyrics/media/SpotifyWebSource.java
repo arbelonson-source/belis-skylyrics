@@ -915,9 +915,7 @@ public final class SpotifyWebSource implements MediaSource {
 	}
 
 	private void load() {
-		if (loginFile.getParent() != null) {
-			dev.beli.skylyrics.util.Leftovers.cleanTemps(loginFile.getParent(), loginFile.getFileName().toString(), System.currentTimeMillis());
-		}
+		dev.beli.skylyrics.util.Leftovers.cleanTempsOf(loginFile, System.currentTimeMillis()); // a linked sign-in's are next to the shared copy
 		try {
 			if (Files.exists(loginFile)) {
 				// Only a plain file, or a link to one (a sign-in shared between game folders): a pipe there never ends, so
