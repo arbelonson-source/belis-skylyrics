@@ -493,4 +493,35 @@ class LrclibClientTest {
 			assertTrue(q.contains("&Nova"), q);
 		}
 	}
+
+	private static final String STAMPS_ONLY = "[00:01.00]\\n[00:30.00]";
+
+	@Test
+	void anExactCopyOfOnlyTimeStampsDoesNotStopTheSearchForTimedWords() throws Exception {
+		// LRCLIB's exact match has time stamps with no words, and the words only as plain text: the song showed those
+		// spread evenly over it (or "instrumental" without them), and the search, which has a copy with timed words, was never made
+		getCode = 200;
+		getBody = "{\"trackName\":\"A Made-Up Song\",\"duration\":200,\"syncedLyrics\":\"" + STAMPS_ONLY
+				+ "\",\"plainLyrics\":\"Plain made-up words\",\"instrumental\":false}";
+		searchBody = HIT;
+		assertEquals("[00:01.00]A made-up line", client.find(TRACK).synced());
+		// With nothing better found, that copy still stands: its plain words are shown
+		searchBody = "[]";
+		LrclibClient.Result alone = client.find(TRACK);
+		assertEquals("Plain made-up words", LyricsService.parse(alone, 200_000).lines().get(0).text());
+		// and a copy of only stamps, with no plain words either, is still "instrumental", as before
+		getBody = "{\"trackName\":\"A Made-Up Song\",\"duration\":200,\"syncedLyrics\":\"" + STAMPS_ONLY + "\",\"instrumental\":false}";
+		assertTrue(LyricsService.parse(client.find(TRACK), 200_000).instrumental());
+	}
+
+	@Test
+	void aSearchCopyOfOnlyTimeStampsDoesNotBeatTheExactCopysPlainWords() throws Exception {
+		// The exact match has the words as plain text; the search only an upload of stamps with no words. That upload won,
+		// and the song showed as "instrumental" instead of its words
+		getCode = 200;
+		getBody = "{\"trackName\":\"A Made-Up Song\",\"duration\":200,\"plainLyrics\":\"Plain made-up words\",\"instrumental\":false}";
+		LrclibClient.Result r = findWith(TRACK, hit("A Made-Up Song", BAND, 200, STAMPS_ONLY));
+		assertEquals("Plain made-up words", r.plain());
+		assertFalse(LyricsService.parse(r, 200_000).instrumental());
+	}
 }

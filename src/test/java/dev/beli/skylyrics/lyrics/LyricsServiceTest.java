@@ -539,6 +539,25 @@ class LyricsServiceTest {
 	}
 
 	@Test
+	void aSavedCopyOfOnlyTimeStampsIsAskedAboutAgainLikePlainLyrics() throws Exception {
+		// Time stamps with no words show the plain words (or "instrumental"): a weak answer, asked about again after a week
+		// in case timed words have come in. It counted as synced lyrics and was kept as it was for ever.
+		LrclibClient.Result stamps = new LrclibClient.Result("[00:01.00]\n[00:30.00]", "Plain made-up words", false);
+		Path file = saveAged(OLD_SONG, stamps);
+		stampFile(file, System.currentTimeMillis() - 8 * DAY_MS);
+		AtomicInteger asks = new AtomicInteger();
+		service = new LyricsService(x -> {
+			asks.incrementAndGet();
+			return BETTER;
+		}, cache);
+		service.load(OLD_SONG);
+		waitFor(() -> service.state() == LyricsService.State.READY);
+		waitFor(() -> asks.get() == 1);
+		waitFor(() -> service.lyrics().lines().get(0).text().contains("Main version"));
+		assertTrue(readFile(file).contains("Main version"));
+	}
+
+	@Test
 	void anOlderWeakAnswerAskedAboutAgainIsStampedAndKeepsItsBackupMark() throws Exception {
 		Path file = saveOldVersionFile(OLD_SONG, STANDIN.asFromBackup(), ",\"v\":2");
 		stampFile(file, 1000);
