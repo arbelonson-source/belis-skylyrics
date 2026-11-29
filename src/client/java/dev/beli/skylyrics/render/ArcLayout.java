@@ -255,8 +255,10 @@ final class ArcLayout {
 	 * Cuts a line into rows and places it ({@link #rows(float[], boolean[], boolean[])}, then
 	 * {@link #place(float[], int[], float, long, boolean[], int[])}), and while any group is drawn further than
 	 * {@code room} units left or right of the block's middle (a big Size, a low FOV, a narrow window), cuts it again into
-	 * more, narrower rows. Words are never cut, so at worst each word gets a row of its own. A line that fits comes out
-	 * exactly as before; an infinite {@code room} is no limit.
+	 * more, narrower rows. Words are never cut, so at worst each word gets a row of its own; a word too wide for the room
+	 * even on a row of its own (a very long word at a big Size, a long stretch of Thai) is drawn smaller until it fits,
+	 * rather than off both sides of the screen. A line that fits comes out exactly as before; an infinite {@code room} is
+	 * no limit.
 	 */
 	static List<Group> fit(float[] widths, boolean[] pause, boolean @Nullable [] tight, float space, long seed, int[] rank,
 			float room) {
@@ -268,7 +270,7 @@ final class ArcLayout {
 		}
 		float total = width(widths, tight, 0, n, GAP);
 		for (int t = 0; t < FIT_TRIES && rowStarts.length < n; t++) {
-			float reach = halfWidth(groups, widths, tight, space);
+			float reach = halfWidth(groups, widths, tight, space, room);
 			if (reach <= room) {
 				break;
 			}
@@ -281,17 +283,47 @@ final class ArcLayout {
 			rowStarts = more;
 			groups = place(widths, rowStarts, space, seed, tight, rank);
 		}
-		return groups;
+		return shrunk(groups, widths, tight, space, room);
 	}
 
-	/** How far left or right of the block's middle any group is drawn, tilted, in layout units. */
-	private static float halfWidth(List<Group> groups, float[] widths, boolean @Nullable [] tight, float space) {
+	/**
+	 * How far left or right of the block's middle any group is drawn, tilted, in layout units, leaving out a word on a row
+	 * of its own that is too wide for {@code room} however the line is cut ({@link #shrunk} makes it fit).
+	 */
+	private static float halfWidth(List<Group> groups, float[] widths, boolean @Nullable [] tight, float space, float room) {
 		float half = 0;
 		for (Group g : groups) {
 			float[] e = edges(g, width(widths, tight, g.from(), g.to(), space) * g.scale() / 2);
+			if (g.to() - g.from() == 1 && Math.abs(g.x()) < 1e-3f && (e[1] - e[0]) / 2 > room) {
+				continue;
+			}
 			half = Math.max(half, Math.max(-e[0], e[1]));
 		}
 		return half;
+	}
+
+	/**
+	 * The groups with any still drawn past {@code room} units left or right of the block's middle drawn smaller, about
+	 * their own middle, until their far end is at the room: only smaller, so they never run into a neighbour. The same
+	 * list when every group fits.
+	 */
+	private static List<Group> shrunk(List<Group> groups, float[] widths, boolean @Nullable [] tight, float space, float room) {
+		List<Group> out = groups;
+		for (int i = 0; i < groups.size(); i++) {
+			Group g = groups.get(i);
+			float[] e = edges(g, width(widths, tight, g.from(), g.to(), space) * g.scale() / 2);
+			float across = (e[1] - e[0]) / 2, side = Math.abs(g.x());
+			if (side + across <= room || side >= room || across <= 0) {
+				continue;
+			}
+			if (out == groups) {
+				out = new ArrayList<>(groups);
+			}
+			// Its tilted box is in proportion to its size, so this puts its far end right at the room
+			float k = (room - side) / across;
+			out.set(i, new Group(g.from(), g.to(), g.x(), g.y(), g.angle(), g.scale() * k, g.wordX()));
+		}
+		return out;
 	}
 
 	/** {@link #width(float[], boolean[], int, int, float)} with {@link #GAP} from prefix sums of the widths and the gaps. */

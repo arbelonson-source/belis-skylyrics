@@ -1,0 +1,98 @@
+# Quick lines and narrow views, fix/layout210 (Minecraft 1.21.11, 1280x720 then a 600x1000 window, the usual FOV 70,
+# made-up test lines on the demo song). Each part, the branch against main:
+# 1. layout210-rise_00..29 (Lines, Rise, a new line every 0.2 s): branch: in the last frame before each new line the line
+#    being sung has reached the middle row, and the stack glides up one row per line. Main: no line ever gets more than
+#    about a third of the way up before the next one comes, and between some frames the whole stack jumps up most of
+#    a row at once.
+# 2. layout210-words_00..29 (Lines, Words, two-row lines of twelve words every 0.4 s): branch: each line's words all
+#    come in before it gives way, and the line going out fades as it was. Main: a line has only its first few words
+#    (partly faded in) when the next one comes, then the rest, its second row among them, appear all at once in the
+#    line going out, which fades over the new one in the frames after a change.
+# 3. layout210-arc_00..29 (Arc, Karaoke fill off, the same lines every 0.5 s): branch: as 2, every word is in before the
+#    line drifts up and fades. Main: the leaving line drifts up with words in it that weren't there a frame before.
+# 4. layout210-lazy-ahead, layout210-lazy-turned (Lines in the Sky, Lazy follow, a short line, a tall 600x1000 window,
+#    whose view reaches only about 23 degrees to each side): -ahead, the line in front of you on both. -turned, 3 s
+#    after turning 32 degrees: branch, the line has followed back into view; main, it stays where it was, off the side
+#    of the screen (main waits for a 38 degree turn).
+# 5. layout210-arc-ahead, layout210-arc-turned (Arc, Floating, the same window, a new line just put in front of you):
+#    -turned, 2.5 s after turning 29 degrees: branch, the line has come back to where you look; main, it stays at or
+#    past the screen's side (part of it may show at the edge), as it waits for 35 degrees.
+# 6. layout210-longword (Arc in the Sky at Size 3, back at 1280x720, a made-up 38-letter word as the whole line): branch,
+#    the word is drawn smaller and fits across the screen with room at both sides; main, it runs off the left and right
+#    edges (how wide the word is in the game's font is a guess: about 230 units, against about 200 across the screen).
+# The FOV side of fix 4 and 5 (FOV 30, looking down) can't be set from a script: the test hook has no FOV option.
+# Run it, and with -f mod_ref=main for the old code (the script comes from --ref):
+#   gh workflow run screenshots.yml --ref fix/layout210 -f version=1.21.11 -f script=.github/checks/layout210.txt
+#   gh workflow run screenshots.yml --ref fix/layout210 -f version=1.21.11 -f mod_ref=main -f script=.github/checks/layout210.txt
+
+cmd weather clear
+cmd time set midnight
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+set layout LINES
+set placement SKY
+set direction FOLLOW
+set animation RISE
+look 0 -22
+sleep 6
+
+# 1: Rise through lines 0.2 s apart
+fastlines 200 Glow | Spin round | Hey now | Up we go | Run | Jump high
+seek 10
+sleep 1
+burst layout210-rise 30 0
+wait burst layout210-rise wrote
+
+# 2: Words, lines too short for all their words at the usual pace
+set animation WORDS
+fastlines 400 Racing past the neon towers while the city lights keep spinning round | Every single window flashing like a signal in the night sky
+seek 10
+sleep 1
+burst layout210-words 30 0
+wait burst layout210-words wrote
+
+# 3: Arc without word timing
+set layout ARC
+set karaoke false
+fastlines 500 Racing past the neon towers while the city lights keep spinning round | Every single window flashing like a signal in the night sky
+seek 10
+sleep 1
+burst layout210-arc 30 0
+wait burst layout210-arc wrote
+set karaoke true
+
+# 4: Lazy follow in a narrow window
+resize 600x1000
+set layout LINES
+set lazyFollow true
+set showPrevious false
+set showNext false
+fastlines 20000 Glow on
+look 0 -22
+seek 5
+sleep 2
+shot layout210-lazy-ahead
+look 32 -22
+sleep 3
+shot layout210-lazy-turned
+
+# 5: an Arc line you turn away from in the same window
+set layout ARC
+set placement FLOATING
+look 0 -10
+seek 20.5
+sleep 1.5
+shot layout210-arc-ahead
+look 29 -10
+sleep 2.5
+shot layout210-arc-turned
+resize 1280x720
+
+# 6: one word too wide for the screen in Arc
+set placement SKY
+set size 3
+fastlines 20000 Moonlitlanternsdriftingoverquietrivers | Glow on
+look 0 -22
+seek 5
+sleep 2
+shot layout210-longword
