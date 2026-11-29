@@ -142,6 +142,16 @@ class HatLayerTest {
 	}
 
 	@Test
+	void withoutFlaresTheAntennaeFlowersAndNotesStayAtTheirRestingSize() {
+		for (float amount : new float[] {HatLayer.ANTENNA_POP, HatLayer.FLOWER_POP, HatLayer.NOTE_POP}) {
+			assertEquals(1, HatLayer.swell(10f, amount), 1e-6, "between lines");
+			assertEquals(1 + amount, HatLayer.swell(LyricsRenderer.PULSE_RISE, amount), 1e-4, "a new line swells it fully");
+			// Glow with the lyrics off, or Hide Lightning Flashes on, hands over NaN: no swell at all, not half of one
+			assertEquals(1, HatLayer.swell(Float.NaN, amount), 1e-6, "no flares, swell " + amount);
+		}
+	}
+
+	@Test
 	void thePropellerCapSitsOnTheHeadWithItsPeakOverTheFace() {
 		assertTrue(HatLayer.CAP_Y < -0.5f - 0.5f / 16, "the cap sits above a skin's hat layer");
 		assertTrue(HatLayer.CAP_RADIUS > 0.25f * Math.sqrt(2) * 0.85f, "the cap covers the top of the head");
