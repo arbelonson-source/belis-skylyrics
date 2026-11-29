@@ -328,12 +328,21 @@ class ScreenOwnKeyTest {
 		*///?}
 	}
 
-	/** Ctrl and a letter: {@code key} is where it is on the keyboard, {@code letter} the letter it types there (26.3 tells both). */
+	/**
+	 * The edit-shortcut key and a letter: Ctrl, or Cmd on a Mac (GLFW's Super bit, 8), whichever the game's own text boxes
+	 * take for copy and cut here. {@code key} is where it is on the keyboard, {@code letter} the letter it types there
+	 * (26.3 tells both).
+	 */
 	private static KeyEvent ctrl(int key, int letter) {
+		KeyEvent event = withModifiers(key, letter, CTRL);
+		return event.hasControlDownWithQuirk() ? event : withModifiers(key, letter, 8);
+	}
+
+	private static KeyEvent withModifiers(int key, int letter, int modifiers) {
 		//? if >=26.3 {
-		/*return new KeyEvent(key, letter, CTRL);
+		/*return new KeyEvent(key, letter, modifiers);
 		*///?} else {
-		return new KeyEvent(letter, 0, CTRL);
+		return new KeyEvent(letter, 0, modifiers);
 		//?}
 	}
 
