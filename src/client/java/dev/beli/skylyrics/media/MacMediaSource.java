@@ -73,8 +73,17 @@ public final class MacMediaSource implements MediaSource {
 	 * app that hasn't answered yet: macOS may be asking the player whether it may be controlled, and that waits for them.
 	 */
 	static final int ANSWER_LIMIT_S = 2;
-	/** An app that ran out of time is left out this long, so it can't keep holding the other one up. */
+	/**
+	 * An app that ran out of time is left out this long, so it can't keep holding the other one up. Meanwhile what it
+	 * said last stands in for it (see {@link #HOLD_NS}).
+	 */
 	private static final long FROZEN_NS = 5_000_000_000L;
+	/**
+	 * How long after an app last answered its reading may stand in for it while it is left out: a short freeze (a busy
+	 * Mac, or one just woken up) doesn't switch the lyrics to a song paused in the other app and back, and one more try
+	 * fits in. An app that stays frozen then gives its place up.
+	 */
+	static final long HOLD_NS = 10_000_000_000L;
 	/** The app quit, lost its connection or had no track just as we asked: nothing worth showing. */
 	private static final List<Integer> HARMLESS = List.of(-600, -609, -1712, -1728);
 
@@ -122,7 +131,17 @@ public final class MacMediaSource implements MediaSource {
 			"end clean");
 
 	/**
-	 * Spotify: duration in milliseconds, position in seconds; the last field is the song's spotify: address ("spotify:ad:..." for an ad). Each field is read on its own, so one that is missing (the cover of a local file or podcast) comes back empty and the rest still arrives.
+	 * One field of an app part, asked inside its own try: a field the app can't give (the cover of a local file) stays
+	 * as it was set before and the rest still arrives. A question that ran out of {@link #ANSWER_LIMIT_S} ends the whole
+	 * part as that error, though: the app has stopped answering, and each field still to come would cost the limit again.
+	 */
+	static String field(String variable, String question) {
+		return "\ttry\n\t\tset " + variable + " to " + question + "\n\ton error errMsg number errNum\n\t\tif errNum is " + TIMED_OUT
+				+ " then error errMsg number errNum\n\tend try\n";
+	}
+
+	/**
+	 * Spotify: duration in milliseconds, position in seconds; the last field is the song's spotify: address ("spotify:ad:..." for an ad). Each field is read on its own ({@link #field}), so one that is missing (the cover of a local file or podcast) comes back empty and the rest still arrives.
 	 *
 	 * <p>The first line checks again that the app runs (it answers "quit" if not): the main script's check comes before
 	 * this part is compiled, and an app that quit meanwhile would be opened again by the first question.
@@ -146,27 +165,15 @@ public final class MacMediaSource implements MediaSource {
 				set al to ""
 				set art to ""
 				set u to ""
-				try
-					set d to duration of t
-				end try
-				try
-					set pos to player position
-				end try
-				try
-					set n to name of t
-				end try
-				try
-					set ar to artist of t
-				end try
-				try
-					set al to album of t
-				end try
-				try
-					set art to artwork url of t
-				end try
-				try
-					set u to spotify url of t
-				end try
+			"""
+			+ field("d", "duration of t")
+			+ field("pos", "player position")
+			+ field("n", "name of t")
+			+ field("ar", "artist of t")
+			+ field("al", "album of t")
+			+ field("art", "artwork url of t")
+			+ field("u", "spotify url of t")
+			+ """
 				return {s, d, pos, n, ar, al, art, u}
 			end tell""";
 
@@ -188,29 +195,19 @@ public final class MacMediaSource implements MediaSource {
 				end if
 				set t to current track
 				set d to 0
-				try
-					set d to duration of t
-				end try
 				set pos to 0
-				try
-					set pos to player position
-				end try
 				set n to ""
 				set ar to ""
 				set al to ""
-				try
-					set n to name of t
-				end try
-				try
-					set ar to artist of t
-				end try
-				try
-					set al to album of t
-				end try
 				set streamLine to ""
-				try
-					set streamLine to current stream title
-				end try
+			"""
+			+ field("d", "duration of t")
+			+ field("pos", "player position")
+			+ field("n", "name of t")
+			+ field("ar", "artist of t")
+			+ field("al", "album of t")
+			+ field("streamLine", "current stream title")
+			+ """
 				return {s, d, pos, n, ar, al, "", "", streamLine}
 			end tell""";
 
@@ -283,8 +280,17 @@ public final class MacMediaSource implements MediaSource {
 	private final Map<App, Long> deniedUntil = new ConcurrentHashMap<>();
 	/** Apps that answered since they were last seen closed: macOS has settled whether we may control them. */
 	private final Set<App> answered = ConcurrentHashMap.newKeySet();
-	/** Apps that ran out of {@link #ANSWER_LIMIT_S}, and when to ask them again. */
+	/** Apps that ran out of {@link #ANSWER_LIMIT_S}, and when to ask them again ({@link #clock}). */
 	private final Map<App, Long> frozenUntil = new ConcurrentHashMap<>();
+	/**
+	 * What an app said last: a song or an ad, the time it was read ({@link #readStamp}) and until when it may stand in
+	 * for the app while it is left out ({@link #clock}).
+	 */
+	private record Seen(Reading reading, long readAtNanos, long keepUntil) {
+	}
+
+	/** Each app's last reading; kept for an app that is left out, dropped once it said something else or is gone. */
+	private final Map<App, Seen> seen = new ConcurrentHashMap<>();
 	private String retryError = "";
 	/** The last message put in the log, so the same one isn't repeated every retry. */
 	private String loggedError = "";
@@ -409,14 +415,14 @@ public final class MacMediaSource implements MediaSource {
 			List<App> asked = new ArrayList<>();
 			List<Failure> denied = new ArrayList<>();
 			long now = System.nanoTime();
+			long tick = clock.getAsLong();
 			for (App app : APPS) {
 				Long until = deniedUntil.get(app);
-				Long frozen = frozenUntil.get(app);
 				if (until != null && now < until) {
 					// macOS said no a moment ago and osascript exits normally with that answer, so nothing else
 					// would slow us down: leave the app alone until the retry time
 					denied.add(new Failure(app, NOT_ALLOWED, ""));
-				} else if (frozen != null && now < frozen) {
+				} else if (leftOut(app, tick)) {
 					// it didn't answer in time a moment ago: left out, so it can't hold the other app up
 				} else if (running.test(app)) {
 					asked.add(app);
@@ -435,6 +441,7 @@ public final class MacMediaSource implements MediaSource {
 				lastAt = clock.getAsLong();
 				lastReadAt = System.nanoTime();
 				haveLast = true;
+				remember(lastAt);
 			} else {
 				String out = osascript(args, true);
 				Answer answer = parse(out);
@@ -445,7 +452,7 @@ public final class MacMediaSource implements MediaSource {
 						deniedUntil.put(f.app(), System.nanoTime() + RETRY_NS);
 						answered.remove(f.app());
 					} else if (f.code() == TIMED_OUT) {
-						frozenUntil.put(f.app(), System.nanoTime() + FROZEN_NS);
+						frozenUntil.put(f.app(), clock.getAsLong() + FROZEN_NS);
 						timedOut = true;
 					}
 				}
@@ -460,12 +467,22 @@ public final class MacMediaSource implements MediaSource {
 					lastAt = clock.getAsLong();
 					lastReadAt = readStamp(ranFromNs, ranToNs);
 					haveLast = !late; // a late answer may be old: read again next time
+					remember(lastAt);
 				}
 			}
 		}
-		// An ad comes after the songs: it only keeps the app it plays in followed (or picked), it never beats a playing song
+		// An ad comes after the songs: it only keeps the app it plays in followed (or picked), it never beats a playing song.
+		// An app left out after running out of time stands in with what it said last, after the apps that answered.
 		List<Reading> candidates = new ArrayList<>(last.players());
-		candidates.addAll(last.ads());
+		List<Reading> ads = new ArrayList<>(last.ads());
+		long tick = clock.getAsLong();
+		for (App app : APPS) {
+			Seen held = seen.get(app);
+			if (held != null && tick < held.keepUntil() && !last.answered().contains(app)) {
+				(held.reading().track().isNone() ? ads : candidates).add(held.reading());
+			}
+		}
+		candidates.addAll(ads);
 		Reading chosen = PlayerPicker.choose(candidates, r -> r.app().name(), r -> r.track().player(), Reading::playing,
 				preferredPlayer.get(), current == null ? null : current.name());
 		if (chosen == null) {
@@ -487,7 +504,44 @@ public final class MacMediaSource implements MediaSource {
 		if (chosen.track().isNone()) {
 			return Snapshot.NOTHING; // an ad: no song to show, but the buttons still reach the app that plays it
 		}
-		return new Snapshot(chosen.track(), chosen.positionMs(), chosen.playing(), lastReadAt);
+		Seen held = seen.get(chosen.app());
+		// A reading standing in keeps the time it was read at, so the song's clock runs on from there
+		return new Snapshot(chosen.track(), chosen.positionMs(), chosen.playing(), held != null && held.reading() == chosen ? held.readAtNanos() : lastReadAt);
+	}
+
+	/** Whether the app ran out of time a moment ago and is left out for now. */
+	private boolean leftOut(App app, long tick) {
+		Long until = frozenUntil.get(app);
+		return until != null && tick < until;
+	}
+
+	/**
+	 * Notes what each app said in {@link #last}. An app that said nothing is dropped (it quit, stopped, was refused or
+	 * failed), unless it was left out: that one keeps what it said before.
+	 */
+	private void remember(long tick) {
+		for (App app : APPS) {
+			Reading reading = readingOf(last, app);
+			if (reading != null) {
+				seen.put(app, new Seen(reading, lastReadAt, tick + HOLD_NS));
+			} else if (last.answered().contains(app) || !leftOut(app, tick)) {
+				seen.remove(app);
+			}
+		}
+	}
+
+	private static @Nullable Reading readingOf(Answer answer, App app) {
+		for (Reading r : answer.players()) {
+			if (r.app() == app) {
+				return r;
+			}
+		}
+		for (Reading r : answer.ads()) {
+			if (r.app() == app) {
+				return r;
+			}
+		}
+		return null;
 	}
 
 	/**
@@ -761,6 +815,7 @@ public final class MacMediaSource implements MediaSource {
 		fails = 0;
 		deniedUntil.clear();
 		frozenUntil.clear();
+		seen.clear();
 		haveLast = false;
 	}
 }
