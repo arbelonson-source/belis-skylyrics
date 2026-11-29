@@ -363,7 +363,8 @@ public final class CoverCache {
 		}
 		javax.imageio.ImageReader reader = readers.next();
 		try {
-			if (FORMATS.contains(reader.getFormatName().toLowerCase(java.util.Locale.ROOT))) {
+			String format = reader.getFormatName().toLowerCase(java.util.Locale.ROOT);
+			if (FORMATS.contains(format) && !("bmp".equals(format) && holdsAnotherPicture(in))) {
 				return reader;
 			}
 		} catch (java.io.IOException | RuntimeException e) {
@@ -371,6 +372,32 @@ public final class CoverCache {
 		}
 		reader.dispose();
 		return null;
+	}
+
+	/**
+	 * Whether a BMP's pixels are a whole JPEG or PNG inside it (compression 4 or 5, made for printers, never a cover). Java's
+	 * BMP decoder makes room for that inner picture by the length its header claims, so a 72-byte file had it ask for
+	 * 1.5 GB at once, and the inner picture's own size is never checked. Leaves the stream where it was.
+	 */
+	private static boolean holdsAnotherPicture(javax.imageio.stream.ImageInputStream in) throws java.io.IOException {
+		byte[] head = new byte[34];
+		in.mark();
+		try {
+			int got = 0;
+			for (int n; got < head.length && (n = in.read(head, got, head.length - got)) > 0; ) {
+				got += n;
+			}
+			if (got < head.length) {
+				return false; // too short to say: the decoder turns it down
+			}
+		} finally {
+			in.reset();
+		}
+		java.nio.ByteBuffer b = java.nio.ByteBuffer.wrap(head).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+		long infoSize = b.getInt(14) & 0xFFFFFFFFL;
+		int compression = b.getInt(30);
+		// The oldest header (12 bytes) has no compression field; every later one has it at the same place
+		return infoSize >= 20 && (compression == 4 || compression == 5);
 	}
 
 	/**

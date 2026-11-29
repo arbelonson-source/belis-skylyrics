@@ -8,8 +8,10 @@ import java.util.regex.Pattern;
 
 /** Parses LRC text ("[01:23.45]words") into {@link Lyrics}. */
 public final class LrcParser {
-	// A minus in front is a stamp before the song's start, which some editors write after shifting a file earlier
-	private static final Pattern TIME = Pattern.compile("\\[\\s*(-)?(?:(\\d{1,2}):(?=\\d{1,3}:\\d{1,2}\\.))?(\\d{1,3}):(\\d{1,2})(?:[.:,](\\d+))?\\s*]");
+	// A minus in front is a stamp before the song's start, which some editors write after shifting a file earlier. Three
+	// numbers are an hour only with a dot or a comma before the fraction ("01:02:03.50", or "00:01:02,500" as subtitle
+	// converters write it); "01:02:03" stays minutes, seconds and hundredths
+	private static final Pattern TIME = Pattern.compile("\\[\\s*(-)?(?:(\\d{1,2}):(?=\\d{1,3}:\\d{1,2}[.,]))?(\\d{1,3}):(\\d{1,2})(?:[.:,](\\d+))?\\s*]");
 	private static final Pattern OFFSET = Pattern.compile("\\[offset:\\s*([+-]?\\d+)\\s*]", Pattern.CASE_INSENSITIVE);
 	// Word-level timing from "enhanced" LRC, e.g. <00:12.34>; with a minus before the start, as on a line (see TIME)
 	private static final Pattern WORD_TIME = Pattern.compile("<-?(?:\\d{1,2}:)?\\d{1,3}:\\d{1,2}(?:[.:,]\\d+)?>");
@@ -45,7 +47,15 @@ public final class LrcParser {
 
 	// Control characters would show as boxes (tab becomes a space with the other spaces)
 	private static final Pattern CONTROL = Pattern.compile("[\\p{Cc}&&[^\\t]]");
-	private static final Pattern LEADING = Pattern.compile("^[\\s\\p{Zs}\\u200B\\u2060\\uFEFF]+");
+	// What may stand before a line's first stamp and between its stamps: any space (no-break and zero-width ones too, from
+	// pages copied off the web), a byte order mark, and the direction marks, embeddings and isolates right-to-left files
+	// put in front of every line
+	private static final String UNSEEN = "[\\p{javaWhitespace}\\p{Zs}\\u200B\\u2060\\uFEFF\\u200E\\u200F\\u061C\\u202A-\\u202E\\u2066-\\u2069]";
+	private static final Pattern LEADING = Pattern.compile("^" + UNSEEN + "+");
+	private static final Pattern GAP = Pattern.compile(UNSEEN + "*");
+	// Invisible format characters (direction marks, joiners, a soft hyphen): a line of only these, or of a marker with them,
+	// has nothing sung in it. In a sung line they stay, right-to-left lyrics need them
+	private static final Pattern FORMAT = Pattern.compile("\\p{Cf}+");
 
 	/**
 	 * Lyrics come from anyone who can upload to a lyrics site, so one line or one file must not be able to freeze the game.
@@ -54,6 +64,8 @@ public final class LrcParser {
 	 */
 	static final int MAX_LINE = 500;
 	static final int MAX_LINES = 5000;
+	/** An [offset:] nudges a file by a few seconds; one past an hour either way is broken, like one too long to read. */
+	static final long MAX_OFFSET_MS = 3_600_000;
 
 	private LrcParser() {
 	}
@@ -64,6 +76,7 @@ public final class LrcParser {
 
 	/** A whole line that is only notes, blanks or a marker like "(Instrumental)" or "[Chorus]": it has no sung words. */
 	static boolean isMarkerOnly(String text) {
+		text = FORMAT.matcher(text).replaceAll("");
 		return NOTES.matcher(text).matches() || notesAroundWord(text) || PART_MARKER.matcher(text).matches() || SECTION.matcher(text).matches() || MARKER.matcher(text).matches();
 	}
 
@@ -100,11 +113,15 @@ public final class LrcParser {
 		List<LyricLine> lines = new ArrayList<>();
 		for (String raw : lines(lrc)) {
 			raw = FULL_WIDTH.matcher(LEADING.matcher(raw).replaceFirst("")).replaceAll(r -> r.group().replace('［', '[').replace('］', ']').replace('：', ':').replace('．', '.').replace('－', '-'));
-			// Only a line that starts with the tag sets it; a broken huge number is ignored instead of losing the lyrics
+			// Only a line that starts with the tag sets it; a broken huge number is ignored instead of losing the lyrics (as is
+			// one past an hour, which put every line after the song's end or all on its first milliseconds)
 			Matcher off = OFFSET.matcher(raw);
 			if (off.lookingAt()) {
 				try {
-					offset = Long.parseLong(off.group(1));
+					long value = Long.parseLong(off.group(1));
+					if (value >= -MAX_OFFSET_MS && value <= MAX_OFFSET_MS) {
+						offset = value;
+					}
 				} catch (NumberFormatException ignored) {
 				}
 				continue;
@@ -113,7 +130,7 @@ public final class LrcParser {
 			List<Long> times = new ArrayList<>();
 			int end = 0;
 			// Some files put spaces between the stamps of a repeated line: "[00:05] [00:30] text"
-			while (m.find() && raw.substring(end, m.start()).isBlank()) {
+			while (m.find() && GAP.matcher(raw).region(end, m.start()).matches()) {
 				long t = toMillis(m.group(2), m.group(3), m.group(4), m.group(5));
 				times.add(m.group(1) != null ? -t : t);
 				end = m.end();
@@ -186,7 +203,7 @@ public final class LrcParser {
 			if (!SECTION.matcher(row).matches()) {
 				// "[Chorus] words" shows only the words, as on a timed line
 				row = LEADING_TAG.matcher(row).replaceFirst("");
-				rows.add(NOTES.matcher(row).matches() ? "" : row);
+				rows.add(NOTES.matcher(FORMAT.matcher(row).replaceAll("")).matches() ? "" : row);
 			}
 		}
 		// Blank lines before the first words or after the last would only be an empty pause

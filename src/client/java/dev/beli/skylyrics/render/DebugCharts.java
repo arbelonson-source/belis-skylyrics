@@ -7,7 +7,8 @@ import net.minecraft.client.gui.components.DebugScreenOverlay;
  * Where the debug screen's (F3) charts sit, as boxes (left, top, right, bottom) in GUI units: the frame time and tick time
  * charts (F3+2), the network charts (F3+3), the profiler's pie (F3+1) and, from 26.1, the light map (F3+4). The game draws
  * them along the bottom of the screen after the HUD, over a bar or a Record card at the bottom. Unlike F3's text their
- * places don't change with mods or with what you look at, so they are the game's own sums, per version.
+ * places don't change with mods or with what you look at, so they are the game's own sums, per version. From 26.3 they
+ * are drawn at F3's own scale like its text ({@link DebugText#f3Scale}): laid out in F3's units, then shrunk.
  */
 final class DebugCharts {
 	/** A line chart: its plot (60 tall) and the min, avg and max line above it (9). */
@@ -70,7 +71,12 @@ final class DebugCharts {
 		*///?} else {
 		boolean lightmap = false;
 		//?}
-		return boxes(guiW, guiH, mc.getWindow().getGuiScale(), lines, f3.showProfilerChart(), lightmap);
+		return boxes(DebugText.frame(mc, guiW, guiH), mc.getWindow().getGuiScale(), lines, f3.showProfilerChart(), lightmap);
+	}
+
+	/** The boxes of the charts shown, laid out in F3's {@code frame} and given in GUI units. */
+	static float[][] boxes(DebugText.Frame frame, double guiScale, boolean lines, boolean pie, boolean lightmap) {
+		return DebugText.inGui(boxes(frame.width(), frame.height(), guiScale, lines, pie, lightmap), frame.shrink());
 	}
 
 	/** The boxes of the charts shown: the line charts, the pie and the light map, each only when it shows. */

@@ -8,6 +8,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -214,5 +215,128 @@ class LyricsOffTest {
 		waitFor(() -> service.state() == LyricsService.State.READY, "the lyrics once Lyrics are on");
 		assertEquals(List.of(SONG.key()), backupAsked);
 		assertFalse(service.lyrics().isEmpty());
+	}
+
+	/**
+	 * Waits for {@code go} the way a site whose answer is already in finishes reading it: being stopped (an interrupt) can't
+	 * cut it short, and the stop is still set when the answer comes back, for whatever is asked next to see.
+	 */
+	static void answerComesAnyway(CountDownLatch go) throws IOException {
+		boolean stopped = false;
+		try {
+			while (true) {
+				try {
+					if (!go.await(20, TimeUnit.SECONDS)) {
+						throw new IOException("the test never let the site answer");
+					}
+					return;
+				} catch (InterruptedException e) {
+					stopped = true;
+				}
+			}
+		} finally {
+			if (stopped) {
+				Thread.currentThread().interrupt();
+			}
+		}
+	}
+
+	/**
+	 * Lyrics go off while the main site's answer is on its way, so the main site still answers (nothing ({@code down}
+	 * false) or "can't be reached") and the backup site would be asked next.
+	 *
+	 * @param tick whether the next game tick ({@link LyricsService#wake}) comes before that answer: it stops the lookup
+	 *             (an interrupt) then. Without it the answer comes in the tick Lyrics went off in.
+	 */
+	private void lyricsOffWhileTheMainSiteAnswers(boolean tick, boolean down) throws Exception {
+		on.set(true);
+		CountDownLatch mainAsked = new CountDownLatch(1);
+		CountDownLatch answer = new CountDownLatch(1);
+		List<String> backupAsked = new CopyOnWriteArrayList<>();
+		LyricsSource main = track -> {
+			asked.add(track.key());
+			mainAsked.countDown();
+			answerComesAnyway(answer);
+			if (down) {
+				throw new IOException("LRCLIB can't be reached");
+			}
+			return LrclibClient.Result.NOT_FOUND;
+		};
+		LyricsSource backup = track -> {
+			backupAsked.add(track.key());
+			return new LrclibClient.Result(SYNCED, null, false);
+		};
+		service = new LyricsService(new FallbackSource(main, backup), cache, attempt -> 30, on::get);
+		service.load(SONG);
+		assertTrue(mainAsked.await(20, TimeUnit.SECONDS), "the lookup started");
+		on.set(false);
+		if (tick) {
+			service.wake();
+		}
+		answer.countDown();
+		settle();
+		assertEquals(List.of(), backupAsked, "nothing more went out once Lyrics were off");
+		assertEquals(LyricsService.State.IDLE, service.state(), "the song waits for Lyrics, as one that starts while they're off");
+		on.set(true);
+		service.wake();
+		waitFor(() -> service.state() == LyricsService.State.READY, "the lyrics once Lyrics are on");
+		assertEquals(List.of(SONG.key()), backupAsked);
+		assertFalse(service.lyrics().isEmpty());
+	}
+
+	/** What failed once on GitHub's Windows machine, made sure: the stop lands while the main site's answer is coming. */
+	@Test
+	void lyricsTurnedOffJustAsTheMainSiteAnswersSendItNowhereElse() throws Exception {
+		lyricsOffWhileTheMainSiteAnswers(true, false);
+	}
+
+	@Test
+	void lyricsTurnedOffJustBeforeTheMainSiteAnswersSendItNowhereElseBeforeTheNextTick() throws Exception {
+		lyricsOffWhileTheMainSiteAnswers(false, false);
+	}
+
+	@Test
+	void lyricsTurnedOffJustBeforeTheMainSiteTurnsOutDownSendItNowhereElse() throws Exception {
+		lyricsOffWhileTheMainSiteAnswers(false, true);
+	}
+
+	@Test
+	void lyricsTurnedOffWhileTheBackupStandsInForTheMainSiteSendItNowhereElse() throws Exception {
+		on.set(true);
+		Track other = new Track("Glass Harbour", "Nova Lane", "Night Roads", 200_000, "", "spotify");
+		AtomicBoolean mainUp = new AtomicBoolean(false);
+		CountDownLatch backupAsked = new CountDownLatch(1);
+		CountDownLatch answer = new CountDownLatch(1);
+		LyricsSource main = track -> {
+			asked.add(track.key());
+			if (!mainUp.get()) {
+				throw new IOException("LRCLIB can't be reached");
+			}
+			return new LrclibClient.Result(SYNCED, null, false);
+		};
+		LyricsSource backup = track -> {
+			if (track.title().equals(SONG.title())) {
+				backupAsked.countDown();
+				answerComesAnyway(answer);
+				return LrclibClient.Result.NOT_FOUND;
+			}
+			return new LrclibClient.Result(SYNCED, null, false);
+		};
+		service = new LyricsService(new FallbackSource(main, backup), cache, attempt -> 30, on::get);
+		service.load(other); // the main site is down, so it is skipped for a while; the backup has this one
+		waitFor(() -> service.state() == LyricsService.State.READY, "the backup's lyrics");
+		assertEquals(List.of(other.key()), asked);
+		service.load(SONG); // the main site is skipped: the backup is asked first
+		assertTrue(backupAsked.await(20, TimeUnit.SECONDS), "the backup was asked");
+		mainUp.set(true);
+		on.set(false);
+		answer.countDown(); // the backup has nothing: the main site would be asked once anyway
+		settle();
+		assertEquals(List.of(other.key()), asked, "the main site never heard of the song while Lyrics were off");
+		assertEquals(LyricsService.State.IDLE, service.state(), "the song waits for Lyrics");
+		on.set(true);
+		service.wake();
+		waitFor(() -> service.state() == LyricsService.State.READY, "the lyrics once Lyrics are on");
+		assertEquals(List.of(other.key(), SONG.key()), asked);
 	}
 }
