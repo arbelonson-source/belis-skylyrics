@@ -790,21 +790,26 @@ public final class RecordCard {
 				liftUp(canHurt, NowPlayingHud.healthTopUp(mc)), NowPlayingHud.bottomBox(), NowPlayingHud.actionBarShowing(mc), NowPlayingHud.topBox());
 	}
 
-	/** The time left as drawn: kept left to right in a Hebrew or Arabic game, where "-2:35" would read "2:35-". */
-	String timeLeftShown(long playedMs, long lengthMs) {
-		return LyricsFont.ltr(timesShown(playedMs, lengthMs)[1]);
-	}
-
 	/** The last {@link #times}, kept while the same whole seconds are asked for (the card asks every frame). */
 	private long timesPlayedSec = -1, timesLengthSec = -1;
 	private String[] timesShown = new String[0];
 
+	/** The time left as drawn: kept left to right in a Hebrew or Arabic game, where "-2:35" would read "2:35-". */
+	String timeLeftShown(long playedMs, long lengthMs) {
+		return timesShown(playedMs, lengthMs)[2];
+	}
+
+	/**
+	 * The time played, the time left, and the time left as drawn ({@link #timeLeftShown}). All three are made again only
+	 * when a whole second changes, not every frame.
+	 */
 	private String[] timesShown(long playedMs, long lengthMs) {
 		long playedSec = Math.max(0, playedMs) / 1000, lengthSec = Math.round(Math.max(0, lengthMs) / 1000.0);
 		if (playedSec != timesPlayedSec || lengthSec != timesLengthSec) {
 			timesPlayedSec = playedSec;
 			timesLengthSec = lengthSec;
-			timesShown = times(playedMs, lengthMs);
+			String[] made = times(playedMs, lengthMs);
+			timesShown = new String[] {made[0], made[1], LyricsFont.ltr(made[1])};
 		}
 		return timesShown;
 	}
