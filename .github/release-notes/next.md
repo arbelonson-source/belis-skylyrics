@@ -377,6 +377,7 @@
 - **A very long line in the Lines layout.** In the Lines layout, a line too tall for the screen (a long line at a big **Size**, with a low FOV or in a narrow window, cut into many rows) now scrolls to the words being sung, as a tall Arc line does: it starts with its first row at the top of the screen, follows the singing down and ends with its last row at the bottom. Before, it stayed centred, so its first words were sung above the top edge of the screen and its last ones below the bottom edge. Lines that fit on the screen are drawn as before.
 - **The tour after picking a look, with the keyboard.** In the welcome tour, after picking a look with the "<" or ">" button and moving on with Tab, resizing the window (or pressing F11) now keeps the keyboard on the button it had moved to. Before, it jumped back to that look button, so Enter picked another look instead of going on.
 - **Where you are in the tour, with the Narrator.** The Narrator now says which page of the welcome tour you're on ("Page 2 of 5") after each page's heading, as the dots under the page show.
+- **The timing keys with the Narrator.** Pressing **Lyrics are late** or **Lyrics are early** now has the Narrator say the song's new timing with the word for seconds ("+0.10 seconds", "+0,10 секунды" in Russian), as the **Timing** setting does. Before, it read out the short unit shown above the hotbar ("s", "сек.").
 
 ### Faster
 
