@@ -258,7 +258,7 @@ public final class Fuzz {
 	/** Runs {@code check} for case 0 to {@code cases - 1}, each with its own seeded fuzz; a failure says which case. */
 	public static void cases(long seed, int cases, Case check) {
 		for (int i = 0; i < cases; i++) {
-			Fuzz fuzz = new Fuzz(seed * 1_000_003L + i);
+			Fuzz fuzz = of(seed, i);
 			try {
 				check.run(fuzz, i);
 			} catch (Throwable e) {
@@ -271,7 +271,7 @@ public final class Fuzz {
 	public static void cases(long seed, int cases, java.time.Duration limit, Case check) {
 		for (int i = 0; i < cases; i++) {
 			int index = i;
-			Fuzz fuzz = new Fuzz(seed * 1_000_003L + i);
+			Fuzz fuzz = of(seed, i);
 			org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(limit, () -> {
 				try {
 					check.run(fuzz, index);
@@ -280,6 +280,22 @@ public final class Fuzz {
 				}
 			}, () -> "fuzz case " + index + " of seed " + seed + " took over " + limit);
 		}
+	}
+
+	/**
+	 * The fuzz that {@link #cases} hands case {@code index} of {@code seed}, so one case can be run again on its own. The
+	 * case's number goes through a 64-bit mixer before it seeds the {@link Random}: a Random's first numbers are nearly the
+	 * same for neighbouring seeds, so with the plain number the first choice came out the same in every case of a test.
+	 */
+	public static Fuzz of(long seed, int index) {
+		return new Fuzz(mix(seed * 1_000_003L + index));
+	}
+
+	/** SplitMix64's finalizer (as in {@link java.util.SplittableRandom}): every bit of the result depends on every bit of {@code z}. */
+	static long mix(long z) {
+		z = (z ^ (z >>> 30)) * 0xbf58476d1ce4e5b9L;
+		z = (z ^ (z >>> 27)) * 0x94d049bb133111ebL;
+		return z ^ (z >>> 31);
 	}
 
 	public interface Case {
