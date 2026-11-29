@@ -324,6 +324,8 @@
 - **Closing the game during an update.** On Linux and Mac, closing or killing Minecraft at the very moment SkyLyrics swaps in its update can no longer leave your mods folder without SkyLyrics. It never leaves two copies either (Minecraft refuses to start with two). Closed right in the middle, the old version keeps working, and the next start finishes the update.
 - **Two games installing two different updates.** On Linux and Mac, when you start two Minecraft games from the same game folder and a new SkyLyrics version comes out between their update checks, so that each installs a different version, the second one no longer adds its version next to the first one's (Minecraft then refused to start, with two copies of SkyLyrics). It leaves the first one's in and tells you its own version is out, and the next start updates to it.
 - **Test versions in the update check.** A version like 1.0.0-rc.10 now counts as newer than 1.0.0-rc.9, so someone on rc.9 is told about it. Before, the numbers after the dash were compared like words, and rc.10 came before rc.9.
+- **Quitting the game during the welcome tour.** If you close Minecraft while the welcome tour is open, the look, the layout and the demo song you picked in it are kept. Before, they could be lost, and the tour came back with the look it started with. The tour still opens at the next start, since you didn't finish it.
+- **The Narrator on the tour's first page.** The Narrator now says "Beli's SkyLyrics" once when the welcome tour opens, instead of twice in a row.
 
 ### Faster
 
