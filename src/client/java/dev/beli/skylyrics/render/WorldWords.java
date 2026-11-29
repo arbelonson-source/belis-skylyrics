@@ -1713,7 +1713,7 @@ final class WorldWords {
 			}
 			float out = 1 + REACH * t / (TRIES - 1);
 			float yaw = centre[0] - SPOTS[slot][0] * out + (next() * 2 - 1) * WOBBLE_X;
-			float pitch = Mth.clamp(centre[1] - LIFT - SPOTS[slot][1] * out + (next() * 2 - 1) * WOBBLE_Y, -75, 45);
+			float pitch = Mth.clamp(centre[1] - LIFT - SPOTS[slot][1] * out + (next() * 2 - 1) * WOBBLE_Y, SCATTER_UP, scatterDown(centre[1]));
 			float distance = Mth.lerp(next(), NEAR, FAR);
 			// A long word is shrunk to fit once placed, so it takes room for the size it ends up with
 			float fit = fitted(size, at, wordScale, distance);
@@ -1744,6 +1744,21 @@ final class WorldWords {
 		recent[1] = recent[0];
 		recent[0] = bestSlot;
 		return new float[] {bestYaw, bestPitch, bestDistance};
+	}
+
+	/** The highest a scattered word lands, in degrees (up is negative), and the lowest at the horizon and looking up. */
+	static final float SCATTER_UP = -75, SCATTER_DOWN = 45;
+	/** The lowest a scattered word ever lands: further down an upright card is seen nearly edge on from above. */
+	static final float SCATTER_DOWN_MAX = 70;
+
+	/**
+	 * The lowest pitch a scattered word lands at while its words gather round {@code view}: {@link #SCATTER_DOWN}, or
+	 * where you look when that is further down, at most {@link #SCATTER_DOWN_MAX}. Held at 45, looking down past about 80
+	 * degrees (diving with an elytra, flying or swimming down) every new word landed above the top of the screen; the
+	 * flowing line's rows follow the view down the same way ({@link Sentence#startDown}).
+	 */
+	static float scatterDown(float view) {
+		return Mth.clamp(view, SCATTER_DOWN, SCATTER_DOWN_MAX);
 	}
 
 	/**
