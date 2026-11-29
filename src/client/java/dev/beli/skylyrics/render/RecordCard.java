@@ -94,6 +94,9 @@ public final class RecordCard {
 	private float through;
 	/** The music player's reading the card drew last (null while it isn't showing), kept while it fades out. */
 	private @Nullable Snapshot shown;
+	/** Whether the record's label shows the cover, and the cover's colour on the progress line, as the card draws them. */
+	private boolean coverShown;
+	private int accentShown;
 	private float spin;
 	private float spinSpeed;
 	private long lastFrame;
@@ -157,11 +160,10 @@ public final class RecordCard {
 			shown = null;
 			return;
 		}
-		// Fading out, the card keeps the song it showed (the stopped music's empty reading would say "Unknown song")
-		reading = TopBarLayout.keptWhileFading(want, shown, reading);
-		shown = reading;
-		track = reading.track();
 		art.upload();
+		// Fading out, the card keeps the song it showed (the stopped music's empty reading would say "Unknown song") and its cover
+		reading = frameSong(want, reading);
+		track = reading.track();
 		if (at == null) {
 			// Fading out: stay where the card last was
 			at = corner(mc, cfg.cardCorner, g.guiWidth(), g.guiHeight(), effectsBottom(mc), h);
@@ -204,7 +206,7 @@ public final class RecordCard {
 		long played = tracker.positionMs(reading), length = track.lengthMs();
 		float done = TopBarLayout.progress(played, length);
 		float lineW = x + W - PAD - 2 - tx, lineY = y + 31;
-		int accent = SkyLyricsClient.get().art().color();
+		int accent = accentShown;
 		// Without a song length there is nothing to fill, so no empty line either
 		if (done >= 0) {
 			NowPlayingHud.roundRectGui(g, tx, lineY, lineW, 2, 1, ARGB.color(Math.round(alpha * 60), 0xFFFFFF));
@@ -219,6 +221,22 @@ public final class RecordCard {
 		if (cfg.cardLyrics) {
 			drawLyric(g, font, style, cfg, x, y + H, scale, dt, lines, want);
 		}
+	}
+
+	/**
+	 * What this frame draws: the music player's {@code reading} and the cover as they are now while the card shows
+	 * ({@code showing}), or when it has nothing on screen yet; while it fades out, the song, the cover and the cover's
+	 * colour it drew last. The music stopping takes the cover and its colour away at once, which turned the record's label
+	 * plain and the progress line another colour as the fade began.
+	 */
+	Snapshot frameSong(boolean showing, Snapshot reading) {
+		boolean kept = !showing && shown != null;
+		shown = TopBarLayout.keptWhileFading(showing, shown, reading);
+		if (!kept) {
+			coverShown = art.hasTexture();
+			accentShown = art.color();
+		}
+		return shown;
 	}
 
 	/**
@@ -369,7 +387,7 @@ public final class RecordCard {
 			disc(g, cx, cy, d * ring - Math.max(2, d / 40), VINYL, 1);
 		}
 		float label = Math.round(d * 0.5f);
-		if (art.hasTexture()) {
+		if (coverShown) {
 			g.pose().pushMatrix();
 			try {
 				g.pose().translate(cx, cy);
