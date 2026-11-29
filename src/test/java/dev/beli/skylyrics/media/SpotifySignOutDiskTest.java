@@ -46,18 +46,6 @@ class SpotifySignOutDiskTest {
 		return done.await(10, TimeUnit.SECONDS);
 	}
 
-	/** Waits (at most 10 s) until the file is gone. */
-	private static boolean goneSoon(Path file) throws InterruptedException {
-		long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
-		while (Files.exists(file)) {
-			if (System.nanoTime() - end > 0) {
-				return false;
-			}
-			Thread.sleep(10);
-		}
-		return true;
-	}
-
 	@Test
 	void signingOutDoesNotWaitForTheDisk() throws Exception {
 		Path login = dir.resolve("spotify-login.json");
@@ -77,7 +65,11 @@ class SpotifySignOutDiskTest {
 		} finally {
 			disk.countDown();
 		}
-		assertTrue(goneSoon(login), "the sign-in file is removed once the disk lets it");
+		// Waited for the way the game's quit waits: until the sign-out's thread is done, not until the file reads as missing.
+		// On Windows a file another thread is still removing already reads as missing (it is "delete pending" until that
+		// thread's DeleteFile closes its handle), and the test's folder couldn't be cleaned up under it
+		assertTrue(source.awaitSaved(10_000), "the sign-out's removal is done once the disk lets it");
+		assertFalse(Files.exists(login), "the sign-in file is removed once the disk lets it");
 		assertEquals(SpotifyWebSource.Account.SIGNED_OUT, new SpotifyWebSource(() -> ID, login).account(),
 				"the next game starts signed out");
 	}
