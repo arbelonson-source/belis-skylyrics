@@ -598,4 +598,16 @@ class LrclibClientTest {
 				hit("Paper Lanterns", BAND, 230, "[00:01.00]studio"), hit("Paper Lanterns (Acoustic)", BAND, 200, "[00:01.00]right")).synced());
 	}
 
+	@Test
+	void aSpedUpVersionDoesNotGetTheSongsTimedLyrics() throws Exception {
+		// A sped-up upload 16 s shorter than the song: within the 20 s a copy may be off, so the song's own timed lines were
+		// shown over it, further behind the music with every line
+		Track fast = song("Paper Lanterns (Sped Up)", BAND, 104);
+		assertFalse(findWith(fast, hit("Paper Lanterns", BAND, 120, "[00:01.00]too slow")).found());
+		assertEquals("[00:01.00]right", findWith(fast, hit("Paper Lanterns", BAND, 120, "[00:01.00]too slow"),
+				hit("Paper Lanterns (Sped Up)", BAND, 104, "[00:01.00]right")).synced());
+		// and the song itself never gets the sped-up copy
+		assertFalse(findWith(song("Paper Lanterns", BAND, 120), hit("Paper Lanterns (Sped Up)", BAND, 104, "[00:01.00]too fast")).found());
+	}
+
 }

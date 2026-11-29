@@ -441,6 +441,23 @@ class TitleCleanerTest {
 	}
 
 	@Test
+	void aSpedUpOrSlowedVersionIsNotTheSong() {
+		// "Song (Sped Up)" sings the same words faster: matched as "Song", its timed lines ran later and later behind the music
+		different("Song (Sped Up)", "Song");
+		different("Song [sped up]", "Song");
+		different("Song (Slowed + Reverb)", "Song");
+		different("Song (Slowed)", "Song");
+		different("Song (Nightcore)", "Song");
+		different("Song (Sped Up Version)", "Song");
+		different("Song - Sped Up", "Song");
+		same("Song (Sped Up)", "Song (Sped Up)");
+		same("Song (Sped Up)", "Song - Sped Up");
+		same("Song (Slowed + Reverb)", "Song (Slowed & Reverb)");
+		// and it is never searched for as the song
+		assertEquals("Song (Sped Up Version)", TitleCleaner.withoutVersionBrackets("Song (Sped Up Version)"));
+	}
+
+	@Test
 	void anEmojiStyleSelectorNeverMakesItAnotherSong() {
 		// The player's title loses its selector (Track drops it, it draws as a box); a lyrics site's may still have it
 		same("Paper Hearts \u2764", "Paper Hearts \u2764\uFE0F");

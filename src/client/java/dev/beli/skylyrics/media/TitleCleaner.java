@@ -154,12 +154,12 @@ public final class TitleCleaner {
 
 	/**
 	 * The search title without version tags in brackets: "Song (2011 Remaster)" -> "Song". A title with a bracket that
-	 * names another work or a track without vocals ("(Remix)", "(Part 2)", "(Instrumental Version)") is returned as
-	 * {@link #forSearch} gives it.
+	 * names another work, a track without vocals or one played faster or slower ("(Remix)", "(Part 2)", "(Instrumental
+	 * Version)", "(Sped Up Version)") is returned as {@link #forSearch} gives it.
 	 */
 	public static String withoutVersionBrackets(String title) {
 		String t = forSearch(title);
-		if (noVocals(title) || withoutBrackets(title) == null) {
+		if (noVocals(title) || retimed(title) || withoutBrackets(title) == null) {
 			return t;
 		}
 		return VERSION_BRACKET.matcher(t).replaceAll("").trim();
@@ -231,6 +231,17 @@ public final class TitleCleaner {
 		return false;
 	}
 
+	/** A version played faster or slower than the song ("Sped Up", "Slowed + Reverb", "Nightcore"). */
+	private static final Pattern RETIMED = Pattern.compile("(?i)\\b(sped[ -]?up|speed[ -]?up|slowed|nightcore|daycore)\\b");
+
+	/**
+	 * Whether the title names a sped-up or slowed version: the same words, but the song's timed lyrics run behind or ahead of
+	 * it more with every line. Looked for anywhere in the title: a song whose own name has the word has it on both sides.
+	 */
+	private static boolean retimed(String title) {
+		return RETIMED.matcher(capped(title)).find();
+	}
+
 	/** Whether a lyrics result titled {@code found} is the song {@code wanted}. A blank title is never a match. */
 	public static boolean sameSong(String wanted, String found) {
 		if (found.isBlank()) {
@@ -238,6 +249,9 @@ public final class TitleCleaner {
 		}
 		if (noVocals(wanted) != noVocals(found)) {
 			return false; // "Song (Instrumental)" is not "Song", whatever else matches
+		}
+		if (retimed(wanted) != retimed(found)) {
+			return false; // nor is "Song (Sped Up)"
 		}
 		if (songKey(wanted).equals(songKey(found))) {
 			return true;
