@@ -38,6 +38,12 @@ import dev.beli.skylyrics.media.Track;
  */
 class LyricsFuzzTest {
 	private static final Duration BOUND = Duration.ofSeconds(20);
+	/**
+	 * How long one case of the text fuzz tests may take (a slow one says which it is); each takes a millisecond or two. Each
+	 * case has its own limit, not one for the whole run: 1,000 to 2,000 cases on a test machine busy with other work took
+	 * over 20 s together, while a case that hangs still fails.
+	 */
+	private static final Duration CASE = Duration.ofSeconds(10);
 	private static final String GOOD_LRC = "[ar:Made Up Band]\n[offset:+120]\n[00:01.00]A made-up line\n[00:04.50][01:10.00]Chorus <00:05.00>words here\n"
 			+ "[00:08.00]\n[00:09.00](Instrumental)\n[00:12.00]Last made-up line\n[00:12.00]Its translation\n";
 
@@ -128,35 +134,35 @@ class LyricsFuzzTest {
 
 	@Test
 	void syncedTextNeverBreaksTheParser() {
-		assertTimeoutPreemptively(BOUND, () -> Fuzz.cases(1, 1000, (f, i) -> {
+		Fuzz.cases(1, 1000, CASE, (f, i) -> {
 			String text = lrc(f);
 			checkShape(LrcParser.parseSynced(text), text);
-		}));
+		});
 	}
 
 	@Test
 	void plainTextNeverBreaksTheParser() {
 		long[] lengths = {Long.MIN_VALUE, -1, 0, 1, 1000, 200_000, Long.MAX_VALUE};
-		assertTimeoutPreemptively(BOUND, () -> Fuzz.cases(2, 1000, (f, i) -> {
+		Fuzz.cases(2, 1000, CASE, (f, i) -> {
 			String text = f.random.nextBoolean() ? f.nasty(200) : lrc(f);
 			checkShape(LrcParser.parsePlain(text, lengths[f.random.nextInt(lengths.length)]), text);
-		}));
+		});
 	}
 
 	@Test
 	void aResultOfAnyTextGivesDrawableLyrics() {
-		assertTimeoutPreemptively(BOUND, () -> Fuzz.cases(3, 1500, (f, i) -> {
+		Fuzz.cases(3, 1500, CASE, (f, i) -> {
 			String synced = f.random.nextInt(4) == 0 ? null : lrc(f);
 			String plain = f.random.nextInt(3) == 0 ? null : f.nasty(100);
 			LrclibClient.Result r = new LrclibClient.Result(synced, plain, f.random.nextBoolean());
 			r.found();
 			checkShape(LyricsService.parse(r, f.random.nextLong()), String.valueOf(synced));
-		}));
+		});
 	}
 
 	@Test
 	void neteaseTextHelpersTakeAnyText() {
-		assertTimeoutPreemptively(BOUND, () -> Fuzz.cases(4, 2000, (f, i) -> {
+		Fuzz.cases(4, 2000, CASE, (f, i) -> {
 			String text = f.random.nextBoolean() ? lrc(f) : f.nasty(100);
 			NeteaseClient.clean(text);
 			NeteaseClient.isPlaceholder(text);
@@ -172,7 +178,7 @@ class LyricsFuzzTest {
 				return;
 			}
 			NeteaseClient.codeOk(parsed.getAsJsonObject());
-		}));
+		});
 	}
 
 	@Test

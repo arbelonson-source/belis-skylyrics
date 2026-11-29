@@ -36,9 +36,17 @@ class WorldFrameGarbageTest {
 	private static final List<Object> HANDED = new ArrayList<>();
 	private static boolean collect;
 
+	/**
+	 * Words measured by their length, and no world frame drawn yet, so the cards are judged by the camera alone: a view
+	 * another test captured and left in {@link ScreenLayer}'s statics (one looking the other way) culled every card here,
+	 * and no text was drawn, in some test orders.
+	 */
 	@BeforeEach
-	void measureByLength() {
+	void measureByLength() throws ReflectiveOperationException {
 		WorldWords.measureHook = t -> t.length() * 4.0;
+		var captured = ScreenLayer.class.getDeclaredField("captured");
+		captured.setAccessible(true);
+		captured.setBoolean(null, false);
 	}
 
 	@AfterEach
