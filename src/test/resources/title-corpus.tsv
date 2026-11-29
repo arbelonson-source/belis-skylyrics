@@ -473,3 +473,14 @@ clean	firefox	ロウワー (feat. Some Singer) / ぬゆり	Some Singer			ロウ�
 clean	firefox	米津玄師 / 菅田将暉 - 灰色と青	J-Pop Uploads			灰色と青	米津玄師 / 菅田将暉	灰色と青
 clean	firefox	残響散歌 / Aimer × LiSA	Aimer			残響散歌	Aimer × LiSA	残響散歌
 clean	firefox	Song / Artist / Guest	Artist			Song	Artist / Guest	Song
+# Vocaloid songs: the singing voice is credited with "feat.", often with no space after it
+clean	firefox	DECO*27 - ヴァンパイア feat. 初音ミク	DECO*27			ヴァンパイア feat. 初音ミク	DECO*27	ヴァンパイア
+clean	firefox	ハチ MV「砂の惑星 feat.初音ミク」	ハチ			砂の惑星 feat.初音ミク	ハチ	砂の惑星
+clean	firefox	砂の惑星 feat.初音ミク / ハチ	ハチ			砂の惑星 feat.初音ミク	ハチ	砂の惑星
+clean	firefox	Kanaria - KING feat. GUMI	Kanaria			KING feat. GUMI	Kanaria	KING
+search	メルト (feat.初音ミク)	メルト	メルト
+search	メルト［feat.初音ミク］	メルト	メルト
+search	Song ft.Guest	Song	Song
+search	Feat.Song	Feat.Song	Feat.Song
+search	Song Featherweight	Song Featherweight	Song Featherweight
+same	砂の惑星 feat.初音ミク	砂の惑星	true

@@ -73,12 +73,17 @@ public final class TitleCleaner {
 	 */
 	private static final Pattern TAKE_SHOW = Pattern.compile("(?i)(?:\\s+/|\\s*\uFF0F)\\s*the\\s+(?:first|home)\\s+take\\b.*$");
 
-	/** "(feat. X)", "[ft. X]", "(with X)", "(prod. X)", also in fullwidth brackets and 【】. */
+	/**
+	 * "(feat. X)", "[ft. X]", "(with X)", "(prod. X)", also in fullwidth brackets and 【】, and with no space after the dot, as
+	 * Vocaloid songs credit their voice: "(feat.初音ミク)".
+	 */
 	private static final Pattern GUEST_BRACKETS = Pattern.compile(
-			"\\s*[(\\[\uFF08\uFF3B\u3010\u3014]\\s*(feat\\.?|ft\\.?|featuring|with|prod\\.?)[\\s\uFF1A:][^)\\]\uFF09\uFF3D\u3011\u3015]*[)\\]\uFF09\uFF3D\u3011\u3015]",
+			"\\s*[(\\[\uFF08\uFF3B\u3010\u3014]\\s*(?:(?:feat|ft|prod)\\.\\s*(?=[^\\s)\\]\uFF09\uFF3D\u3011\u3015])|(?:feat|ft|featuring|with|prod)[\\s\uFF1A:])"
+					+ "[^)\\]\uFF09\uFF3D\u3011\u3015]*[)\\]\uFF09\uFF3D\u3011\u3015]",
 			Pattern.CASE_INSENSITIVE);
+	/** "Song feat. X" at the end, also "Song feat.初音ミク" (no space after the dot) and "Song ft X". */
 	private static final Pattern GUEST_TAIL = Pattern.compile(
-			"(?<=\\S)\\s+(feat\\.|ft\\.?|featuring)\\s+\\S.*$", Pattern.CASE_INSENSITIVE);
+			"(?<=\\S)\\s+(?:(?:feat|ft)\\.\\s*|(?:ft|featuring)\\s+)\\S.*$", Pattern.CASE_INSENSITIVE);
 
 	private TitleCleaner() {
 	}
