@@ -16,9 +16,11 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
 import net.fabricmc.loader.api.FabricLoader;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import dev.beli.skylyrics.media.SongNames080;
 import dev.beli.skylyrics.media.Track;
 
 /** All settings, saved as config/skylyrics.json. Fields are read every frame, so keep them plain. */
@@ -887,22 +889,35 @@ public final class SkyLyricsConfig {
 
 	/** The same song from a different player or app still finds its timing. */
 	public static String songKey(Track track) {
-		return keyOf(track);
+		return keyed(track).key;
 	}
 
-	private record Keyed(Track track, String key) {}
+	/** {@code key080}: the key 0.8.0 made for the song when it named it otherwise ({@link SongNames080}), else null. */
+	private record Keyed(Track track, String key, @Nullable String key080) {}
 
-	/** The last track a key was made for, so the string work isn't repeated every frame. A stale pair is harmless. */
+	/** The last track keys were made for, so the string work isn't repeated every frame. A stale one is harmless. */
 	private static volatile Keyed keyed;
 
-	private static String keyOf(Track track) {
+	private static Keyed keyed(Track track) {
 		Keyed k = keyed;
 		if (k != null && k.track == track) {
-			return k.key;
+			return k;
 		}
 		String key = makeKey(track);
-		keyed = new Keyed(track, key);
-		return key;
+		Track named080 = SongNames080.named080(track);
+		String key080 = named080 == null ? null : makeKey(named080);
+		k = new Keyed(track, key, key.equals(key080) ? null : key080);
+		keyed = k;
+		return k;
+	}
+
+	/**
+	 * The key this song's timing is kept under: its own, or the one 0.8.0 made for it when only that one holds a timing (a
+	 * change is saved there too, so 0.8.0, started again, still finds it).
+	 */
+	private String savedKey(Track track) {
+		Keyed k = keyed(track);
+		return k.key080 != null && !songOffsets.containsKey(k.key) && songOffsets.containsKey(k.key080) ? k.key080 : k.key;
 	}
 
 	/** Builds the key from scratch. */
@@ -911,7 +926,7 @@ public final class SkyLyricsConfig {
 	}
 
 	public int songOffset(Track track) {
-		return track == Track.NONE ? 0 : songOffsets.getOrDefault(songKey(track), 0);
+		return track == Track.NONE ? 0 : songOffsets.getOrDefault(savedKey(track), 0);
 	}
 
 	/** Global timing plus this song's own. */
@@ -923,8 +938,12 @@ public final class SkyLyricsConfig {
 		if (track == Track.NONE) {
 			return;
 		}
-		String key = songKey(track);
-		songOffsets.remove(key); // re-adding moves it to the end, so the oldest songs get dropped first
+		String key = savedKey(track);
+		Keyed k = keyed(track);
+		songOffsets.remove(k.key); // re-adding moves it to the end, so the oldest songs get dropped first
+		if (k.key080 != null) {
+			songOffsets.remove(k.key080); // both names: one left behind would come back once the other is 0
+		}
 		ms = Math.max(-MAX_SONG_OFFSET, Math.min(MAX_SONG_OFFSET, ms));
 		if (ms != 0) {
 			songOffsets.put(key, ms);
