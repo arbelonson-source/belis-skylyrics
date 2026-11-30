@@ -1,7 +1,6 @@
 package dev.beli.skylyrics.media;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Files;
@@ -32,6 +31,12 @@ import dev.beli.skylyrics.Fuzz;
  */
 class PlayerFuzzTest {
 	private static final Duration BOUND = Duration.ofSeconds(20);
+	/**
+	 * How long one case of the fuzz tests that read song info may take (a slow one says which it is); each takes a few
+	 * milliseconds. Each case has its own limit, not one for the whole run: 600 cases of song info took over 11 s of the
+	 * 20 on a test machine busy with other work, while a case that hangs still fails.
+	 */
+	private static final Duration CASE = Duration.ofSeconds(10);
 
 	/** What a {@link Track} promises once it is made, whatever it was made from. */
 	private static void checkTrack(Track t) {
@@ -58,17 +63,17 @@ class PlayerFuzzTest {
 
 	@Test
 	void anySongInfoMakesAShowableTrack() {
-		assertTimeoutPreemptively(BOUND, () -> Fuzz.cases(10, 600, (f, i) -> {
+		Fuzz.cases(10, 600, CASE, (f, i) -> {
 			Track t = new Track(big(f), big(f), big(f), f.random.nextLong(), f.nasty(20), f.nasty(5), f.nasty(10));
 			checkTrack(t);
 			checkTrack(TitleCleaner.clean(t));
 			checkTrack(TitleCleaner.clean(new Track(big(f), big(f), "", 0, "", "firefox")));
-		}));
+		});
 	}
 
 	@Test
 	void titleCleanerTakesAnyText() {
-		assertTimeoutPreemptively(BOUND, () -> Fuzz.cases(11, 500, (f, i) -> {
+		Fuzz.cases(11, 500, CASE, (f, i) -> {
 			String a = big(f), b = f.random.nextBoolean() ? big(f) : f.mutate(a);
 			TitleCleaner.forSearch(a);
 			TitleCleaner.withoutVersionBrackets(a);
@@ -79,7 +84,7 @@ class PlayerFuzzTest {
 			TitleCleaner.shownArtist(a);
 			TitleCleaner.mainArtist(a);
 			assertTrue(TitleCleaner.capped(a).length() <= TitleCleaner.MAX_TEXT);
-		}));
+		});
 	}
 
 	// Linux: D-Bus properties
@@ -133,7 +138,7 @@ class PlayerFuzzTest {
 
 	@Test
 	void anyPlayerPropertiesGiveASongOrNone() {
-		assertTimeoutPreemptively(BOUND, () -> Fuzz.cases(12, 1500, (f, i) -> {
+		Fuzz.cases(12, 1500, CASE, (f, i) -> {
 			Map<String, Variant<?>> all = properties(f);
 			String bus = "org.mpris.MediaPlayer2." + (f.random.nextBoolean() ? "spotify" : f.nasty(10));
 			Variant<?> asked = variant(f, "5");
@@ -157,12 +162,12 @@ class PlayerFuzzTest {
 			MprisSource.prettyName(r.track().player());
 			MprisSource.validObjectPath(r.trackId());
 			MprisSource.usableTrackId(r.trackId());
-		}));
+		});
 	}
 
 	@Test
 	void busNamesAddressesAndFlatpakInfoOfAnyText() {
-		assertTimeoutPreemptively(BOUND, () -> Fuzz.cases(13, 2000, (f, i) -> {
+		Fuzz.cases(13, 2000, CASE, (f, i) -> {
 			String s = f.nasty(30);
 			MprisSource.prettyName(MprisSource.playerId(s));
 			MprisSource.prettyName(s);
@@ -175,7 +180,7 @@ class PlayerFuzzTest {
 			MprisSource.hidesPlayers(env, f.random.nextBoolean() ? f.nasty(80)
 					: f.mutate("[Context]\nsockets=x11;wayland;\n[Session Bus Policy]\norg.mpris.MediaPlayer2.*=talk\n"));
 			MprisSource.busFailureMessage(env, f.random.nextBoolean());
-		}));
+		});
 	}
 
 	// Windows: the helper's JSON lines
@@ -189,7 +194,7 @@ class PlayerFuzzTest {
 
 	@Test
 	void anyWindowsAnswerGivesSongsWithSanePositions() {
-		assertTimeoutPreemptively(BOUND, () -> Fuzz.cases(14, 1500, (f, i) -> {
+		Fuzz.cases(14, 1500, CASE, (f, i) -> {
 			Map<String, WindowsMediaSource.Seen> before = new HashMap<>();
 			long wall = 1_763_000_000_000L, mono = 5_000;
 			for (int poll = 0; poll < 4; poll++) {
@@ -217,7 +222,7 @@ class PlayerFuzzTest {
 			}
 			String id = f.nasty(30);
 			WindowsMediaSource.prettyName(WindowsMediaSource.playerKey(id));
-		}));
+		});
 	}
 
 	@Test
@@ -240,7 +245,7 @@ class PlayerFuzzTest {
 
 	@Test
 	void anyMacScriptOutputGivesSongsWithSanePositions() {
-		assertTimeoutPreemptively(BOUND, () -> Fuzz.cases(16, 2000, (f, i) -> {
+		Fuzz.cases(16, 2000, CASE, (f, i) -> {
 			List<String> lines = new ArrayList<>();
 			int n = f.random.nextInt(5);
 			for (int k = 0; k < n; k++) {
@@ -260,7 +265,7 @@ class PlayerFuzzTest {
 				assertTrue(r.track().lengthMs() >= 0, "length " + r.track().lengthMs());
 				assertTrue(r.track().lengthMs() == 0 || r.positionMs() <= r.track().lengthMs(), "past the end");
 			}
-		}));
+		});
 	}
 
 	// The recently heard songs, saved on disk and read at start

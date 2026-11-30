@@ -659,6 +659,7 @@ public final class MprisSource implements MediaSource {
 		String art = string(meta.get("mpris:artUrl"));
 		String trackId = string(meta.get("mpris:trackid"));
 		String url = string(meta.get("xesam:url"));
+		String sentTitle = title, sentArtist = artist; // what 0.8.0 named the song by (SongNames080)
 		String file = fileName(url);
 		if (!file.isEmpty() && (title.isEmpty() || title.equals(file))) {
 			// No title tag: mpv and VLC name the song after its file ("Band - Song.mp3"), and some players send only the
@@ -680,6 +681,7 @@ public final class MprisSource implements MediaSource {
 		}
 
 		Track track = TitleCleaner.clean(new Track(title, artist, album, lengthUs / 1000, art, player, url.length() > 1000 ? "" : songUri(player, url)));
+		track = SongNames080.note(new Track(sentTitle, sentArtist, album, 0, "", player), track);
 		return new Reading(busName, track, Math.max(0, positionUs / 1000), playing, trackId, rate);
 	}
 

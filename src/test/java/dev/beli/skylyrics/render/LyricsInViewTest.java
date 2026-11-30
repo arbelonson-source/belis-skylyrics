@@ -28,9 +28,17 @@ class LyricsInViewTest {
 		now += ms * 1_000_000L;
 	}
 
+	/**
+	 * Back to the real clock, and to no world frame drawn yet: {@link #lookForward} captures a view, which is kept in
+	 * statics, and a view looking down -z left behind culled every card of a later World test whose camera looks the other
+	 * way (WorldFrameGarbageTest drew no text at all after it, in some test orders).
+	 */
 	@AfterEach
-	void realClock() {
+	void realClock() throws ReflectiveOperationException {
 		LyricsInView.clock = System::nanoTime;
+		Field captured = ScreenLayer.class.getDeclaredField("captured");
+		captured.setAccessible(true);
+		captured.setBoolean(null, false);
 	}
 
 	private static void lookForward() {
