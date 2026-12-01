@@ -1,0 +1,270 @@
+# The settings screen in German, Russian and Hebrew at GUI scale 4 (1280x720 window = 320x180, the smallest layout,
+# where long words get cut or pushed over their neighbours), then the song library (N). For each language every tab
+# is shot from the top and then scrolled down in steps of three notches (-3 = 72 px of a ~100 px view, so each shot
+# overlaps the one before) and once more with End, so the last rows show. Layout World and the Record card are on, so
+# the rows that only show then (Linger, Tilt, the card's Corner) are there too. Shot names: firstrun283-<lang>-<tab>-<n>
+# (tab: lyrics, look, music, display, about; n: 1 = top, 2..4 = scrolled, end = the bottom) and firstrun283-<lang>-library.
+# What to look for, in every shot:
+# - no text past the edge of its box, its card or the screen; no letter cut at a side;
+# - no label on top of its control (a name drawn over its slider, toggle or choice), and no two rows touching;
+# - "…" only where hovering the row would show the full text (a short label, a switch or a tab name must never be cut);
+# - the tab names in the left column whole, the footer buttons (Reset all, Done) whole and apart from each other;
+# - Hebrew (he_il): the whole screen laid out right to left (labels on the right, controls on the left, the tab column
+#   and the arrows mirrored), and numbers and English words (Spotify, LRCLIB, Mod Menu) in the right order;
+# - the library in each language: the title, the search box and the song cards' names cut with "…" only when long.
+# Then English again, so nothing stays in the wrong language (the check ends in en_us).
+# Run it (1.21.11 and 26.3 at least; the script comes from --ref):
+#   gh workflow run screenshots.yml --ref check/firstrun283 -f version=1.21.11 -f script=.github/checks/firstrun283.txt
+#   gh workflow run screenshots.yml --ref check/firstrun283 -f version=26.3 -f script=.github/checks/firstrun283.txt
+
+cmd weather clear
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+look 0 -20
+sleep 6
+set layout WORLD
+set recordCard true
+
+lang de_de
+sleep 15
+guiscale 4
+sleep 2
+gui 0
+sleep 3
+gui 0
+sleep 2
+shot firstrun283-de_de-lyrics-1
+scroll -3
+sleep 1
+shot firstrun283-de_de-lyrics-2
+scroll -3
+sleep 1
+shot firstrun283-de_de-lyrics-3
+scroll -3
+sleep 1
+shot firstrun283-de_de-lyrics-4
+key end
+sleep 1
+shot firstrun283-de_de-lyrics-end
+gui 1
+sleep 3
+shot firstrun283-de_de-look-1
+scroll -3
+sleep 1
+shot firstrun283-de_de-look-2
+scroll -3
+sleep 1
+shot firstrun283-de_de-look-3
+scroll -3
+sleep 1
+shot firstrun283-de_de-look-4
+key end
+sleep 1
+shot firstrun283-de_de-look-end
+gui 2
+sleep 3
+shot firstrun283-de_de-music-1
+scroll -3
+sleep 1
+shot firstrun283-de_de-music-2
+scroll -3
+sleep 1
+shot firstrun283-de_de-music-3
+scroll -3
+sleep 1
+shot firstrun283-de_de-music-4
+key end
+sleep 1
+shot firstrun283-de_de-music-end
+gui 3
+sleep 3
+shot firstrun283-de_de-display-1
+scroll -3
+sleep 1
+shot firstrun283-de_de-display-2
+scroll -3
+sleep 1
+shot firstrun283-de_de-display-3
+scroll -3
+sleep 1
+shot firstrun283-de_de-display-4
+key end
+sleep 1
+shot firstrun283-de_de-display-end
+gui 4
+sleep 3
+shot firstrun283-de_de-about-1
+key end
+sleep 1
+shot firstrun283-de_de-about-end
+close
+sleep 2
+screen dev.beli.skylyrics.gui.LibraryScreen
+sleep 4
+shot firstrun283-de_de-library
+close
+sleep 2
+
+lang ru_ru
+sleep 15
+guiscale 4
+sleep 2
+gui 0
+sleep 3
+gui 0
+sleep 2
+shot firstrun283-ru_ru-lyrics-1
+scroll -3
+sleep 1
+shot firstrun283-ru_ru-lyrics-2
+scroll -3
+sleep 1
+shot firstrun283-ru_ru-lyrics-3
+scroll -3
+sleep 1
+shot firstrun283-ru_ru-lyrics-4
+key end
+sleep 1
+shot firstrun283-ru_ru-lyrics-end
+gui 1
+sleep 3
+shot firstrun283-ru_ru-look-1
+scroll -3
+sleep 1
+shot firstrun283-ru_ru-look-2
+scroll -3
+sleep 1
+shot firstrun283-ru_ru-look-3
+scroll -3
+sleep 1
+shot firstrun283-ru_ru-look-4
+key end
+sleep 1
+shot firstrun283-ru_ru-look-end
+gui 2
+sleep 3
+shot firstrun283-ru_ru-music-1
+scroll -3
+sleep 1
+shot firstrun283-ru_ru-music-2
+scroll -3
+sleep 1
+shot firstrun283-ru_ru-music-3
+scroll -3
+sleep 1
+shot firstrun283-ru_ru-music-4
+key end
+sleep 1
+shot firstrun283-ru_ru-music-end
+gui 3
+sleep 3
+shot firstrun283-ru_ru-display-1
+scroll -3
+sleep 1
+shot firstrun283-ru_ru-display-2
+scroll -3
+sleep 1
+shot firstrun283-ru_ru-display-3
+scroll -3
+sleep 1
+shot firstrun283-ru_ru-display-4
+key end
+sleep 1
+shot firstrun283-ru_ru-display-end
+gui 4
+sleep 3
+shot firstrun283-ru_ru-about-1
+key end
+sleep 1
+shot firstrun283-ru_ru-about-end
+close
+sleep 2
+screen dev.beli.skylyrics.gui.LibraryScreen
+sleep 4
+shot firstrun283-ru_ru-library
+close
+sleep 2
+
+lang he_il
+sleep 15
+guiscale 4
+sleep 2
+gui 0
+sleep 3
+gui 0
+sleep 2
+shot firstrun283-he_il-lyrics-1
+scroll -3
+sleep 1
+shot firstrun283-he_il-lyrics-2
+scroll -3
+sleep 1
+shot firstrun283-he_il-lyrics-3
+scroll -3
+sleep 1
+shot firstrun283-he_il-lyrics-4
+key end
+sleep 1
+shot firstrun283-he_il-lyrics-end
+gui 1
+sleep 3
+shot firstrun283-he_il-look-1
+scroll -3
+sleep 1
+shot firstrun283-he_il-look-2
+scroll -3
+sleep 1
+shot firstrun283-he_il-look-3
+scroll -3
+sleep 1
+shot firstrun283-he_il-look-4
+key end
+sleep 1
+shot firstrun283-he_il-look-end
+gui 2
+sleep 3
+shot firstrun283-he_il-music-1
+scroll -3
+sleep 1
+shot firstrun283-he_il-music-2
+scroll -3
+sleep 1
+shot firstrun283-he_il-music-3
+scroll -3
+sleep 1
+shot firstrun283-he_il-music-4
+key end
+sleep 1
+shot firstrun283-he_il-music-end
+gui 3
+sleep 3
+shot firstrun283-he_il-display-1
+scroll -3
+sleep 1
+shot firstrun283-he_il-display-2
+scroll -3
+sleep 1
+shot firstrun283-he_il-display-3
+scroll -3
+sleep 1
+shot firstrun283-he_il-display-4
+key end
+sleep 1
+shot firstrun283-he_il-display-end
+gui 4
+sleep 3
+shot firstrun283-he_il-about-1
+key end
+sleep 1
+shot firstrun283-he_il-about-end
+close
+sleep 2
+screen dev.beli.skylyrics.gui.LibraryScreen
+sleep 4
+shot firstrun283-he_il-library
+close
+sleep 2
+
+lang en_us
+sleep 10
