@@ -511,3 +511,53 @@ clean	firefox	Doja Cat - Paint The Town Red (Visualizer)	DojaCatVEVO			Paint The
 clean	firefox	Some Band - Cool Song (Official Audio Visualizer)	Some Band			Cool Song	Some Band	Cool Song
 clean	firefox	Young Thug - Hot (Prod. Wheezy)	Young Thug			Hot (Prod. Wheezy)	Young Thug	Hot
 clean	firefox	Lil Uzi Vert - XO Tour Llif3 (Prod. By TM88)	Lil Uzi Vert			XO Tour Llif3 (Prod. By TM88)	Lil Uzi Vert	XO Tour Llif3
+# Sped-up and slowed copies with their speed word inside a video-words bracket keep the speed word: they are not the original
+clean	firefox	Song (Official Sped Up Audio)	Some Band			Song (Sped Up)	Some Band	Song (Sped Up)
+clean	firefox	Some Band - Song (Official Sped Up Audio)	Some Band			Song (Sped Up)	Some Band	Song (Sped Up)
+clean	firefox	Song [Official Slowed Video]	Some Band			Song (Slowed)	Some Band	Song (Slowed)
+clean	firefox	Song (Nightcore Lyrics)	Some Band			Song (Nightcore)	Some Band	Song (Nightcore)
+clean	firefox	Song (Sped Up Lyric Video)	Some Band			Song (Sped Up)	Some Band	Song (Sped Up)
+clean	firefox	Song (Official Slowed + Reverb Audio)	Some Band			Song (Slowed + Reverb)	Some Band	Song (Slowed + Reverb)
+clean	firefox	Song (slowed + reverb) [Official Audio]	Some Band			Song (slowed + reverb)	Some Band	Song (slowed + reverb)
+clean	firefox	Song (Official Sped Up Audio) [HD]	Some Band			Song (Sped Up)	Some Band	Song (Sped Up)
+clean	firefox	Song (Instrumental Sped Up Video)	Some Band			Song (Instrumental) (Sped Up)	Some Band	Song (Instrumental) (Sped Up)
+clean	firefox	Song (Official Video)	Some Band			Song	Some Band	Song
+clean	firefox	Song (Official Audio)	Some Band			Song	Some Band	Song
+clean	firefox	Speed Up (Official Video)	Some Band			Speed Up	Some Band	Speed Up
+clean	firefox	Slow Down (Official Audio)	Some Band			Slow Down	Some Band	Slow Down
+clean	firefox	Nightcore - Song (Official Audio)	Nightcore			Song	Nightcore	Song
+same	Song (Sped Up)	Song (Official Sped Up Audio)	true
+same	Song	Song (Official Sped Up Audio)	false
+same	Song (Official Slowed Video)	Song	false
+# Dance videos of K-pop groups: the video words in brackets go like other video words
+clean	firefox	Some Kpop Band - Song (Dance Practice)	Some Kpop Band			Song	Some Kpop Band	Song
+clean	firefox	Some Kpop Band - Song (Choreography Video)	Some Kpop Band			Song	Some Kpop Band	Song
+clean	firefox	Some Kpop Band - Song [Performance Video]	Some Kpop Band			Song	Some Kpop Band	Song
+clean	firefox	Some Kpop Band - Song (Relay Dance)	Some Kpop Band			Song	Some Kpop Band	Song
+clean	firefox	Some Kpop Band - Song (Choreography)	Some Kpop Band			Song	Some Kpop Band	Song
+clean	firefox	Some Kpop Band 'Song' (Dance Practice)	Some Kpop Band			Song	Some Kpop Band	Song
+clean	firefox	Some Kpop Band - Dance Practice	Some Kpop Band			Dance Practice	Some Kpop Band	Dance Practice
+# A series tag in front of the artist: SM STATION
+clean	firefox	[STATION] Some Kpop Band - Song	SMTOWN			Song	Some Kpop Band	Song
+clean	firefox	[SM STATION] Some Kpop Band - Song	SMTOWN			Song	Some Kpop Band	Song
+clean	firefox	[STATION X 0] Some Kpop Band - Song	SMTOWN			Song	Some Kpop Band	Song
+clean	firefox	[STATION] Some Kpop Band 'Song' MV	SMTOWN			Song	Some Kpop Band	Song
+clean	firefox	[STATION] Some Kpop Band - Song (Official MV)	SMTOWN			Song	Some Kpop Band	Song
+clean	firefox	Some Kpop Band - Song [Station]	SMTOWN			Song [Station]	Some Kpop Band	Song [Station]
+clean	firefox	Some Band - Space Station	Some Band			Space Station	Some Band	Space Station
+clean	firefox	[STATION]	SMTOWN			[STATION]	SMTOWN	[STATION]
+clean	firefox	[Gas Station] Some Band - Song	Some Band			Song	[Gas Station] Some Band	Song
+clean	firefox	[Space Station Live] Some Band - Song	Some Band			Song	[Space Station Live] Some Band	Song
+# A Nico-style Vocaloid video names its singing voice in a bracket in front: the voice is no part of the song; the bracket after is the producer
+clean	firefox	【初音ミク】Song【Some Producer】	Some Channel			Song	Some Producer	Song
+clean	firefox	【初音ミク】Song【オリジナル曲】	Some Channel			Song	Some Channel	Song
+clean	firefox	【初音ミク・鏡音リン】Song【Some Producer】	Some Channel			Song	Some Producer	Song
+clean	firefox	【Hatsune Miku】Song【Some Producer】	Some Channel			Song	Some Producer	Song
+clean	firefox	【初音ミク】Some Producer - Song	Some Channel			Song	Some Producer	Song
+clean	firefox	【初音ミク】Song	Some Channel			Song	Some Channel	Song
+clean	firefox	【Some Producer】Song【初音ミク】	Some Channel			【Some Producer】Song【初音ミク】	Some Channel	【Some Producer】Song【初音ミク】
+clean	firefox	【初音ミク】Song【Some Producer】	Some Channel		Some Album	【初音ミク】Song【Some Producer】	Some Channel	【初音ミク】Song【Some Producer】
+# A cover names its singer, and often the singer's group, in a bracket in front of the song
+clean	firefox	【Hololive/Some Singer】Song【歌ってみた】	Some Singer Ch.			Song		Song
+clean	firefox	【Hololive/Some Singer】Song【歌ってみた】	Utaite Uploads			Song		Song
+clean	firefox	【hololive】Song【歌ってみた】	Some Singer			Song		Song
