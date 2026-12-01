@@ -34,7 +34,7 @@ public final class TitleCleaner {
 	 */
 	private static final Pattern NOISE = Pattern.compile(
 			"\\s*[(\\[（［【〔][^)\\]）］】〕]*"
-					+ "(?:\\b(official|video|lyrics?|audio|visuali[sz]er|hd|hq|4k|mv|m/v|pv|clip|explicit)\\b|公式|官方|歌詞|歌词|字幕|中字|高音質|高音质|뮤직비디오|(?<![가-힣])가사)"
+					+ "(?:\\b(official|video|lyrics?|audio|visuali[sz]er|hd|hq|4k|mv|m/v|pv|clip|explicit|dance\\s+practice|relay\\s+dance|choreography)\\b|公式|官方|歌詞|歌词|字幕|中字|高音質|高音质|뮤직비디오|(?<![가-힣])가사)"
 					+ "[^)\\]）］】〕]*[)\\]）］】〕]",
 			Pattern.CASE_INSENSITIVE);
 	private static final Pattern ARTIST_NOISE = Pattern.compile("(?i)(\\s*-\\s*topic|vevo|\\s+official)$");

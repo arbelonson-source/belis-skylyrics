@@ -529,3 +529,11 @@ clean	firefox	Nightcore - Song (Official Audio)	Nightcore			Song	Nightcore	Song
 same	Song (Sped Up)	Song (Official Sped Up Audio)	true
 same	Song	Song (Official Sped Up Audio)	false
 same	Song (Official Slowed Video)	Song	false
+# Dance videos of K-pop groups: the video words in brackets go like other video words
+clean	firefox	Some Kpop Band - Song (Dance Practice)	Some Kpop Band			Song	Some Kpop Band	Song
+clean	firefox	Some Kpop Band - Song (Choreography Video)	Some Kpop Band			Song	Some Kpop Band	Song
+clean	firefox	Some Kpop Band - Song [Performance Video]	Some Kpop Band			Song	Some Kpop Band	Song
+clean	firefox	Some Kpop Band - Song (Relay Dance)	Some Kpop Band			Song	Some Kpop Band	Song
+clean	firefox	Some Kpop Band - Song (Choreography)	Some Kpop Band			Song	Some Kpop Band	Song
+clean	firefox	Some Kpop Band 'Song' (Dance Practice)	Some Kpop Band			Song	Some Kpop Band	Song
+clean	firefox	Some Kpop Band - Dance Practice	Some Kpop Band			Dance Practice	Some Kpop Band	Dance Practice

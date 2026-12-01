@@ -421,6 +421,7 @@
 - **THE FIRST TAKE videos.** A browser video titled "Artist - Song / THE FIRST TAKE" (or "/ THE FIRST TAKE FES", "/ THE HOME TAKE") now shows that song by that artist, without the show's name, and finds its lyrics. Before, " / THE FIRST TAKE" stayed in the song's name and the song had no lyrics.
 - **Vocaloid credits with no space.** A song whose singing voice is credited with no space after "feat." or "ft.", like "Song feat.初音ミク" or "Song (feat.初音ミク)" as many Vocaloid producers write it, now shows without the credit in the top bar and finds its lyrics, as "Song feat. 初音ミク" already did. Before, the credit was taken for part of the song's name and the lyrics were often not found.
 - **1theK videos.** A K-pop video from the 1theK (원더케이) channel, titled like "[MV] Artist _ Song", now shows that song by that artist and finds its lyrics. Before, the whole title was taken for the song's name, by the channel.
+- **Dance videos.** A K-pop video titled like "Artist - Song (Dance Practice)", "(Relay Dance)" or "(Choreography)" now shows just the song and finds its lyrics. Before, the bracket stayed in the song's name.
 - **Record card cover when the music stops.** When the music stops, the **Record card** keeps the album cover on its record and the cover's colour on its progress line while it fades out, instead of switching to the plain label and another colour for a moment.
 
 ### Faster
