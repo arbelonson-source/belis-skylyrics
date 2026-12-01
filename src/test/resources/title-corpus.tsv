@@ -546,3 +546,12 @@ clean	firefox	[STATION] Some Kpop Band - Song (Official MV)	SMTOWN			Song	Some K
 clean	firefox	Some Kpop Band - Song [Station]	SMTOWN			Song [Station]	Some Kpop Band	Song [Station]
 clean	firefox	Some Band - Space Station	Some Band			Space Station	Some Band	Space Station
 clean	firefox	[STATION]	SMTOWN			[STATION]	SMTOWN	[STATION]
+# A Nico-style Vocaloid video names its singing voice in a bracket in front: the voice is no part of the song; the bracket after is the producer
+clean	firefox	【初音ミク】Song【Some Producer】	Some Channel			Song	Some Producer	Song
+clean	firefox	【初音ミク】Song【オリジナル曲】	Some Channel			Song	Some Channel	Song
+clean	firefox	【初音ミク・鏡音リン】Song【Some Producer】	Some Channel			Song	Some Producer	Song
+clean	firefox	【Hatsune Miku】Song【Some Producer】	Some Channel			Song	Some Producer	Song
+clean	firefox	【初音ミク】Some Producer - Song	Some Channel			Song	Some Producer	Song
+clean	firefox	【初音ミク】Song	Some Channel			Song	Some Channel	Song
+clean	firefox	【Some Producer】Song【初音ミク】	Some Channel			【Some Producer】Song【初音ミク】	Some Channel	【Some Producer】Song【初音ミク】
+clean	firefox	【初音ミク】Song【Some Producer】	Some Channel		Some Album	【初音ミク】Song【Some Producer】	Some Channel	【初音ミク】Song【Some Producer】

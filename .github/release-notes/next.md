@@ -423,6 +423,7 @@
 - **1theK videos.** A K-pop video from the 1theK (원더케이) channel, titled like "[MV] Artist _ Song", now shows that song by that artist and finds its lyrics. Before, the whole title was taken for the song's name, by the channel.
 - **Dance videos.** A K-pop video titled like "Artist - Song (Dance Practice)", "(Relay Dance)" or "(Choreography)" now shows just the song and finds its lyrics. Before, the bracket stayed in the song's name.
 - **SM STATION videos.** A video titled "[STATION] Artist - Song" (also "[SM STATION]" or "[STATION X 0]") now shows that artist, not "[STATION] Artist", and finds the song's lyrics.
+- **Vocaloid videos.** A video titled like "【初音ミク】Song【Producer】" now shows the song by its producer, without the singing voice in the song's name, and finds its lyrics. The voice (also "Hatsune Miku", "【初音ミク・鏡音リン】", GUMI and the other common ones) and a tag like "【オリジナル曲】" are dropped; when the bracket after the song is not a producer, the artist stays the channel's.
 - **Record card cover when the music stops.** When the music stops, the **Record card** keeps the album cover on its record and the cover's colour on its progress line while it fades out, instead of switching to the plain label and another colour for a moment.
 
 ### Faster

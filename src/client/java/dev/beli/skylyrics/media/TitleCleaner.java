@@ -155,8 +155,11 @@ public final class TitleCleaner {
 			// "Topic" channels already give the real artist and song.
 			boolean topic = TOPIC.matcher(track.artist()).matches();
 			// A video names no album; a music site does, and its titles are releases, with no series or singer tag in front
+			String producer = null;
 			if (!topic && track.album().isBlank()) {
-				title = withoutFrontTag(title);
+				String[] tagged = withoutFrontTag(title);
+				title = tagged[0];
+				producer = tagged[1];
 			}
 			String[] parts = DASH.split(title, 2);
 			// "Artist - Song" video titles; the channel name is usually not the real artist.
@@ -169,6 +172,8 @@ public final class TitleCleaner {
 			if (cover != null) {
 				artist = cover[0];
 				title = cover[1];
+			} else if (producer != null) {
+				artist = producer;
 			} else if (parts.length == 2 && !parts[0].isBlank() && !parts[1].isBlank() && !topic
 					&& (channelFirst || !VERSION_TAG.matcher(parts[1].trim()).matches() && !versionEnd(parts[1].trim()))) {
 				// "Song | Artist" on the artist's own channel: the channel names the second part, so that is the artist
@@ -213,12 +218,58 @@ public final class TitleCleaner {
 	/** A series tag in front of the artist: "[STATION]", "[SM STATION]", "[STATION X 0]" (SM Entertainment's SM STATION). */
 	private static final Pattern SERIES_TAG = Pattern.compile("(?i).*\\bstation\\b.*");
 	/**
-	 * A video title without a series tag in front of the artist ("[STATION] Artist - Song"). Another front bracket stays: it may
-	 * be the song's own name.
+	 * What a Vocaloid song's bracket names: its singing voice. Each name alone, several joined with "\u30FB", "&", "\u00D7", "/", a comma or
+	 * "+"; compared with {@link #key}, so case and spaces do not matter.
 	 */
-	private static String withoutFrontTag(String title) {
+	private static final Pattern VOICE_SPLIT = Pattern.compile("\\s*[\u30FB&\uFF06\u00D7/\uFF0F,\u3001+]\\s*");
+	private static final Set<String> VOICES = Set.of("\u521D\u97F3\u30DF\u30AF", "\u30DF\u30AF", "hatsunemiku", "miku", "\u93E1\u97F3\u30EA\u30F3", "\u93E1\u97F3\u30EC\u30F3",
+			"\u93E1\u97F3\u30EA\u30F3\u30EC\u30F3", "\u93E1\u97F3\u30EA\u30F3\u30FB\u30EC\u30F3", "kagaminerin", "kagaminelen", "\u5DE1\u97F3\u30EB\u30AB", "megurineluka", "gumi", "megpoid",
+			"\u30B0\u30DF", "meiko", "kaito", "\u91CD\u97F3\u30C6\u30C8", "kasaneteto", "\u53EF\u4E0D", "kafu", "\u7D50\u6708\u3086\u304B\u308A", "yuzukiyukari", "\u30EC\u30F3", "\u30EA\u30F3", "\u30EB\u30AB", "luka");
+	/** A bracket after a Vocaloid song that is no producer's name: a tag for the song, its kind or its video. */
+	private static final Pattern NOT_PRODUCER = Pattern.compile(
+			"(?i).*(\u30AA\u30EA\u30B8\u30CA\u30EB|original|\u30DC\u30AB\u30ED|\u30DC\u30FC\u30AB\u30ED|vocaloid|\u65B0\u66F2|\u66F2|\u7248|\\bver\\b|\\bmv\\b|\\bpv\\b|3d|\u6B4C|cover|\u30AB\u30D0\u30FC|feat|\u30D5\u30A3\u30FC\u30C1\u30E3\u30EA\u30F3\u30B0|\u5B57\u5E55|\u8abf\u6559).*");
+
+	/** Whether the bracket's words only name Vocaloid singing voices. */
+	private static boolean voices(String words) {
+		boolean any = false;
+		for (String name : VOICE_SPLIT.split(words.strip())) {
+			if (!VOICES.contains(key(name))) {
+				return false;
+			}
+			any = true;
+		}
+		return any;
+	}
+
+	/**
+	 * A video title without its tag in front: a series tag ("[STATION] Artist - Song"), or the Vocaloid voice a Nico-style title
+	 * names first ("\u3010\u521D\u97F3\u30DF\u30AF\u3011Song\u3010Producer\u3011": the voice sings, the bracket after the song names the producer, the song's
+	 * artist). {title, producer}: the producer only when such a bracket was there and was cut off too, else null (a tag bracket there, like \u3010\u30AA\u30EA\u30B8\u30CA\u30EB\u66F2\u3011, goes without one). Another front
+	 * bracket stays: it may be the song's own name.
+	 */
+	private static String[] withoutFrontTag(String title) {
 		Matcher front = FRONT_BRACKET.matcher(title);
-		return front.matches() && SERIES_TAG.matcher(front.group(1)).matches() ? front.group(2).strip() : title;
+		if (!front.matches()) {
+			return new String[] {title, null};
+		}
+		String rest = front.group(2).strip();
+		if (SERIES_TAG.matcher(front.group(1)).matches()) {
+			return new String[] {rest, null};
+		}
+		if (!voices(front.group(1))) {
+			return new String[] {title, null};
+		}
+		Matcher last = LAST_BRACKET.matcher(rest);
+		if (last.find() && last.start() > 0) {
+			String who = last.group(1).strip();
+			if (NOT_PRODUCER.matcher(who).matches()) {
+				return new String[] {rest.substring(0, last.start()).strip(), null}; // a tag ("\u3010\u30AA\u30EA\u30B8\u30CA\u30EB\u66F2\u3011"): goes, names no producer
+			}
+			if (!who.isEmpty() && !voices(who)) {
+				return new String[] {rest.substring(0, last.start()).strip(), who};
+			}
+		}
+		return new String[] {rest, null};
 	}
 
 	/** Quote marks a video title may put around its song's name: each opening one, and at the same place its closing one. */
