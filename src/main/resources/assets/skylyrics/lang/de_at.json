@@ -205,6 +205,7 @@
   "skylyrics.ui.instrumental_no_words": "Instrumental, ohne Text",
   "skylyrics.ui.found_with_timing": "Gefunden, mit Timing",
   "skylyrics.ui.found_without_timing": "Gefunden, ohne Timing",
+  "skylyrics.ui.found_in_the_song_s_lrc_file": "Gefunden, in der .lrc-Datei des Songs",
   "skylyrics.ui.no_lyrics_found_for_this_song_try_retry": "Kein Songtext für diesen Song gefunden. Versuch es mit „Neu suchen“.",
   "skylyrics.ui.couldn_t_reach_the_lyrics_sites_check_your_inter": "Die Songtext-Seiten sind nicht erreichbar. Prüfe dein Internet und drücke dann „Neu suchen“.",
   "skylyrics.ui.not_set": "nicht festgelegt",
