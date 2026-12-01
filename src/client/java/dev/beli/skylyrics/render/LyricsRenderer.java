@@ -123,7 +123,7 @@ public final class LyricsRenderer {
 	/** Title screen: rows of height the lyrics need, the size limits, and the wrap width (in text pixels). */
 	private static final float MENU_ROWS = 3.6f * ROW_H, MENU_MAX_SCALE = 1.5f, MENU_MIN_SCALE = 0.55f, MENU_WRAP = 260;
 	private static final float SECONDARY = 0.7f;
-	private static final float GAP = 5f;
+	static final float GAP = 5f;
 	private static final String DOTS = "♪  ♪  ♪";
 
 	/** The arc layout's letters are a bit smaller than the stacked lines': about 3 % of the screen height. */
@@ -191,6 +191,10 @@ public final class LyricsRenderer {
 	private long frozenTime;
 	private final LineClock clock = new LineClock();
 	private final Map<String, List<String>> wrapCache = new HashMap<>();
+	/** The rows of the romaji lines (see {@link Draw#romajiRows}) and, for the Arc layout, at its own width; dropped with the lines. */
+	private final Map<String, List<String>> romajiRowCache = new HashMap<>(), arcRomajiRowCache = new HashMap<>();
+	/** {@link #infoCache} for the romaji lines: they are wrapped at their own width, so a line of the same words has other rows. */
+	private final Map<String, LineInfo> romajiInfoCache = new HashMap<>();
 	/** Where each character of a row starts, in display order (one extra entry: the row's width). */
 	private final Map<String, float[]> offsetCache = new HashMap<>();
 	/** The same for rows laid out right to left; a map of its own so no key string is built per frame. */
@@ -296,7 +300,7 @@ public final class LyricsRenderer {
 	private record ArcSlot(int index, ArcText arc) {}
 
 	/** A line cut into words and placed for the arc layout. */
-	private record ArcText(String[] words, float[] widths, int[] firstChar, int total, List<ArcLayout.Group> groups, boolean rtl) {}
+	private record ArcText(String[] words, float[] widths, int[] firstChar, int total, List<ArcLayout.Group> groups, boolean rtl, float space) {}
 
 	public LyricsRenderer(MediaTracker tracker, LyricsService service, AlbumArt art) {
 		this.tracker = tracker;
@@ -470,6 +474,7 @@ public final class LyricsRenderer {
 			if (room != arcFitRoom) {
 				arcFitRoom = room;
 				arcCache.clear();
+				arcRomajiRowCache.clear();
 			}
 			// And a line taller than the screen scrolls to the words being sung
 			arcViewTall = arcView(sky, cfg.size, mc.options.fov().get());
@@ -675,6 +680,9 @@ public final class LyricsRenderer {
 				shown = current;
 				clock.reset();
 				wrapCache.clear();
+				romajiRowCache.clear();
+				arcRomajiRowCache.clear();
+				romajiInfoCache.clear();
 				offsetCache.clear();
 				offsetCacheRtl.clear();
 				infoCache.clear();
@@ -700,6 +708,9 @@ public final class LyricsRenderer {
 			wrapCacheProbe = probe;
 			wrapCacheEpoch = epoch;
 			wrapCache.clear();
+			romajiRowCache.clear();
+			arcRomajiRowCache.clear();
+			romajiInfoCache.clear();
 			offsetCache.clear();
 			offsetCacheRtl.clear();
 			infoCache.clear();
@@ -1384,7 +1395,7 @@ public final class LyricsRenderer {
 		}
 		// through: how far the singing is through the line, 0 to 1, for a line too tall for the view to scroll by
 		record Item(String text, float r, float scale, float alpha, float highlight, float sung, float through, int maxChars, float wordsT,
-				float flareT) {
+				float flareT, String romaji) {
 		}
 		List<Item> items = new ArrayList<>();
 		for (int i = center - 2; i <= center + 2; i++) {
@@ -1397,6 +1408,7 @@ public final class LyricsRenderer {
 				continue;
 			}
 			String text;
+			String romaji = "";
 			float sung;
 			float through = i < center ? 1 : 0;
 			if (i < 0) {
@@ -1420,6 +1432,9 @@ public final class LyricsRenderer {
 					*///?} else {
 					text = cfg.uppercase ? capitals(i, line.text()) : line.text();
 					//?}
+					if (romajiShown(cfg, line)) {
+						romaji = line.romaji();
+					}
 					if (i < center || i == center && (!cfg.karaoke || !shown.synced())) {
 						sung = i == center || i < center ? 1 : 0;
 					} else if (i == center) {
@@ -1463,13 +1478,16 @@ public final class LyricsRenderer {
 				}
 			}
 			float stale = slotFade(shown, center, i, time);
-			items.add(new Item(text, r, scale, a * alpha * stale, highlight, sung, through, maxChars, wordsT, flareT));
+			items.add(new Item(text, r, scale, a * alpha * stale, highlight, sung, through, maxChars, wordsT, flareT, highlight > 0.02f ? romaji : ""));
 		}
 		if (items.isEmpty()) {
 			return;
 		}
 
 		float[] rs = new float[items.size()], heights = new float[items.size()], leans = new float[items.size()];
+		// The room each line's romaji takes under it (0 for most), and its rows; kept apart from the line's own height
+		float[] extras = new float[items.size()];
+		@Nullable List<List<String>> romajiRows = null;
 		for (int k = 0; k < items.size(); k++) {
 			Item it = items.get(k);
 			rs[k] = it.r;
@@ -1479,12 +1497,34 @@ public final class LyricsRenderer {
 				// Taller than the view: scroll to the words being sung
 				LineInfo info = draw.info(it.text, rows);
 				leans[k] = linesLean(info.starts, info.total, it.through, ROW_H * it.scale, draw.view);
+			} else if (!it.romaji.isEmpty()) {
+				// It grows in as the line comes to the middle, and takes its room, so the lines near it move aside; a line
+				// too tall to leave room for it in the view goes without
+				List<String> rr = draw.romajiRows(it.romaji);
+				float extra = romajiExtra(rr.size(), it.scale, it.highlight);
+				if (extra > 0 && heights[k] + extra <= draw.view) {
+					if (romajiRows == null) {
+						romajiRows = new ArrayList<>(java.util.Collections.nCopies(items.size(), List.<String>of()));
+					}
+					romajiRows.set(k, rr);
+					extras[k] = extra;
+					heights[k] += extra;
+					leans[k] = -extra / 2; // the line stays where it always sat; the romaji hangs below it
+				}
 			}
 		}
 		float[] ys = stack(rs, heights, leans);
 		for (int k = 0; k < items.size(); k++) {
 			Item it = items.get(k);
-			draw.line(it.text, ys[k], it.scale, it.alpha, it.highlight, it.sung, it.maxChars, it.wordsT, it.flareT);
+			draw.line(it.text, ys[k] - extras[k] / 2, it.scale, it.alpha, it.highlight, it.sung, it.maxChars, it.wordsT, it.flareT);
+			if (extras[k] > 0 && romajiRows != null) {
+				// Smaller and dimmer than the line, in the line's colour, filling as the line is sung
+				List<String> rr = romajiRows.get(k);
+				float scale = it.scale * ROMAJI_SCALE * Math.min(1, it.highlight);
+				float height = rr.size() * ROW_H * scale;
+				draw.line(it.romaji, rr, romajiCentre(ys[k], heights[k], height), scale, it.alpha * ROMAJI_ALPHA * Math.min(1, it.highlight),
+						it.highlight, it.sung, -1, Float.NaN, Float.NaN);
+			}
 		}
 	}
 
@@ -1508,6 +1548,49 @@ public final class LyricsRenderer {
 	/** Whether the wait before a first line at {@code firstMs} shows the little notes that fill up until the singing starts. */
 	static boolean introNotes(long firstMs) {
 		return firstMs >= INTRO_NOTES_MS;
+	}
+
+	/** The romaji line is this much the size of the line it sits under (Lines), or of an Arc word (Arc), and this dim next to it. */
+	static final float ROMAJI_SCALE = 0.6f, ARC_ROMAJI_SCALE = 0.55f, ROMAJI_ALPHA = 0.75f;
+	/** Air between a Lines line and its romaji, and between the lowest word of an Arc line and its romaji (own units, before scaling). */
+	private static final float ROMAJI_PAD = 1.5f, ARC_ROMAJI_PAD = 2f;
+	/** How far below its middle a row of an Arc group reaches, with room for letters that hang under the line. */
+	private static final float ARC_HALF_ROW = 5f;
+
+	/** Whether the small romaji line is drawn for {@code line}: the setting is on, the line has some, and the layout is Lines or Arc (World is unchanged). */
+	static boolean romajiShown(SkyLyricsConfig cfg, LyricLine line) {
+		return cfg.showRomaji && cfg.layout != Layout.WORLD && !line.isBreak() && !line.romaji().isEmpty();
+	}
+
+	/**
+	 * The room a Lines line's romaji takes under it: {@code rows} rows of small text and a little air, at the line's
+	 * {@code scale}, of which only {@code share} (0 to 1, how far the line is at the middle) is there yet, so the
+	 * neighbours move aside as it grows in and never meet it.
+	 */
+	static float romajiExtra(int rows, float scale, float share) {
+		if (rows <= 0 || !(share > 0)) {
+			return 0;
+		}
+		float s = Math.min(1, share);
+		return (rows * ROW_H * ROMAJI_SCALE + ROMAJI_PAD) * scale * s;
+	}
+
+	/** Where the middle of a romaji {@code height} tall goes in a line's box of {@code boxHeight} centred at {@code boxCentre}: at its foot. */
+	static float romajiCentre(float boxCentre, float boxHeight, float height) {
+		return boxCentre + boxHeight / 2 - height / 2;
+	}
+
+	/**
+	 * Where the middle of {@code rows} rows of romaji goes under an Arc line, in the line's units: below the lowest edge of
+	 * any of its groups (turned and sized as they are, {@code space} between their words), with a little air.
+	 */
+	static float arcRomajiCentre(List<ArcLayout.Group> groups, float[] widths, float space, int rows) {
+		float bottom = -Float.MAX_VALUE;
+		for (ArcLayout.Group g : groups) {
+			float half = ArcLayout.width(widths, g.from(), g.to(), space) * g.scale() / 2;
+			bottom = Math.max(bottom, g.y() + ARC_HALF_ROW * g.scale() + half * Math.abs(Mth.sin(g.angle() * DEG)));
+		}
+		return bottom + ARC_ROMAJI_PAD + rows * ROW_H * ARC_ROMAJI_SCALE / 2;
 	}
 
 	/**
@@ -1802,6 +1885,16 @@ public final class LyricsRenderer {
 			return rows;
 		}
 
+		/** The rows of a line's romaji, wrapped as wide as the line's own rows are once it is drawn at {@link #ROMAJI_SCALE}. */
+		List<String> romajiRows(String text) {
+			List<String> rows = romajiRowCache.get(text);
+			if (rows == null) {
+				rows = wrap(font, base, text, wrapWidth / ROMAJI_SCALE);
+				romajiRowCache.put(text, rows);
+			}
+			return rows;
+		}
+
 		float[] offsets(String row, Display d, boolean rtl) {
 			// The same row is laid out differently by line direction (and apart from the default Display.of(row)), so it is part of the key
 			Map<String, float[]> cache = rtl ? offsetCacheRtl : offsetCache;
@@ -1821,6 +1914,15 @@ public final class LyricsRenderer {
 			if (info == null) {
 				info = LineInfo.of(text, rows);
 				infoCache.put(text, info);
+			}
+			return info;
+		}
+
+		LineInfo romajiInfo(String text, List<String> rows) {
+			LineInfo info = romajiInfoCache.get(text);
+			if (info == null) {
+				info = LineInfo.of(text, rows);
+				romajiInfoCache.put(text, info);
 			}
 			return info;
 		}
@@ -1881,7 +1983,7 @@ public final class LyricsRenderer {
 			// Cut into more rows when the usual ones would run off the sides of the view
 			List<ArcLayout.Group> groups = ArcLayout.fit(widths, pause, split.tight(), space, ArcLayout.seed(index, text),
 					TopBarWords.visualRanks(pieces), arcFitRoom);
-			return new ArcText(words.toArray(String[]::new), widths, firstChar, Math.max(1, cps.length), groups, rtl);
+			return new ArcText(words.toArray(String[]::new), widths, firstChar, Math.max(1, cps.length), groups, rtl, space);
 		}
 
 		/**
@@ -2001,6 +2103,41 @@ public final class LyricsRenderer {
 				}
 				canvas.pop();
 			}
+			// The romaji, small, under the lowest words (a line so tall it scrolls goes without)
+			if (focus == 0 && romajiShown(cfg, line) && !arc.groups().isEmpty()) {
+				float in = leaving ? 1 : timed ? Mth.clamp((sungAt - start) / (float) ARC_WORD_FADE_MS, 0, 1) : arcUntimedShown(since, 0);
+				arcRomaji(line.romaji(), arc, alpha * ROMAJI_ALPHA * easeOutCubic(in), dark, light);
+			}
+			canvas.pop();
+		}
+
+		/** The rows of an Arc line's romaji: as wide as the line's own rows may be once it is drawn at {@link #ARC_ROMAJI_SCALE}. */
+		private List<String> arcRomajiRows(String text) {
+			List<String> rows = arcRomajiRowCache.get(text);
+			if (rows == null) {
+				float room = Math.min(2 * arcFitRoom * 0.9f, ArcLayout.ROW_WIDTH * 1.3f);
+				rows = wrap(font, base, text, room / ARC_ROMAJI_SCALE);
+				arcRomajiRowCache.put(text, rows);
+			}
+			return rows;
+		}
+
+		/** An Arc line's romaji, centred under its words in the line's colour at {@code alpha}, smaller than the words. */
+		private void arcRomaji(String text, ArcText arc, float alpha, int dark, int light) {
+			if (alpha <= 0.01f) {
+				return;
+			}
+			List<String> rows = arcRomajiRows(text);
+			if (rows.isEmpty()) {
+				return;
+			}
+			canvas.push(0, arcRomajiCentre(arc.groups(), arc.widths(), arc.space(), rows.size()), ARC_ROMAJI_SCALE, 0);
+			int face = toned(0.5f);
+			for (int r = 0; r < rows.size(); r++) {
+				String row = rows.get(r);
+				float width = LyricsFont.width(font, base, drawn(row, false));
+				word(row, false, -width / 2, (r - (rows.size() - 1) / 2f) * ROW_H - GLYPH_MIDDLE, alpha, face, dark, light, 0, false);
+			}
 			canvas.pop();
 		}
 
@@ -2054,15 +2191,21 @@ public final class LyricsRenderer {
 		 */
 		void line(String text, float y, float scale, float alpha, float highlight, float sung, int maxChars, float wordsT,
 				float flareT) {
+			line(text, null, y, scale, alpha, highlight, sung, maxChars, wordsT, flareT);
+		}
+
+		/** {@link #line(String, float, float, float, float, float, int, float, float)} with the rows given ({@code null}: wrapped as usual). */
+		void line(String text, @Nullable List<String> given, float y, float scale, float alpha, float highlight, float sung, int maxChars,
+				float wordsT, float flareT) {
 			alpha *= cfg.opacity;
 			if (alpha <= 0.01f) {
 				return;
 			}
-			List<String> rows = rows(text);
+			List<String> rows = given != null ? given : rows(text);
 			if (rows.isEmpty()) {
 				return; // only a line of nothing but spaces wraps to no rows
 			}
-			LineInfo info = info(text, rows);
+			LineInfo info = given != null ? romajiInfo(text, rows) : info(text, rows);
 			int[] starts = info.starts;
 			int total = info.total, words = info.words;
 			float sungChars = sung * total;
