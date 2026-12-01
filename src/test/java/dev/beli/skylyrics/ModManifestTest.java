@@ -48,14 +48,14 @@ class ModManifestTest {
 			"1.21.5", Set.of("1.21.5"),
 			// 1.21.6 and 1.21.7: on purpose, one jar for 1.21.6 to 1.21.8. Commit c8c32011 "Add Minecraft 1.21.6 to 1.21.8" added the
 			// range, commit 57331a0c pinned it to ">=1.21.6 <=1.21.8", the 0.7.0 release notes and README say "+1.21.8.jar (for
-			// 1.21.6, 1.21.7 and 1.21.8)", and PLAN.md (2026-11-22 22:22, batch 119) records the check that every game reference
+			// 1.21.6, 1.21.7 and 1.21.8)", and PLAN-log-archive.md (2026-11-22 22:22, batch 119) records the check that every game reference
 			// and mixin point of the jar exists on 1.21.6, 1.21.7 and 1.21.8. A reading of the code only: no build, test or game
 			// run on 1.21.6 or 1.21.7 themselves.
 			"1.21.8", Set.of("1.21.6", "1.21.7", "1.21.8"),
 			"1.21.10", Set.of("1.21.10"), // 1.21.9 is not claimed: its Fabric API lacks the world-drawing events (stonecutter.properties.toml)
 			"1.21.11", Set.of("1.21.11"),
 			// 26.1 and 26.1.1: on purpose, one jar for all of 26.1.x. Commit d4a33b3b "Add Minecraft 26.1" says "One jar, +26.1,
-			// covers 26.1 to 26.1.2", the 0.7.0 release notes and README say the same, and PLAN.md (batch 119) records the same
+			// covers 26.1 to 26.1.2", the 0.7.0 release notes and README say the same, and PLAN-log-archive.md (batch 119) records the same
 			// reference-by-reference check on 26.1, 26.1.1 and 26.1.2. Only 26.1.2 has a build; 26.1 and 26.1.1 are read, not run.
 			// ("26.1.0" below is the same version as "26.1" to Fabric.)
 			"26.1", Set.of("26.1", "26.1.0", "26.1.1", "26.1.2"),
