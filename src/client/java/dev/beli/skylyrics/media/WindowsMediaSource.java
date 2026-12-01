@@ -1040,11 +1040,11 @@ public final class WindowsMediaSource implements MediaSource {
 		}
 	}
 
-	private static final java.util.regex.Pattern COVER_NAME = java.util.regex.Pattern.compile("cover-(\\d+)-\\d+\\.img");
+	private static final java.util.regex.Pattern COVER_NAME = java.util.regex.Pattern.compile("cover-(\\d+)-(?:[0-9a-f]{8}-)?\\d+\\.img");
 	private static final long STRANGE_FILE_AGE_MS = 24L * 60 * 60 * 1000;
 
 	/**
-	 * Whether a file in the covers folder is left over and can go. The helper names its covers {@code cover-<its process id>-n.img},
+	 * Whether a file in the covers folder is left over and can go. The helper names its covers {@code cover-<its process id>-<random part of its start>-n.img},
 	 * so one whose helper still runs belongs to another game sharing this folder. Windows reuses process ids fast, so a process
 	 * with that id only counts when it is a PowerShell: {@code commandOf} gives the process's program path, null when no such
 	 * process runs, and "" when it runs but its program is unknown (then the cover stays until it is a day old). Any other file goes
