@@ -174,7 +174,9 @@ class LookupWaitTest {
 		waitFor(() -> service.state() == LyricsService.State.READY, "the lyrics");
 		long askedMs = TimeUnit.NANOSECONDS.toMillis(firstAskedAt.get() - start);
 		assertTrue(askedMs >= waitMs - 100, "still the first wait: " + askedMs + " ms");
-		assertTrue(askedMs < waitMs + 700, "no second wait started when the length came: " + askedMs + " ms");
+		// A second wait from the late length would ask at about 1.5 s + 2 s: anything before 3.2 s is still the first one, with
+		// room for a busy machine
+		assertTrue(askedMs < 1_500 + waitMs - 300, "no second wait started when the length came: " + askedMs + " ms");
 		assertEquals(List.of(withLength.key()), asked);
 	}
 
