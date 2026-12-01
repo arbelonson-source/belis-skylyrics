@@ -215,8 +215,11 @@ public final class TitleCleaner {
 	/** A bracket in front of the rest of the title: its words in group 1, the rest in group 2. */
 	private static final Pattern FRONT_BRACKET = Pattern.compile(
 			"[(\\[\uFF08\uFF3B\u3010\u3014]([^)\\]\uFF09\uFF3D\u3011\u3015]*)[)\\]\uFF09\uFF3D\u3011\u3015]\\s*(\\S.*)");
-	/** A series tag in front of the artist: "[STATION]", "[SM STATION]", "[STATION X 0]" (SM Entertainment's SM STATION). */
-	private static final Pattern SERIES_TAG = Pattern.compile("(?i).*\\bstation\\b.*");
+	/**
+	 * A series tag in front of the artist: "[STATION]", "[SM STATION]", "[STATION X 0]" (SM Entertainment's SM STATION). Only a
+	 * bracket that starts with it: "[Gas Station]" or "[Space Station Live]" may be part of the song's own name.
+	 */
+	private static final Pattern SERIES_TAG = Pattern.compile("(?i)\\s*(sm\\s+)?station\\b.*");
 	/**
 	 * What a Vocaloid song's bracket names: its singing voice. Each name alone, several joined with "\u30FB", "&", "\u00D7", "/", a comma or
 	 * "+"; compared with {@link #key}, so case and spaces do not matter.
