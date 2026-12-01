@@ -1,0 +1,59 @@
+# Hide in menus and Hide when paused now hide the top bar and the Record card too, fix/hide276 (GUI scale 2).
+# Before, only the lyrics followed them. Compare with main by running it on both (same version both times).
+# Run: gh workflow run screenshots.yml --ref fix/hide276 -f version=1.21.11 -f script=.github/checks/hide276.txt
+# (and once with -f version=26.3; main for comparison: --ref main -f mod_ref=fix/hide276 as in hide-fixes.txt)
+# Checks always play the demo song, so Hide when paused (the music paused) can't be shown here: the unit test
+# HideChoicesCardBarTest covers it. This shows Hide in menus; the card and the bar fade over about a third of a second.
+# What to look for:
+# 0. hide276-on-back-first: Hide in menus on, no menu open: bar and card show.
+# 1. hide276-off-pause-menu: Hide in menus off, the pause menu open: the top bar and the Record card both show, as before.
+# 2. hide276-on-pause-menu: Hide in menus on, the pause menu open: no top bar and no Record card (main: both still there).
+# 3. hide276-on-chat: Hide in menus on, chat open: no top bar, no Record card (the lyrics are gone too).
+# 4. hide276-on-nomenu: Hide in menus on, F3 + Esc's pause (only "Game Paused" at the top): bar and card still show.
+# 5. hide276-on-back: Hide in menus on, the menu closed: bar and card are back.
+# 6. hide276-on-fade: ~0.15 s after the pause menu opened: the bar and the card are half faded (not gone in one frame).
+# The game log must have no error from SkyLyrics.
+
+cmd weather clear
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+look 0 -20
+guiscale 2
+set nowPlayingHud true
+set recordCard true
+set cardCorner TOP_LEFT
+set cardLyrics true
+set hideInMenus false
+sleep 6
+seek 21
+sleep 2
+pause
+sleep 2
+shot hide276-off-pause-menu
+close
+sleep 2
+set hideInMenus true
+sleep 2
+shot hide276-on-back-first
+pause
+sleep 0.15
+shot hide276-on-fade
+sleep 2
+shot hide276-on-pause-menu
+close
+sleep 2
+chat
+sleep 1.5
+shot hide276-on-chat
+close
+sleep 2
+pause nomenu
+sleep 2
+shot hide276-on-nomenu
+close
+sleep 2
+shot hide276-on-back
+set hideInMenus false
+set recordCard false
+guiscale 0
