@@ -152,10 +152,14 @@ public final class TitleCleaner {
 			// video words in brackets or after a "|" ("Artist 'Song' (Official Video)") say a quoted song is the video's
 			boolean videoTag = !title.equals(raw);
 			title = TAKE_SHOW.matcher(title).replaceFirst("").trim();
-			String[] parts = DASH.split(title, 2);
-			// "Artist - Song" video titles; the channel name is usually not the real artist.
 			// "Topic" channels already give the real artist and song.
 			boolean topic = TOPIC.matcher(track.artist()).matches();
+			// A video names no album; a music site does, and its titles are releases, with no series or singer tag in front
+			if (!topic && track.album().isBlank()) {
+				title = withoutFrontTag(title);
+			}
+			String[] parts = DASH.split(title, 2);
+			// "Artist - Song" video titles; the channel name is usually not the real artist.
 			String channel = key(artist);
 			// On the artist's own channel "Artist - Live" is a song called "Live", not Spotify's "Song - Live" in a browser. A video
 			// names no album; a music site does, and there "Band - 2015 Remaster" by that band is the band's song called "Band"
@@ -201,6 +205,20 @@ public final class TitleCleaner {
 			return track;
 		}
 		return new Track(title, artist, track.album(), track.lengthMs(), track.artUrl(), track.player(), track.uri());
+	}
+
+	/** A bracket in front of the rest of the title: its words in group 1, the rest in group 2. */
+	private static final Pattern FRONT_BRACKET = Pattern.compile(
+			"[(\\[\uFF08\uFF3B\u3010\u3014]([^)\\]\uFF09\uFF3D\u3011\u3015]*)[)\\]\uFF09\uFF3D\u3011\u3015]\\s*(\\S.*)");
+	/** A series tag in front of the artist: "[STATION]", "[SM STATION]", "[STATION X 0]" (SM Entertainment's SM STATION). */
+	private static final Pattern SERIES_TAG = Pattern.compile("(?i).*\\bstation\\b.*");
+	/**
+	 * A video title without a series tag in front of the artist ("[STATION] Artist - Song"). Another front bracket stays: it may
+	 * be the song's own name.
+	 */
+	private static String withoutFrontTag(String title) {
+		Matcher front = FRONT_BRACKET.matcher(title);
+		return front.matches() && SERIES_TAG.matcher(front.group(1)).matches() ? front.group(2).strip() : title;
 	}
 
 	/** Quote marks a video title may put around its song's name: each opening one, and at the same place its closing one. */

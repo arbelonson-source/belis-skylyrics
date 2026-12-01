@@ -537,3 +537,12 @@ clean	firefox	Some Kpop Band - Song (Relay Dance)	Some Kpop Band			Song	Some Kpo
 clean	firefox	Some Kpop Band - Song (Choreography)	Some Kpop Band			Song	Some Kpop Band	Song
 clean	firefox	Some Kpop Band 'Song' (Dance Practice)	Some Kpop Band			Song	Some Kpop Band	Song
 clean	firefox	Some Kpop Band - Dance Practice	Some Kpop Band			Dance Practice	Some Kpop Band	Dance Practice
+# A series tag in front of the artist: SM STATION
+clean	firefox	[STATION] Some Kpop Band - Song	SMTOWN			Song	Some Kpop Band	Song
+clean	firefox	[SM STATION] Some Kpop Band - Song	SMTOWN			Song	Some Kpop Band	Song
+clean	firefox	[STATION X 0] Some Kpop Band - Song	SMTOWN			Song	Some Kpop Band	Song
+clean	firefox	[STATION] Some Kpop Band 'Song' MV	SMTOWN			Song	Some Kpop Band	Song
+clean	firefox	[STATION] Some Kpop Band - Song (Official MV)	SMTOWN			Song	Some Kpop Band	Song
+clean	firefox	Some Kpop Band - Song [Station]	SMTOWN			Song [Station]	Some Kpop Band	Song [Station]
+clean	firefox	Some Band - Space Station	Some Band			Space Station	Some Band	Space Station
+clean	firefox	[STATION]	SMTOWN			[STATION]	SMTOWN	[STATION]
