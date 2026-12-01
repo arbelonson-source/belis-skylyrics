@@ -473,10 +473,14 @@ public final class SkyLyricsScreen extends Screen {
 				.when(() -> flatLayout(cfg.layout));
 		Row capitals = new Toggle(Tr.t("CAPITALS"), Tr.t("Write every lyric in capital letters"),
 				() -> cfg.uppercase, v -> cfg.uppercase = v);
+		// The World layout draws its own words and has no second line
+		Row romaji = new Toggle(Tr.t("Romaji"), Tr.t("Latin letters under Japanese lines, if any"),
+				() -> cfg.showRomaji, v -> cfg.showRomaji = v)
+				.when(() -> flatLayout(cfg.layout));
 
 		return List.of(
 				new Card(Tr.t("Position"), layout, placement, direction, viewLock, lazyFollow, height, distance, worldDistance, size, worldWords, linger, tilt, rise, flow, curve, hold, middle, nudge, avoid, knock, tint, glide, death, songTitle),
-				new Card(Tr.t("Lines"), previous, next, karaoke, grow, animation, arrival, leaving, soft, big, pulse, capitals));
+				new Card(Tr.t("Lines"), previous, next, karaoke, grow, animation, arrival, leaving, soft, big, pulse, capitals, romaji));
 	}
 
 	private List<Card> lookTab() {

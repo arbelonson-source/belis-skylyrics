@@ -70,6 +70,8 @@
   "skylyrics.ui.the_glow_flares_up_as_each_new_line_starts": "El brillo destella al empezar cada línea nueva",
   "skylyrics.ui.capitals": "MAYÚSCULAS",
   "skylyrics.ui.write_every_lyric_in_capital_letters": "Escribe toda la letra en mayúsculas",
+  "skylyrics.ui.romaji": "Romaji",
+  "skylyrics.ui.latin_letters_under_japanese_lines_if_any": "Letras latinas bajo las líneas japonesas, si existen",
   "skylyrics.ui.position": "Posición",
   "skylyrics.ui.lines": "Líneas",
   "skylyrics.ui.themes": "Temas",
