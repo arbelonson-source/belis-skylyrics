@@ -79,12 +79,37 @@ class OldSongNameTimingTest {
 					return; // no song then or now (an ad): no timing to keep
 				}
 				SkyLyricsConfig c = SkyLyricsConfig.parse(fileBy080(named, 700)).config();
+				if (aVersionOf(now, named)) {
+					// v0.8.0 named this version ("Song (Sped Up)", "Song (Instrumental)") like the song itself, so the timing it
+					// saved may be the song's: today they are two recordings, and the version doesn't take it
+					assertEquals(0, c.songOffset(now), "a version doesn't take the timing v0.8.0 saved under the song's name");
+					return;
+				}
 				assertEquals(700, c.songOffset(now), "v0.8.0 saved it as \"" + Config080.makeKey(named[0], named[1])
 						+ "\", today it is \"" + SkyLyricsConfig.songKey(now) + "\"");
 			}));
 		}
 		assertTrue(tests.size() > 150, "corpus songs: " + tests.size());
 		return tests;
+	}
+
+	/** A bracket today's title keeps after the song's name: "(Sped Up)", "(Instrumental)", "（加速版）". */
+	private static final java.util.regex.Pattern KEPT_BRACKET = java.util.regex.Pattern.compile(
+			"\\s*[(\\[\uFF08\uFF3B\u3010\u3014][^)\\]\uFF09\uFF3D\u3011\u3015]*[)\\]\uFF09\uFF3D\u3011\u3015]");
+
+	/** Whether today's song is v0.8.0's {title, artist} with one kept bracket more, by the same artist: a version of it. */
+	private static boolean aVersionOf(Track now, String[] named) {
+		if (!now.artist().equalsIgnoreCase(named[1])) {
+			return false;
+		}
+		java.util.regex.Matcher bracket = KEPT_BRACKET.matcher(now.title());
+		while (bracket.find()) {
+			String without = (now.title().substring(0, bracket.start()) + " " + now.title().substring(bracket.end())).replaceAll("\\s+", " ").strip();
+			if (without.equalsIgnoreCase(named[0])) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	@Test
