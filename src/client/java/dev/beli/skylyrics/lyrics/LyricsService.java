@@ -65,19 +65,30 @@ public final class LyricsService {
 	 * @param v which version wrote the file; 0 (missing) for 0.7.8 and older, which also saved the backup site's
 	 *          stand-ins, so those can't be told apart from a real answer
 	 * @param backup the answer came from the backup site; missing in older files, which count as the main site's
+	 * @param romaji NetEase's timed romanisation of the lyrics (an LRC text), when it had one; missing in older files and for
+	 *               other sites' answers
 	 */
-	record CacheEntry(String synced, String plain, boolean instrumental, long savedAt, int v, boolean backup) {
+	record CacheEntry(String synced, String plain, boolean instrumental, long savedAt, int v, boolean backup, String romaji) {
+		CacheEntry(String synced, String plain, boolean instrumental, long savedAt, int v, boolean backup) {
+			this(synced, plain, instrumental, savedAt, v, backup, null);
+		}
+
 		CacheEntry(String synced, String plain, boolean instrumental, long savedAt, int v) {
 			this(synced, plain, instrumental, savedAt, v, false);
 		}
 
 		static CacheEntry of(LrclibClient.Result r) {
-			return new CacheEntry(r.synced(), r.plain(), r.instrumental(), System.currentTimeMillis(), CACHE_VERSION, r.fromBackup());
+			return new CacheEntry(r.synced(), r.plain(), r.instrumental(), System.currentTimeMillis(), CACHE_VERSION, r.fromBackup(), r.romaji());
+		}
+
+		/** The same answer stamped as asked about at {@code savedAt} by this version. */
+		CacheEntry stamped(long savedAt) {
+			return new CacheEntry(synced, plain, instrumental, savedAt, CACHE_VERSION, backup, romaji);
 		}
 
 		LrclibClient.Result result() {
 			// Saved before LRCLIB's copies lost NetEase's credit lines: they go as the copy is read, as for a new one
-			return new LrclibClient.Result(LrclibClient.withoutCredits(synced), LrclibClient.withoutCredits(plain), instrumental, false, backup);
+			return new LrclibClient.Result(LrclibClient.withoutCredits(synced), LrclibClient.withoutCredits(plain), instrumental, false, backup, romaji);
 		}
 
 		/**
@@ -564,7 +575,7 @@ public final class LyricsService {
 				apply(t, gen, result);
 			} else {
 				// A weak answer was just asked about, so its week starts now (no second ask on the next play)
-				writeCache(file, new CacheEntry(old.synced, old.plain, old.instrumental, old.weak() ? System.currentTimeMillis() : old.savedAt, CACHE_VERSION, old.backup));
+				writeCache(file, old.stamped(old.weak() ? System.currentTimeMillis() : old.savedAt));
 			}
 		} catch (InterruptedException e) {
 			Thread.currentThread().interrupt();
@@ -595,7 +606,7 @@ public final class LyricsService {
 				writeCache(file, CacheEntry.of(result));
 				apply(t, gen, result);
 			} else {
-				writeCache(file, new CacheEntry(old.synced, old.plain, old.instrumental, System.currentTimeMillis(), CACHE_VERSION, old.backup));
+				writeCache(file, old.stamped(System.currentTimeMillis()));
 			}
 		} catch (InterruptedException e) {
 			Thread.currentThread().interrupt();
@@ -638,7 +649,7 @@ public final class LyricsService {
 		if (result.synced() != null) {
 			Lyrics parsed = LrcParser.parseSynced(result.synced());
 			if (!parsed.isEmpty()) {
-				return parsed;
+				return LrcParser.withRomaji(parsed, result.romaji());
 			}
 			// Only stamps, no words: plain lyrics with words are better than "instrumental", unless the site says so itself
 			if (parsed.instrumental() && (result.instrumental() || !hasPlainWords(result, lengthMs))) {
