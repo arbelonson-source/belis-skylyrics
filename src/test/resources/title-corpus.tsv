@@ -511,3 +511,21 @@ clean	firefox	Doja Cat - Paint The Town Red (Visualizer)	DojaCatVEVO			Paint The
 clean	firefox	Some Band - Cool Song (Official Audio Visualizer)	Some Band			Cool Song	Some Band	Cool Song
 clean	firefox	Young Thug - Hot (Prod. Wheezy)	Young Thug			Hot (Prod. Wheezy)	Young Thug	Hot
 clean	firefox	Lil Uzi Vert - XO Tour Llif3 (Prod. By TM88)	Lil Uzi Vert			XO Tour Llif3 (Prod. By TM88)	Lil Uzi Vert	XO Tour Llif3
+# Sped-up and slowed copies with their speed word inside a video-words bracket keep the speed word: they are not the original
+clean	firefox	Song (Official Sped Up Audio)	Some Band			Song (Sped Up)	Some Band	Song (Sped Up)
+clean	firefox	Some Band - Song (Official Sped Up Audio)	Some Band			Song (Sped Up)	Some Band	Song (Sped Up)
+clean	firefox	Song [Official Slowed Video]	Some Band			Song (Slowed)	Some Band	Song (Slowed)
+clean	firefox	Song (Nightcore Lyrics)	Some Band			Song (Nightcore)	Some Band	Song (Nightcore)
+clean	firefox	Song (Sped Up Lyric Video)	Some Band			Song (Sped Up)	Some Band	Song (Sped Up)
+clean	firefox	Song (Official Slowed + Reverb Audio)	Some Band			Song (Slowed + Reverb)	Some Band	Song (Slowed + Reverb)
+clean	firefox	Song (slowed + reverb) [Official Audio]	Some Band			Song (slowed + reverb)	Some Band	Song (slowed + reverb)
+clean	firefox	Song (Official Sped Up Audio) [HD]	Some Band			Song (Sped Up)	Some Band	Song (Sped Up)
+clean	firefox	Song (Instrumental Sped Up Video)	Some Band			Song (Instrumental) (Sped Up)	Some Band	Song (Instrumental) (Sped Up)
+clean	firefox	Song (Official Video)	Some Band			Song	Some Band	Song
+clean	firefox	Song (Official Audio)	Some Band			Song	Some Band	Song
+clean	firefox	Speed Up (Official Video)	Some Band			Speed Up	Some Band	Speed Up
+clean	firefox	Slow Down (Official Audio)	Some Band			Slow Down	Some Band	Slow Down
+clean	firefox	Nightcore - Song (Official Audio)	Nightcore			Song	Nightcore	Song
+same	Song (Sped Up)	Song (Official Sped Up Audio)	true
+same	Song	Song (Official Sped Up Audio)	false
+same	Song (Official Slowed Video)	Song	false

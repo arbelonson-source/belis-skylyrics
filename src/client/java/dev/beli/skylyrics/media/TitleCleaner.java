@@ -435,12 +435,21 @@ public final class TitleCleaner {
 	/**
 	 * The title without its noise brackets ("(Official Video)"). One that also says the track has no singing
 	 * ("(Official Instrumental)", "[Karaoke Video]") keeps that word, as "(Instrumental)": it is another recording, and
-	 * dropped whole the track would get the sung song's lyrics.
+	 * dropped whole the track would get the sung song's lyrics. The same for a speed word ("(Official Sped Up Audio)" is
+	 * "(Sped Up)"): the copy is played faster or slower, and the song's own timed lyrics would run away from it.
 	 */
 	private static String withoutNoise(String title) {
 		return NOISE.matcher(title).replaceAll(m -> {
+			StringBuilder kept = new StringBuilder();
 			Matcher vocals = NO_VOCALS.matcher(m.group());
-			return vocals.find() ? Matcher.quoteReplacement(" (" + vocals.group() + ")") : "";
+			if (vocals.find()) {
+				kept.append(" (").append(vocals.group()).append(')');
+			}
+			Matcher speed = RETIMED_KEPT.matcher(m.group());
+			if (speed.find()) {
+				kept.append(" (").append(speed.group()).append(')');
+			}
+			return Matcher.quoteReplacement(kept.toString());
 		});
 	}
 
@@ -585,6 +594,10 @@ public final class TitleCleaner {
 	 */
 	private static final Pattern RETIMED = Pattern.compile("(?i)\\b(sped[ -]?up|speed[ -]?up|slowed|nightcore|daycore)\\b"
 			+ "|(?:加速|降速|减速|減速|慢速|变速|變速)版|倍速");
+
+	/** The speed words of {@link #RETIMED} as a noise bracket keeps them: "Sped Up", "Slowed + Reverb", "加速版". */
+	private static final Pattern RETIMED_KEPT = Pattern.compile("(?i)\\b(?:sped[ -]?up|speed[ -]?up|slowed(?:\\s+down)?|nightcore|daycore)\\b"
+			+ "(?:\\s*(?:[+&]|and)\\s*reverb\\b)?|(?:加速|降速|减速|減速|慢速|变速|變速)版|倍速");
 
 	/**
 	 * Whether the title names a sped-up or slowed version: the same words, but the song's timed lyrics run behind or ahead of
