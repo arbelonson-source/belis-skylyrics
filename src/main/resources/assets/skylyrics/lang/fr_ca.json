@@ -137,7 +137,7 @@
   "skylyrics.ui.timing": "Synchro",
   "skylyrics.ui.late_move_right_early_left": "En retard? Vers la droite. En avance? À gauche",
   "skylyrics.ui.this_song": "Cette chanson",
-  "skylyrics.ui.added_to_timing_for_this_song_only": "En plus de « Synchro », pour cette chanson",
+  "skylyrics.ui.added_to_timing_for_this_song_only": "En plus de « Synchro », pour cette chanson seulement",
   "skylyrics.ui.demo_song": "Chanson démo",
   "skylyrics.ui.a_built_in_song_for_trying_things_out": "Une chanson intégrée pour faire des essais",
   "skylyrics.ui.untimed_lyrics": "Paroles non synchronisées",
