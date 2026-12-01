@@ -156,6 +156,9 @@ public final class NowPlayingHud {
 	private @Nullable Content old;
 	/** The music player's reading the progress line drew last (null while the bar isn't showing), kept while it fades out. */
 	private dev.beli.skylyrics.media.@Nullable Snapshot shownReading;
+	/** Whether the round cover shows the album's cover, and the cover's colour, as the bar draws them: kept while it fades out. */
+	private boolean coverShown;
+	private int accentShown;
 	private long swappedAt;
 	/** The pill's width, tweened from {@link #widthFrom} to {@link #widthTo} since {@link #resizedAt}. */
 	private float width = -1, widthFrom, widthTo, widthSpeed;
@@ -400,7 +403,7 @@ public final class NowPlayingHud {
 
 		// Fading out, the bar keeps what it shows (the stopped music's empty reading would say "Unknown song")
 		Content next = TopBarLayout.keptWhileFading(want, content, line != null && titleDone(now - shownAt, notices) ? line : songInfo(track, snap.state()));
-		shownReading = TopBarLayout.keptWhileFading(want, shownReading, tracker.snapshot());
+		frameSong(want, tracker.snapshot());
 		if (content == null || !content.key().equals(next.key())) {
 			old = content;
 			oldScroll = scroll;
@@ -1041,7 +1044,7 @@ public final class NowPlayingHud {
 			int artX = Math.round(px + ART_INSET * s), artY = Math.round(py + (ph - artPx) / 2);
 			spinSpeed = cfg.barSpin ? TopBarLayout.spinSpeed(spinSpeed, tracker.playing(), dt) : 0;
 			spin = cfg.barSpin ? TopBarLayout.spinStep(spin, spinSpeed, SPIN_TURNS, dt, Calm.motion()) : 0;
-			if (cfg.barArt && art.hasTexture()) {
+			if (cfg.barArt && coverShown) {
 				float cx = artX + artPx / 2f, cy = artY + artPx / 2f;
 				g.pose().pushMatrix();
 				g.pose().translate(cx, cy);
@@ -1095,7 +1098,7 @@ public final class NowPlayingHud {
 		} finally {
 			g.pose().popMatrix();
 		}
-		if (cfg.barArt && !art.hasTexture()) {
+		if (cfg.barArt && !coverShown) {
 			Font font = mc.font;
 			g.pose().pushMatrix();
 			try {
@@ -1108,6 +1111,21 @@ public final class NowPlayingHud {
 			} finally {
 				g.pose().popMatrix();
 			}
+		}
+	}
+
+	/**
+	 * Takes this frame's song for the bar: the music player's {@code reading} and the cover as they are now while the bar
+	 * shows ({@code showing}), or when it has nothing on screen yet; while it fades out, the song, the cover and the cover's
+	 * colour it drew last. The music stopping takes the cover and its colour away at once, which turned the round cover into
+	 * the plain note, and the progress line and the equaliser another colour, as the fade began.
+	 */
+	void frameSong(boolean showing, dev.beli.skylyrics.media.Snapshot reading) {
+		boolean kept = !showing && shownReading != null;
+		shownReading = TopBarLayout.keptWhileFading(showing, shownReading, reading);
+		if (!kept) {
+			coverShown = art.hasTexture();
+			accentShown = art.color();
 		}
 	}
 
@@ -1572,9 +1590,10 @@ public final class NowPlayingHud {
 		return Contrast.deepen(accent, SUNG, Contrast.FLOOR);
 	}
 
-	private static int accent(SkyLyricsConfig cfg) {
+	/** The bar's accent colour: the album one is the cover's colour as of this frame, kept while the bar fades out. */
+	int accent(SkyLyricsConfig cfg) {
 		return switch (cfg.barAccent) {
-			case ALBUM -> SkyLyricsClient.get().art().color();
+			case ALBUM -> accentShown;
 			case LYRICS -> SkyLyricsClient.get().renderer().color();
 			case FIXED -> cfg.barAccentColor;
 		};
