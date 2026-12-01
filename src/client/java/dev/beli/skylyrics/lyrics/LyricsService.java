@@ -244,6 +244,14 @@ public final class LyricsService {
 	}
 
 	/**
+	 * Whether the player now names another file for the song (the same title and artist, but a different local file, which may
+	 * have a .lrc of its own beside it). A page address that changes mid-song, or a late one, is not another file.
+	 */
+	private static boolean otherFile(Track old, Track fresh) {
+		return LocalLrc.isFileAddress(fresh.uri()) && !fresh.uri().equals(old.uri());
+	}
+
+	/**
 	 * The same song read again with other details: the same title and artist (and no other Spotify id), with the album
 	 * the same or one side's missing, so only its length or album changed. Not a late artist: lyrics found by the title
 	 * alone may be another artist's song of that name. Not another album: that is another recording (a live one).
@@ -399,6 +407,13 @@ public final class LyricsService {
 		}
 		Path file = cacheFile(t);
 		try {
+			// The song's own .lrc beside its file wins over the saved answer and the sites (the player chose it), and is
+			// not saved: it is on disk already. Read again on every Retry
+			String local = LocalLrc.read(t.uri());
+			if (local != null) {
+				apply(t, gen, new LrclibClient.Result(local, null, false), true);
+				return;
+			}
 			CacheEntry cached = skipCache ? null : readCache(file);
 			LrclibClient.Result result;
 			CacheEntry unchecked = null; // a found answer saved by an older version, to ask the main site about once more
@@ -606,7 +621,15 @@ public final class LyricsService {
 
 	/** Parses first (that takes time), then publishes only if this song is still the current one. @return false if it was dropped */
 	private boolean apply(Track t, long gen, LrclibClient.Result result) {
+		return apply(t, gen, result, false);
+	}
+
+	/** @param fromFile the lyrics are the song's own .lrc file, which the Music tab then says */
+	private boolean apply(Track t, long gen, LrclibClient.Result result, boolean fromFile) {
 		Lyrics parsed = parse(result, t.lengthMs());
+		if (fromFile) {
+			parsed = parsed.asFromFile();
+		}
 		beforePublish.run();
 		synchronized (fetchLock) {
 			if (generation.get() != gen) {
