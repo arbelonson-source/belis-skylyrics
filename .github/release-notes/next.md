@@ -422,6 +422,7 @@
 - **Vocaloid credits with no space.** A song whose singing voice is credited with no space after "feat." or "ft.", like "Song feat.初音ミク" or "Song (feat.初音ミク)" as many Vocaloid producers write it, now shows without the credit in the top bar and finds its lyrics, as "Song feat. 初音ミク" already did. Before, the credit was taken for part of the song's name and the lyrics were often not found.
 - **1theK videos.** A K-pop video from the 1theK (원더케이) channel, titled like "[MV] Artist _ Song", now shows that song by that artist and finds its lyrics. Before, the whole title was taken for the song's name, by the channel.
 - **Record card cover when the music stops.** When the music stops, the **Record card** keeps the album cover on its record and the cover's colour on its progress line while it fades out, instead of switching to the plain label and another colour for a moment.
+- **Skipping through songs.** Skipping through songs quickly no longer asks the lyrics site about every song you pass: a new song waits about half a second before its lyrics are asked for, and if you move on within that time it is never asked about. Songs whose lyrics are already saved still show them at once, and Retry, turning Lyrics back on and the rechecks of saved songs don't wait.
 
 ### Faster
 
