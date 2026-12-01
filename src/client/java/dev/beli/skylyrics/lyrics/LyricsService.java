@@ -45,6 +45,13 @@ public final class LyricsService {
 	private static final long[] RETRY_DELAYS_MS = {2_000, 5_000, 10_000, 20_000, 30_000, 45_000, 60_000};
 	/** Songs kept on disk (a few KB each); past this the ones not played for longest go. */
 	private static final int DISK_FILES = 3000;
+	/**
+	 * How long a new song waits before the lyrics site is first asked about it, so skipping quickly through songs doesn't
+	 * ask about every one passed (each request is cut short by the next song, but it has still reached the server).
+	 */
+	static final long LOOKUP_WAIT_MS = 400;
+	/** No wait: the lookup asks as soon as it runs. */
+	private static final long NO_WAIT = Long.MIN_VALUE;
 	/** The version written into new cache files. */
 	private static final int CACHE_VERSION = 3;
 	/** Only our own lyrics files; the folder also holds the Spotify login. */
@@ -85,6 +92,7 @@ public final class LyricsService {
 	private final LyricsSource client;
 	private final Path cacheDir;
 	private final IntToLongFunction retryDelayMs;
+	private final long lookupWaitMs;
 	/** Whether lyrics may be looked up now: false while the player has Lyrics turned off. */
 	private final java.util.function.BooleanSupplier lookUp;
 	private final ScheduledThreadPoolExecutor executor = new ScheduledThreadPoolExecutor(1, r -> {
@@ -127,6 +135,12 @@ public final class LyricsService {
 	private boolean parkedRetry;
 	/** Whether {@link #pendingFetch} asks past the saved answer, as a Retry does. Guarded by {@link #fetchLock}. */
 	private boolean pendingSkipCache;
+	/**
+	 * When ({@link System#nanoTime}) the song now playing may first be asked about, or {@link #NO_WAIT}: the wait a new song
+	 * starts with. Kept when the same song's length or album comes in late, so that doesn't start another wait. Guarded by
+	 * {@link #fetchLock}.
+	 */
+	private long askAfterNanos = NO_WAIT;
 
 	public LyricsService(LyricsSource client, Path cacheDir) {
 		this(client, cacheDir, () -> true);
@@ -134,15 +148,22 @@ public final class LyricsService {
 
 	/** @param lookUp false while the player has Lyrics turned off: then no song is looked up (see {@link #wake}) */
 	public LyricsService(LyricsSource client, Path cacheDir, java.util.function.BooleanSupplier lookUp) {
-		this(client, cacheDir, LyricsService::retryDelayMs, lookUp);
+		this(client, cacheDir, LyricsService::retryDelayMs, lookUp, LOOKUP_WAIT_MS);
 	}
 
 	LyricsService(LyricsSource client, Path cacheDir, IntToLongFunction retryDelayMs) {
 		this(client, cacheDir, retryDelayMs, () -> true);
 	}
 
+	/** The tests' constructors ask at once; only the one the game uses (above) waits, and a test that wants the wait names it. */
 	LyricsService(LyricsSource client, Path cacheDir, IntToLongFunction retryDelayMs, java.util.function.BooleanSupplier lookUp) {
+		this(client, cacheDir, retryDelayMs, lookUp, 0);
+	}
+
+	/** @param lookupWaitMs how long a new song waits before it is first asked about (see {@link #LOOKUP_WAIT_MS}) */
+	LyricsService(LyricsSource client, Path cacheDir, IntToLongFunction retryDelayMs, java.util.function.BooleanSupplier lookUp, long lookupWaitMs) {
 		this.client = client;
+		this.lookupWaitMs = lookupWaitMs;
 		this.cacheDir = cacheDir;
 		this.retryDelayMs = retryDelayMs;
 		this.lookUp = lookUp;
@@ -192,11 +213,17 @@ public final class LyricsService {
 			parkedRetry = false; // another song: a Retry pressed for the last one isn't this one's
 			if (newTrack.isNone()) {
 				current = new Snapshot(newTrack, Lyrics.NONE, State.IDLE);
+				askAfterNanos = NO_WAIT;
 				return;
 			}
 			// The same song with its length or album come in late (browsers, some Linux players): it is asked about again
 			// with them, and what is on show stays meanwhile instead of fading out and back in
 			boolean filledIn = moreDetails(old, newTrack);
+			if (!filledIn) {
+				// A new song waits a moment before it is first asked about; one that only got its length or album keeps the
+				// wait it had (over already, if its lookup has gone out)
+				askAfterNanos = lookupWaitMs > 0 ? System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(lookupWaitMs) : NO_WAIT;
+			}
 			if (DemoSource.PLAYER.equals(newTrack.player())) {
 				Lyrics demo = LrcParser.parseSynced(DemoSource.LYRICS);
 				current = new Snapshot(newTrack, filledIn && demo.sameAs(now.lyrics) ? now.lyrics : demo, State.READY);
@@ -205,11 +232,13 @@ public final class LyricsService {
 			if (!lookUp.getAsBoolean()) {
 				// Lyrics are off, so nothing shows them: the song goes to no lyrics site until wake() finds them on again
 				current = new Snapshot(newTrack, Lyrics.NONE, State.IDLE);
+				askAfterNanos = NO_WAIT; // when they come back on, the song is asked about at once
 				return;
 			}
 			current = filledIn && found(now.lyrics) ? new Snapshot(newTrack, now.lyrics, now.state)
 					: new Snapshot(newTrack, Lyrics.NONE, State.LOADING);
-			pendingFetch = executor.submit(() -> fetch(newTrack, gen, false, 0));
+			long askAfter = askAfterNanos;
+			pendingFetch = executor.submit(() -> fetch(newTrack, gen, false, 0, askAfter));
 			pendingSkipCache = false;
 		}
 	}
@@ -251,9 +280,10 @@ public final class LyricsService {
 			cancelRetry();
 			boolean skipCache = parkedRetry;
 			parkedRetry = false;
+			askAfterNanos = NO_WAIT; // Lyrics came back on: the song has waited long enough
 			current = new Snapshot(t, now.lyrics, State.LOADING);
 			try {
-				pendingFetch = executor.submit(() -> fetch(t, gen, skipCache, 0));
+				pendingFetch = executor.submit(() -> fetch(t, gen, skipCache, 0, NO_WAIT));
 				pendingSkipCache = skipCache;
 			} catch (RejectedExecutionException ignored) {
 				// shutting down
@@ -310,8 +340,9 @@ public final class LyricsService {
 				parkedRetry = true;
 				return;
 			}
+			askAfterNanos = NO_WAIT; // a Retry is asked for: no wait
 			current = new Snapshot(t, now.lyrics, State.LOADING);
-			pendingFetch = executor.submit(() -> fetch(t, gen, true, 0));
+			pendingFetch = executor.submit(() -> fetch(t, gen, true, 0, NO_WAIT));
 			pendingSkipCache = true;
 		}
 	}
@@ -353,8 +384,12 @@ public final class LyricsService {
 		return usualMs;
 	}
 
-	/** @param failures tries for this song that already failed with a temporary problem */
-	private void fetch(Track t, long gen, boolean skipCache, int failures) {
+	/**
+	 * @param failures tries for this song that already failed with a temporary problem
+	 * @param askAfterNanos not before this ({@link System#nanoTime}) is the lyrics site asked: a new song's wait, which a saved
+	 *                      answer doesn't have to wait for (it is read from disk at once); {@link #NO_WAIT} for anything else
+	 */
+	private void fetch(Track t, long gen, boolean skipCache, int failures, long askAfterNanos) {
 		if (generation.get() != gen) {
 			return; // skipped past this song while it waited in the queue
 		}
@@ -377,6 +412,13 @@ public final class LyricsService {
 					stale = cached;
 				}
 			} else {
+				long remaining = askAfterNanos == NO_WAIT ? 0 : askAfterNanos - System.nanoTime();
+				if (remaining > 0) {
+					// Not asked yet: another song may come in a moment. Left to the executor, which isn't held meanwhile
+					// (a saved song's lookup after this one runs at once)
+					waitBeforeAsking(t, gen, skipCache, askAfterNanos, remaining);
+					return;
+				}
 				result = ask(t, gen);
 				// A stand-in from the backup (main site was down) isn't saved, so the next play asks the main site again
 				if (!result.stopgap()) {
@@ -432,11 +474,26 @@ public final class LyricsService {
 				}
 				current = new Snapshot(current.track, current.lyrics, State.ERROR);
 				try {
-					pendingFetch = executor.schedule(() -> fetch(t, gen, skipCache, failures + 1), delay, TimeUnit.MILLISECONDS);
+					pendingFetch = executor.schedule(() -> fetch(t, gen, skipCache, failures + 1, NO_WAIT), delay, TimeUnit.MILLISECONDS);
 					pendingSkipCache = skipCache;
 				} catch (RejectedExecutionException ignored) {
 					// shutting down
 				}
+			}
+		}
+	}
+
+	/** Runs this song's lookup again once its wait is over, if it is still the song playing. */
+	private void waitBeforeAsking(Track t, long gen, boolean skipCache, long askAfterNanos, long remainingNanos) {
+		synchronized (fetchLock) {
+			if (generation.get() != gen) {
+				return; // a new song's load() came in meanwhile and owns pendingFetch now
+			}
+			try {
+				pendingFetch = executor.schedule(() -> fetch(t, gen, skipCache, 0, askAfterNanos), remainingNanos, TimeUnit.NANOSECONDS);
+				pendingSkipCache = skipCache;
+			} catch (RejectedExecutionException ignored) {
+				// shutting down
 			}
 		}
 	}

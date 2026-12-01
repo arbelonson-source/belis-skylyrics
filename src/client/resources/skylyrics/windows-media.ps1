@@ -122,6 +122,9 @@ function Rate($info) {
 $covers = @{}
 $coverOrder = New-Object System.Collections.Generic.Queue[string]
 $coverCount = 0
+# Windows hands a process id out again soon after its process ends, so a helper started in its place would repeat the
+# names ('cover-<id>-1.img') of the one before; the mod treats the same address as the same picture. A random part per start keeps every name new.
+$coverRun = [Guid]::NewGuid().ToString('N').Substring(0, 8)
 $firstSeen = @{}
 $coverTries = @{}
 $coverChecked = @{}
@@ -162,7 +165,7 @@ function Read-Cover($media) {
 	try {
 		$stream = Await ($media.Thumbnail.OpenReadAsync()) $StreamType ([Math]::Min(500, $left))
 		$script:coverCount++
-		$path = Join-Path $CoverDir ('cover-' + $PID + '-' + $script:coverCount + '.img')
+		$path = Join-Path $CoverDir ('cover-' + $PID + '-' + $coverRun + '-' + $script:coverCount + '.img')
 		if ($stream -is [System.IO.Stream]) {
 			$source = $stream # the tests' stand-in; Windows gives a Windows stream that needs converting
 		} else {
