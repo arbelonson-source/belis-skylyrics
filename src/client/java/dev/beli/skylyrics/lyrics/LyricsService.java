@@ -204,7 +204,7 @@ public final class LyricsService {
 		synchronized (fetchLock) {
 			Snapshot now = current;
 			Track old = now.track;
-			if (!newTrack.isNone() && newTrack.sameSong(old) && newTrack.lengthMs() == old.lengthMs()) {
+			if (!newTrack.isNone() && newTrack.sameSong(old) && newTrack.lengthMs() == old.lengthMs() && !otherFile(old, newTrack)) {
 				current = new Snapshot(newTrack, now.lyrics, now.state); // only the cover changed; keep the lyrics (or the lookup) going
 				return;
 			}
