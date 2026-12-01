@@ -124,7 +124,7 @@
 #### Windows
 
 - **Music reader.** Stuck or missing Windows media controls no longer start a hidden PowerShell every few seconds (the waits grow up to 5 minutes), and it says "Starting Windows PowerShell…" while slow to start instead of carrying out old presses later.
-- **Players and covers.** Pause, Skip and Seek no longer reach another app when the one you follow has closed, a Spotify ad is no song, and a cover given as a file:// address shows.
+- **Players and covers.** Pause, Skip and Seek no longer reach another app when the one you follow has closed, a Spotify ad is no song, a cover given as a file:// address shows, and a new song no longer keeps the last song's cover after the music reader restarts.
 - **Folders.** A Windows user name with Hebrew, Cyrillic or accented letters, spaces or signs no longer stops updates, and a very long mods folder path tells you an update is available.
 
 #### Mac

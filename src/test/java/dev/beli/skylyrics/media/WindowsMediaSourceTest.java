@@ -1135,6 +1135,30 @@ class WindowsMediaSourceTest {
 		assertFalse(WindowsMediaSource.staleCover("cover-99999999999999999999-1.img", runs, 1000));
 	}
 
+	/** The helper puts a random part per start in the name, so a helper that gets a reused process id never repeats a name. */
+	@Test
+	void coversNamedWithAStartTokenAreTidiedByTheirProcessId() {
+		java.util.function.LongFunction<String> runs = pid -> pid == 4242 ? "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" : null;
+		assertFalse(WindowsMediaSource.staleCover("cover-4242-9f3a1c7e-3.img", runs, 0), "another game's helper still runs");
+		assertTrue(WindowsMediaSource.staleCover("cover-777-9f3a1c7e-1.img", runs, 0), "its helper is gone");
+		assertFalse(WindowsMediaSource.staleCover("cover-777-9f3a1c7e-1.img", pid -> "", 60_000), "program unknown: kept while fresh");
+		assertTrue(WindowsMediaSource.staleCover("cover-777-9f3a1c7e-1.img", pid -> "", 25L * 3600 * 1000), "program unknown: gone after a day");
+		assertTrue(WindowsMediaSource.staleCover("cover-777-1.img", runs, 0), "a name from before the token is still tidied");
+	}
+
+	/** The bundled helper names its covers with a part that is new for every start, not only its process id and a count. */
+	@Test
+	void theHelperNamesCoversWithAPartThatIsNewForEveryStart() throws Exception {
+		String script;
+		try (var in = WindowsMediaSource.class.getResourceAsStream("/skylyrics/windows-media.ps1")) {
+			script = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+		}
+		var name = java.util.regex.Pattern.compile("'cover-' \\+ \\$PID \\+ '-' \\+ ([^\\r\\n]*?) \\+ '-' \\+ \\$script:coverCount").matcher(script);
+		assertTrue(name.find(), "the cover name is the process id, a per-start part and the count");
+		assertTrue(name.group(1).startsWith("$"), "the per-start part is a variable set when the helper starts");
+		assertTrue(script.contains("[Guid]::NewGuid()"), "and it is random");
+	}
+
 	@Test
 	void aReusedProcessIdThatIsNotPowerShellDoesNotKeepACover() {
 		assertTrue(WindowsMediaSource.staleCover("cover-4242-3.img", pid -> "C:\\Program Files\\Chrome\\chrome.exe", 0));
