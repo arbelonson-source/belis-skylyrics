@@ -108,7 +108,7 @@
 
 - **Keeping clear of other things.** The top bar and Record card hide under F3 (and F3's charts, with a bottom bar or card) only while it reaches them, fade under the Tab player list, the open chat and when you sleep, and keep clear of the potion effect icons, boss bars, scoreboard sidebar, subtitles, hearts and armour, the held item's name and the demo timer. A **Record card** next to the top or bottom bar stays in place beside it, and a bigger **Bar size** grows upward or shrinks to fit a narrow screen. On 1.21.9 and later, debug lines you set to show always push them down, and on 26.3 they no longer hide when F3 is nowhere near them.
 - **Names and numbers.** A word wider than the bar shows its start while sung, a lone "…" no longer replaces the artist, a short artist name shows, and Chinese and Japanese lines follow the singing character by character. Hebrew and Arabic names, artists, times and sliders read the right way round ("-2:35", "-10°"), and the dot sits between name and artist. Pausing between lines keeps the song's name up, and the time left at the end reads "0:00".
-- **Right after the music stops** the bar and card keep the last song while they fade instead of showing "Unknown song".
+- **Right after the music stops** the bar and card keep the last song, its album cover (the card's record, the bar's round cover) and the cover's colour (the progress line, the equaliser and the word highlight) while they fade, instead of showing "Unknown song" or switching to the plain label or note and another colour.
 
 #### Settings and library
 
