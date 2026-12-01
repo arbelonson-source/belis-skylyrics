@@ -555,3 +555,7 @@ clean	firefox	【初音ミク】Some Producer - Song	Some Channel			Song	Some Pr
 clean	firefox	【初音ミク】Song	Some Channel			Song	Some Channel	Song
 clean	firefox	【Some Producer】Song【初音ミク】	Some Channel			【Some Producer】Song【初音ミク】	Some Channel	【Some Producer】Song【初音ミク】
 clean	firefox	【初音ミク】Song【Some Producer】	Some Channel		Some Album	【初音ミク】Song【Some Producer】	Some Channel	【初音ミク】Song【Some Producer】
+# A cover names its singer, and often the singer's group, in a bracket in front of the song
+clean	firefox	【Hololive/Some Singer】Song【歌ってみた】	Some Singer Ch.			Song		Song
+clean	firefox	【Hololive/Some Singer】Song【歌ってみた】	Utaite Uploads			Song		Song
+clean	firefox	【hololive】Song【歌ってみた】	Some Singer			Song		Song

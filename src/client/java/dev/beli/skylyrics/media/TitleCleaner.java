@@ -420,6 +420,12 @@ public final class TitleCleaner {
 		if (!cover || t.isEmpty()) {
 			return null;
 		}
+		// "\u3010Hololive/Name\u3011Song\u3010\u6B4C\u3063\u3066\u307F\u305F\u3011": a bracket in front names the singer (and the group): it goes too
+		Matcher front = FRONT_BRACKET.matcher(t);
+		if (front.matches() && !front.group(1).isBlank()) {
+			singers.add(front.group(1).strip());
+			t = front.group(2).strip();
+		}
 		// "KING / Kanaria【Singer】": the singer's name in a bracket at the end goes too
 		Matcher last = LAST_BRACKET.matcher(t);
 		if (last.find() && last.start() > 0 && singer(last.group(1), channel, singers)) {
