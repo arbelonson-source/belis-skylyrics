@@ -1,0 +1,305 @@
+# Right-to-left lyrics in every layout, queue Q17 (Minecraft 1.21.11, 1.21.1 and 26.3, the workflow's usual 1280x720,
+# GUI scale 2, a night sky, Karaoke fill on, the demo song). The demo song's lyrics are swapped (the test hook's
+# fastlines) for four made-up test lines, each sung for 8 s, in this order (line k starts at 8 * k seconds):
+#   hebrew : אני שומע את Neon Skyline בפעם ה-3 הלילה הזה ועדיין לא רוצה ללכת הביתה
+#            a long Hebrew line with an English phrase and a number in the middle ("I hear Neon Skyline for the 3rd
+#            time tonight and still don't want to go home")
+#   punct  : !שלום, עולם?   a short Hebrew line with "!" typed first and "?" typed last
+#   arabic : نمشي معا تحت ضوء القمر الهادئ فوق جبال Neon البعيدة في الليل   long, joined letters and an English word
+#   english: We keep walking home beneath the quiet glowing stars tonight   for comparison
+# Every layout is shot at Size 0.3 (the smallest the slider allows) and Size 3 (the largest), once on each line, named
+# rtl282-<layout>-<small|large>-<line>. Layouts, in this order: Lines in the Sky (lines-sky), Lines Floating
+# (lines-float), Arc in the Sky (arc-sky), Arc Floating (arc-float), World with scattered words (world) and World with
+# the flowing line (worldflow). Lines and Arc: the shot is taken about 6.4 s into a line (a seek to 5 s in, then 1.4 s),
+# the karaoke fill most of the way through it. World: the line is played from its start and shot 6.5 s in, when most
+# of its words have been sung (they fade, so the first ones may be gone).
+# Run it, and the same on main (the script comes from --ref; main has all it uses):
+#   gh workflow run screenshots.yml --ref check/rtl282 -f version=1.21.11 -f script=.github/checks/rtl282.txt
+#   gh workflow run screenshots.yml --ref check/rtl282 -f version=1.21.11 -f mod_ref=main -f script=.github/checks/rtl282.txt
+# (and the same with -f version=1.21.1 and -f version=26.3)
+#
+# What to look for in EVERY shot (Hebrew and Arabic read from the right):
+# - the line starts at its RIGHT end: the first word sung is the rightmost, and the karaoke fill (the brighter letters)
+#   grows from right to left. English words and the number inside a Hebrew or Arabic line read left to right as
+#   their own little run: "Neon Skyline" in that order, not "Skyline Neon", and "3" after the "-" the way a Hebrew
+#   reader sees it ("ה-3" shows the 3 at the left end of its group, the Hebrew letter at the right). Reversed word
+#   order, a whole line mirrored, or the letters of one word in the wrong order are bugs.
+# - Arabic letters are joined (their start, middle and end shapes), not separate boxes; "Neon" is inside the line,
+#   not stuck to an end.
+# - punct: the "!" sits at the line's RIGHT end (it was typed first) and the "?" at its LEFT end; the comma stays after
+#   "שלום" on its left side. A "!" or "?" on the wrong side, or a punctuation mark pushed to the line's other end
+#   across the words, is a bug to report with the version and layout.
+# - nothing cut off: no row past the screen edge or clipped by its box (look at the end letters of long rows, the
+#   rightmost letters of a Hebrew row, the leftmost of an Arabic one), no row missing, no word drawn twice.
+# - nothing overlapping: Lines shows the previous and the next line above and below the one being sung: the three
+#   must not touch or sit on each other (the rows of a wrapped line must not overlap their neighbours).
+# - drawn in the right order: the sung words are filled, the not yet sung ones dim; the fill must not jump ahead of or
+#   behind the words being sung (compare with the English line: the same share of the line filled at the same time).
+# - World: the words sit around you, none behind another so that it can't be read, none cut off at the screen's edge
+#   by their own box; in worldflow the line's words sit in one row, first word on the right.
+# - Size 0.3: letters small but whole and joined, not squashed or run into each other. Size 3: letters huge; a long
+#   line wraps into several rows, which stay in reading order (first row on top) and still inside the screen.
+# The last part switches the game to Hebrew (rtl282-he-*): the settings rows are drawn right to left (labels at the
+# right edge, sliders and toggles at the left; nothing cut at the window's edge, no label on top of its control),
+# and the Hebrew line in the sky is still right to left with the game in Hebrew.
+
+cmd weather clear
+cmd time set midnight
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+set sky OFF
+set constellations false
+set shootingStars false
+set twinkle false
+set karaoke true
+set showPrevious true
+set showNext true
+set animation WORDS
+set direction FOLLOW
+look 0 -20
+sleep 8
+fastlines 8000 אני שומע את Neon Skyline בפעם ה-3 הלילה הזה ועדיין לא רוצה ללכת הביתה | !שלום, עולם? | نمشي معا تحت ضوء القمر الهادئ فوق جبال Neon البعيدة في الليل | We keep walking home beneath the quiet glowing stars tonight
+sleep 2
+
+# lines-sky
+set layout LINES
+set placement SKY
+set size 0.3
+look 0 -20
+sleep 2
+seek 5
+sleep 1.4
+shot rtl282-lines-sky-small-hebrew
+seek 13
+sleep 1.4
+shot rtl282-lines-sky-small-punct
+seek 21
+sleep 1.4
+shot rtl282-lines-sky-small-arabic
+seek 29
+sleep 1.4
+shot rtl282-lines-sky-small-english
+set size 3
+look 0 -20
+sleep 2
+seek 5
+sleep 1.4
+shot rtl282-lines-sky-large-hebrew
+seek 13
+sleep 1.4
+shot rtl282-lines-sky-large-punct
+seek 21
+sleep 1.4
+shot rtl282-lines-sky-large-arabic
+seek 29
+sleep 1.4
+shot rtl282-lines-sky-large-english
+
+# lines-float
+set layout LINES
+set placement FLOATING
+set size 0.3
+look 0 -20
+sleep 2
+seek 5
+sleep 1.4
+shot rtl282-lines-float-small-hebrew
+seek 13
+sleep 1.4
+shot rtl282-lines-float-small-punct
+seek 21
+sleep 1.4
+shot rtl282-lines-float-small-arabic
+seek 29
+sleep 1.4
+shot rtl282-lines-float-small-english
+set size 3
+look 0 -20
+sleep 2
+seek 5
+sleep 1.4
+shot rtl282-lines-float-large-hebrew
+seek 13
+sleep 1.4
+shot rtl282-lines-float-large-punct
+seek 21
+sleep 1.4
+shot rtl282-lines-float-large-arabic
+seek 29
+sleep 1.4
+shot rtl282-lines-float-large-english
+
+# arc-sky
+set layout ARC
+set placement SKY
+set size 0.3
+look 0 -20
+sleep 2
+seek 5
+sleep 1.4
+shot rtl282-arc-sky-small-hebrew
+seek 13
+sleep 1.4
+shot rtl282-arc-sky-small-punct
+seek 21
+sleep 1.4
+shot rtl282-arc-sky-small-arabic
+seek 29
+sleep 1.4
+shot rtl282-arc-sky-small-english
+set size 3
+look 0 -20
+sleep 2
+seek 5
+sleep 1.4
+shot rtl282-arc-sky-large-hebrew
+seek 13
+sleep 1.4
+shot rtl282-arc-sky-large-punct
+seek 21
+sleep 1.4
+shot rtl282-arc-sky-large-arabic
+seek 29
+sleep 1.4
+shot rtl282-arc-sky-large-english
+
+# arc-float
+set layout ARC
+set placement FLOATING
+set size 0.3
+look 0 -20
+sleep 2
+seek 5
+sleep 1.4
+shot rtl282-arc-float-small-hebrew
+seek 13
+sleep 1.4
+shot rtl282-arc-float-small-punct
+seek 21
+sleep 1.4
+shot rtl282-arc-float-small-arabic
+seek 29
+sleep 1.4
+shot rtl282-arc-float-small-english
+set size 3
+look 0 -20
+sleep 2
+seek 5
+sleep 1.4
+shot rtl282-arc-float-large-hebrew
+seek 13
+sleep 1.4
+shot rtl282-arc-float-large-punct
+seek 21
+sleep 1.4
+shot rtl282-arc-float-large-arabic
+seek 29
+sleep 1.4
+shot rtl282-arc-float-large-english
+
+# world
+set layout WORLD
+set placement SKY
+set worldFlow false
+set size 0.3
+look 0 -20
+sleep 2
+seek 0
+sleep 6.5
+shot rtl282-world-small-hebrew
+seek 8
+sleep 6.5
+shot rtl282-world-small-punct
+seek 16
+sleep 6.5
+shot rtl282-world-small-arabic
+seek 24
+sleep 6.5
+shot rtl282-world-small-english
+set size 3
+look 0 -20
+sleep 2
+seek 0
+sleep 6.5
+shot rtl282-world-large-hebrew
+seek 8
+sleep 6.5
+shot rtl282-world-large-punct
+seek 16
+sleep 6.5
+shot rtl282-world-large-arabic
+seek 24
+sleep 6.5
+shot rtl282-world-large-english
+
+# worldflow
+set layout WORLD
+set placement SKY
+set worldFlow true
+set size 0.3
+look 0 -20
+sleep 2
+seek 0
+sleep 6.5
+shot rtl282-worldflow-small-hebrew
+seek 8
+sleep 6.5
+shot rtl282-worldflow-small-punct
+seek 16
+sleep 6.5
+shot rtl282-worldflow-small-arabic
+seek 24
+sleep 6.5
+shot rtl282-worldflow-small-english
+set size 3
+look 0 -20
+sleep 2
+seek 0
+sleep 6.5
+shot rtl282-worldflow-large-hebrew
+seek 8
+sleep 6.5
+shot rtl282-worldflow-large-punct
+seek 16
+sleep 6.5
+shot rtl282-worldflow-large-arabic
+seek 24
+sleep 6.5
+shot rtl282-worldflow-large-english
+
+# The game in Hebrew: the settings screen right to left, then the sky once more
+set layout LINES
+set placement SKY
+set size 1
+lang he_il
+sleep 15
+guiscale 2
+fastlines 8000 אני שומע את Neon Skyline בפעם ה-3 הלילה הזה ועדיין לא רוצה ללכת הביתה | !שלום, עולם? | نمشي معا تحت ضوء القمر الهادئ فوق جبال Neon البعيدة في الليل | We keep walking home beneath the quiet glowing stars tonight
+sleep 2
+seek 5
+sleep 1.4
+shot rtl282-he-sky-hebrew
+seek 13
+sleep 1.4
+shot rtl282-he-sky-punct
+gui 0
+sleep 3
+gui 0
+sleep 3
+shot rtl282-he-settings-tab0
+gui 1
+sleep 3
+shot rtl282-he-settings-tab1
+gui 2
+sleep 3
+shot rtl282-he-settings-tab2
+gui 3
+sleep 3
+shot rtl282-he-settings-tab3
+gui 4
+sleep 3
+shot rtl282-he-settings-tab4
+close
+sleep 2
+lang en_us
+sleep 10
