@@ -1687,7 +1687,7 @@ public final class NowPlayingHud {
 
 	private long lyricsTime(SkyLyricsConfig cfg) {
 		dev.beli.skylyrics.media.Snapshot now = tracker.snapshot();
-		return tracker.positionMs(now) + cfg.offsetFor(now.track()) + LyricsRenderer.LEAD_MS;
+		return LyricsRenderer.songTime(tracker.positionMs(now), cfg, now.track());
 	}
 
 	/**
@@ -1734,8 +1734,8 @@ public final class NowPlayingHud {
 	private @Nullable Content lineMade;
 
 	private @Nullable Content lineAt(SkyLyricsConfig cfg, Lyrics lyrics, long time) {
-		int i = lyrics.indexAt(time);
-		if (i < 0 || i >= lyrics.lines().size()) {
+		int i = lyrics.sungIndexAt(time);
+		if (i < 0) {
 			return null;
 		}
 		LyricLine line = lyrics.get(i);
@@ -1745,9 +1745,6 @@ public final class NowPlayingHud {
 		if (line.isBreak() || line.text().isBlank()) {
 		//?}
 			return null;
-		}
-		if (time > lyrics.lineEnd(i) + 1500) {
-			return null; // a long gap with no marker: show the song instead of a stale line
 		}
 		long end = lyrics.sungEnd(i);
 		float through = Mth.clamp((time - line.timeMs()) / (float) Math.max(1, end - line.timeMs()), 0, 1);

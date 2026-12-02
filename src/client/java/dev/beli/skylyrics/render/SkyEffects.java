@@ -861,7 +861,7 @@ public final class SkyEffects {
 		if (shown == null || !shown.synced() || shown.isEmpty()) {
 			return 0;
 		}
-		int index = shown.indexAt(tracker.positionMs(now) + cfg.offsetFor(playing) + LyricsRenderer.LEAD_MS);
+		int index = shown.indexAt(LyricsRenderer.songTime(tracker.positionMs(now), cfg, playing));
 		LyricLine line = shown.get(index);
 		if (line == null || line.isBreak()) {
 			return 0;

@@ -57,6 +57,7 @@ import dev.beli.skylyrics.gui.Narration;
 import dev.beli.skylyrics.gui.SkyLyricsScreen;
 import dev.beli.skylyrics.lyrics.FallbackSource;
 import dev.beli.skylyrics.lyrics.LrclibClient;
+import dev.beli.skylyrics.lyrics.Lyrics;
 import dev.beli.skylyrics.lyrics.LyricsService;
 import dev.beli.skylyrics.lyrics.NeteaseClient;
 import dev.beli.skylyrics.media.ChosenSource;
@@ -125,6 +126,8 @@ public final class SkyLyricsClient implements ClientModInitializer {
 	private KeyMapping lyricsLate;
 	private KeyMapping lyricsEarly;
 	private KeyMapping lockView;
+	private KeyMapping sayLineKey;
+	private SayLine sayLine;
 	/** Whether the library key has been checked against the shader toggle yet. */
 	private boolean keysChecked;
 
@@ -365,6 +368,8 @@ public final class SkyLyricsClient implements ClientModInitializer {
 		lyricsLate = key("lyrics_late", InputConstants.UNKNOWN.getValue(), category);
 		lyricsEarly = key("lyrics_early", InputConstants.UNKNOWN.getValue(), category);
 		lockView = key("lock_view", InputConstants.UNKNOWN.getValue(), category);
+		sayLineKey = key("say_line", InputConstants.UNKNOWN.getValue(), category);
+		sayLine = new SayLine(presses.get(sayLineKey));
 	}
 
 	/**
@@ -534,6 +539,19 @@ public final class SkyLyricsClient implements ClientModInitializer {
 			cfg.save();
 			tell(client, Component.translatable(message));
 		}
+		sayLine.tick(drain(sayLineKey), sayLineKey.isDown(), this::lineToSay, words -> narrate(client, words, true));
+	}
+
+	/**
+	 * What the key that reads the lyrics out says now, from the same song, lyrics and time the sky draws (the player's
+	 * choice of showing unsynced lyrics and the song's timing included).
+	 */
+	private Component lineToSay() {
+		SkyLyricsConfig cfg = SkyLyricsConfig.get();
+		dev.beli.skylyrics.media.Snapshot now = tracker.snapshot();
+		Track playing = now.track();
+		Lyrics words = LyricsRenderer.shownKind(lyrics.snapshot().forSong(playing).lyrics(), cfg);
+		return SayLine.phrase(cfg.enabled, playing, words, LyricsRenderer.songTime(tracker.positionMs(now), cfg, playing));
 	}
 
 	private static final int SYNC_STEP_MS = 100;

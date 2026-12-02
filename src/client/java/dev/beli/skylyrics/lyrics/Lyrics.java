@@ -74,6 +74,29 @@ public final class Lyrics {
 		return found;
 	}
 
+	/** How long past its end a line still counts as the one being sung (a long gap with no marker shows no stale line). */
+	static final long STALE_MS = 1_500;
+
+	/**
+	 * Index of the line that is being sung at {@code timeMs}, as the top bar and the Record card show it: -1 between lines,
+	 * on a break, before the first line and in a long gap after a line's end.
+	 */
+	public int sungIndexAt(long timeMs) {
+		int i = indexAt(timeMs);
+		LyricLine line = get(i);
+		return line == null || line.isBreak() || timeMs > lineEnd(i) + STALE_MS ? -1 : i;
+	}
+
+	/** The first line with words that comes after the time {@code timeMs} (or the line sung then), or null when none does. */
+	public LyricLine nextLineAfter(long timeMs) {
+		for (int i = indexAt(timeMs) + 1; i < lines.size(); i++) {
+			if (!lines.get(i).isBreak()) {
+				return lines.get(i);
+			}
+		}
+		return null;
+	}
+
 	public LyricLine get(int index) {
 		return index >= 0 && index < lines.size() ? lines.get(index) : null;
 	}
