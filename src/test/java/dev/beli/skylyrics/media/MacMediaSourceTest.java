@@ -55,6 +55,7 @@ class MacMediaSourceTest {
 		}
 	}
 
+	private static final String SPOTIFY_STILL_OPEN = "if not (running of application \"Spotify\") then return {\"quit\"}\n";
 	private static final String SPOTIFY_PLAYING = "Spotify\tplaying\t215000\t61.25\tSong One\tMade Up Band\tMade Up Album\thttps://i.scdn.co/image/abc\n";
 	private static final String MUSIC_PAUSED = "Music\tpaused\t245.5\t12.5\tSong Two\tOther Band\tOther Album\t\n";
 
@@ -185,7 +186,7 @@ class MacMediaSourceTest {
 		runner.answer("Spotify\tdone\n");
 		source.playPause();
 		assertEquals(2, runner.commands.size(), "the button press ran");
-		assertEquals(List.of("Spotify", "tell application \"Spotify\" to playpause\nreturn {\"done\"}"), args(runner.commands.getLast()));
+		assertEquals(List.of("Spotify", SPOTIFY_STILL_OPEN + "tell application \"Spotify\" to playpause\nreturn {\"done\"}"), args(runner.commands.getLast()));
 	}
 
 	/** Spotify picked in the settings: during its ad, Music's paused song isn't shown instead. */
@@ -561,10 +562,10 @@ class MacMediaSourceTest {
 
 		runner.answer("Spotify\tdone\n");
 		source.playPause();
-		assertEquals(List.of("Spotify", "tell application \"Spotify\" to playpause\nreturn {\"done\"}"), args(runner.commands.getLast()));
+		assertEquals(List.of("Spotify", SPOTIFY_STILL_OPEN + "tell application \"Spotify\" to playpause\nreturn {\"done\"}"), args(runner.commands.getLast()));
 		runner.answer("Spotify\tdone\n");
 		source.seek(65_432);
-		assertTrue(args(runner.commands.getLast()).get(1).startsWith("tell application \"Spotify\" to set player position to (65432 / 1000)\n"));
+		assertTrue(args(runner.commands.getLast()).get(1).startsWith(SPOTIFY_STILL_OPEN + "tell application \"Spotify\" to set player position to (65432 / 1000)\n"));
 
 		preferred[0] = "music";
 		runner.answer(SPOTIFY_PLAYING + MUSIC_PAUSED);
@@ -574,7 +575,7 @@ class MacMediaSourceTest {
 		assertEquals("Apple Music", source.displayName());
 		runner.answer("Music\tdone\n");
 		source.next();
-		assertEquals("tell application \"Music\" to next track\nreturn {\"done\"}", args(runner.commands.getLast()).get(1));
+		assertEquals("if not (running of application \"Music\") then return {\"quit\"}\ntell application \"Music\" to next track\nreturn {\"done\"}", args(runner.commands.getLast()).get(1));
 		runner.answer("Music\tdone\n");
 		source.previous();
 		assertTrue(args(runner.commands.getLast()).get(1).contains("previous track"));
@@ -833,6 +834,212 @@ class MacMediaSourceTest {
 		runner.answer(SPOTIFY_PLAYING);
 		assertEquals("Song One", source.poll().track().title());
 		assertEquals(2, runner.starts, "a fresh osascript");
+	}
+
+	/**
+	 * Area review (a): a Music that hangs (a modal dialog) keeps one osascript waiting; polls reuse it, after a minute it is
+	 * killed once, and only then is a fresh one started: never two at a time.
+	 */
+	@Test
+	void aHungOsascriptIsKilledAfterAMinuteAndNeverPilesUp() throws Exception {
+		FakeRunner runner = new FakeRunner();
+		MacMediaSource source = new MacMediaSource(() -> "", runner, 0);
+		FakeRun hung = new FakeRun(new MacMediaSource.Result(0, "", ""), Integer.MAX_VALUE);
+		runner.plans.add(hung);
+		for (int i = 0; i < 5; i++) {
+			assertThrows(IOException.class, source::poll, "waiting");
+		}
+		assertEquals(1, runner.starts, "the waiting osascript is reused, not joined by another one");
+		assertFalse(hung.killed);
+
+		java.lang.reflect.Field since = MacMediaSource.class.getDeclaredField("pendingSince");
+		since.setAccessible(true);
+		since.setLong(source, System.nanoTime() - 61_000_000_000L); // it has now waited over a minute
+		IOException e = assertThrows(IOException.class, source::poll);
+		assertTrue(e.getMessage().contains("didn't answer"), e.getMessage());
+		assertTrue(hung.killed, "given up on: ended");
+		assertEquals(1, runner.starts);
+
+		FakeRun hungAgain = new FakeRun(new MacMediaSource.Result(0, "", ""), Integer.MAX_VALUE);
+		runner.plans.add(hungAgain);
+		assertThrows(IOException.class, source::poll);
+		assertEquals(2, runner.starts, "one fresh osascript after the old one was ended");
+		assertFalse(hungAgain.killed);
+		source.close();
+		assertTrue(hungAgain.killed, "closing ends the one that waits");
+	}
+
+	/** Area review (a), the real thing: the process Mac polls start is ended by kill(), and a finished one is reaped. */
+	@Test
+	void aKilledProcessIsReallyEnded(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
+		assumeTrue(!System.getProperty("os.name", "").toLowerCase(Locale.ROOT).startsWith("windows"), "needs sh");
+		java.nio.file.Path pidFile = dir.resolve("pid");
+		MacMediaSource.Run run = MacMediaSource.startProcess(List.of("sh", "-c", "echo $$ > '" + pidFile + "'; exec sleep 300"));
+		long pid = -1;
+		for (int i = 0; i < 200 && pid < 0; i++) {
+			String text = java.nio.file.Files.exists(pidFile) ? java.nio.file.Files.readString(pidFile).strip() : "";
+			if (!text.isEmpty()) {
+				pid = Long.parseLong(text);
+			} else {
+				Thread.sleep(25);
+			}
+		}
+		assertTrue(pid > 0, "the process started");
+		assertEquals(null, run.await(150), "still running: no answer yet");
+		run.kill();
+		MacMediaSource.Result r = run.await(10_000);
+		assertTrue(r != null && r.exitCode() != 0, "killed: it answers, with a failure");
+		boolean gone = false;
+		for (int i = 0; i < 200 && !gone; i++) {
+			gone = java.lang.ProcessHandle.of(pid).map(h -> !h.isAlive()).orElse(true);
+			if (!gone) {
+				Thread.sleep(25);
+			}
+		}
+		assertTrue(gone, "the killed process is gone");
+		for (int i = 0; i < 200 && reader() > 0; i++) {
+			Thread.sleep(25);
+		}
+		assertEquals(0, reader(), "no reader thread is left waiting");
+
+		// And one that finishes by itself says what it printed, on both streams
+		MacMediaSource.Result done = MacMediaSource.startProcess(List.of("sh", "-c", "echo out; echo err >&2; exit 3")).await(10_000);
+		assertEquals(new MacMediaSource.Result(3, "out\n", "err\n"), done);
+	}
+
+	private static long reader() {
+		return Thread.getAllStackTraces().keySet().stream().filter(t -> t.getName().startsWith("SkyLyrics osascript") && t.isAlive()).count();
+	}
+
+	/**
+	 * Area review (d): osascript failing or printing nonsense never throws anything but the IOException the tracker shows,
+	 * and the next poll with a good answer reads on.
+	 */
+	@Test
+	void garbageAndFailedRunsDoNotStopTheReading() throws Exception {
+		String[] junk = {
+				"", "\n\n", "\u0000\u0000\ufffd\ufffd", "no tabs at all", "\t\t\t", "Spotify", "Spotify\t", "Spotify\tplaying",
+				"Spotify\tplaying\tabc\tdef\tSong\tA\tB\tC\tspotify:track:x\textra\textra",
+				"Spotify\tplaying\tNaN\tInfinity\tSong\tA", "Music\tplaying\t1e999\t-1e999\tSong\tA\tB",
+				"Music\tplaying\t12.5.7\t1,2,3\tSong\tA", "Spotify\terror", "Spotify\terror\tnotanumber\t", "Spotify\terror\t99999999999999\tx",
+				"Spotify\tplaying\t215000\t61.", "Music\tpaused\t\ud800\t\udfff\t\ud800\ud800\t", "Spotify\tplaying\t1\t1\t" + "x".repeat(200_000),
+		};
+		for (String text : junk) {
+			FakeRunner runner = new FakeRunner();
+			MacMediaSource source = new MacMediaSource(() -> "", runner, 0);
+			runner.answer(text);
+			try {
+				source.poll();
+			} catch (IOException expected) {
+				// shown in the Status line; fine
+			}
+			runner.answer(SPOTIFY_PLAYING);
+			assertEquals("Song One", source.poll().track().title(), "after: " + text.substring(0, Math.min(40, text.length())));
+		}
+		// Non-zero exits: only IOException, and the next good run is read (two failures in a row don't back off yet)
+		for (MacMediaSource.Result bad : List.of(new MacMediaSource.Result(1, "", ""), new MacMediaSource.Result(137, "Spotify\tplaying\t1\t1\tX\tY\n", "\n\n"),
+				new MacMediaSource.Result(-1, "", "java.io.IOException: Stream closed"), new MacMediaSource.Result(1, "", "x\n".repeat(100_000)))) {
+			FakeRunner runner = new FakeRunner();
+			MacMediaSource source = new MacMediaSource(() -> "", runner, 0);
+			runner.plans.add(new FakeRun(bad, 0));
+			assertThrows(IOException.class, source::poll);
+			runner.answer(SPOTIFY_PLAYING);
+			assertEquals("Song One", source.poll().track().title());
+		}
+		// Empty output with a clean exit is "nothing playing", not an error
+		FakeRunner runner = new FakeRunner();
+		MacMediaSource source = new MacMediaSource(() -> "", runner, 0);
+		runner.answer("");
+		assertSame(Snapshot.NOTHING, source.poll());
+	}
+
+	/** Area review (b): a Mac set to a comma-decimal language, read through a whole poll. */
+	@Test
+	void aCommaDecimalMacIsReadThroughAWholePoll() throws Exception {
+		FakeRunner runner = new FakeRunner();
+		MacMediaSource source = new MacMediaSource(() -> "", runner, 0);
+		runner.answer("Music\tplaying\t245,5\t12,25\tLied\tKünstler\tAlbum\t\t\t\n");
+		Snapshot s = source.poll();
+		assertEquals(245_500, s.track().lengthMs());
+		assertEquals(12_250, s.positionMs());
+		runner.answer("Music\tplaying\t2,455E+2\t1,225E+1\tLied\tKünstler\tAlbum\t\t\t\n");
+		s = source.poll();
+		assertEquals(245_500, s.track().lengthMs());
+		assertEquals(12_250, s.positionMs());
+		// The state words come from the script's own strings, not from a localized state name
+		for (MacMediaSource.App app : List.of(MacMediaSource.SPOTIFY, MacMediaSource.MUSIC)) {
+			assertFalse(app.readScript().contains("as text"), "the player state is never turned into (localized) text");
+		}
+	}
+
+	/**
+	 * Area review (c): with both apps open the one that plays is followed, and it stays followed while the other one
+	 * starts and stops, so the lyrics don't flip back and forth.
+	 */
+	@Test
+	void bothAppsOpenFollowThePlayingOneWithoutFlicker() throws Exception {
+		FakeRunner runner = new FakeRunner();
+		MacMediaSource source = new MacMediaSource(() -> "", runner, 0);
+		String sp = "Spotify\tplaying\t215000\t61.25\tSong One\tMade Up Band\tMade Up Album\t\t\n";
+		String spPaused = sp.replace("playing", "paused");
+		String mu = MUSIC_PLAYING;
+		String[][] steps = {
+				{spPaused + mu, "Song Two"}, // only Music plays
+				{sp + mu, "Song Two"}, // Spotify starts too: Music stays
+				{spPaused + mu, "Song Two"},
+				{sp + MUSIC_PAUSED, "Song One"}, // Music paused: Spotify
+				{sp + mu, "Song One"}, // Music resumes: Spotify stays
+				{sp + mu, "Song One"},
+				{spPaused + MUSIC_PAUSED, "Song One"}, // both paused: the one followed stays
+		};
+		for (String[] step : steps) {
+			runner.answer(step[0]);
+			assertEquals(step[1], source.poll().track().title(), step[0]);
+		}
+		// An app that isn't open is never part of the command, and the script never launches it either
+		FakeRunner closed = new FakeRunner();
+		MacMediaSource only = new MacMediaSource(() -> "", closed, 0, app -> app == MacMediaSource.MUSIC);
+		closed.answer(MUSIC_PLAYING);
+		only.poll();
+		assertEquals(List.of("Music"), args(closed.commands.getLast()).stream().filter(a -> a.equals("Music") || a.equals("Spotify")).toList());
+		List<String> main = MacMediaSource.command(List.of()).stream().filter(a -> !a.equals("-e")).toList();
+		assertTrue(main.indexOf("		if isOpen then") >= 0 && main.indexOf("		if isOpen then") < main.indexOf("				set fields to run script (item (i + 1) of argv)"),
+				"the part runs only inside the running check");
+	}
+
+	/**
+	 * Area review (c): a button press is a {@code tell application}, which opens an app that isn't running. The main script
+	 * checks first, but the app can quit in between (the read parts check again right before asking, and so must these).
+	 */
+	@Test
+	void buttonPressesCheckTheAppStillRunsRightBeforeAsking() throws Exception {
+		FakeRunner runner = new FakeRunner();
+		MacMediaSource source = new MacMediaSource(() -> "", runner, 0);
+		runner.answer(SPOTIFY_PLAYING);
+		source.poll();
+		for (Runnable press : List.<Runnable>of(source::playPause, source::next, source::previous, () -> source.seek(5_000))) {
+			runner.answer("Spotify\tdone\n");
+			press.run();
+			List<String> lines = args(runner.commands.getLast()).get(1).lines().toList();
+			assertEquals("if not (running of application \"Spotify\") then return {\"quit\"}", lines.getFirst());
+			assertTrue(lines.get(1).startsWith("tell application \"Spotify\" to "), lines.get(1));
+		}
+	}
+
+	/** Area review (a)/(d): osascript writing a lot on stderr must not stop its answer from arriving (a full pipe blocks it). */
+	@Test
+	void aProcessWritingALotOnStderrStillAnswers() throws Exception {
+		assumeTrue(!System.getProperty("os.name", "").toLowerCase(Locale.ROOT).startsWith("windows"), "needs sh");
+		MacMediaSource.Run run = MacMediaSource.startProcess(List.of("sh", "-c", "head -c 300000 /dev/zero | tr '\\0' x >&2; echo out"));
+		try {
+			MacMediaSource.Result r = run.await(5_000);
+			assertTrue(r != null, "no answer: the process is stuck writing stderr");
+			assertEquals(0, r.exitCode());
+			assertEquals("out\n", r.out());
+			assertEquals(300_000, r.err().length());
+		} finally {
+			run.kill();
+		}
 	}
 
 	private static void assertDoesNotThrow(MacMediaSource source) {

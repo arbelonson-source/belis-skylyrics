@@ -140,6 +140,7 @@
 #### Mac
 
 - Spotify and Music: an ad no longer switches the lyrics to a song paused in the other app, and the play/pause key reaches Spotify during it. Quitting one at the moment of a check can't open it again. A frozen one no longer stops the other's lyrics. *(tested only)*
+- Pressing play/pause, next, previous or a seek just as Spotify or Music quits no longer opens it again. *(tested only)*
 
 #### Linux
 

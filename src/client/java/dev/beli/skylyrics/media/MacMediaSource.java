@@ -724,16 +724,27 @@ public final class MacMediaSource implements MediaSource {
 		Process p = builder.start();
 		p.getOutputStream().close();
 		CompletableFuture<Result> done = new CompletableFuture<>();
+		// Both pipes are read at the same time: one that fills up (64 KB) would stop the process from ever finishing
+		CompletableFuture<String> errText = new CompletableFuture<>();
+		Thread errReader = new Thread(() -> {
+			try {
+				errText.complete(new String(p.getErrorStream().readAllBytes(), StandardCharsets.UTF_8));
+			} catch (IOException e) {
+				errText.complete(e.toString());
+			}
+		}, "SkyLyrics osascript errors");
+		errReader.setDaemon(true);
 		Thread reader = new Thread(() -> {
 			try {
 				String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
-				String err = new String(p.getErrorStream().readAllBytes(), StandardCharsets.UTF_8);
+				String err = errText.get();
 				done.complete(new Result(p.waitFor(), out, err));
-			} catch (IOException | InterruptedException e) {
+			} catch (IOException | InterruptedException | ExecutionException e) {
 				done.complete(new Result(-1, "", e.toString()));
 			}
 		}, "SkyLyrics osascript");
 		reader.setDaemon(true);
+		errReader.start();
 		reader.start();
 		return new Run() {
 			@Override
@@ -761,7 +772,9 @@ public final class MacMediaSource implements MediaSource {
 			return;
 		}
 		try {
-			osascript(List.of(app.name(), "tell application \"" + app.name() + "\" to " + command + "\nreturn {\"done\"}"), false);
+			// Checks again that the app runs, right before the tell: one that quit since the main script looked would be opened
+			osascript(List.of(app.name(), "if not (running of application \"" + app.name() + "\") then return {\"quit\"}\n"
+					+ "tell application \"" + app.name() + "\" to " + command + "\nreturn {\"done\"}"), false);
 		} catch (Exception e) {
 			LOG.debug("Player control failed: {}", e.toString());
 		}
