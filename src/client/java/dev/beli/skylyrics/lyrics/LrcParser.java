@@ -197,6 +197,116 @@ public final class LrcParser {
 		return new Lyrics(collapseBreaks(joinSameStamp(shifted)), true, false);
 	}
 
+	/** How far apart (ms) a romanised line's stamp and a lyric line's may be and still go together (an exact stamp wins first). */
+	static final long ROMAJI_SLACK_MS = 250;
+	/** At least this share of a romanised line's letters must be Latin for it to count as romaji (a stray kanji or kana is a different text). */
+	private static final double ROMAJI_LATIN_SHARE = 0.9;
+
+	/**
+	 * The lyrics with a romanisation (NetEase's "romalrc": the same timed lines in Latin letters) matched in, line by line by
+	 * time stamp: a romanised line goes to the lyric line with the same stamp, else to the nearest within
+	 * {@link #ROMAJI_SLACK_MS}, each used once. A line whose romanisation isn't {@link #isRomaji real romaji} (a credit, a copy of
+	 * the line, another script) gets none. The same lyrics come back when nothing matched, and for lyrics with no timing.
+	 */
+	public static Lyrics withRomaji(Lyrics main, @org.jspecify.annotations.Nullable String romajiLrc) {
+		if (romajiLrc == null || romajiLrc.isBlank() || main.isEmpty() || !main.synced()) {
+			return main;
+		}
+		List<LyricLine> theirs = parseSynced(romajiLrc).lines();
+		if (theirs.isEmpty()) {
+			return main;
+		}
+		List<LyricLine> mine = main.lines();
+		String[] matched = new String[mine.size()];
+		boolean[] used = new boolean[theirs.size()];
+		boolean any = false;
+		// Exact stamps first, so a near stamp never takes the line that belongs to a neighbour
+		for (long slack : new long[] {0, ROMAJI_SLACK_MS}) {
+			for (int i = 0; i < mine.size(); i++) {
+				LyricLine line = mine.get(i);
+				if (matched[i] != null || line.isBreak()) {
+					continue;
+				}
+				int best = -1;
+				long bestOff = Long.MAX_VALUE;
+				for (int j = firstAtOrAfter(theirs, line.timeMs() - slack); j < theirs.size() && theirs.get(j).timeMs() <= line.timeMs() + slack; j++) {
+					long off = Math.abs(theirs.get(j).timeMs() - line.timeMs());
+					if (!used[j] && off < bestOff) {
+						best = j;
+						bestOff = off;
+					}
+				}
+				if (best >= 0) {
+					used[best] = true; // taken even when it is not romaji: a credit at that stamp is not for the next line
+					String text = theirs.get(best).text();
+					if (isRomaji(text, line.text())) {
+						matched[i] = text;
+						any = true;
+					}
+				}
+			}
+		}
+		if (!any) {
+			return main;
+		}
+		List<LyricLine> out = new ArrayList<>(mine.size());
+		for (int i = 0; i < mine.size(); i++) {
+			LyricLine line = mine.get(i);
+			out.add(matched[i] == null ? line : new LyricLine(line.timeMs(), line.text(), matched[i]));
+		}
+		return new Lyrics(out, main.synced(), main.instrumental());
+	}
+
+	/** The first index of {@code sorted} (by time) whose line starts at or after {@code timeMs}. */
+	private static int firstAtOrAfter(List<LyricLine> sorted, long timeMs) {
+		int lo = 0, hi = sorted.size();
+		while (lo < hi) {
+			int mid = (lo + hi) >>> 1;
+			if (sorted.get(mid).timeMs() < timeMs) {
+				lo = mid + 1;
+			} else {
+				hi = mid;
+			}
+		}
+		return lo;
+	}
+
+	/**
+	 * Whether {@code romaji} is a romanisation of the lyric line {@code main}: it has letters, nearly all of them Latin
+	 * (marks, digits and spaces don't count either way), and it isn't only the line again (in other case or spacing, or
+	 * one of the parts of a line joined from an original and a translation).
+	 */
+	public static boolean isRomaji(String romaji, String main) {
+		int letters = 0, latin = 0;
+		for (int i = 0; i < romaji.length(); ) {
+			int cp = romaji.codePointAt(i);
+			i += Character.charCount(cp);
+			if (Character.isLetter(cp)) {
+				letters++;
+				if (Character.UnicodeScript.of(cp) == Character.UnicodeScript.LATIN) {
+					latin++;
+				}
+			}
+		}
+		if (letters == 0 || latin < letters * ROMAJI_LATIN_SHARE) {
+			return false;
+		}
+		String key = lettersOnly(romaji);
+		for (String part : main.split(" / ")) {
+			if (key.equals(lettersOnly(part))) {
+				return false;
+			}
+		}
+		return !key.equals(lettersOnly(main));
+	}
+
+	/** Lower-case letters and digits only, so a copy in another case or spacing still matches. */
+	private static String lettersOnly(String text) {
+		StringBuilder b = new StringBuilder(text.length());
+		text.codePoints().filter(Character::isLetterOrDigit).forEach(cp -> b.appendCodePoint(Character.toLowerCase(cp)));
+		return b.toString();
+	}
+
 	/** Spreads unsynced lyrics evenly across the song so they still move along with it. */
 	public static Lyrics parsePlain(String text, long durationMs) {
 		if (text == null || text.isBlank()) {

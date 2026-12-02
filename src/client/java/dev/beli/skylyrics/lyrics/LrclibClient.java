@@ -36,8 +36,13 @@ public final class LrclibClient implements LyricsSource {
 	private static final double NO_ARTIST_SLACK_S = 3;
 
 	/** What LRCLIB gave us, before parsing. */
-	public record Result(@Nullable String synced, @Nullable String plain, boolean instrumental, boolean stopgap, boolean fromBackup) {
+	public record Result(@Nullable String synced, @Nullable String plain, boolean instrumental, boolean stopgap, boolean fromBackup,
+			@Nullable String romaji) {
 		public static final Result NOT_FOUND = new Result(null, null, false);
+
+		public Result(@Nullable String synced, @Nullable String plain, boolean instrumental, boolean stopgap, boolean fromBackup) {
+			this(synced, plain, instrumental, stopgap, fromBackup, null);
+		}
 
 		public Result(@Nullable String synced, @Nullable String plain, boolean instrumental) {
 			this(synced, plain, instrumental, false, false);
@@ -49,12 +54,17 @@ public final class LrclibClient implements LyricsSource {
 
 		/** Same lyrics, marked as the backup site's: asked about again later, in case the main site gains a better copy. */
 		public Result asFromBackup() {
-			return new Result(synced, plain, instrumental, stopgap, true);
+			return new Result(synced, plain, instrumental, stopgap, true, romaji);
 		}
 
 		/** Same lyrics, but only a stand-in used because the main source was down: don't keep it. */
 		public Result asStopgap() {
-			return new Result(synced, plain, instrumental, true, fromBackup);
+			return new Result(synced, plain, instrumental, true, fromBackup, romaji);
+		}
+
+		/** Same lyrics with the site's timed romanisation (Latin letters, an LRC text) beside them, or none. */
+		public Result withRomaji(@Nullable String romajiText) {
+			return new Result(synced, plain, instrumental, stopgap, fromBackup, romajiText == null || romajiText.isBlank() ? null : romajiText);
 		}
 
 		/** Whether the synced text has any line (tags alone parse to nothing, and don't count). */

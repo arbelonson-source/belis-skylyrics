@@ -61,6 +61,11 @@ public final class FallbackSource implements LyricsSource {
 		return withBackup(track, result, wanted);
 	}
 
+	/** Asks only the backup, for a song already known to be its: no main site call, and no skipping logic. Throws when it can't be reached. */
+	public LrclibClient.Result findBackup(Track track, BooleanSupplier wanted) throws IOException, InterruptedException {
+		return ask(backup, track, wanted);
+	}
+
 	/**
 	 * Asks one site, unless the lookup was stopped: by a song skip or Lyrics turned off (both interrupt it), or as
 	 * {@code wanted} says. A site whose answer was already in when it was stopped still returns it, so this check is what
