@@ -380,6 +380,15 @@ class LocalLrcTest {
 	}
 
 	@Test
+	void aReadRightAfterAnotherIsNeverTurnedAway() {
+		// The first read has finished, its thread is only just going back to wait: the next read must still get its turn
+		LocalLrc.Timed timed = new LocalLrc.Timed(uri -> "lines", LocalLrc.READ_TIMEOUT_MS);
+		for (int i = 0; i < 20_000; i++) {
+			assertEquals("lines", timed.read("file:///music/Song.flac"), "read number " + i);
+		}
+	}
+
+	@Test
 	void aFileReadThatNeverReturnsIsGivenUpOnAndTheSitesAreAsked() throws Exception {
 		java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
 		java.util.concurrent.atomic.AtomicInteger reads = new java.util.concurrent.atomic.AtomicInteger();

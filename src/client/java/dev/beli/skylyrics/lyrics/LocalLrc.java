@@ -15,10 +15,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.concurrent.ExecutionException;
-import java.util.concurrent.Future;
-import java.util.concurrent.RejectedExecutionException;
-import java.util.concurrent.SynchronousQueue;
-import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -61,11 +58,6 @@ final class LocalLrc {
 		private final long timeoutMs;
 		private final AtomicBoolean running = new AtomicBoolean();
 		private final AtomicBoolean told = new AtomicBoolean();
-		private final ThreadPoolExecutor executor = new ThreadPoolExecutor(0, 1, 10, TimeUnit.SECONDS, new SynchronousQueue<>(), r -> {
-			Thread t = new Thread(r, "SkyLyrics local lyrics file");
-			t.setDaemon(true);
-			return t;
-		});
 
 		Timed() {
 			this(LocalLrc::read, READ_TIMEOUT_MS);
@@ -89,16 +81,20 @@ final class LocalLrc {
 			if (!running.compareAndSet(false, true)) {
 				return null; // the share hasn't answered the last one yet
 			}
-			Future<@Nullable String> job;
+			// A thread per read, not a pool: a pool's worker is still busy for a moment after its job ends, and a read started
+			// right then (Retry after editing the file) was turned away
+			FutureTask<@Nullable String> job = new FutureTask<>(() -> {
+				try {
+					return reader.apply(uri);
+				} finally {
+					running.set(false);
+				}
+			});
 			try {
-				job = executor.submit(() -> {
-					try {
-						return reader.apply(uri);
-					} finally {
-						running.set(false);
-					}
-				});
-			} catch (RejectedExecutionException e) {
+				Thread t = new Thread(job, "SkyLyrics local lyrics file");
+				t.setDaemon(true);
+				t.start();
+			} catch (RuntimeException | OutOfMemoryError e) {
 				running.set(false);
 				return null;
 			}
