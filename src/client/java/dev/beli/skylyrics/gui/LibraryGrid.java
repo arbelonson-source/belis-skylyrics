@@ -78,6 +78,19 @@ final class LibraryGrid {
 		return Math.max(1, (viewH - 2 * pad + GAP) / (cellH + GAP));
 	}
 
+	/**
+	 * The cards {@code [from, to)} (as {@code {from, to}}) a grid scrolled {@code scroll} down shows in a view {@code viewH} tall
+	 * ({@code pad} above): a card whose row touches the view. The frame lays out only these, however long the list is.
+	 */
+	static int[] visibleRange(int scroll, int viewH, int cellH, int cols, int count, int pad) {
+		int step = cellH + GAP;
+		int first = Math.max(0, Math.floorDiv(scroll - pad - cellH + step - 1, step));
+		int lastRow = Math.floorDiv(viewH + scroll - pad, step);
+		int from = Math.min(count, first * cols);
+		int to = Math.max(from, Math.min(count, (lastRow + 1) * cols));
+		return new int[] {from, to};
+	}
+
 	/** Room under the last row for one line: "Loading…" while the next page comes, or why it failed (a click on it, or Enter with the keyboard on it, tries again). */
 	static final int FOOTER = 16;
 

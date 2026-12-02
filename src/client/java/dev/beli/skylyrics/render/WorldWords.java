@@ -3050,13 +3050,13 @@ final class WorldWords {
 		pose.translate(0, 0, z);
 		for (int from = 0; from < n; ) {
 			int each = letterByte(c, from, melt, typed, alpha, alphaByte);
-			if (d.logical()[from] >= shown || each < 4) {
+			if (d.group()[from] >= shown || each < 4) {
 				from++;
 				continue;
 			}
 			// Letters just as faint go in one draw, so a dissolving card only splits up round the letters on their way out
 			int to = from + 1;
-			while (to < n && d.logical()[to] < shown && letterByte(c, to, melt, typed, alpha, alphaByte) == each) {
+			while (to < n && d.group()[to] < shown && letterByte(c, to, melt, typed, alpha, alphaByte) == each) {
 				to++;
 			}
 			FormattedCharSequence seq = c.run(kind, from, to, coloured);
@@ -3078,7 +3078,8 @@ final class WorldWords {
 		if (melt < 0 && typed < 0) {
 			return alphaByte;
 		}
-		int letter = c.display.logical()[v];
+		// By character: a vowel or tone mark dissolves and types in together with its letter
+		int letter = c.display.group()[v];
 		float left = melt < 0 ? 1 : letterLeft(c.born, letter, melt);
 		float in = typed < 0 ? 1 : typedIn(letter, typed);
 		return Math.round(alpha * left * in * 255);

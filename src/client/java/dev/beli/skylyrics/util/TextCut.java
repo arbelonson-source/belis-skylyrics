@@ -73,6 +73,60 @@ public final class TextCut {
 		return f.length() <= MAX_INITIAL ? f : f.substring(0, f.offsetByCodePoints(0, 1));
 	}
 
+	/** Every character people see in {@code text}, in order: a letter with its accents, vowel and tone marks, an emoji with its modifier or joined parts, a flag. They join back into {@code text}. */
+	public static List<String> graphemes(String text) {
+		List<String> out = new ArrayList<>();
+		List<Integer> cuts = boundaries(text);
+		for (int i = 1; i < cuts.size(); i++) {
+			out.add(text.substring(cuts.get(i - 1), cuts.get(i)));
+		}
+		return out;
+	}
+
+	/**
+	 * For each code point of {@code text}, the index (in code points) of the first code point of the character it belongs
+	 * to. A base letter, its vowel or tone marks, an emoji and its skin tone all answer with the base's index, so
+	 * whatever is done to one of them per letter (fill, fade, reveal) can be done to the whole.
+	 */
+	public static int[] clusterStarts(String text) {
+		int n = text.codePointCount(0, text.length());
+		int[] out = new int[n];
+		if (!mayJoin(text)) {
+			for (int i = 0; i < n; i++) {
+				out[i] = i;
+			}
+			return out;
+		}
+		BreakIterator it = BreakIterator.getCharacterInstance();
+		it.setText(text);
+		it.first();
+		int boundary = it.next(), start = 0;
+		for (int off = 0, cp = 0; off < text.length(); cp++) {
+			if (off == boundary) {
+				start = cp;
+				boundary = it.next();
+			}
+			out[cp] = start;
+			off += Character.charCount(text.codePointAt(off));
+		}
+		return out;
+	}
+
+	/** Whether {@code text} has anything that can join onto the character before it; plain Latin, digits and spaces never do. */
+	private static boolean mayJoin(String text) {
+		for (int i = 0; i < text.length(); i++) {
+			if (text.charAt(i) >= 0x300) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** The first whole character of {@code text} as it stands (no trimming), "" for no text. */
+	public static String head(String text) {
+		return text.isEmpty() ? "" : firstOf(text);
+	}
+
 	private static String firstOf(String s) {
 		BreakIterator it = BreakIterator.getCharacterInstance();
 		it.setText(s);

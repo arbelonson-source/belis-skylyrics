@@ -111,7 +111,7 @@ class NeteaseClientTest {
 		lyric(4, LYRIC);
 		assertFalse(client.find(track("A Made-Up Song", "Made Up Band", 200_000)).found());
 
-		songs(song(5, "A Made-Up Song", "Band Name In Another Alphabet", 200_400));
+		songs(song(5, "A Made-Up Song", "別のバンド", 200_400));
 		lyric(5, LYRIC);
 		assertTrue(client.find(track("A Made-Up Song", "Made Up Band", 200_000)).found());
 	}
@@ -391,5 +391,95 @@ class NeteaseClientTest {
 		assertNull(client.find(track("A Made-Up Song", "Made Up Band", 200_500)).romaji());
 		lyricWithRomaji(31, LYRIC, "[1,2]");
 		assertNull(client.find(track("A Made-Up Song", "Made Up Band", 200_500)).romaji());
+	}
+	// Q50 review: area checks against the main site's picking rules
+
+	@Test
+	void sameTitleByAnotherLatinArtistIsNotTakenEvenWhenTheLengthFits() throws Exception {
+		songs(song(61, "A Made-Up Song", "Someone Else", 200_400));
+		lyric(61, LYRIC);
+		assertFalse(client.find(track("A Made-Up Song", "Made Up Band", 200_000)).found());
+	}
+
+	@Test
+	void anotherVersionIsNotTheStudioSongAndTheOtherWayRound() throws Exception {
+		for (String version : new String[] {"(Remix)", "(Instrumental)", "- Instrumental", "(Sped Up)", "(Part 2)"}) {
+			songs(song(62, "A Made-Up Song " + version, "Made Up Band", 200_000));
+			lyric(62, LYRIC);
+			assertFalse(client.find(track("A Made-Up Song", "Made Up Band", 200_000)).found(), "studio wants " + version);
+			songs(song(63, "A Made-Up Song", "Made Up Band", 200_000));
+			lyric(63, LYRIC);
+			assertFalse(client.find(track("A Made-Up Song " + version, "Made Up Band", 200_000)).found(), version + " wants studio");
+		}
+	}
+
+	@Test
+	void repliesWithMissingOrNullFieldsAreNoLyrics() throws Exception {
+		String[] searches = {
+				"{\"code\":200}", "{\"result\":null,\"code\":200}", "{\"result\":{\"songs\":null},\"code\":200}",
+				"{\"result\":{\"songs\":[null,1,\"x\",{}]},\"code\":200}",
+				"{\"result\":{\"songs\":[{\"id\":70,\"name\":\"A Made-Up Song\"}]},\"code\":200}",
+				"{\"result\":{\"songs\":[{\"id\":70,\"name\":null,\"artists\":null,\"duration\":null}]},\"code\":200}",
+				"{\"result\":{\"songs\":[{\"id\":70,\"name\":\"A Made-Up Song\",\"artists\":[null,{\"name\":null},7],\"duration\":200000}]},\"code\":200}"};
+		for (String search : searches) {
+			searchAnswer = search;
+			assertFalse(client.find(track("A Made-Up Song", "Made Up Band", 200_000)).found(), search);
+		}
+		songs(song(71, "A Made-Up Song", "Made Up Band", 200_000));
+		for (String lyricReply : new String[] {"{\"code\":200}", "{\"lrc\":null,\"code\":200}", "{\"lrc\":{\"lyric\":null},\"code\":200}",
+				"{\"lrc\":[],\"pureMusic\":\"x\",\"code\":200}", "{\"lrc\":{\"lyric\":\"\"},\"romalrc\":3,\"code\":200}"}) {
+			lyricAnswers.put("71", lyricReply);
+			assertFalse(client.find(track("A Made-Up Song", "Made Up Band", 200_000)).found(), lyricReply);
+		}
+	}
+
+	@Test
+	void aLiveCopyOfAnotherLengthIsNotTheStudioSong() throws Exception {
+		// "Live" counts as a version of the same song everywhere (TitleCleaner.sameSong), so only the length tells it apart, as on
+		// the main site
+		songs(song(64, "A Made-Up Song (Live)", "Made Up Band", 290_000));
+		lyric(64, LYRIC);
+		assertFalse(client.find(track("A Made-Up Song", "Made Up Band", 200_000)).found());
+	}
+
+	@Test
+	void anEmptyResultListIsNotFoundNotAFailure() throws Exception {
+		songs();
+		assertFalse(client.find(track("A Made-Up Song", "Made Up Band", 200_000)).found());
+	}
+
+	@Test
+	void aBusyOrBlockedReplyIsReportedLikeTheMainSite() {
+		for (int code : new int[] {429, 403, 503}) {
+			status = code;
+			LrclibClient.StatusException e = assertThrows(LrclibClient.StatusException.class,
+					() -> client.find(track("A Made-Up Song", "Made Up Band", 200_000)), "status " + code);
+			assertEquals(code, e.status());
+			assertTrue(LyricsService.temporary(e));
+		}
+		// a 404 or 400 says nothing about the site being down, as on the main site
+		for (int code : new int[] {404, 400}) {
+			status = code;
+			LrclibClient.StatusException e = assertThrows(LrclibClient.StatusException.class,
+					() -> client.find(track("A Made-Up Song", "Made Up Band", 200_000)), "status " + code);
+			assertFalse(LyricsService.temporary(e));
+		}
+	}
+
+	@Test
+	void theLengthIsReadInMilliseconds() throws Exception {
+		lyric(80, LYRIC);
+		// same artist: within 4 s; an answer in seconds (200) would be 200 ms and far off
+		songs(song(80, "A Made-Up Song", "Made Up Band", 203_900));
+		assertTrue(client.find(track("A Made-Up Song", "Made Up Band", 200_000)).found());
+		songs(song(80, "A Made-Up Song", "Made Up Band", 204_500));
+		assertFalse(client.find(track("A Made-Up Song", "Made Up Band", 200_000)).found());
+		songs(song(80, "A Made-Up Song", "Made Up Band", 200));
+		assertFalse(client.find(track("A Made-Up Song", "Made Up Band", 200_000)).found());
+		// other alphabet: within 1 s
+		songs(song(80, "A Made-Up Song", "名前", 200_900));
+		assertTrue(client.find(track("A Made-Up Song", "Made Up Band", 200_000)).found());
+		songs(song(80, "A Made-Up Song", "名前", 201_200));
+		assertFalse(client.find(track("A Made-Up Song", "Made Up Band", 200_000)).found());
 	}
 }

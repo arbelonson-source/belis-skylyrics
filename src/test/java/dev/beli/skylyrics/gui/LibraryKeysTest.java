@@ -253,4 +253,11 @@ class LibraryKeysTest {
 		assertTrue(LibraryKeys.jumpsWhileTyping(LibraryKeys.Jump.PAGE_UP));
 		assertTrue(LibraryKeys.jumpsWhileTyping(LibraryKeys.Jump.PAGE_DOWN));
 	}
+
+	@Test
+	void aSearchBeingRetypedDoesNotPageTheOldResults() {
+		assertFalse(LibraryKeys.mayLoadMore(true, true));
+		assertTrue(LibraryKeys.mayLoadMore(true, false));
+		assertTrue(LibraryKeys.mayLoadMore(false, true));
+	}
 }

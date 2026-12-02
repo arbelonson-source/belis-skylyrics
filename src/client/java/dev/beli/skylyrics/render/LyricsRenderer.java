@@ -69,6 +69,14 @@ public final class LyricsRenderer {
 	static final float SLIDE_PART = 0.35f;
 	/** Lines show a little before their timestamp so the animation has finished when the singing starts. */
 	public static final long LEAD_MS = 150;
+
+	/**
+	 * The song time the lyrics are shown at, for the song at {@code positionMs}: the general and the song's own timing and
+	 * {@link #LEAD_MS} added. The sky, the top bar and the key that has the Narrator read the line all ask here.
+	 */
+	public static long songTime(long positionMs, SkyLyricsConfig cfg, Track track) {
+		return positionMs + cfg.offsetFor(track) + LEAD_MS;
+	}
 	/** Copies of a word drawn around it for the glow, in the inner and the outer ring. */
 	private static final int GLOW_INNER = 6, GLOW_OUTER = 4;
 	/** Copies in the one ring that light effects draw. */
@@ -658,6 +666,11 @@ public final class LyricsRenderer {
 		//?}
 	}
 
+	/** {@code lyrics} as shown: none when they are not timed and the player prefers nothing then (they can't follow the song). */
+	public static Lyrics shownKind(Lyrics lyrics, SkyLyricsConfig cfg) {
+		return !cfg.showPlainLyrics && !lyrics.synced() && !lyrics.instrumental() ? Lyrics.NONE : lyrics;
+	}
+
 	/** Takes up the lyrics to show, sets {@link #hasLyrics}, and returns the song time to show them at. */
 	long takeLyrics(SkyLyricsConfig cfg) {
 		// One read of the tracker, so the song and its position belong together
@@ -667,11 +680,8 @@ public final class LyricsRenderer {
 		Track loaded = snap.track();
 		// The tracker moves to a new song a moment before the lyrics are asked for: never show the old song's lines then
 		// (title and artist only: a late album alone doesn't reload the lyrics)
-		Lyrics current = loaded.title().equals(playing.title()) && loaded.artist().equals(playing.artist()) ? snap.lyrics() : Lyrics.NONE;
-		if (!cfg.showPlainLyrics && !current.synced() && !current.instrumental()) {
-			current = Lyrics.NONE; // unsynced lyrics can't follow the song, some people prefer nothing
-		}
-		long time = tracker.positionMs(now) + cfg.offsetFor(playing) + LEAD_MS;
+		Lyrics current = shownKind(loaded.title().equals(playing.title()) && loaded.artist().equals(playing.artist()) ? snap.lyrics() : Lyrics.NONE, cfg);
+		long time = songTime(tracker.positionMs(now), cfg, playing);
 		hasLyrics = !current.isEmpty() || current.instrumental();
 		if (hasLyrics) {
 			if (current != shown) {
@@ -2277,7 +2287,8 @@ public final class LyricsRenderer {
 				float[] flare = scratchFlare;
 				int[] rank = wordRanks(row);
 				for (int v = 0; v < n; v++) {
-					int ci = charIndex + d.logical[v];
+					// By character (group), so a typed-in letter brings its vowel and tone marks with it
+					int ci = charIndex + d.group[v];
 					int word = wordIndex + rank[d.logical[v]];
 					float wordStart = byWord ? word * stagger : 0;
 					float f = 1;
@@ -2333,7 +2344,7 @@ public final class LyricsRenderer {
 						LastStyle last = new LastStyle();
 						FormattedCharSequence seq = sink -> {
 							for (int v = a0; v < a1; v++) {
-								float fill = Mth.clamp(sungChars - (start + d.logical[v]), 0, 1);
+								float fill = fillOf(sungChars, start, d.group[v]);
 								Style st;
 								if (tone < 0 && last.style != null && fill == last.fill) {
 									// Without a second tone the colour depends on the fill alone
@@ -2341,7 +2352,7 @@ public final class LyricsRenderer {
 								} else {
 									int c = mix(mix(secondary, mix(dim, bright, fill), highlight), 0xFFFFFF, 0.35f * fl);
 									if (tone >= 0) {
-										float t = letters < 2 ? 0 : (start + d.logical[v]) / (float) (letters - 1);
+										float t = letters < 2 ? 0 : (start + d.group[v]) / (float) (letters - 1);
 										int shade = mix(mix(secondaryTo, mix(dimTo, brightTo, fill), highlight), 0xFFFFFF, 0.35f * fl);
 										c = mix(c, shade, t);
 									}
@@ -2365,7 +2376,7 @@ public final class LyricsRenderer {
 								for (int v = a0; v < a1; v++) {
 									// Two-tone: the glow follows the letters into the second colour; only its strength comes from the copy
 									Style glowStyle = tone < 0 ? base
-											: colors.of(base, mix(halo, haloTo, letters < 2 ? 0 : (start + d.logical[v]) / (float) (letters - 1)));
+											: colors.of(base, mix(halo, haloTo, letters < 2 ? 0 : (start + d.group[v]) / (float) (letters - 1)));
 									if (!sink.accept(v, glowStyle, d.cps[v])) {
 										return false;
 									}
@@ -2433,6 +2444,14 @@ public final class LyricsRenderer {
 		return starts;
 	}
 
+	/**
+	 * How much of a glyph has been sung, 0 to 1, {@code sungChars} letters into the line: the character it belongs to
+	 * ({@code group}, from {@link Display#group}) counts as one letter, so a vowel or tone mark is filled together with its base.
+	 */
+	static float fillOf(float sungChars, int rowStart, int group) {
+		return Mth.clamp(sungChars - (rowStart + group), 0, 1);
+	}
+
 	private static final float WORD_STAGGER = 0.07f;
 	private static final float WORD_FADE = 0.25f;
 	static final float PULSE_RISE = 0.07f;
@@ -2477,8 +2496,13 @@ public final class LyricsRenderer {
 		return k * k;
 	}
 
-	/** A row in display order: right-to-left runs (Hebrew, Arabic) reversed, with each character's logical index. */
-	record Display(int[] cps, int[] logical) {
+	/**
+	 * A row in display order: right-to-left runs (Hebrew, Arabic) reversed, with each glyph's logical index.
+	 * {@code group} is the logical index of the first code point of the character the glyph belongs to (a letter with
+	 * its vowel or tone marks, an emoji with its skin tone): whatever is done per letter (karaoke fill, fade, typing)
+	 * goes by it, so a mark is never filled or shown apart from its letter. It is {@code logical} itself when no glyph joins another.
+	 */
+	record Display(int[] cps, int[] logical, int[] group) {
 		/**
 		 * The same rows and words are drawn every frame, so their layout is kept instead of recomputed. Big enough for
 		 * the World cards, the sky rows and every word of the top bar's old and new line at once, since a cache that
@@ -2546,8 +2570,9 @@ public final class LyricsRenderer {
 			for (int i = 0; i < n; i++) {
 				logical[i] = i;
 			}
+			int[] cluster = TextCut.clusterStarts(row);
 			if (!Bidi.requiresBidi(row.toCharArray(), 0, row.length())) {
-				return dropMarks(new Display(cps, logical));
+				return dropMarks(new Display(cps, logical, cluster));
 			}
 			int[] charToCp = new int[row.length() + 1];
 			for (int off = 0, i = 0; off < row.length(); i++) {
@@ -2575,8 +2600,7 @@ public final class LyricsRenderer {
 			for (int run : order) {
 				int from = charToCp[bidi.getRunStart(run)], to = charToCp[bidi.getRunLimit(run)];
 				boolean rtl = (bidi.getRunLevel(run) & 1) == 1;
-				for (int k = 0; k < to - from; k++) {
-					int i = rtl ? to - 1 - k : from + k;
+				for (int i : runOrder(cluster, from, to, rtl)) {
 					if (shaped[i] == ' ' && cps[i] != ' ') {
 						// The alef of a lam-alef, which is now part of the lam's letter
 						continue;
@@ -2593,7 +2617,35 @@ public final class LyricsRenderer {
 					outLogical[v++] = i;
 				}
 			}
-			return new Display(Arrays.copyOf(outCps, v), Arrays.copyOf(outLogical, v));
+			int[] outGroup = new int[v];
+			for (int k = 0; k < v; k++) {
+				outGroup[k] = cluster[outLogical[k]];
+			}
+			return new Display(Arrays.copyOf(outCps, v), Arrays.copyOf(outLogical, v), outGroup);
+		}
+
+		/**
+		 * The code points {@code from} to {@code to} of a run in the order they are drawn. A right-to-left run is written
+		 * backwards by character, not by code point: the last character first, each one's own code points in their order
+		 * (a letter, then its marks), so a mark never ends up before its letter.
+		 */
+		private static int[] runOrder(int[] cluster, int from, int to, boolean rtl) {
+			int[] order = new int[to - from];
+			int k = 0;
+			if (!rtl) {
+				for (int i = from; i < to; i++) {
+					order[k++] = i;
+				}
+				return order;
+			}
+			for (int end = to; end > from; ) {
+				int start = Math.max(from, cluster[end - 1]);
+				for (int i = start; i < end; i++) {
+					order[k++] = i;
+				}
+				end = start;
+			}
+			return order;
 		}
 
 		/**
@@ -2635,7 +2687,14 @@ public final class LyricsRenderer {
 					outLogical[v++] = d.logical()[i];
 				}
 			}
-			return new Display(outCps, outLogical);
+			int[] outGroup = new int[outCps.length];
+			v = 0;
+			for (int i = 0; i < cps.length; i++) {
+				if (!directionMark(cps[i])) {
+					outGroup[v++] = d.group()[i];
+				}
+			}
+			return new Display(outCps, outLogical, outGroup);
 		}
 
 		static boolean arabicMark(int cp) {
@@ -2900,9 +2959,7 @@ public final class LyricsRenderer {
 	}
 
 	private static String firstCharacter(String text) {
-		BreakIterator it = BreakIterator.getCharacterInstance();
-		it.setText(text);
-		return text.substring(0, it.next());
+		return TextCut.head(text);
 	}
 
 	/** The pieces of a word between the places where the line-break rules (and, for Thai, its dictionary) allow a break. */
