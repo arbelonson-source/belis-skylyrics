@@ -103,7 +103,7 @@ Q-numbers refer to the night shift's work queue; folded in daily, last on 2026-1
 
 ### Night shift queue (2026-12-02)
 - [x] Q1 Release notes: .github/release-notes/next.md rewritten as grouped player notes (36 KB, all 336 old bullets mapped); landed batch 186, 030cfae5
-- [ ] Q2 Bump mod.version to 0.8.1 on a branch with those notes and run the full 9-version CI with the production run (Sodium + Iris); no tag, no release. Still open: waits for a free CI slot
+- [x] Q2 Bump mod.version to 0.8.1 on a branch with those notes and run the full 9-version CI with the production run (Sodium + Iris); no tag, no release (done 2026-12-02 12:10: release/0.8.1, head 4ae25693, green on Linux, Windows and Mac for all 9 versions, the 0.8.1 jar seen with Sodium + Iris on 1.21.11 and 26.3; waits for the owner's "go")
 - [x] Q3 not needed: already on main, bd7e30f0 swaps the updater jar in two renames that each leave one jar; UpdaterSwap tests cover it
 - [x] Q4 not needed: already on main, LyricsService.temporary() never saves a timeout, 429 or 5xx as "not found" and retries with backoff
 - [x] Q5 Windows song position right after boot: no freeze in the code; guard tests c8ccc3f2 (fix/winboot277) landed batch 187
