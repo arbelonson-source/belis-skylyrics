@@ -1,7 +1,8 @@
 # Are the lyrics as readable with a shader pack as without? (fix/shaderlyrics, 1280x720, HUD on)
 # The demo song is paused inside "Every word is written in the stars" (seek 27.6), so every shot sees the same line,
-# at midnight and at noon, in the three layouts. Pictures: shader-lyrics-{arc,lines,world}-{night,noon}, plus
-# shader-lyrics-world-night-screen (World layout with "Draw on top: Screen", to see the words without the pack's program).
+# at midnight and at noon, in the three layouts. Pictures: shader-lyrics-{arc,lines,world}-{night,noon}. The World shots
+# look 45 degrees up, where its words float (at 20 degrees most of them were above the picture). "Draw on top: Screen"
+# does not move the World layout's words, so there is no picture of World without the pack's program.
 # Run it with a pack, and once without (the baseline); compare the same picture name between runs:
 #   gh workflow run screenshots.yml --ref <branch> -f version=1.21.11 -f script=.github/checks/shader-lyrics.txt
 #   gh workflow run screenshots.yml --ref <branch> -f version=1.21.11 -f script=.github/checks/shader-lyrics.txt -f shaderpack=complementary-unbound
@@ -36,16 +37,16 @@ set layout LINES
 sleep 6
 shot shader-lyrics-lines-night
 set layout WORLD
+look 0 -45
 sleep 8
 shot shader-lyrics-world-night
-set layer SCREEN
-sleep 4
-shot shader-lyrics-world-night-screen
-set layer AUTO
+look 0 -20
 
 cmd time set noon
+look 0 -45
 sleep 8
 shot shader-lyrics-world-noon
+look 0 -20
 set layout ARC
 sleep 6
 shot shader-lyrics-arc-noon
