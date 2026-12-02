@@ -45,7 +45,9 @@ class DevInertTest {
 
 	private static List<Path> javaOutsideDev() throws IOException {
 		try (Stream<Path> s = Files.walk(root())) {
-			return s.filter(f -> f.toString().endsWith(".java") && !f.toString().contains("/skylyrics/dev/")).toList();
+			// by path parts, not "/" in the text: Windows writes the folders with backslashes
+			Path dev = root().resolve("dev/beli/skylyrics/dev");
+			return s.filter(f -> f.toString().endsWith(".java") && !f.startsWith(dev)).toList();
 		}
 	}
 
