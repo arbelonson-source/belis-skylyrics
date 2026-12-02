@@ -13,6 +13,14 @@ class VideoOptionTest {
 	}
 
 	@Test
+	void notificationTimeIsAWholeMultiplier() {
+		assertEquals(new VideoOption.Setting(VideoOption.Kind.NOTIFICATION_TIME, 1, null), VideoOption.parse("notificationTime 1"));
+		assertEquals(new VideoOption.Setting(VideoOption.Kind.NOTIFICATION_TIME, 10, null), VideoOption.parse("notificationTime 10"));
+		assertThrows(IllegalArgumentException.class, () -> VideoOption.parse("notificationTime 11"));
+		assertThrows(IllegalArgumentException.class, () -> VideoOption.parse("notificationTime 0"));
+	}
+
+	@Test
 	void cloudsAreOffFastOrFancyInAnyCase() {
 		assertEquals("FANCY", VideoOption.parse("clouds fancy").clouds());
 		assertEquals("OFF", VideoOption.parse("clouds OFF").clouds());

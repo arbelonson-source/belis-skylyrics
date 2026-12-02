@@ -4,7 +4,7 @@ import java.util.Locale;
 
 /**
  * The argument of the test hook's {@code option}: one of the game's own video options and its value, e.g.
- * {@code renderDistance 4}, {@code clouds fancy} or {@code cloudRange 32}.
+ * {@code renderDistance 4}, {@code clouds fancy}, {@code cloudRange 32} or {@code notificationTime 5}.
  */
 final class VideoOption {
 	private VideoOption() {}
@@ -16,7 +16,9 @@ final class VideoOption {
 		/** Clouds: off, fast or fancy. */
 		CLOUDS("clouds", 0, 0),
 		/** Cloud Distance, in chunks (2 to 128; 1.21.6 and newer only). */
-		CLOUD_RANGE("cloudRange", 2, 128);
+		CLOUD_RANGE("cloudRange", 2, 128),
+		/** Accessibility > Notification Time as a whole multiplier, 1 (the usual) to 10 (the slider's own range is 0.5 to 10). */
+		NOTIFICATION_TIME("notificationTime", 1, 10);
 
 		final String word;
 		final int min, max;
@@ -41,7 +43,7 @@ final class VideoOption {
 				return kind == Kind.CLOUDS ? new Setting(kind, 0, clouds(parts[1])) : new Setting(kind, chunks(kind, parts[1]), null);
 			}
 		}
-		throw new IllegalArgumentException("unknown option '" + parts[0] + "' (renderDistance, clouds or cloudRange)");
+		throw new IllegalArgumentException("unknown option '" + parts[0] + "' (renderDistance, clouds, cloudRange or notificationTime)");
 	}
 
 	private static String clouds(String value) {

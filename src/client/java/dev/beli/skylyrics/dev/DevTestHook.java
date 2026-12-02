@@ -117,7 +117,8 @@ import dev.beli.skylyrics.media.DemoSource;
  * {@code option <name> <value>} sets one of the game's own video options for this run, as Video Settings does, without
  * saving options.txt: {@code option renderDistance 4} (chunks; the world and a server's view distance follow within a
  * tick), {@code option clouds off|fast|fancy}, {@code option cloudRange 32} (Cloud Distance in chunks, 1.21.6 and newer;
- * older versions only log that they have none). It logs "Test hook: option ... is now ...".
+ * older versions only log that they have none), {@code option notificationTime 5} (Accessibility > Notification Time as a whole
+ * number, 1 to 10; 1 is the game's usual, so the song's name on the bar stays up 6 s times it). It logs "Test hook: option ... is now ...".
  * <p>
  * Resources: {@code reload} loads every resource again, as F3 + T does. {@code pack <id> on|off} turns a resource pack on
  * or off as the Resource Packs screen does, saved in options.txt, and reloads when that changed the packs in use:
@@ -538,6 +539,10 @@ public final class DevTestHook {
 			case CLOUDS -> {
 				options.cloudStatus().set(net.minecraft.client.CloudStatus.valueOf(setting.clouds()));
 				SkyLyricsClient.LOG.info("Test hook: option clouds is now {}", options.cloudStatus().get());
+			}
+			case NOTIFICATION_TIME -> {
+				options.notificationDisplayTime().set((double) setting.chunks());
+				SkyLyricsClient.LOG.info("Test hook: option notificationTime is now {}", options.notificationDisplayTime().get());
 			}
 			case CLOUD_RANGE -> {
 				//? if >=1.21.6 {
