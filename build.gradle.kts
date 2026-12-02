@@ -33,6 +33,10 @@ loom {
 }
 
 // Use mod{type} even on 26.1+: loom-back-compat turns them into the plain ones there
+// The Sodium and Iris builds for the test game; null for a version that has none (the value is empty)
+val sodium = (findProperty("deps.sodium") as String?)?.takeIf { it.isNotBlank() }
+val iris = (findProperty("deps.iris") as String?)?.takeIf { it.isNotBlank() }
+
 dependencies {
 	minecraft("com.mojang:minecraft:$mc")
 	loomx.applyMojangMappings()
@@ -45,13 +49,18 @@ dependencies {
 	// Optional: adds a config button in Mod Menu when it is installed
 	modCompileOnly("com.terraformersmc:modmenu:${property("deps.modmenu")}")
 
-	// Only in the test game (runClient), to check the lyrics with Sodium + Iris shaders. Not shipped.
-	modLocalRuntime("maven.modrinth:sodium:${property("deps.sodium")}")
-	modLocalRuntime("maven.modrinth:iris:${property("deps.iris")}")
-	// Iris bundles these, but the test game needs them on the classpath directly
-	localRuntime("org.anarres:jcpp:1.4.14")
-	localRuntime("io.github.douira:glsl-transformer:3.0.0-pre3")
-	localRuntime("org.antlr:antlr4-runtime:4.13.1")
+	// Only in the test game (runClient), to check the lyrics with Sodium + Iris shaders. Not shipped. A version whose
+	// stonecutter.properties.toml gives them no build (deps.sodium / deps.iris empty) starts without them.
+	if (sodium != null) {
+		modLocalRuntime("maven.modrinth:sodium:$sodium")
+	}
+	if (iris != null) {
+		modLocalRuntime("maven.modrinth:iris:$iris")
+		// Iris bundles these, but the test game needs them on the classpath directly
+		localRuntime("org.anarres:jcpp:1.4.14")
+		localRuntime("io.github.douira:glsl-transformer:3.0.0-pre3")
+		localRuntime("org.antlr:antlr4-runtime:4.13.1")
+	}
 
 	// Talks to music players over D-Bus (MPRIS) on Linux. Bundled inside the mod jar.
 	val dbus = property("deps.dbus_java")
@@ -70,8 +79,8 @@ val productionMods: Configuration by configurations.creating { isTransitive = fa
 
 dependencies {
 	productionMods("net.fabricmc.fabric-api:fabric-api:${property("deps.fabric_api")}")
-	productionMods("maven.modrinth:sodium:${property("deps.sodium")}")
-	productionMods("maven.modrinth:iris:${property("deps.iris")}")
+	sodium?.let { productionMods("maven.modrinth:sodium:$it") }
+	iris?.let { productionMods("maven.modrinth:iris:$it") }
 	productionMods("com.terraformersmc:modmenu:${property("deps.modmenu")}")
 }
 
