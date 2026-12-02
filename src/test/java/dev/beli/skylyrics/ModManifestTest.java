@@ -63,7 +63,10 @@ class ModManifestTest {
 			// 26.3.1, ...) too. Those releases do not exist yet (checked 2026-12-02), so nothing was built or run on them:
 			// unverified, see report. Held as it is today.
 			"26.2", Set.of("26.2", "26.2.0", "26.2.1"),
-			"26.3", Set.of("26.3", "26.3.0", "26.3.1"));
+			"26.3", Set.of("26.3", "26.3.0", "26.3.1"),
+			// 26.4-pre-3 is written "~26.4-", which takes 26.4 and all its snapshots and pre-releases (Fabric names them 26.4-alpha.*,
+			// -pre.*, -rc.*), the way Fabric reads a range that ends in a dash. For testing the pre-release only; renamed to 26.4 on release day.
+			"26.4-pre-3", Set.of("26.4", "26.4-alpha.1", "26.4-alpha.25.31.a", "26.4-beta.1", "26.4-pre.1", "26.4-rc.1"));
 	private static final String[] EARLY = {"-alpha.1", "-alpha.25.31.a", "-beta.1", "-pre.1", "-rc.1"};
 
 	/** This mod's own fabric.mod.json on the test classpath (Fabric API's modules bring theirs too). */
