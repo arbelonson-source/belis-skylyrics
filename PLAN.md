@@ -128,6 +128,7 @@ Q-numbers refer to the night shift's work queue; folded in daily, last on 2026-1
 - [ ] Q24 Second translation pass (es, pt, others) by OpenCode, reviewed by a Claude helper: in progress
 - [ ] Q25 Fold the queue's Q-numbers into this checklist once a day (this section); in progress
 - [ ] Q26 Pin Loom (loomx.loom_version) to the newest release that builds all 9 versions, note the version here: in progress
+  - 26.4-pre-3 trial on branch feat/mc264pre299 (11dc8573, 2026-12-02): builds and tests green with Loom 1.19.7; to finish on release day: sky light needs its own render type (RenderType.create is package-private now; 3 AddedLightDepthTest cases skipped), lyrics draw at COLLECT_SUBMITS only (END_MAIN gone, water/ice may cover them), F3 text-measuring hook left out; Sodium/Iris have no 26.4 build yet, so no test game.
 
 ## Log
 - Older entries (2026-10-25 to 2026-11-23, batches up to 165) are in PLAN-log-archive.md, unchanged and in the same order.
