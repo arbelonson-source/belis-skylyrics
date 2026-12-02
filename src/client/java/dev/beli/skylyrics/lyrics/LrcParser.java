@@ -15,8 +15,8 @@ public final class LrcParser {
 	private static final Pattern OFFSET = Pattern.compile("\\[offset:\\s*([+-]?\\d+)\\s*]", Pattern.CASE_INSENSITIVE);
 	// Word-level timing from "enhanced" LRC, e.g. <00:12.34>; with a minus before the start, as on a line (see TIME)
 	private static final Pattern WORD_TIME = Pattern.compile("<-?(?:\\d{1,2}:)?\\d{1,3}:\\d{1,2}(?:[.:,]\\d+)?>");
-	// Also old Mac files that end lines with a bare \r
-	private static final Pattern LINE_BREAK = Pattern.compile("\\r\\n|\\r|\\n|\\u2028|\\u2029");
+	// A line of enhanced LRC that has no line stamp, only the first word's: "<00:12.34>Hello <00:12.80>world"; groups as in TIME
+	private static final Pattern FIRST_WORD_TIME = Pattern.compile("<(-)?(?:(\\d{1,2}):(?=\\d{1,3}:\\d{1,2}[.,]))?(\\d{1,3}):(\\d{1,2})(?:[.:,](\\d+))?>");
 	// A whole line like "[Chorus]" or "[Verse 2: Someone]" names a part of the song, it isn't sung
 	private static final Pattern SECTION = Pattern.compile("\\[[^\\[\\]]*]");
 	// Whole line that is only an instrumental marker: "(Instrumental)", "[music]", "Instrumental". A bare "Music" stays a
@@ -113,6 +113,35 @@ public final class LrcParser {
 		return note && (word.equalsIgnoreCase("instrumental") || word.equalsIgnoreCase("music"));
 	}
 
+	/** How many tags in front of an [offset:] are looked past ("[ti:Song][ar:Someone][offset:+500]"). */
+	private static final int MAX_TAGS_BEFORE_OFFSET = 8;
+
+	/**
+	 * The [offset:] tag a line starts with, or comes after only other tags on a line without stamps (some editors write all
+	 * the tags on one line), as a matcher on it; null when there is none. A stamped line never sets it: its text is lyrics.
+	 */
+	private static Matcher offsetAt(String raw) {
+		Matcher off = OFFSET.matcher(raw);
+		int pos = 0;
+		for (int tags = 0; tags < MAX_TAGS_BEFORE_OFFSET && pos < raw.length() && raw.charAt(pos) == '['; tags++) {
+			if (off.region(pos, raw.length()).lookingAt()) {
+				return off;
+			}
+			if (TIME.matcher(raw).region(pos, raw.length()).lookingAt()) {
+				return null;
+			}
+			int close = raw.indexOf(']', pos);
+			if (close < 0) {
+				return null;
+			}
+			pos = close + 1;
+			while (pos < raw.length() && Character.isWhitespace(raw.charAt(pos))) {
+				pos++;
+			}
+		}
+		return null;
+	}
+
 	public static Lyrics parseSynced(String lrc) {
 		if (lrc == null || lrc.isBlank()) {
 			return Lyrics.NONE;
@@ -120,11 +149,15 @@ public final class LrcParser {
 		long offset = 0;
 		List<LyricLine> lines = new ArrayList<>();
 		for (String raw : lines(lrc)) {
+			// Nothing on the line can be a stamp, a tag or a word stamp: skip it before any pattern looks at it
+			if (raw.indexOf('[') < 0 && raw.indexOf('\uFF3B') < 0 && raw.indexOf('<') < 0) {
+				continue;
+			}
 			raw = FULL_WIDTH.matcher(LEADING.matcher(raw).replaceFirst("")).replaceAll(r -> r.group().replace('［', '[').replace('］', ']').replace('：', ':').replace('．', '.').replace('－', '-'));
-			// Only a line that starts with the tag sets it; a broken huge number is ignored instead of losing the lyrics (as is
+			// Only a line that starts with the tag (or has only tags before it) sets it; a broken huge number is ignored instead of losing the lyrics (as is
 			// one past an hour, which put every line after the song's end or all on its first milliseconds)
-			Matcher off = OFFSET.matcher(raw);
-			if (off.lookingAt()) {
+			Matcher off = offsetAt(raw);
+			if (off != null) {
 				try {
 					long value = Long.parseLong(off.group(1));
 					if (value >= -MAX_OFFSET_MS && value <= MAX_OFFSET_MS) {
@@ -144,7 +177,12 @@ public final class LrcParser {
 				end = m.end();
 			}
 			if (times.isEmpty()) {
-				continue;
+				Matcher first = FIRST_WORD_TIME.matcher(raw);
+				if (!first.lookingAt()) {
+					continue;
+				}
+				long t = toMillis(first.group(2), first.group(3), first.group(4), first.group(5));
+				times.add(first.group(1) != null ? -t : t);
 			}
 			String text = tidy(TIME.matcher(WORD_TIME.matcher(raw.substring(end)).replaceAll("")).replaceAll(" "));
 			text = LEADING_TAG.matcher(text).replaceFirst("");
@@ -344,12 +382,47 @@ public final class LrcParser {
 		return new Lyrics(collapseBreaks(lines), false, false);
 	}
 
-	private static String[] lines(String text) {
+	/**
+	 * More than a line with all its stamps and word stamps can need; the rest of a longer one is dropped before any pattern
+	 * sees it, so a 5 MB line costs no more than a long one.
+	 */
+	static final int MAX_RAW_LINE = 32_768;
+
+	/**
+	 * The lines of {@code text}, one at a time as they are asked for (a file read to its {@link #MAX_LINES}th line is not
+	 * cut into all its lines first). A line ends at \r\n, \n, a bare \r (old Mac files), or the Unicode line and paragraph
+	 * separators.
+	 */
+	private static Iterable<String> lines(String text) {
 		// A byte order mark in front would hide the first timestamp
-		if (text.charAt(0) == BOM) {
-			text = text.substring(1);
-		}
-		return LINE_BREAK.split(text);
+		String all = text.charAt(0) == BOM ? text.substring(1) : text;
+		return () -> new java.util.Iterator<>() {
+			private int pos = 0;
+
+			@Override
+			public boolean hasNext() {
+				return pos <= all.length();
+			}
+
+			@Override
+			public String next() {
+				int end = pos;
+				while (end < all.length()) {
+					char c = all.charAt(end);
+					if (c == '\n' || c == '\r' || c == '\u2028' || c == '\u2029') {
+						break;
+					}
+					end++;
+				}
+				String line = all.substring(pos, Math.min(end, pos + MAX_RAW_LINE));
+				if (end >= all.length()) {
+					pos = all.length() + 1;
+				} else {
+					pos = end + (all.charAt(end) == '\r' && end + 1 < all.length() && all.charAt(end + 1) == '\n' ? 2 : 1);
+				}
+				return line;
+			}
+		};
 	}
 
 	static String tidy(String text) {
