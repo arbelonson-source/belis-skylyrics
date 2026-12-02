@@ -1089,7 +1089,7 @@ public final class WindowsMediaSource implements MediaSource {
 				}
 			});
 		} catch (IOException e) {
-			LOG.debug("Couldn't tidy up old covers: {}", e.toString());
+			LOG.debug("Couldn't tidy up old covers: {}", dev.beli.skylyrics.util.LogText.of(e));
 		}
 	}
 
@@ -1140,7 +1140,7 @@ public final class WindowsMediaSource implements MediaSource {
 		try {
 			request(command + " " + s.index() + " " + s.id());
 		} catch (Exception e) {
-			LOG.debug("Player control failed: {}", e.toString());
+			LOG.debug("Player control failed: {}", dev.beli.skylyrics.util.LogText.of(e));
 		}
 	}
 

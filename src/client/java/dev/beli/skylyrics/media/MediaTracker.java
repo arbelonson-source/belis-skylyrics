@@ -213,7 +213,7 @@ public final class MediaTracker {
 			loggedFault = false;
 		} catch (Throwable e) {
 			if (!loggedFault && !stopping) {
-				LOG.warn("Media poll failed, carrying on", e);
+				LOG.warn("Media poll failed, carrying on: {}", dev.beli.skylyrics.util.LogText.chain(e));
 				loggedFault = true; // logged again only after a poll that went through
 			}
 		}
@@ -251,7 +251,7 @@ public final class MediaTracker {
 			}
 			if (!loggedError) {
 				if (setupPending(failure)) {
-					LOG.debug("The music player isn't set up yet: {}", error); // waiting for the player to do a step, not a problem
+					LOG.debug("The music player isn't set up yet: {}", dev.beli.skylyrics.util.LogText.scrub(error)); // waiting for the player to do a step, not a problem
 				} else {
 					// The reader's sentence can name a file in the game folder (the Windows reader's), so the home folder is cut from it too
 					LOG.warn("Couldn't read the music player: {}{}", dev.beli.skylyrics.util.LogText.redact(error, System.getProperty("user.home")),
@@ -523,7 +523,7 @@ public final class MediaTracker {
 		try {
 			r.run();
 		} catch (Throwable e) {
-			LOG.debug("Player control failed", e);
+			LOG.debug("Player control failed: {}", dev.beli.skylyrics.util.LogText.chain(e));
 		}
 	}
 

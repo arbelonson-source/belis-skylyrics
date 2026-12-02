@@ -87,4 +87,41 @@ class LogTextTest {
 				+ " caused by java.io.IOException: ~/x", LogText.chain(e));
 		assertEquals("java.io.IOException", LogText.chain(new java.io.IOException()));
 	}
+
+	@Test
+	void anotherPlayersHomeFolderIsCutToo() {
+		assertEquals("~/.minecraft/config/x.json", LogText.scrub("/home/alice/.minecraft/config/x.json"));
+		assertEquals("~\\AppData\\Roaming\\.minecraft\\x.json", LogText.scrub("C:\\Users\\Alice\\AppData\\Roaming\\.minecraft\\x.json"));
+		assertEquals("~/Library/x", LogText.scrub("/Users/alice/Library/x"));
+		assertEquals("Can't open ~/x.json (denied)", LogText.scrub("Can't open C:/Users/Alice Smith/x.json (denied)".replace("Alice Smith", "Alice")));
+	}
+
+	@Test
+	void theRealHomeIsCutInEveryHelper() {
+		String home = System.getProperty("user.home");
+		java.io.IOException e = new java.io.IOException(home + "/.minecraft/x.json");
+		assertFalse(LogText.scrub(home + "/a").contains(home));
+		assertFalse(LogText.of(e).contains(home));
+		assertFalse(LogText.chain(e).contains(home));
+		assertFalse(LogText.of(java.nio.file.Path.of(home, "a", "b.json")).contains(home));
+	}
+
+	@Test
+	void tokensAndCodesNeverReachTheLog() {
+		String[] texts = {
+			"HTTP 401: Bearer BQD_made_up_token_123 expired",
+			"{\"access_token\":\"BQD_made_up_token_123\",\"refresh_token\":\"AQ_made_up_code\"}",
+			"http://127.0.0.1:4381/callback?code=AQ_made_up_code&state=abc",
+			"access_token=BQD_made_up_token_123&code_verifier=AQ_made_up_code",
+			"Authorization: Bearer BQD_made_up_token_123",
+		};
+		for (String text : texts) {
+			String out = LogText.scrub(text);
+			assertFalse(out.contains("BQD_made_up_token_123"), out);
+			assertFalse(out.contains("AQ_made_up_code"), out);
+			assertFalse(LogText.of(new java.io.IOException(text)).contains("made_up"), out);
+			assertFalse(LogText.chain(new java.io.IOException("x", new java.io.IOException(text))).contains("made_up"), out);
+		}
+		assertTrue(LogText.scrub("callback?code=AQ_made_up_code&state=abc").contains("state=abc"));
+	}
 }

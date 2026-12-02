@@ -980,7 +980,7 @@ public final class SpotifyWebSource implements MediaSource {
 
 	/** The sign-in file can't be used: say so (never its text, it holds a token), keep a copy, and start signed out. */
 	private void damagedLogin(String why) {
-		LOG.warn("The Spotify sign-in file is damaged ({}), so you are signed out (kept a copy as {}.bad).", why, loginFile.getFileName());
+		LOG.warn("The Spotify sign-in file is damaged ({}), so you are signed out (kept a copy as {}.bad).", dev.beli.skylyrics.util.LogText.scrub(why), loginFile.getFileName());
 		try {
 			Path copy = dev.beli.skylyrics.util.SafeFile.keepBad(loginFile);
 			// The copy can hold the token too. On Windows a copy gets the folder's access list, not the file's (on a second
@@ -1504,12 +1504,12 @@ public final class SpotifyWebSource implements MediaSource {
 				}
 			}
 			if (response.statusCode() >= 300) {
-				LOG.debug("Spotify control {} answered {}", path, response.statusCode());
+				LOG.debug("Spotify control {} answered {}", dev.beli.skylyrics.util.LogText.scrub(path), response.statusCode());
 			} else {
 				pressTaken();
 			}
 		} catch (IOException e) {
-			LOG.debug("Spotify control failed", e);
+			LOG.debug("Spotify control failed: {}", dev.beli.skylyrics.util.LogText.chain(e));
 		} catch (InterruptedException e) {
 			Thread.currentThread().interrupt();
 		}
@@ -1534,7 +1534,7 @@ public final class SpotifyWebSource implements MediaSource {
 			try {
 				ask();
 			} catch (IOException e) {
-				LOG.debug("Spotify play state check failed", e);
+				LOG.debug("Spotify play state check failed: {}", dev.beli.skylyrics.util.LogText.chain(e));
 			} catch (InterruptedException e) {
 				Thread.currentThread().interrupt();
 			}

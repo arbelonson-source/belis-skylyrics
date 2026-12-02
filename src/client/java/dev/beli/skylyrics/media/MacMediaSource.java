@@ -696,7 +696,7 @@ public final class MacMediaSource implements MediaSource {
 		retryAt = System.nanoTime() + RETRY_NS;
 		if (!message.equals(loggedError)) { // osascript failing keeps repeating the same line
 			loggedError = message;
-			LOG.warn("Couldn't read Spotify or Music: {}", message);
+			LOG.warn("Couldn't read Spotify or Music: {}", dev.beli.skylyrics.util.LogText.scrub(message));
 		}
 		return new IOException(message);
 	}
@@ -730,7 +730,7 @@ public final class MacMediaSource implements MediaSource {
 			try {
 				errText.complete(new String(p.getErrorStream().readAllBytes(), StandardCharsets.UTF_8));
 			} catch (IOException e) {
-				errText.complete(e.toString());
+				errText.complete(dev.beli.skylyrics.util.LogText.of(e));
 			}
 		}, "SkyLyrics osascript errors");
 		errReader.setDaemon(true);
@@ -754,7 +754,7 @@ public final class MacMediaSource implements MediaSource {
 				} catch (TimeoutException e) {
 					return null;
 				} catch (ExecutionException e) {
-					return new Result(-1, "", e.toString());
+					return new Result(-1, "", dev.beli.skylyrics.util.LogText.of(e));
 				}
 			}
 
@@ -776,7 +776,7 @@ public final class MacMediaSource implements MediaSource {
 			osascript(List.of(app.name(), "if not (running of application \"" + app.name() + "\") then return {\"quit\"}\n"
 					+ "tell application \"" + app.name() + "\" to " + command + "\nreturn {\"done\"}"), false);
 		} catch (Exception e) {
-			LOG.debug("Player control failed: {}", e.toString());
+			LOG.debug("Player control failed: {}", dev.beli.skylyrics.util.LogText.of(e));
 		}
 		haveLast = false; // show the change on the next poll
 	}
