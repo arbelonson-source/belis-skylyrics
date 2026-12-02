@@ -1326,7 +1326,8 @@ class WindowsMediaSourceTest {
 		}
 	}
 
-	private static final String ONE_SONG = "{\\\"seq\\\":%s,\\\"ok\\\":true,\\\"sessions\\\":[{\\\"index\\\":0,\\\"id\\\":\\\"Spotify.exe\\\",\\\"title\\\":\\\"Song\\\",\\\"status\\\":\\\"Playing\\\",\\\"positionMs\\\":1000,\\\"startMs\\\":0,\\\"endMs\\\":0,\\\"updatedMs\\\":0}]}";
+	// Plain quotes: inside the stand-in's single-quoted printf they need no backslash, and dash (Ubuntu's /bin/sh) would print one
+	private static final String ONE_SONG = "{\"seq\":%s,\"ok\":true,\"sessions\":[{\"index\":0,\"id\":\"Spotify.exe\",\"title\":\"Song\",\"status\":\"Playing\",\"positionMs\":1000,\"startMs\":0,\"endMs\":0,\"updatedMs\":0}]}";
 
 	/** Whether a process with this id still runs (the stand-in helpers are plain shells). */
 	private static boolean running(long pid) {
