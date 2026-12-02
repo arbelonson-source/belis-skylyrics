@@ -150,8 +150,8 @@
 
 - Spotify and Music: an ad no longer switches the lyrics to a song paused in the other app, and the play/pause key reaches Spotify during it. Quitting one at the moment of a check can't open it again. A frozen one no longer stops the other's lyrics. *(tested only)*
 - Pressing play/pause, next, previous or a seek just as Spotify or Music quits no longer opens it again. *(tested only)*
-
 - A song with an accent in its name ("Beyoncé") is one song whichever way the player spells the accent, so its saved timing is found and the lyrics no longer restart when the spelling flips. *(tested only)*
+
 #### Linux
 
 - **Finding players.** A launcher that hides your session, a stale or missing bus address, a bus that crashed or restarted, and a Flatpak that isn't allowed to talk to players are all handled: more players are found, the **Status** says why at once, and play buttons no longer wait up to 20 seconds. A frozen player no longer freezes the lyrics, and a muted browser tab isn't dropped between songs. *(tested only)*
