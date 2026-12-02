@@ -49,6 +49,25 @@ public final class Visibility {
 				&& !(screen instanceof PauseScreen pause && !pause.showsPauseMenu());
 	}
 
+	/**
+	 * Whether Hide in menus or Hide when paused hides what the mod draws now: the lyrics, the top bar and the Record card
+	 * all follow these two by the same rule. Hide in menus counts what {@link #inMenu} does, so the mod's own screens
+	 * (with their live preview), the death screen and F3 + Esc's pause leave them up; Hide when paused is about the music
+	 * ({@code musicPlaying}), not the game's own pause.
+	 */
+	static boolean hiddenByChoice(SkyLyricsConfig cfg, @Nullable Screen screen, boolean musicPlaying) {
+		return cfg.hideInMenus && inMenu(screen) || cfg.hideWhenPaused && !musicPlaying;
+	}
+
+	/** {@link #hiddenByChoice(SkyLyricsConfig, Screen, boolean)} for the screen that is open now. */
+	static boolean hiddenByChoice(Minecraft mc, SkyLyricsConfig cfg, boolean musicPlaying) {
+		//? if >=26.2 {
+		/*return hiddenByChoice(cfg, mc.gui.screen(), musicPlaying);
+		*///?} else {
+		return hiddenByChoice(cfg, mc.screen, musicPlaying);
+		//?}
+	}
+
 	public static boolean hidden(Minecraft mc, SkyLyricsConfig cfg) {
 		ClientLevel level = mc.level;
 		if (level == null) {

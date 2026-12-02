@@ -378,6 +378,8 @@ public final class NowPlayingHud {
 		//?}
 				&& (info || line != null)
 				&& !Visibility.hidden(mc, cfg)
+				// Hide in menus and Hide when paused, as for the lyrics
+				&& !Visibility.hiddenByChoice(mc, cfg, tracker.playing())
 				// The debug screen (F3) fills the top corners, and its text can reach down to a bar at the bottom
 				&& !f3HidesBar(mc, cfg, g, now, pinned)
 				// The player list (held Tab) is drawn after the bar, over it and see-through

@@ -47,6 +47,7 @@
 
 ### Changed
 
+- **Top bar and Record card follow Hide in menus and Hide when paused.** Until now only the lyrics did. With **Hide in menus** on, the top bar and the **Record card** fade out while chat or a menu (the pause menu, the song library) is open and come back after it, as the lyrics do; the pause of F3 + Esc, the death screen and the SkyLyrics settings (with their preview) don't count as menus, as before. With **Hide when paused** on, they fade out while the music is paused.
 - **Which lyrics are used.** The mod is stricter: when LRCLIB doesn't have the song it no longer shows another song's lyrics, a copy more than 20 seconds off your song's length isn't used, plain lyrics are only taken when no synced copy exists, and a file of only tags counts as no answer. A title with a translation or romanisation in brackets still finds its lyrics.
 - **Pauses.** A line that is only "(Instrumental)", "(music)", "(Intro)", "(Solo)" or a note emoji counts as a pause, a "[Chorus]" tag in front of words is dropped, and in Lines and Arc a line that ended more than a second and a half ago fades out.
 - **Themes keep your other settings.** Picking a theme changes only what themes set, so **Karaoke fill**, **Shadow** and **Two-tone** stay as you set them, and the theme still shows as picked.

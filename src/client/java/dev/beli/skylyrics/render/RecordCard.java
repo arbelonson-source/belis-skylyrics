@@ -129,6 +129,8 @@ public final class RecordCard {
 		boolean want = cfg.enabled && cfg.recordCard && !track.equals(Track.NONE) && !mc.options.hideGui
 		//?}
 				&& !Visibility.hidden(mc, cfg)
+				// Hide in menus and Hide when paused, as for the lyrics
+				&& !Visibility.hiddenByChoice(mc, cfg, tracker.playing())
 				// The debug screen (F3) fills the top corners and a card there would be drawn over its text
 				&& !(topCorner(cfg.cardCorner) && NowPlayingHud.f3Open(mc))
 				// The player list (held Tab) is drawn after the card, over it and see-through
