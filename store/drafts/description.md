@@ -1,0 +1,79 @@
+![Lyrics in the sky at sunset](https://raw.githubusercontent.com/arbelonson-source/belis-skylyrics/main/docs/demo.webp)
+
+**Beli's SkyLyrics** shows the words of the song you're listening to in the Minecraft sky, in time with the music. It finds the song your music player is playing, looks up synced lyrics, and draws them as glowing text far away in the sky or floating close to you.
+
+It's free and open source, and it always will be.
+
+> **Works on Linux, on Windows 10 and 11, and on macOS with Spotify or Apple Music.** On Windows the mod reads the media controls that pop up when you press a media key. On Linux it uses MPRIS, the feature behind your desktop's media keys. On macOS it asks the Spotify and Music apps directly, so other players and browsers can't be seen there.
+
+### What you get
+
+- **Lyrics in the sky**, in time with the song. Pick a layout: **Arc** puts the line being sung on a gentle curve, **Lines** shows the previous and next lines too, and **World** places each word in the world around you as it's sung.
+- **Word-by-word animation**: words appear as they are sung, or Fade, Rise, Pop, Type or Slide, with a karaoke fill and a small pulse on each new line.
+- **A top bar** with the album cover, the song name and the line being sung, a clock on its left and your frames per second and ping on its right. An optional **Record card** shows the song with the lines around the one being sung.
+- **Pick a look**: ready-made themes (Neon, Minimal, Karaoke, Retro, Dreamy, Rainbow and more) that change only what a theme sets, so your other settings stay as you made them. Five letter styles (Bold, Smooth, Round, Handwritten, Minecraft), glow, shadow, opacity and an optional **Depth** edge.
+- **Night skies**: Aurora, Nebula, Synthwave, Eclipse, Moonlight, Galaxy or Comet behind the lyrics at night, plus **Constellations** and **Shooting stars**.
+- **Works with shaders**: **Draw on top** keeps the lyrics bright with shader packs, clouds, rain and fog.
+- **Song library** (press **N**): your Spotify liked songs and playlists, or a **Recently heard** list that works without Spotify.
+- **Timing** you can fix per song: if a song's lyrics run early or late, nudge them with the **This song** slider or with keys, and the fix is remembered.
+- **Spotify Web** follows your Spotify account, even when the song plays on your phone. It needs Spotify Premium and a free developer app, set up once on the **Music** tab.
+- **A demo song** with made-up lyrics, for trying the settings without any music.
+- Client side only: it works in single player and on any server, with Sodium, Iris and Mod Menu.
+
+### New since 0.8.0
+
+- **More languages.** The settings, song library, top bar, Record card and welcome tour now come in English, Spanish, Portuguese, German, French, Russian, Ukrainian and Hebrew, following your Minecraft language. Translations are new, so if a sentence reads oddly, please tell me.
+- **Lyrics in more alphabets.** Russian, Ukrainian, other Cyrillic, Greek and Vietnamese lyrics use smooth letters like the rest of the line. Hebrew and Arabic lyrics read the right way round, also in mixed lines.
+- **Skies that fade instead of popping.** The sky effects fade in and out when the time of day jumps, when you leave the Nether or End, and when you change a sky setting. Synthwave, Moonlight and Eclipse fade in evenly at dusk.
+- **A calmer top bar and Record card** that keep clear of F3, the player list, chat, boss bars and the hotbar, and keep the last song and cover on screen while they fade out.
+- **Easier on the eyes and the keyboard.** The lyrics follow Minecraft's accessibility settings (Hide Sky Flashes, Distortion Effects, Notification Time), and the tour, settings and song library work better with the Narrator and the keyboard. Settings fit small windows.
+- **Better lyrics matching.** Browser video titles ("Artist - Song (Official Video)" and many more), sped-up, slowed, nightcore, karaoke and instrumental versions, and songs with no artist tag are told apart from the original song, so you get fewer wrong or missing lyrics.
+- **Smoother timing** on Linux, Windows, macOS and Spotify: fewer jumps after pausing, sleeping or a slow player.
+- **Faster and lighter.** Settings are saved in the background so the game doesn't hitch, album covers are saved small, and the skies and lyrics do less work per frame.
+- **More players recognised**, such as Brave, Vivaldi, Opera, LibreWolf and Zen on Linux, and MPC-HC, PotPlayer, foobar2000 and mpv on Windows. If SkyLyrics can't read your player, it now tells you with a pop-up and says where to look.
+- **Safer updates and files.** Updates are only installed when they really are SkyLyrics for your Minecraft, and your settings files survive a crash or a power cut.
+- **With Lyrics off, nothing is sent** to the lyrics sites and no cover is downloaded.
+
+Your settings, saved lyrics, Spotify sign-in, key bindings and per-song timings carry over from 0.8.0.
+
+### Requirements
+
+- Minecraft 1.21.1, 1.21.4, 1.21.5, 1.21.6 to 1.21.8, 1.21.10, 1.21.11, 26.1, 26.2 or 26.3 (one jar per version)
+- Fabric Loader 0.17.0 or newer
+- A recent [Fabric API](https://modrinth.com/mod/fabric-api) (if Minecraft says to update it, do)
+- Java 21 or newer for Minecraft 1.21.x, Java 25 for 26.x (the Minecraft launcher already includes it)
+- Linux, or Windows 10 or 11, with a music player that shows up in your media controls; or macOS with the Spotify or Music app
+- Optional: [Mod Menu](https://modrinth.com/mod/modmenu) to open the settings from the mod list
+
+### Install
+
+1. Install Fabric for your Minecraft version (Prism Launcher can do this when you make a new instance).
+2. Put a recent **Fabric API** and **Beli's SkyLyrics** in your `mods` folder.
+3. Start the game and play a song in Spotify, a browser tab or any other music app.
+4. Press **J** in game to open the settings.
+
+### FAQ
+
+**Which music players work?**
+On Windows: anything that shows up in the panel when you press a media key, such as Spotify, browsers, Media Player and Apple Music. On Linux: anything that shows in your desktop's media controls, such as Spotify, Firefox, Chrome and other browsers, VLC and Rhythmbox. On macOS: the Spotify and Music apps. You can tell the mod which player to follow in the **Music** tab.
+
+**Where do the lyrics come from?**
+From [LRCLIB](https://lrclib.net), a free, volunteer-run lyrics database, and when it doesn't have a song, from [NetEase Cloud Music](https://music.163.com). No account needed. If neither has a song, the mod can't show lyrics for it. Lyrics it finds are saved on your computer.
+
+**The lyrics are early or late.**
+Open the **Music** tab and move the **This song** slider, or give keys to "Lyrics are late (this song)" and "Lyrics are early (this song)" in Minecraft's key binds. The fix is remembered for that song.
+
+**The lyrics look dim with my shader pack.**
+Set **Look → Draw on top** to **Always**.
+
+**Does the server need it?**
+No. It's client side only.
+
+**Is this the Neon Lyrics mod?**
+No. It's a free mod with a similar idea, written from scratch, and not connected to Neon Lyrics or its maker.
+
+More answers: [FAQ](https://github.com/arbelonson-source/belis-skylyrics/blob/main/docs/FAQ.md) and [Troubleshooting](https://github.com/arbelonson-source/belis-skylyrics/blob/main/docs/TROUBLESHOOTING.md).
+
+### Credits and license
+
+Made by Beli. Lyrics come from LRCLIB and NetEase Cloud Music; they belong to their writers and are not part of this mod. Fonts: Poppins, Nunito, Kaushan Script, Noto Sans (with Cyrillic, Greek and Vietnamese), Noto Sans Hebrew and Noto Sans Arabic, all under the SIL Open Font License. Licensed [AGPL-3.0](https://github.com/arbelonson-source/belis-skylyrics/blob/main/LICENSE): use, change and share it freely, and if you share a changed version, share its source too.
