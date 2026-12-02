@@ -72,7 +72,7 @@
   "skylyrics.ui.capitals": "GROSSBUCHSTABEN",
   "skylyrics.ui.write_every_lyric_in_capital_letters": "Schreibt den ganzen Songtext in Großbuchstaben",
   "skylyrics.ui.romaji": "Romaji",
-  "skylyrics.ui.latin_letters_under_japanese_and_korean_lines_if_any": "Lateinische Buchstaben unter japanischen und koreanischen Zeilen, wenn vorhanden",
+  "skylyrics.ui.latin_letters_under_japanese_and_korean_lines_if": "Lateinische Buchstaben unter japanischen und koreanischen Zeilen, wenn vorhanden",
   "skylyrics.ui.position": "Position",
   "skylyrics.ui.lines": "Zeilen",
   "skylyrics.ui.themes": "Designs",

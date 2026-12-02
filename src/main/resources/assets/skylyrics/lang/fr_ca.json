@@ -72,7 +72,7 @@
   "skylyrics.ui.capitals": "MAJUSCULES",
   "skylyrics.ui.write_every_lyric_in_capital_letters": "Écrit toutes les paroles en majuscules",
   "skylyrics.ui.romaji": "Romaji",
-  "skylyrics.ui.latin_letters_under_japanese_and_korean_lines_if_any": "Lettres latines sous les lignes japonaises et coréennes, si disponibles",
+  "skylyrics.ui.latin_letters_under_japanese_and_korean_lines_if": "Lettres latines sous les lignes japonaises et coréennes, si disponibles",
   "skylyrics.ui.position": "Position",
   "skylyrics.ui.lines": "Lignes",
   "skylyrics.ui.themes": "Thèmes",

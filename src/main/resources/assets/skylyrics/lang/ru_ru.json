@@ -72,7 +72,7 @@
   "skylyrics.ui.capitals": "ЗАГЛАВНЫЕ",
   "skylyrics.ui.write_every_lyric_in_capital_letters": "Весь текст заглавными буквами",
   "skylyrics.ui.romaji": "Ромадзи",
-  "skylyrics.ui.latin_letters_under_japanese_and_korean_lines_if_any": "Латиницей под японскими и корейскими строками, если есть",
+  "skylyrics.ui.latin_letters_under_japanese_and_korean_lines_if": "Латиницей под японскими и корейскими строками, если есть",
   "skylyrics.ui.position": "Положение",
   "skylyrics.ui.lines": "Строки",
   "skylyrics.ui.themes": "Темы",
