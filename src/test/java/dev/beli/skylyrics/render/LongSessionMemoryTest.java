@@ -85,7 +85,13 @@ class LongSessionMemoryTest {
 				}
 			}
 		} finally {
+			// Both write into the test's folder from their own threads: wait for them, or JUnit can find a file appearing while it
+			// deletes the folder (it failed that way on a busy Linux runner)
+			heard.flush();
 			covers.close();
+			for (Object t : (java.util.Collection<?>) field(covers, "threads")) {
+				((Thread) t).join(5_000);
+			}
 		}
 		for (int h : heardSeen) {
 			assertTrue(h <= HeardLibrary.CAP, "recently heard grew to " + h);
