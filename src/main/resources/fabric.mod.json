@@ -20,6 +20,9 @@
 		],
 		"modmenu": [
 			"dev.beli.skylyrics.gui.ModMenuIntegration"
+		],
+		"jade": [
+			"dev.beli.skylyrics.compat.JadeCompat"
 		]
 	},
 	"mixins": [
