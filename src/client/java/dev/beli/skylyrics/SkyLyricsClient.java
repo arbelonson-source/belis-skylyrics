@@ -181,7 +181,7 @@ public final class SkyLyricsClient implements ClientModInitializer {
 		tracker = new MediaTracker(music, () -> SkyLyricsConfig.get().demoMode);
 		// With Lyrics off nothing shows them or a cover, so no song goes to the lyrics sites or a cover server meanwhile
 		lyrics = new LyricsService(new FallbackSource(new LrclibClient(version), new NeteaseClient(version)), cache,
-				() -> SkyLyricsConfig.get().enabled);
+				() -> SkyLyricsConfig.get().enabled, () -> SkyLyricsConfig.get().showRomaji);
 		art = new AlbumArt(() -> SkyLyricsConfig.get().enabled);
 		covers = new CoverCache(cache.resolve("covers"));
 		renderer = new LyricsRenderer(tracker, lyrics, art);
