@@ -1623,13 +1623,18 @@ final class WorldWords {
 				Vec3 there = eye.add(dir.scale(meant));
 				float highest = liftLimit(flow, centre[1], seenHalf);
 				List<float[]> words = null;
-				for (int up = 1; up <= LIFT_STEPS; up++) {
+				Vec3 roomy = null;
+				// Up first; with no place up (a low ceiling, the Nether's bedrock roof) it goes down instead
+				for (int step = 1; step <= 2 * LIFT_STEPS; step++) {
+					int up = step <= LIFT_STEPS ? step : LIFT_STEPS - step;
 					Vec3 lifted = there.add(0, up, 0), to = lifted.subtract(eye);
 					// A flowing line's words keep under the top as they float up (as its rows do); a scattered word as it lands
-					if (floatedTop(to, h, flow ? RISE_MAX * rise : 0) < highest) {
-						break; // every step up is higher still
+					if (up > 0 && floatedTop(to, h, flow ? RISE_MAX * rise : 0) < highest) {
+						step = LIFT_STEPS; // every step up is higher still
+						continue;
 					}
-					if (buried(level, lifted, dir, w, h)) {
+					// Past a roof or a hillside the word would be out of sight behind it
+					if (buried(level, lifted, dir, w, h) || !inSight(level, eye, lifted, dir)) {
 						continue;
 					}
 					if (words == null) {
@@ -1640,6 +1645,14 @@ final class WorldWords {
 						shrink = 1;
 						break;
 					}
+					if (roomy == null) {
+						roomy = lifted;
+					}
+				}
+				if (roomy != null && buried(level, pos, dir, w * shrink, h * shrink)) {
+					// Only crowded places are in sight: better on top of another word (which makes way) than inside the roof
+					pos = roomy;
+					shrink = 1;
 				}
 			}
 			break;
@@ -2087,6 +2100,17 @@ final class WorldWords {
 			d = next;
 		}
 		return Math.max(from, to);
+	}
+
+	/** Whether nothing solid is in the way from the eye to {@code to}, checked every block. */
+	static boolean inSight(@Nullable ClientLevel level, Vec3 eye, Vec3 to, Vec3 dir) {
+		Vec3 way = to.subtract(eye);
+		float length = (float) way.length();
+		if (!(length > 1)) {
+			return true;
+		}
+		Vec3 unit = way.scale(1 / (double) length);
+		return clearReach(1, length, 1, out -> buried(level, eye.add(unit.scale(out)), dir, 0, 0)) >= length;
 	}
 
 	/**
