@@ -236,4 +236,28 @@ class SafeFileTest {
 		assertThrows(IOException.class, () -> SafeFile.writeDurably(missing, "x"));
 		assertFalse(Files.exists(missing));
 	}
+
+	@Test
+	void removeGivesUpAfterTheLastTryAndThrowsTheLastError() {
+		int[] calls = {0};
+		IOException e = assertThrows(IOException.class, () -> SafeFile.remove(dir.resolve("a.json"), f -> {
+			calls[0]++;
+			throw new AccessDeniedException("held " + calls[0]);
+		}, 3, 0));
+		assertEquals(3, calls[0]);
+		assertEquals("held 3", e.getMessage());
+	}
+
+	@Test
+	void removeDoesNotWaitOnAFolderThatHasThingsInIt() throws IOException {
+		Path folder = dir.resolve("full");
+		Files.createDirectory(folder);
+		Files.writeString(folder.resolve("x"), "x");
+		int[] calls = {0};
+		assertThrows(java.nio.file.DirectoryNotEmptyException.class, () -> SafeFile.remove(folder, f -> {
+			calls[0]++;
+			return Files.deleteIfExists(f);
+		}, 6, 0));
+		assertEquals(1, calls[0]);
+	}
 }
