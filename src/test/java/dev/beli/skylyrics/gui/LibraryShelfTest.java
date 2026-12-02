@@ -129,4 +129,90 @@ class LibraryShelfTest {
 			heard.flush();
 		}
 	}
+
+	private static SpotifyLibrary.Page<LibraryItem> page(String id, int offset, int total) {
+		return new SpotifyLibrary.Page<>(List.of(new LibraryItem(id, "x:" + id, id, "B", "C", "", 1000, "")), total, offset);
+	}
+
+	@Test
+	void fastScrollingAsksForOnePageAtATimeAndInOrder() {
+		List<Integer> asked = new java.util.ArrayList<>();
+		List<CompletableFuture<SpotifyLibrary.Page<LibraryItem>>> futures = new java.util.ArrayList<>();
+		LibraryScreen.Shelf shelf = new LibraryScreen.Shelf(offset -> {
+			asked.add(offset);
+			CompletableFuture<SpotifyLibrary.Page<LibraryItem>> f = new CompletableFuture<>();
+			futures.add(f);
+			return f;
+		}, true, () -> 0);
+		for (int i = 0; i < 100; i++) {
+			shelf.more();
+		}
+		assertEquals(List.of(0), asked);
+		futures.get(0).complete(page("a", 0, 3));
+		shelf.poll();
+		shelf.more();
+		shelf.more();
+		assertEquals(List.of(0, 1), asked);
+		futures.get(1).complete(page("b", 1, 3));
+		shelf.poll();
+		shelf.more();
+		futures.get(2).complete(page("c", 2, 3));
+		shelf.poll();
+		shelf.more();
+		assertEquals(List.of(0, 1, 2), asked);
+		assertEquals(List.of("a", "b", "c"), shelf.items.stream().map(o -> ((LibraryItem) o).title()).toList());
+	}
+
+	@Test
+	void aPageThatArrivesAfterTheListWasThrownAwayIsDropped() {
+		CompletableFuture<SpotifyLibrary.Page<LibraryItem>> later = new CompletableFuture<>();
+		LibraryScreen.Shelf shelf = new LibraryScreen.Shelf(offset -> later, () -> 0);
+		shelf.more();
+		shelf.cancel();
+		assertTrue(later.isCancelled());
+		later.complete(page("a", 0, 1));
+		shelf.poll();
+		assertEquals(0, shelf.items.size());
+		assertNull(shelf.pending);
+	}
+
+	@Test
+	void anOlderSearchesPageNeverLandsInANewerSearchesShelf() {
+		java.util.Map<String, CompletableFuture<SpotifyLibrary.Page<LibraryItem>>> byQuery = new java.util.HashMap<>();
+		DemoLibrary demo = new DemoLibrary();
+		dev.beli.skylyrics.media.Library lib = new dev.beli.skylyrics.media.Library() {
+			public CompletableFuture<SpotifyLibrary.Page<LibraryItem>> search(String q, int offset) {
+				return byQuery.computeIfAbsent(q, k -> new CompletableFuture<>());
+			}
+
+			public CompletableFuture<SpotifyLibrary.Page<LibraryItem>> liked(int offset) {
+				return demo.liked(offset);
+			}
+
+			public CompletableFuture<SpotifyLibrary.Page<dev.beli.skylyrics.media.LibraryPlaylist>> playlists(int offset) {
+				return demo.playlists(offset);
+			}
+
+			public CompletableFuture<SpotifyLibrary.Page<LibraryItem>> playlist(dev.beli.skylyrics.media.LibraryPlaylist p, int offset) {
+				return demo.playlist(p, offset);
+			}
+
+			public CompletableFuture<String> play(LibraryItem item, List<LibraryItem> after) {
+				return demo.play(item, after);
+			}
+
+			public CompletableFuture<String> playPlaylist(dev.beli.skylyrics.media.LibraryPlaylist p) {
+				return demo.playPlaylist(p);
+			}
+		};
+		LibraryScreen.Shelf old = LibraryScreen.sectionShelf(lib, LibraryScreen.Section.SEARCH, "ab", () -> 0);
+		LibraryScreen.Shelf fresh = LibraryScreen.sectionShelf(lib, LibraryScreen.Section.SEARCH, "abc", () -> 0);
+		old.cancel();
+		byQuery.get("abc").complete(page("new", 0, 1));
+		byQuery.get("ab").complete(page("old", 0, 1));
+		old.poll();
+		fresh.poll();
+		assertEquals(List.of("new"), fresh.items.stream().map(o -> ((LibraryItem) o).title()).toList());
+		assertEquals(0, old.items.size());
+	}
 }

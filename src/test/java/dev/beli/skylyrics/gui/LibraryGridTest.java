@@ -228,4 +228,28 @@ class LibraryGridTest {
 		assertEquals(1, LibraryGrid.pageRows(LibraryScreen.viewHeight(240, 0), LibraryScreen.cellHeight(small), LibraryGrid.PAD));
 		assertEquals(1, LibraryGrid.pageRows(40, 88, LibraryGrid.PAD));
 	}
+
+	@Test
+	void aFiveThousandSongListLaysOutOnlyTheRowsInView() {
+		int cellH = 80;
+		int viewH = 200;
+		int cols = 6;
+		int n = 5000;
+		for (int scroll : new int[] {0, 1, 40, 91, 500, 40_000, 69_000}) {
+			int[] r = LibraryGrid.visibleRange(scroll, viewH, cellH, cols, n, LibraryGrid.PAD);
+			int from = n;
+			int to = 0;
+			for (int i = 0; i < n; i++) {
+				int y = LibraryGrid.PAD - scroll + (i / cols) * (cellH + LibraryGrid.GAP);
+				if (!(y + cellH < 0 || y > viewH)) {
+					from = Math.min(from, i);
+					to = i + 1;
+				}
+			}
+			if (to > 0) {
+				assertTrue(r[0] <= from && r[1] >= to, "covers every card in view at " + scroll);
+			}
+			assertTrue(r[1] - r[0] <= (viewH / (cellH + LibraryGrid.GAP) + 3) * cols, "bounded at " + scroll + ": " + (r[1] - r[0]));
+		}
+	}
 }
