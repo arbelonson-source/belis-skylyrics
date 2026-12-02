@@ -567,20 +567,12 @@ public final class RecordCard {
 	 * see {@link #effectsBottom}) and the toast column ({@code toastSlots} slots from the top, as a BitSet's length gives).
 	 */
 	static int topRightBottom(int effects, int toastSlots) {
-		return topRightBottom(effects, toastSlots, 0);
-	}
-
-	/** How high the "Now Playing" music toast is (it sits at the top of the column, outside the slot set). */
-	static final int MUSIC_TOAST_HEIGHT = 30;
-
-	/** As above, also under the music toast when it shows: {@code musicToast} is its height, 0 when it is not there. */
-	static int topRightBottom(int effects, int toastSlots, int musicToast) {
-		return Math.max(effects, Math.max(Math.max(0, toastSlots) * TOAST_SLOT, Math.max(0, musicToast)));
+		return Math.max(effects, Math.max(0, toastSlots) * TOAST_SLOT);
 	}
 
 	/** Where the top right card has to start under what the game draws there now: the effect icons and the toasts. */
 	static int topRightBottom(Minecraft mc) {
-		return topRightBottom(effectsBottom(mc), toastSlots(mc), musicToastHeight(mc));
+		return topRightBottom(effectsBottom(mc), toastSlots(mc));
 	}
 
 	/** How many slots of the toast column are taken, counting from the top down to the lowest one. 0 when there is no toast. */
@@ -590,25 +582,6 @@ public final class RecordCard {
 		} catch (RuntimeException | LinkageError e) {
 			return 0; // the card stays where it is without them
 		}
-	}
-
-	/** {@link #MUSIC_TOAST_HEIGHT} while vanilla's "Now Playing" toast is up (1.21.8 and later), else 0. */
-	private static int musicToastHeight(Minecraft mc) {
-		try {
-			return musicToastShowing(mc) ? MUSIC_TOAST_HEIGHT : 0;
-		} catch (RuntimeException | LinkageError e) {
-			return 0; // the card stays where it is without it
-		}
-	}
-
-	private static boolean musicToastShowing(Minecraft mc) {
-		//? if <1.21.8 {
-		/*return false; // no music toast before 1.21.8
-		*///?} else if <26.2 {
-		return ((ToastsAccessor) mc.getToastManager()).skylyrics$getNowPlayingToast() != null;
-		//?} else {
-		/*return ((ToastsAccessor) mc.gui.toastManager()).skylyrics$getNowPlayingToast() != null;
-		*///?}
 	}
 
 	private static int toastSlotsTaken(Minecraft mc) {
