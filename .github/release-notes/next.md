@@ -29,7 +29,7 @@
 
 - Your settings, saved lyrics, album covers, Spotify sign-in, key bindings and per-song timings carry over. *(tested only)*
 - Per-song timings you saved in 0.8.0 are still found for songs whose titles are now read differently (browser videos, web radio, files named "Band - Song", titles with an emoji or hidden text-direction marks, very long names). If you go back to 0.8.0, it still finds them, also ones you changed in this version. *(tested only)*
-- Lyrics saved by 0.8.0 or older are checked again the next time you play the song. Backup-site lyrics, unsynced lyrics and songs with no lyrics are asked again after a week. If the lyrics site has other lyrics they replace the saved ones; if not, the saved ones stay. *(tested only)*
+- Lyrics saved by 0.8.0 or older are checked again the next time you play the song. Backup-site lyrics and unsynced lyrics are asked again after a week, and songs with no lyrics after three days. If the lyrics site has other lyrics they replace the saved ones; if not, the saved ones stay. *(tested only)*
 - Album covers saved as big pictures by an older version are made small the next time they show, so the cover folder shrinks as you play those songs again. *(tested only)*
 - Temporary files that 0.8.0 and earlier left behind (settings, recently heard list, Spotify sign-in, update memory, Windows music reader, old update leftovers) are cleaned up once a day old. A backup of yours ending in .old is never touched. *(tested only)*
 - If your library key is on the same key as Iris's shader toggle (K), it moves back to its own key (N) once, the first time you start after the update. If you took it off every key, it stays off. *(tested only)*
