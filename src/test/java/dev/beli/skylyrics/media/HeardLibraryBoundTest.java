@@ -60,6 +60,8 @@ class HeardLibraryBoundTest {
 					root.getAsJsonArray("songs");
 				} catch (java.nio.file.NoSuchFileException e) {
 					// not made yet
+				} catch (java.nio.file.AccessDeniedException e) {
+					// Windows holds the file for a moment while the other game replaces it; the game's own reader tries again
 				} catch (Exception e) {
 					broken.add(e.toString());
 				}

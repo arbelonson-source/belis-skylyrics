@@ -81,7 +81,7 @@ public final class Tr {
 	private static final java.util.regex.Pattern TAIL = java.util.regex.Pattern.compile("_+$");
 
 	/** The lang key for an English text: "skylyrics.ui." + slug. */
-	static String key(String english) {
+	public static String key(String english) {
 		String slug = EDGES.matcher(NON_ALNUM.matcher(english.toLowerCase(Locale.ROOT)).replaceAll("_")).replaceAll("");
 		if (slug.length() > 48) {
 			slug = TAIL.matcher(slug.substring(0, 48)).replaceAll("");
