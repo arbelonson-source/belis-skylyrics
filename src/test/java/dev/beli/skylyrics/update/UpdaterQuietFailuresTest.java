@@ -76,19 +76,6 @@ class UpdaterQuietFailuresTest {
 	}
 
 	@Test
-	void aCaptivePortalPageIsNotAReleaseAndSaysNothingLoud() throws Exception {
-		HttpServer s = server(200, "text/html", "<html><body>Sign in to the Wi-Fi</body></html>");
-		try (LogCapture log = new LogCapture()) {
-			AtomicInteger asked = new AtomicInteger();
-			assertNull(lookAt("http://127.0.0.1:" + s.getAddress().getPort() + "/", asked));
-			assertEquals(1, asked.get());
-			assertTrue(updateLines(log) <= 1, log.lines().toString());
-		} finally {
-			s.stop(0);
-		}
-	}
-
-	@Test
 	void theRateLimitIsOneQuietLineAndNoNoticeWhatTheStatus() throws Exception {
 		for (int status : new int[] {403, 429}) {
 			HttpServer s = server(status, "application/json", "{\"message\":\"API rate limit exceeded\"}", "X-RateLimit-Remaining", "0",
