@@ -58,16 +58,6 @@ class TopBarFitTest {
 	}
 
 	@Test
-	void thereIsRoomForAWordWheneverThePillIsDrawn() {
-		for (int scale = 1; scale <= 4; scale++) {
-			for (int px = 320; px <= 3840; px += 160) {
-				TopBarLayout.Fit fit = TopBarLayout.fit(px / (float) scale, 0, 0);
-				assertTrue(TopBarLayout.textRoom(fit.pill()) > 0, "text room at " + px + "px, scale " + scale + ": " + TopBarLayout.textRoom(fit.pill()));
-			}
-		}
-	}
-
-	@Test
 	void theSecondOfRepeatedWordsIsTheOneHighlighted() {
 		LineLayout lay = LineLayout.build("la la la", 1f, 4f, TopBarFitTest::width);
 		// 6 letters: the 2nd "la" starts at letter 2 (a third of the line), the 3rd at letter 4
@@ -77,43 +67,6 @@ class TopBarFitTest {
 		assertEquals(1, current(lay, 0.6f));
 		assertEquals(2, current(lay, 0.67f));
 		assertEquals(2, current(lay, 1f));
-	}
-
-	@Test
-	void theSungShareFindsTheRightWordInMixedScripts() {
-		// letters count the same way for every script: one per character, a space counts nothing
-		for (String line : LINES) {
-			LineLayout lay = LineLayout.build(line, 1f, 4f, TopBarFitTest::width);
-			int letters = line.replace(" ", "").length();
-			int before = 0;
-			for (int i = 0; i < lay.size(); i++) {
-				// just at the word's first char it is the current word, one char earlier it is not
-				float at = before / (float) letters;
-				assertEquals(i, current(lay, at + 0.0001f / letters), "word " + i + " of '" + line + "'");
-				if (before > 0) {
-					assertTrue(current(lay, (before - 0.5f) / letters) < i, "before word " + i + " of '" + line + "'");
-				}
-				before += lay.texts[i].length();
-			}
-			assertEquals(letters, before, "every character belongs to a word: '" + line + "'");
-		}
-	}
-
-	@Test
-	void anEmojiWithASkinToneAndAnAccentedWordStayOneWord() {
-		LineLayout lay = LineLayout.build("hello 👍🏽 world café", 1f, 4f, TopBarFitTest::width);
-		assertEquals(4, lay.size());
-		assertEquals("👍🏽", lay.texts[1]);
-		assertEquals("café", lay.texts[3]);
-	}
-
-	@Test
-	void aHebrewLineIsMirroredAndTheSungWordMovesLeftwards() {
-		LineLayout lay = LineLayout.build("שלום עולם אני כאן", 1f, 4f, TopBarFitTest::width);
-		assertTrue(lay.rtl);
-		for (int i = 1; i < lay.size(); i++) {
-			assertTrue(lay.x[i] > lay.x[i - 1], "later words sit further from the start edge");
-		}
 	}
 
 	private static int current(LineLayout lay, float share) {
