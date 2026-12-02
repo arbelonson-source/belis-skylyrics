@@ -1,0 +1,97 @@
+# Hide when paused, Hide in menus and Hide in caves, as seen in a game (check/seen302; GUI scale 2). Nothing here is
+# changed code: each shot is for a "tested only" or "partly seen" line of next.md, so the owner can mark it seen. Run it
+# on 1.21.11 and 26.3 (the script comes from --ref):
+#   gh workflow run screenshots.yml -R arbelonson-source/belis-skylyrics --ref check/seen302 -f version=1.21.11 -f script=.github/checks/seen302-hide.txt
+# The demo song plays all through (a check can't stop the music, only pause it with "music pause"). The Record card sits
+# top left, so the top bar, the card and the lyrics each show in the same picture.
+#
+# Item "Top bar and Record card follow Hide in menus and Hide when paused" (the paused half, never shown before):
+# 1. hide302-playing: baseline: top bar, Record card and the lyrics all show.
+# 2. hide302-paused-hidden: Hide when paused on, the music paused: no top bar, no Record card, no lyrics (all fade, about
+#    a third of a second; the shot is 2 s later).
+# 3. hide302-playing-back: the music played again: all three are back.
+# 4. hide302-paused-off: Hide when paused off, the music paused: top bar and card still show (the bar's equaliser still).
+# Item "...fade out while chat or a menu (the pause menu, the song library) is open" (the library half):
+# 5. hide302-library-off: Hide in menus off, the song library open: the world behind it (the sky, lyrics and bar) still
+#    shows around the library's panel, as before.
+# 6. hide302-library-on: Hide in menus on, the library open: no top bar and no Record card behind it, no lyrics.
+# Item "the SkyLyrics settings (with their preview) and the death screen don't count as menus":
+# 7. hide302-preview-on: Hide in menus on, the settings' Hide tab open and then Preview: the lyrics, top bar and Record
+#    card all show (the settings are not a menu).
+# 8. hide302-death-on: Hide in menus on, the death screen ("You died!"): the top bar and the Record card still show.
+# Item "Hide in caves no longer hides them ... high above y 2048":
+# 9. hide302-high: Hide in caves on, the player teleported to y 2100 (slow falling on, so the shot is taken while falling
+#    through open sky): the lyrics, bar and card show. Before the fix they were gone up there.
+# The game log must have no error from SkyLyrics.
+
+cmd weather clear
+cmd time set midnight
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+look 0 -20
+guiscale 2
+set nowPlayingHud true
+set hudOnlyOnChange false
+set recordCard true
+set cardCorner TOP_LEFT
+set cardLyrics true
+set hideInMenus false
+set hideWhenPaused false
+sleep 6
+seek 21
+sleep 2
+shot hide302-playing
+
+# Hide when paused
+set hideWhenPaused true
+sleep 1
+music pause
+sleep 2
+shot hide302-paused-hidden
+music play
+sleep 2
+shot hide302-playing-back
+set hideWhenPaused false
+sleep 1
+music pause
+sleep 2
+shot hide302-paused-off
+music play
+sleep 1
+
+# The song library as a menu
+screen dev.beli.skylyrics.gui.LibraryScreen
+sleep 3
+shot hide302-library-off
+close
+sleep 1
+set hideInMenus true
+screen dev.beli.skylyrics.gui.LibraryScreen
+sleep 3
+shot hide302-library-on
+close
+sleep 2
+
+# The settings and their preview, and the death screen, are not menus for Hide in menus
+gui 3
+sleep 2
+preview
+sleep 2
+shot hide302-preview-on
+close
+sleep 2
+cmd kill @p
+sleep 2
+shot hide302-death-on
+press Respawn
+sleep 3
+
+# Hide in caves, high above the world
+set hideInMenus false
+set hideInCaves true
+cmd effect give @p minecraft:slow_falling 600 0 true
+cmd tp @p 0 2100 0
+sleep 4
+shot hide302-high
+cmd tp @p 0 100 0
+set hideInCaves false

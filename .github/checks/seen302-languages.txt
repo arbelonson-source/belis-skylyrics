@@ -1,0 +1,110 @@
+# The language items as seen in a game (check/seen302; GUI scale 2, the settings and the tour in Swiss German, Canadian French,
+# Latin American Spanish, Portugal Portuguese and Hebrew). Other scripts (formats168, i18n212, lang206) already show the
+# numbers, the clock and the Russian/Ukrainian texts; this one is for what was left. Run it on 1.21.11 and 26.3:
+#   gh workflow run screenshots.yml -R arbelonson-source/belis-skylyrics --ref check/seen302 -f version=1.21.11 -f script=.github/checks/seen302-languages.txt
+# Each language takes a 15 s wait for the resource reload, then the settings (GUI scale 2 = 640x360, the panel whole; the
+# tour at scale 3, where its Next button is at 321,197).
+#
+# Item "Spanish, Portuguese, German, French, Russian and Ukrainian" (Swiss German writes ss instead of ß and quotes «like
+#   this»; Canadian French puts no space before a question mark; Hebrew writes Spotify and Minecraft in Hebrew letters;
+#   "by Beli" is translated; Minecraft's own names for its menus):
+# 1. lang302-de_ch-layout: the Lyrics tab: row descriptions with «Folgen» / «Durch Blöcke sichtbar» (Swiss quotes), words
+#    like "Grösse" with ss and nowhere a ß.
+# 2. lang302-de_ch-about: the About tab in Swiss German: "von Beli" under the title, the cards' texts whole (no "…" cut).
+# 3. lang302-fr_ca-search-timing: the search for Timing: the description "En retard? Vers la droite. En avance? À gauche"
+#    has no space before either "?".
+# 4. lang302-fr_ca-tour: the tour's layout page: the title reads "Où placer les paroles?" (no space before the "?").
+# 5. lang302-fr_ca-about: the About tab: "par Beli".
+# 6. lang302-es_mx-layout, -about: the same two tabs in Latin American Spanish: whole words, "por Beli" (or the like), no
+#    "…" cuts, no English left over.
+# 7. lang302-pt_pt-layout, -about: the same in Portugal Portuguese ("Definições", whole words, no English left over).
+# 8. lang302-he_il-about: the About tab in Hebrew: right to left, Spotify written ספוטיפיי, Minecraft in Hebrew letters in
+#    its texts, "by Beli" translated.
+# 9. lang302-he_il-music: the Music tab in Hebrew: the Player and Lyrics rows read right to left, words whole.
+# The game log must have no error from SkyLyrics.
+
+cmd weather clear
+cmd time set midnight
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+look 0 -20
+guiscale 2
+set recordCard false
+set nowPlayingHud true
+sleep 6
+
+# Swiss German
+lang de_ch
+sleep 15
+gui 0
+sleep 2
+shot lang302-de_ch-layout
+gui 4
+sleep 2
+shot lang302-de_ch-about
+close
+sleep 1
+
+# Canadian French
+lang fr_ca
+sleep 15
+gui 0
+sleep 2
+search Timing
+sleep 2
+shot lang302-fr_ca-search-timing
+close
+sleep 1
+guiscale 3
+sleep 2
+screen dev.beli.skylyrics.gui.IntroScreen
+sleep 2
+click 321 197
+sleep 1
+click 321 197
+sleep 1.5
+shot lang302-fr_ca-tour
+close
+sleep 1
+guiscale 2
+sleep 2
+gui 4
+sleep 2
+shot lang302-fr_ca-about
+close
+sleep 1
+
+# Latin American Spanish
+lang es_mx
+sleep 15
+gui 0
+sleep 2
+shot lang302-es_mx-layout
+gui 4
+sleep 2
+shot lang302-es_mx-about
+close
+sleep 1
+
+# Portuguese (Portugal)
+lang pt_pt
+sleep 15
+gui 0
+sleep 2
+shot lang302-pt_pt-layout
+gui 4
+sleep 2
+shot lang302-pt_pt-about
+close
+sleep 1
+
+# Hebrew
+lang he_il
+sleep 15
+gui 4
+sleep 2
+shot lang302-he_il-about
+gui 2
+sleep 2
+shot lang302-he_il-music
+close

@@ -1,0 +1,117 @@
+# Lyrics and sky items as seen in a game (check/seen302; GUI scale 2, night, the demo song). No code changed: each shot
+# is for a "tested only" or "partly seen" line of next.md. Run it on 1.21.11 and 26.3 (rain at night is the 1.21.11+
+# part of its item):
+#   gh workflow run screenshots.yml -R arbelonson-source/belis-skylyrics --ref check/seen302 -f version=1.21.11 -f script=.github/checks/seen302-lyrics.txt
+#
+# Item "Zooming and effects" (`/tick freeze`, then `/time set` changes the sky and the lyrics' daylight at once):
+# 1. lyr302-freeze-noon: the clock frozen at noon: a day sky (no aurora), the lyrics in their day look.
+# 2. lyr302-freeze-midnight: still frozen, /time set midnight 3 s ago: the night sky (the aurora) and the lyrics' night
+#    look are already there (before: still day until the clock ran again).
+# 3. lyr302-freeze-noon-again: frozen, /time set noon: the day sky is back at once.
+# Item "Rain, caves and dimensions" (rain at night on 1.21.11 and newer):
+# 4. lyr302-rain-night: raining at midnight: the lyrics keep their night colours (not the pale day look) and the sky is
+#    not dimmed to a flat grey; compare the brightness of the words with lyr302-freeze-midnight.
+# Item "Lyrics and the sky" (Floating: the lyrics stay a little above the crosshair however steeply you look up):
+# 5-7. lyr302-floating-20, -60, -89: Placement on Floating, looking 20, 60 and 89 degrees up: the line sits a little
+#    above the crosshair in all three (it does not slide down out of view or onto the crosshair as you look straight up).
+# Item "Pauses" (Lines layout; lines every 4 s: "Hello again", "(Solo)", "[Chorus] Last words here", a note, "(music)").
+#   The seek lands half a second early, the shot is about a second later:
+# 8. lyr302-lines-first: "Hello again" is the line being sung.
+# 9. lyr302-lines-pause-soon: ~0.6 s into "(Solo)": a pause, the words "(Solo)" are not drawn; "Hello again" still shows
+#    above, fading.
+# 10. lyr302-lines-pause-later: ~3.5 s into the pause: "Hello again" (ended more than 1.5 s ago) has faded out; nothing
+#    stands in the middle.
+# 11. lyr302-lines-chorus: "Last words here" is sung, without "[Chorus]" in front.
+# 12. lyr302-lines-note: the note line is a pause: no ♪ drawn as a sung line.
+# 13. lyr302-lines-music: "(music)" is a pause the same way.
+# Item "Arc layout" (Chinese and Japanese lines come in character by character, Thai and very long words wrap; the
+#   pictures are bursts from the line change, 6 frames 0.2 s apart):
+# 14. lyr302-arc-cjk_00 .. _05: the Chinese line's characters appear one after another, each one fading/popping in.
+# 15. lyr302-arc-thai_00 .. _05: the Thai line wraps onto rows inside the screen (no cut-off at the edges).
+# 16. lyr302-arc-longword: one very long word is drawn smaller to fit across the screen instead of running off it.
+# The game log must have no error from SkyLyrics.
+
+cmd weather clear
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+look 0 -20
+guiscale 2
+set recordCard false
+set nowPlayingHud true
+set hudOnlyOnChange false
+sleep 6
+
+# /tick freeze, then /time set
+cmd tick freeze
+sleep 3
+shot lyr302-freeze-noon
+cmd time set midnight
+sleep 3
+shot lyr302-freeze-midnight
+cmd time set noon
+sleep 3
+shot lyr302-freeze-noon-again
+cmd time set midnight
+cmd tick unfreeze
+sleep 2
+
+# Rain at night
+cmd weather rain 600
+sleep 12
+shot lyr302-rain-night
+cmd weather clear
+sleep 6
+
+# Floating, looking steeply up
+set placement FLOATING
+look 0 -20
+sleep 2
+shot lyr302-floating-20
+look 0 -60
+sleep 2
+shot lyr302-floating-60
+look 0 -89
+sleep 2
+shot lyr302-floating-89
+look 0 -20
+set placement SKY
+sleep 1
+
+# Pauses in the Lines layout
+set layout LINES
+lines Hello again | (Solo) | [Chorus] Last words here | ♪ | (music)
+seek 0.5
+sleep 1
+shot lyr302-lines-first
+seek 3.4
+sleep 1
+shot lyr302-lines-pause-soon
+seek 6.4
+sleep 1
+shot lyr302-lines-pause-later
+seek 8.4
+sleep 1
+shot lyr302-lines-chorus
+seek 12.4
+sleep 1
+shot lyr302-lines-note
+seek 16.4
+sleep 1
+shot lyr302-lines-music
+
+# Arc: Chinese by character, Thai wrapped, one huge word (lines 0, 4 and 8 s of a 12 s cycle)
+set layout ARC
+lines 你好世界今天天气真好我们一起唱歌吧快来跟我们一起唱 | สวัสดีครับยินดีที่ได้รู้จักทุกคนในวันนี้เราจะร้องเพลงด้วยกัน | Supercalifragilisticexpialidocious_Supercalifragilisticexpialidocious_Supercalifragilisticexpialidocious
+seek 11
+sleep 0.5
+burstat lyr302-arc-cjk 6 200
+sleep 4
+seek 3
+sleep 0.5
+burstat lyr302-arc-thai 6 200
+sleep 4
+seek 8.5
+sleep 1.5
+shot lyr302-arc-longword
+set layout WORLD

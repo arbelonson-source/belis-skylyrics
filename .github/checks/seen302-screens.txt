@@ -1,0 +1,100 @@
+# Notification Time, the welcome tour and the song library, as seen in a game (check/seen302; the demo song). One tiny
+# test hook command is new for this: "option notificationTime <1-10>" (Accessibility > Notification Time, 1 = usual).
+# Each shot is for a "tested only" or "partly seen" line of next.md. Run it on 1.21.11 and 26.3:
+#   gh workflow run screenshots.yml -R arbelonson-source/belis-skylyrics --ref check/seen302 -f version=1.21.11 -f script=.github/checks/seen302-screens.txt
+# GUI scale 3 in the 1280x720 window (426x240): the tour's Next button is at 321,197.
+#
+# Item "Notification Time" (how long the song's name stays up after a song change; the bar only shows the name on a change):
+# 1. scr302-notice-start: 2 s after a song change, Notification Time at 1 (usual): the top bar shows the song name and
+#    artist ("First Song", "The Band"); the World title shows too.
+# 2. scr302-notice-1x: 9 s after the change (the name's 6 s are over): the bar shows the lyric line again, no song name.
+# 3. scr302-notice-10x: Notification Time 10, a new song change, 9 s later: the bar STILL shows "Second Song" / "The Band"
+#    (it stays up 60 s), the World title too.
+# Item "Welcome tour and help" (the look page starts on your current look; Spotify is optional and needs Premium and a free
+#   developer app; the sentence about which apps a Mac reads is drawn only on a Mac, so it can't be shown on this Linux game):
+# 4. scr302-tour-0 .. -4: the five tour pages in turn. 0 the welcome; 1 "Pick a look" with the look the settings match
+#    named under it (or "Custom" when none matches) and the "<" ">" look buttons; 2 "Where should the
+#    lyrics go?"; 3 "Where the songs come from" with the line "Optional: Spotify Web (needs Premium and a free developer
+#    app) follows Spotify on any device." above "No music right now? Try the demo song."; 4 "You're all set" with the
+#    settings and library keys.
+# Item "Keys and clicks" (a letter key used for the library, N, no longer closes it while you type a search):
+# 5. scr302-library-n: the library open, "deep" typed, then the N key: the library is still open and the search box says
+#    "deepn" (before: the N key closed the library).
+# Item "Song library covers and names" (the shelf and the carousel scroll sideways too):
+# 6. scr302-shelf-0 / scr302-shelf-sideways: the shelf, then scrolled sideways by 2: the covers have moved along, one
+#    column or more (the other direction on 26.3 and newer: it may go back to the start there).
+# 7. scr302-carousel-0 / scr302-carousel-sideways: the carousel, then scrolled sideways by 1: the middle cover is another one.
+# The game log must have no error from SkyLyrics.
+
+cmd weather clear
+cmd time set midnight
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+look 0 -20
+guiscale 3
+set recordCard false
+set nowPlayingHud true
+set hudOnlyOnChange true
+set layout WORLD
+sleep 8
+
+# Notification Time
+song First Song | The Band
+sleep 2
+shot scr302-notice-start
+sleep 7
+shot scr302-notice-1x
+option notificationTime 10
+song Second Song | The Band
+sleep 9
+shot scr302-notice-10x
+option notificationTime 1
+song
+
+# The tour, page by page
+screen dev.beli.skylyrics.gui.IntroScreen
+sleep 3
+shot scr302-tour-0
+click 321 197
+sleep 1.5
+shot scr302-tour-1
+click 321 197
+sleep 1.5
+shot scr302-tour-2
+click 321 197
+sleep 1.5
+shot scr302-tour-3
+click 321 197
+sleep 1.5
+shot scr302-tour-4
+close
+sleep 2
+
+# The library: the N key while typing, then the shelf and the carousel sideways
+set libraryView GRID
+screen dev.beli.skylyrics.gui.LibraryScreen
+sleep 3
+type deep
+sleep 1
+key n
+sleep 1
+shot scr302-library-n
+close
+sleep 1
+set libraryView SHELF
+screen dev.beli.skylyrics.gui.LibraryScreen
+sleep 3
+shot scr302-shelf-0
+scroll 2 0
+sleep 1.5
+shot scr302-shelf-sideways
+close
+sleep 1
+set libraryView CAROUSEL
+screen dev.beli.skylyrics.gui.LibraryScreen
+sleep 3
+shot scr302-carousel-0
+scroll 1 0
+sleep 1.5
+shot scr302-carousel-sideways
+close
