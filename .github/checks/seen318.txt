@@ -1,0 +1,65 @@
+# Three things the seen302 scripts missed, redone (check/seen318; GUI scale 2, night, the demo song). No code changed.
+# Run it on 1.21.11 (and 26.3):
+#   gh workflow run screenshots.yml -R arbelonson-source/belis-skylyrics --ref check/seen318 -f version=1.21.11 -f script=.github/checks/seen318.txt
+#
+# 1. lyr318-arc-cjk_00 .. _05 (Arc layout, Chinese line): frames 0.5 s apart, the first 0.7 s into the line (the line lasts
+#    4 s, so all six are inside it; the old burst waited for the line change and caught the next line).
+#    WHAT TO LOOK FOR: Chinese characters (你好世界...) placed one by one along the arc: the first frame has only
+#    the first few characters, each later frame has more of them, until the line is whole. No Thai line, no empty frame.
+# 2. lyr318-arc-longcjk (Arc layout, one very long Chinese line, ~70 characters, no spaces).
+#    WHAT TO LOOK FOR: the line wraps onto several rows (it does not run off the sides of the screen), rows do not overlap.
+#    Next.md only claims that Thai and very long words wrap, so the Thai-wrap check is dropped (the whole Thai line is
+#    one word in Arc and Minecraft's font draws the Thai marks imperfectly); this long CJK line is the nearest check.
+# 3. scr318-shelf-0 / scr318-shelf-sideways (library on the Liked songs tab, demo songs, Shelf view).
+#    WHAT TO LOOK FOR: -0 shows rows of demo song covers with names (not "Type to find a song"); -sideways, after
+#    scrolling sideways by 2, shows the covers moved along one column or more (the other way on 26.3: may return to start).
+# 4. scr318-carousel-0 / scr318-carousel-sideways (same, Carousel view).
+#    WHAT TO LOOK FOR: -0 shows the carousel with a middle cover; -sideways, after scrolling by 1, has another cover in the middle.
+# The game log must have no error from SkyLyrics.
+
+cmd weather clear
+cmd time set midnight
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+look 0 -20
+guiscale 2
+set recordCard false
+set nowPlayingHud true
+set hudOnlyOnChange false
+set demoMode true
+sleep 8
+
+# Arc: Chinese by character (lines at 0, 4 and 8 s of a 12 s cycle)
+set layout ARC
+lines 你好世界今天天气真好我们一起唱歌吧快来跟我们一起唱 | 下一行是第二句歌词 | 第三句歌词在这里
+seek 0.3
+sleep 0.4
+burst lyr318-arc-cjk 6 500
+sleep 5
+
+# Arc: a long Chinese line wrapping
+lines 你好世界今天天气真好我们一起唱歌吧快来跟我们一起唱你好世界今天天气真好我们一起唱歌吧快来跟我们一起唱你好世界今天天气真好 | 第二句 | 第三句
+seek 0.3
+sleep 1.7
+shot lyr318-arc-longcjk
+set layout WORLD
+sleep 1
+
+# The library on the liked songs (demo songs): shelf, then carousel, each scrolled sideways
+set libraryView SHELF
+screen dev.beli.skylyrics.gui.LibraryScreen
+sleep 4
+shot scr318-shelf-0
+scroll 2 0
+sleep 1.5
+shot scr318-shelf-sideways
+close
+sleep 1
+set libraryView CAROUSEL
+screen dev.beli.skylyrics.gui.LibraryScreen
+sleep 4
+shot scr318-carousel-0
+scroll 1 0
+sleep 1.5
+shot scr318-carousel-sideways
+close
