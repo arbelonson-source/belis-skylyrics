@@ -75,6 +75,43 @@ class FallbackSourceTest {
 	}
 
 	@Test
+	void instrumentalMainIsNotOverriddenAndTheBackupIsNotAsked() throws Exception {
+		LrclibClient.Result instrumental = new LrclibClient.Result(null, null, true);
+		assertSame(instrumental, fallback(t -> instrumental, t -> BACKUP).find(TRACK));
+		assertEquals(0, backupAsked.get());
+	}
+
+	@Test
+	void plainMainLyricsStayWhenTheBackupSendsGarbageOrInstrumental() throws Exception {
+		assertSame(PLAIN_MAIN, fallback(t -> PLAIN_MAIN, t -> {
+			throw new com.google.gson.JsonParseException("garbage");
+		}).find(TRACK));
+		assertSame(PLAIN_MAIN, fallback(t -> PLAIN_MAIN, t -> new LrclibClient.Result(null, null, true)).find(TRACK));
+		assertSame(PLAIN_MAIN, fallback(t -> PLAIN_MAIN, t -> new LrclibClient.Result("[00:01.00]", null, false)).find(TRACK));
+		assertEquals(3, backupAsked.get());
+	}
+
+	@Test
+	void plainBackupShowsWhenMainHasNothingAndTimedBackupBeatsPlainMain() throws Exception {
+		LrclibClient.Result r = fallback(t -> LrclibClient.Result.NOT_FOUND, t -> PLAIN_BACKUP).find(TRACK);
+		assertEquals(PLAIN_BACKUP.plain(), r.plain());
+		assertTrue(r.fromBackup());
+	}
+
+	@Test
+	void mainErrorsAskTheBackupAndShowItsLyricsAsStopgap() throws Exception {
+		for (int status : new int[] {429, 500, 503}) {
+			LrclibClient.Result r = fallback(down(status), t -> BACKUP).find(TRACK);
+			assertEquals(BACKUP.synced(), r.synced());
+			assertTrue(r.stopgap());
+		}
+		assertEquals(3, backupAsked.get());
+		assertThrows(java.net.http.HttpTimeoutException.class, () -> new FallbackSource(t -> {
+			throw new java.net.http.HttpTimeoutException("slow");
+		}, t -> LrclibClient.Result.NOT_FOUND, now::get).find(TRACK));
+	}
+
+	@Test
 	void syncedMainLyricsStillSkipTheBackup() throws Exception {
 		fallback(t -> MAIN, t -> BACKUP).find(TRACK);
 		assertEquals(0, backupAsked.get());

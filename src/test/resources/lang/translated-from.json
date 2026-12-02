@@ -10,6 +10,7 @@
   "key.skylyrics.lyrics_early": "Lyrics are early (this song)",
   "key.skylyrics.lock_view": "Lock lyrics here",
   "key.skylyrics.library": "Open song library",
+  "key.skylyrics.say_line": "Read out the current line",
   "skylyrics.timing.song": "Timing for this song: %s",
   "skylyrics.timing.none": "No song playing",
   "skylyrics.format.seconds": "%s s",
@@ -21,6 +22,10 @@
   "skylyrics.lock.sky_only": "Only lyrics in the sky can be locked",
   "skylyrics.lyrics.on": "Lyrics on",
   "skylyrics.lyrics.off": "Lyrics off",
+  "skylyrics.say.line": "%1$s. %2$s",
+  "skylyrics.say.next": "Next line: %1$s. %2$s",
+  "skylyrics.say.silent": "No words right now. %s",
+  "skylyrics.say.song": "%1$s by %2$s",
   "modmenu.descriptionTranslation.skylyrics": "Synced lyrics for the song you're playing, floating in the sky.",
   "skylyrics.ui.words_light_up_as_they_are_sung_in_the_lyrics_an": "Words light up as they are sung, in the lyrics and in the top bar",
   "skylyrics.ui.on_top_when_needed_shaders_rain_see_through_bloc": "On top when needed: shaders, rain, See through blocks",
@@ -79,5 +84,6 @@
   "skylyrics.ui.spotify_is_getting_too_many_requests_wait_a_mome": "Spotify is getting too many requests, wait a moment",
   "skylyrics.ui.the_windows_music_reader_is_missing_from_the_mod": "The Windows music reader is missing from the mod. Download SkyLyrics again",
   "skylyrics.ui.spotify_needs_premium_on_the_account_that_create": "Spotify needs Premium on the account that created your Spotify app",
-  "skylyrics.ui.if_spotify_shows_invalid_client_check_the_client": "If Spotify shows INVALID_CLIENT, check the Client ID and that your app has the Redirect URI above, exactly as shown"
+  "skylyrics.ui.if_spotify_shows_invalid_client_check_the_client": "If Spotify shows INVALID_CLIENT, check the Client ID and that your app has the Redirect URI above, exactly as shown",
+  "skylyrics.ui.latin_letters_under_japanese_and_korean_lines_if": "Latin letters under Japanese and Korean lines, if any"
 }

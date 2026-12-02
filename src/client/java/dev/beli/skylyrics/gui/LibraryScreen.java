@@ -702,7 +702,7 @@ public final class LibraryScreen extends Screen {
 				case CAROUSEL -> selected >= shelf.items.size() - 6;
 				default -> LibraryGrid.nearEnd(shelf.scrollTarget, viewH, contentHeight(shelf), cellH, selected, shelf.items.size(), cols);
 			};
-			if (nearEnd && (shelf.error.isEmpty() || !shelf.items.isEmpty() && clock >= shelf.retryAt && shelf.failures < AUTO_RETRIES)) {
+			if (nearEnd && LibraryKeys.mayLoadMore(opened == null && section == Section.SEARCH, searchDirty) && (shelf.error.isEmpty() || !shelf.items.isEmpty() && clock >= shelf.retryAt && shelf.failures < AUTO_RETRIES)) {
 				shelf.more();
 			}
 			// Not while a search is being typed: the old results are still up, and Enter must not play one of them
@@ -1011,7 +1011,8 @@ public final class LibraryScreen extends Screen {
 				int top = viewY + GRID_PAD - Math.round(shelf.scroll);
 				// The card the keyboard is on; none while it is on the line under the songs
 				int chosen = footer ? -1 : selected;
-				for (int i = 0; i < shelf.items.size(); i++) {
+				int[] seen = LibraryGrid.visibleRange(Math.round(shelf.scroll), viewH, cellH, cols, shelf.items.size(), GRID_PAD);
+				for (int i = seen[0]; i < seen[1]; i++) {
 					int x = viewX + (i % cols) * (cellW + LibraryGrid.GAP);
 					int y = top + (i / cols) * (cellH + LibraryGrid.GAP);
 					if (y + cellH < viewY || y > viewY + viewH) {

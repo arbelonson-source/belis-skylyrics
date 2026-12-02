@@ -140,6 +140,17 @@ final class SettingsScreenHarness implements AutoCloseable {
 	}
 
 	/** Gives the mod a music tracker, for the Now playing row. */
+	/** A lyrics service that finds nothing, for the Music tab's rows that ask it. */
+	void withLyricsService() throws Exception {
+		Field f = SkyLyricsClient.class.getDeclaredField("lyrics");
+		f.setAccessible(true);
+		service = new dev.beli.skylyrics.lyrics.LyricsService(t -> dev.beli.skylyrics.lyrics.LrclibClient.Result.NOT_FOUND,
+				java.nio.file.Files.createTempDirectory("skylyrics-reach"));
+		f.set(mod, service);
+	}
+
+	private dev.beli.skylyrics.lyrics.LyricsService service;
+
 	void tracker(MediaTracker tracker) throws Exception {
 		Field f = SkyLyricsClient.class.getDeclaredField("tracker");
 		f.setAccessible(true);
@@ -321,6 +332,9 @@ final class SettingsScreenHarness implements AutoCloseable {
 	@Override
 	public void close() {
 		idle.shutdown();
+		if (service != null) {
+			service.shutdown();
+		}
 		log.close();
 	}
 }

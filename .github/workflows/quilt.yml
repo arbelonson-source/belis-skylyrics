@@ -1,0 +1,24 @@
+# Keeps one boot test on Quilt Loader per Minecraft line (one 1.21.x, one 26.x): plays .github/checks/quilt-boot.txt
+# with screenshots.yml and loader=quilt. A test game takes about 10 minutes, so this runs weekly and on request, not on
+# every push:  gh workflow run quilt.yml --ref <branch>
+name: quilt
+run-name: quilt boot test on ${{ github.ref_name }}
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 4 * * 1'
+
+permissions:
+  contents: read
+
+jobs:
+  boot:
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ['1.21.11', '26.3']
+    uses: ./.github/workflows/screenshots.yml
+    with:
+      version: ${{ matrix.version }}
+      script: .github/checks/quilt-boot.txt
+      loader: quilt

@@ -50,6 +50,7 @@ abstract class FontTextureMixin extends AbstractTexture {
 
 	@Inject(method = "<init>", at = @At("TAIL"))
 	private void skylyrics$smoothGlyphs(CallbackInfo ci) {
+		// unguarded: sets a flag and takes a sampler the game keeps ready, inside the game's own page set-up
 		if (SmoothPages.newPageSmooth()) {
 			skylyrics$smooth = true;
 			// Clamped so glyphs on the page border don't pick up the opposite edge
@@ -69,6 +70,7 @@ abstract class FontTextureMixin extends AbstractTexture {
 	/** A page takes only its own kind of letter: a smooth page our smooth letters, any other page every other letter. */
 	@Inject(method = "add", at = @At("HEAD"), cancellable = true)
 	private void skylyrics$ownKindOnly(CallbackInfoReturnable<?> cir) {
+		// unguarded: compares two flags
 		if (!SmoothPages.takes(skylyrics$smooth)) {
 			cir.setReturnValue(null);
 		}

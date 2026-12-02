@@ -166,4 +166,32 @@ class SpotifyLibraryQueueTest {
 		assertEquals("", library.play(SONG, List.of()).get(20, TimeUnit.SECONDS));
 		assertTrue(opened.get());
 	}
+
+	@Test
+	void aJobThatDiesWithAnErrorStillEndsItsFuture(@org.junit.jupiter.api.io.TempDir Path dir) throws Exception {
+		SpotifyWebSource spotify = new SpotifyWebSource(() -> ID, dir.resolve("login.json"));
+		java.util.concurrent.atomic.AtomicInteger asked = new java.util.concurrent.atomic.AtomicInteger();
+		SpotifyLibrary library = new SpotifyLibrary(spotify, uri -> false, (method, path, json) -> {
+			if (asked.incrementAndGet() == 1) {
+				throw new StackOverflowError("too deep");
+			}
+			throw new IOException("second job ran");
+		});
+		CompletableFuture<?> page = library.liked(0);
+		try {
+			page.get(10, TimeUnit.SECONDS);
+			org.junit.jupiter.api.Assertions.fail("the job failed");
+		} catch (java.util.concurrent.ExecutionException e) {
+			assertTrue(e.getCause() instanceof StackOverflowError);
+		} catch (java.util.concurrent.TimeoutException e) {
+			org.junit.jupiter.api.Assertions.fail("the list would stay loading for ever: the job's Error left its future open");
+		}
+		// And the next job still runs
+		try {
+			library.liked(0).get(10, TimeUnit.SECONDS);
+			org.junit.jupiter.api.Assertions.fail("the second job failed too");
+		} catch (java.util.concurrent.ExecutionException e) {
+			assertEquals("second job ran", e.getCause().getMessage());
+		}
+	}
 }

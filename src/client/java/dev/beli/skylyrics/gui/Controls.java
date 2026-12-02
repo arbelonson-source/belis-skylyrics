@@ -158,8 +158,23 @@ final class Controls {
 		 * a lone label or {@link #MIN_DESC} when there is a description.
 		 */
 		static boolean stacks(int rowW, int controlW, int labelW, int descW) {
-			int need = Math.min(Math.max(labelW, descW), descW > 0 ? MIN_DESC : MIN_LABEL);
+			return stacks(rowW, controlW, labelW, descW, MIN_LABEL);
+		}
+
+		/** {@link #stacks(int, int, int, int)} with the most room a lone label may ask for ({@code minLabel}, see {@link #minLabel}). */
+		static boolean stacks(int rowW, int controlW, int labelW, int descW, int minLabel) {
+			int need = Math.min(Math.max(labelW, descW), descW > 0 ? MIN_DESC : minLabel);
 			return rowW > 0 && controlW > 0 && rowW - 28 - controlW < need;
+		}
+
+		/**
+		 * Most room a lone label (no description) asks for beside the control before the control drops under it: the
+		 * {@link #MIN_LABEL} by default, so a long name is cut with "…" (and shown in a tooltip) rather than costing the row a
+		 * second line. A control so wide it leaves a name only a few pixels (the colour swatches) asks for the whole name:
+		 * the same name was cut in German, French and Portuguese with the row looking half empty.
+		 */
+		int minLabel() {
+			return MIN_LABEL;
 		}
 
 		// What layout worked out this frame (see prepare); valid only while the row keeps the width it was prepared at.
@@ -179,7 +194,7 @@ final class Controls {
 			preparedW = w;
 			preparedControlW = controlWidth(font);
 			preparedLabelW = font.width(label);
-			preparedStacked = stacks(w, preparedControlW, preparedLabelW, desc == null ? 0 : font.width(desc.get()));
+			preparedStacked = stacks(w, preparedControlW, preparedLabelW, desc == null ? 0 : font.width(desc.get()), minLabel());
 		}
 
 		private boolean isPrepared() {
@@ -195,7 +210,7 @@ final class Controls {
 			if (font == null) {
 				return false;
 			}
-			return stacks(w, controlWidth(font), font.width(label), desc == null ? 0 : font.width(desc.get()));
+			return stacks(w, controlWidth(font), font.width(label), desc == null ? 0 : font.width(desc.get()), minLabel());
 		}
 
 		/** {@link #controlWidth} as measured this frame by {@link #prepare}, or measured now. */
@@ -805,6 +820,12 @@ final class Controls {
 		@Override
 		int controlWidth(Font font) {
 			return colors.length * LINE - GAP + 2;
+		}
+
+		/** The swatches take 184 of the row, so the name gets what is left or drops them under it; it is never cut. */
+		@Override
+		int minLabel() {
+			return Integer.MAX_VALUE;
 		}
 
 		/** How many swatches go on one line in a row {@code rowW} wide: all of them, unless even a line of their own is too wide. */

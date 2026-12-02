@@ -6,7 +6,8 @@
 # Usage, from the mod's folder (after ./gradlew :<version>:assemble):
 #   OUT=out bash .github/scripts/game-check.sh 26.3 .github/checks/example.txt
 # OUT is where the pictures and logs go (default check-out), SIZE the window (default 1280x720), GRAPHICS the
-# graphics backend 26.x asks for (opengl, the default; vulkan; or default, the game's own pick).
+# graphics backend 26.x asks for (opengl, the default; vulkan; or default, the game's own pick), SHADERPACK a shader pack
+# for Iris (see below; empty = none), LOADER quilt to play on Quilt Loader instead of Fabric Loader (empty = Fabric).
 #
 # The script file has one test hook command per line (the list is in the Javadoc of DevTestHook.java), plus:
 #   # ...              a comment; blank lines are skipped too
@@ -158,13 +159,39 @@ preferredGraphicsBackend:"$GRAPHICS"
 lang:en_us
 EOF
 
+# A shader pack (SHADERPACK: a Modrinth project name like complementary-reimagined, or a https link to a pack's .zip) goes
+# into the game's shaderpacks folder and Iris is told to use it. Without SHADERPACK the folder is left as it is.
+SHADERPACK=${SHADERPACK:-}
+if [ -n "$SHADERPACK" ]; then
+	mkdir -p "$RUN/shaderpacks"
+	if [[ $SHADERPACK == https://* ]]; then
+		pack_url=$SHADERPACK
+	else
+		[[ $SHADERPACK =~ ^[a-z0-9_-]+$ ]] || fail "SHADERPACK must be a Modrinth project name (like complementary-reimagined) or a https link, not $SHADERPACK"
+		api=https://api.modrinth.com/v2/project/$SHADERPACK/version
+		# The newest version made for this Minecraft version, else the newest of all (packs mostly work on any version)
+		versions=$(curl -sSf --retry 5 -A skylyrics-game-check --get --data-urlencode "game_versions=[\"$VER\"]" "$api" || echo '[]')
+		if [ "$(jq length <<< "$versions")" = 0 ]; then
+			versions=$(curl -sSf --retry 5 -A skylyrics-game-check "$api") || fail "Modrinth has no shader pack called $SHADERPACK"
+		fi
+		pack_url=$(jq -r '.[0].files | (map(select(.primary)) + .)[0].url // empty' <<< "$versions")
+		[ -n "$pack_url" ] || fail "no downloadable file for the shader pack $SHADERPACK"
+	fi
+	pack_file=$(basename "${pack_url%%\?*}")
+	[[ $pack_file == *.zip && $pack_file =~ ^[A-Za-z0-9._+-]+$ ]] || fail "the shader pack file is not a plain .zip name: $pack_file"
+	curl -sSfL --retry 5 -A skylyrics-game-check -o "$RUN/shaderpacks/$pack_file" "$pack_url" || fail "could not download the shader pack $pack_url"
+	printf 'enableShaders=true\nshaderPack=%s\n' "$pack_file" > "$RUN/config/iris.properties"
+	echo "Shader pack: $pack_file ($pack_url)"
+	echo "- shader pack: \`$pack_file\`" >> "$SUMMARY"
+fi
+
 rm -f "$LOG" "$RUN/skylyrics-test.txt"
 # 26.3 opens its window with SDL and asks for an sRGB-capable OpenGL window. The virtual screen has none, so without
 # this SDL finds no window type, the game falls back to Vulkan and Iris crashes there (it calls OpenGL). The pictures
 # are read from the game's own frame, not from the window, so they don't change.
 export SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER=skip
 LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 ${SCREEN_W}x${SCREEN_H}x24" \
-	./gradlew --no-configuration-cache ":$VER:runProductionClient" -PquickPlay=SkyTest -PwindowSize="$SIZE" \
+	./gradlew --no-configuration-cache ":$VER:runProductionClient" -PquickPlay=SkyTest -PwindowSize="$SIZE" ${LOADER:+-Ploader="$LOADER"} \
 	> "$OUT/game.log" 2>&1 &
 GAME=$!
 
@@ -241,6 +268,19 @@ send() { # sends the commands gathered so far and waits until the game has done 
 	new_lines "$SENT_AT" | grep -E "Test hook command failed|Test hook: (unknown command|no key mapping)|Test hook: .*(ignored|gave up|could not)" \
 		| while IFS= read -r bad; do warn "$bad"; done || true
 }
+
+# With a shader pack: the mod must see it on (builds from before the "shaders" command only warn, check the pictures then)
+if [ -n "$SHADERPACK" ]; then
+	BATCH=("shaders")
+	send
+	if ! new_lines "$SENT_AT" | grep -q "Test hook: shaders on"; then
+		warn "Iris does not report the shader pack $pack_file as in use (or this build has no shaders command): the pictures may be without shaders"
+	fi
+	{
+		echo "- shaders: $(new_lines "$SENT_AT" | grep -m1 -o 'Test hook: shaders.*' || echo 'no answer')"
+		grep -i -m6 'iris.*\(shader\|pack\)' "$LOG" | sed 's/^/  - /' || true
+	} >> "$SUMMARY"
+fi
 
 # The frame rate the virtual screen manages, for the summary
 BATCH=("fps 5")

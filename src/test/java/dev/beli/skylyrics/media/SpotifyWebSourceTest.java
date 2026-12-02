@@ -378,6 +378,13 @@ class SpotifyWebSourceTest {
 		/** When set, the token call or the Web API calls get no answer at all: the connection fails with this. */
 		volatile IOException tokenThrows;
 		volatile IOException apiThrows;
+		/** When set, every token answer carries a new name (fresh1, fresh2, ...), so a test can tell which one a request used. */
+		boolean numberedTokens;
+		private int tokenCount;
+		/** The Authorization header of every Web API call, in order. */
+		final List<String> bearers = new ArrayList<>();
+		/** A Retry-After header on the Web API answers, or null. */
+		String apiRetryAfter;
 
 		FakeHttp(int apiStatus) {
 			this.apiStatus = apiStatus;
@@ -404,7 +411,10 @@ class SpotifyWebSourceTest {
 				throw cut;
 			}
 			int status = token ? 200 : apiStatus;
-			String body = token ? "{\"access_token\":\"fresh\",\"expires_in\":3600" + (newRefresh == null ? "" : ",\"refresh_token\":\"" + newRefresh + "\"") + "}" : "";
+			if (!token) {
+				bearers.add(request.headers().firstValue("Authorization").orElse(""));
+			}
+			String body = token ? "{\"access_token\":\"fresh" + (numberedTokens ? String.valueOf(++tokenCount) : "") + "\",\"expires_in\":3600" + (newRefresh == null ? "" : ",\"refresh_token\":\"" + newRefresh + "\"") + "}" : "";
 			if (token) {
 				String sent = bodyOf(request);
 				String used = sent.replaceAll(".*refresh_token=([^&]*).*", "$1");
@@ -441,7 +451,8 @@ class SpotifyWebSourceTest {
 				public HttpRequest request() { return request; }
 				public Optional<HttpResponse<String>> previousResponse() { return Optional.empty(); }
 				public HttpHeaders headers() {
-					return HttpHeaders.of(token && tokenRetryAfter != null ? Map.of("Retry-After", List.of(tokenRetryAfter)) : Map.of(), (a, b) -> true);
+					String retry = token ? tokenRetryAfter : apiRetryAfter;
+					return HttpHeaders.of(retry != null ? Map.of("Retry-After", List.of(retry)) : Map.of(), (a, b) -> true);
 				}
 				public String body() { return bodyF; }
 				public Optional<SSLSession> sslSession() { return Optional.empty(); }
@@ -491,7 +502,7 @@ class SpotifyWebSourceTest {
 		// And does not ask (or refresh) again at the next poll or the one after
 		long now = System.nanoTime();
 		assertFalse(source.pollDue(now + 2 * SEC, true));
-		assertTrue(source.pollDue(now + 5 * SEC, true));
+		assertFalse(source.pollDue(now + 5 * SEC, true), "a refused fresh token is waited out for a minute, see aTokenSpotifyKeepsRefusingIsAskedAboutOnlyOnceAMinute");
 	}
 
 	@Test
@@ -503,6 +514,76 @@ class SpotifyWebSourceTest {
 		http.apiAnswers.add("401");
 		source.next();
 		assertEquals(List.of("token", "api", "token", "api"), http.calls, "renewed the token and asked for Next again");
+	}
+
+	@Test
+	void twoRequestsOnTheSameStaleTokenRefreshOnceAndTheLateRefusalKeepsTheNewToken(@TempDir Path dir) throws Exception {
+		FakeHttp http = new FakeHttp(204);
+		http.numberedTokens = true;
+		SpotifyWebSource source = signedIn(dir, http);
+		// Request A and request B both go out with the first token (fresh1); Spotify refuses it for both. B's answer is handled
+		// first (inside A's call, so the order is the same on every run), B renews to fresh2, then A's refusal of fresh1 arrives
+		http.apiAnswers.addAll(List.of("401", "204", "401"));
+		java.util.concurrent.atomic.AtomicBoolean once = new java.util.concurrent.atomic.AtomicBoolean();
+		HttpResponse<String>[] b = new HttpResponse[1];
+		http.duringApi = () -> {
+			if (once.compareAndSet(false, true)) {
+				try {
+					b[0] = source.call("GET", "/b", null);
+				} catch (IOException | InterruptedException e) {
+					throw new IllegalStateException(e);
+				}
+			}
+		};
+		HttpResponse<String> a = source.call("GET", "/a", null);
+		assertEquals(204, a.statusCode());
+		assertEquals(204, b[0].statusCode());
+		assertEquals(List.of("r", "r"), http.refreshed, "one refresh for the first token, one for B's refusal, none for A's late one");
+		assertEquals("Bearer fresh2", http.bearers.get(http.bearers.size() - 1), "A asks again with the token B just got, not a third one");
+	}
+
+	@Test
+	void aTokenSpotifyKeepsRefusingIsAskedAboutOnlyOnceAMinute(@TempDir Path dir) throws Exception {
+		// A token that was renewed a moment ago and is refused all the same: signing in again is the only help, so the
+		// source doesn't spend two requests every few seconds on it (the status already says to sign in again)
+		FakeHttp http = new FakeHttp(401);
+		SpotifyWebSource source = signedIn(dir, http);
+		assertThrows(IOException.class, source::poll);
+		long now = System.nanoTime();
+		assertFalse(source.pollDue(now + 30 * SEC, true), "not even at the old 30 s cap");
+		assertFalse(source.pollDue(now + 55 * SEC, true));
+		assertTrue(source.pollDue(now + 65 * SEC, true));
+	}
+
+	@Test
+	void aTooManyRequestsFromTheWebApiHoldsThePollerForItsRetryAfterCappedAtFiveMinutes(@TempDir Path dir) throws Exception {
+		for (String asked : new String[] {"120", "999999"}) {
+			FakeHttp http = new FakeHttp(429);
+			http.apiRetryAfter = asked;
+			SpotifyWebSource source = signedIn(dir, http);
+			source.poll(); // the busy answer is no failure: no exception, no backoff counted
+			assertNull(source.failing(), asked);
+			assertEquals(List.of("token", "api"), http.calls, asked);
+			long now = System.nanoTime();
+			long cap = asked.equals("120") ? 120 : 300;
+			assertFalse(source.pollDue(now + (cap - 10) * SEC, true), asked);
+			source.poll();
+			assertEquals(List.of("token", "api"), http.calls, "nothing is sent while it is held");
+			assertTrue(source.pollDue(System.nanoTime() + (cap + 5) * SEC, true), asked);
+		}
+	}
+
+	@Test
+	void thePollerReadsTheSongAgainOnceTheBusyWaitIsOver(@TempDir Path dir) throws Exception {
+		FakeHttp http = new FakeHttp(429);
+		http.apiRetryAfter = "1";
+		SpotifyWebSource source = signedIn(dir, http);
+		source.poll();
+		http.apiAnswers.add("{\"is_playing\":true,\"progress_ms\":1000,\"item\":{\"name\":\"Song\",\"duration_ms\":200000,\"artists\":[{\"name\":\"Band\"}]}}");
+		source.poll();
+		assertEquals(List.of("token", "api"), http.calls, "held for the second it asked");
+		Thread.sleep(1_100);
+		assertEquals("Song", source.poll().track().title());
 	}
 
 	@Test
@@ -567,7 +648,8 @@ class SpotifyWebSourceTest {
 		};
 		SpotifyWebSource source = new SpotifyWebSource(() -> ID, dir.resolve("login.json"));
 		source.useHttp(http);
-		source.loginTimeoutMs = 300;
+		// Long enough that a slow runner has the callback read and claimed before the deadline (the exchange is held until it passes)
+		source.loginTimeoutMs = 3000;
 		try (ServerSocket server = freeServer()) {
 			Thread t = wait(source, server);
 			java.util.concurrent.CompletableFuture<String> page = java.util.concurrent.CompletableFuture
@@ -590,6 +672,82 @@ class SpotifyWebSourceTest {
 			assertTrue(page.get(30, java.util.concurrent.TimeUnit.SECONDS).contains("Sign-in failed"));
 			t.join(30_000);
 			assertEquals("Sign-in failed: Spotify didn't answer, try again", source.problem());
+		}
+	}
+
+	@Test
+	void aCallbackThatConnectedBeforeTheDeadlineStillCountsWhenItsRequestIsReadAfterIt(@TempDir Path dir) throws Exception {
+		// The browser is connected in time, but its request line is read only after the deadline (a loaded computer, a slow
+		// link): that is a sign-in being answered, not one that timed out, and its own result is the one to show
+		FakeHttp http = new FakeHttp(200);
+		http.tokenStatus = 400;
+		SpotifyWebSource source = new SpotifyWebSource(() -> ID, dir.resolve("login.json"));
+		source.useHttp(http);
+		source.loginTimeoutMs = 1000;
+		try (ServerSocket server = freeServer()) {
+			Thread t = wait(source, server);
+			try (Socket browser = new Socket(InetAddress.getByAddress(new byte[] {127, 0, 0, 1}), server.getLocalPort())) {
+				browser.setSoTimeout(30_000);
+				long limit = System.nanoTime() + 30 * SEC;
+				while (!server.isClosed() && System.nanoTime() < limit) {
+					Thread.sleep(10);
+				}
+				assertTrue(server.isClosed(), "the deadline has passed and the port is free");
+				browser.getOutputStream().write("GET /callback?state=st&code=c HTTP/1.1\r\nHost: x\r\n\r\n".getBytes(StandardCharsets.US_ASCII));
+				browser.getOutputStream().flush();
+				assertTrue(new String(browser.getInputStream().readAllBytes(), StandardCharsets.UTF_8).contains("Sign-in failed"));
+			}
+			t.join(30_000);
+			assertEquals("Sign-in failed: Spotify didn't answer, try again", source.problem());
+		}
+	}
+
+	@Test
+	void aPortAnotherProgramHoldsSaysSoAndTheNextTryWorksOnceItIsFree(@TempDir Path dir) throws Exception {
+		SpotifyWebSource source = new SpotifyWebSource(() -> ID, dir.resolve("login.json"));
+		try (ServerSocket other = freeServer()) {
+			source.loginPort = other.getLocalPort();
+			IOException e = assertThrows(IOException.class, source::startLogin);
+			assertTrue(e.getMessage().contains("another program is using it"), e.getMessage());
+			assertEquals(SpotifyWebSource.Account.SIGNED_OUT, source.account());
+			assertEquals(-1, source.boundLoginPort());
+		}
+		try {
+			source.startLogin();
+			assertEquals(SpotifyWebSource.Account.WAITING, source.account());
+		} finally {
+			source.cancelLogin();
+		}
+		assertEquals(SpotifyWebSource.Account.SIGNED_OUT, source.account());
+	}
+
+	@Test
+	void aBrowserThatNeverComesBackTimesOutFreesThePortAndANewSignInWorks(@TempDir Path dir) throws Exception {
+		SpotifyWebSource source = new SpotifyWebSource(() -> ID, dir.resolve("login.json"));
+		int port;
+		try (ServerSocket probe = freeServer()) {
+			port = probe.getLocalPort();
+		}
+		source.loginPort = port;
+		source.loginTimeoutMs = 300;
+		try {
+			source.startLogin();
+			long limit = System.nanoTime() + 30 * SEC;
+			while (source.account() == SpotifyWebSource.Account.WAITING && System.nanoTime() < limit) {
+				Thread.sleep(10);
+			}
+			assertEquals(SpotifyWebSource.Account.SIGNED_OUT, source.account());
+			assertEquals("Sign-in timed out", source.problem());
+			try (ServerSocket again = new ServerSocket(port, 4, InetAddress.getByAddress(new byte[] {127, 0, 0, 1}))) {
+				assertEquals(port, again.getLocalPort(), "the port was given back");
+			}
+			source.loginTimeoutMs = 60_000;
+			source.startLogin();
+			assertEquals(SpotifyWebSource.Account.WAITING, source.account());
+			assertEquals(port, source.boundLoginPort());
+			assertEquals("", source.problem(), "the new try starts clean");
+		} finally {
+			source.cancelLogin();
 		}
 	}
 

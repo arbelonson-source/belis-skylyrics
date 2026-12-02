@@ -69,6 +69,14 @@ public final class LyricsRenderer {
 	static final float SLIDE_PART = 0.35f;
 	/** Lines show a little before their timestamp so the animation has finished when the singing starts. */
 	public static final long LEAD_MS = 150;
+
+	/**
+	 * The song time the lyrics are shown at, for the song at {@code positionMs}: the general and the song's own timing and
+	 * {@link #LEAD_MS} added. The sky, the top bar and the key that has the Narrator read the line all ask here.
+	 */
+	public static long songTime(long positionMs, SkyLyricsConfig cfg, Track track) {
+		return positionMs + cfg.offsetFor(track) + LEAD_MS;
+	}
 	/** Copies of a word drawn around it for the glow, in the inner and the outer ring. */
 	private static final int GLOW_INNER = 6, GLOW_OUTER = 4;
 	/** Copies in the one ring that light effects draw. */
@@ -123,7 +131,7 @@ public final class LyricsRenderer {
 	/** Title screen: rows of height the lyrics need, the size limits, and the wrap width (in text pixels). */
 	private static final float MENU_ROWS = 3.6f * ROW_H, MENU_MAX_SCALE = 1.5f, MENU_MIN_SCALE = 0.55f, MENU_WRAP = 260;
 	private static final float SECONDARY = 0.7f;
-	private static final float GAP = 5f;
+	static final float GAP = 5f;
 	private static final String DOTS = "♪  ♪  ♪";
 
 	/** The arc layout's letters are a bit smaller than the stacked lines': about 3 % of the screen height. */
@@ -191,6 +199,10 @@ public final class LyricsRenderer {
 	private long frozenTime;
 	private final LineClock clock = new LineClock();
 	private final Map<String, List<String>> wrapCache = new HashMap<>();
+	/** The rows of the romaji lines (see {@link Draw#romajiRows}) and, for the Arc layout, at its own width; dropped with the lines. */
+	private final Map<String, List<String>> romajiRowCache = new HashMap<>(), arcRomajiRowCache = new HashMap<>();
+	/** {@link #infoCache} for the romaji lines: they are wrapped at their own width, so a line of the same words has other rows. */
+	private final Map<String, LineInfo> romajiInfoCache = new HashMap<>();
 	/** Where each character of a row starts, in display order (one extra entry: the row's width). */
 	private final Map<String, float[]> offsetCache = new HashMap<>();
 	/** The same for rows laid out right to left; a map of its own so no key string is built per frame. */
@@ -296,7 +308,7 @@ public final class LyricsRenderer {
 	private record ArcSlot(int index, ArcText arc) {}
 
 	/** A line cut into words and placed for the arc layout. */
-	private record ArcText(String[] words, float[] widths, int[] firstChar, int total, List<ArcLayout.Group> groups, boolean rtl) {}
+	private record ArcText(String[] words, float[] widths, int[] firstChar, int total, List<ArcLayout.Group> groups, boolean rtl, float space) {}
 
 	public LyricsRenderer(MediaTracker tracker, LyricsService service, AlbumArt art) {
 		this.tracker = tracker;
@@ -374,7 +386,7 @@ public final class LyricsRenderer {
 			PoseStack.Pose mark = context.poseStack().last();
 			try {
 				render(context);
-			} catch (RuntimeException | LinkageError e) {
+			} catch (Throwable e) {
 				unwindTo(context.poseStack(), mark);
 				throw e;
 			}
@@ -386,7 +398,7 @@ public final class LyricsRenderer {
 			PoseStack.Pose mark = context.matrices().last();
 			try {
 				render(context);
-			} catch (RuntimeException | LinkageError e) {
+			} catch (Throwable e) {
 				unwindTo(context.matrices(), mark);
 				throw e;
 			}
@@ -425,12 +437,10 @@ public final class LyricsRenderer {
 		boolean want = cfg.enabled && hasLyrics
 				//? if >=26.2 {
 				/*&& !(cfg.hideWithF1 && mc.gui.hud.isHidden())
-				&& !(cfg.hideInMenus && Visibility.inMenu(mc.gui.screen()))
 				*///?} else {
 				&& !(cfg.hideWithF1 && mc.options.hideGui)
-				&& !(cfg.hideInMenus && Visibility.inMenu(mc.screen))
 				//?}
-				&& !(cfg.hideWhenPaused && !tracker.playing()) && !Visibility.hidden(mc, cfg);
+				&& !Visibility.hiddenByChoice(mc, cfg, tracker.playing()) && !Visibility.hidden(mc, cfg);
 		visibility = approach(visibility, want ? 1 : 0, dt * 3f);
 		updateColor(cfg, dt, now, shown.indexAt(time));
 		updateDaylight(mc, camera, dt);
@@ -473,6 +483,7 @@ public final class LyricsRenderer {
 			if (room != arcFitRoom) {
 				arcFitRoom = room;
 				arcCache.clear();
+				arcRomajiRowCache.clear();
 			}
 			// And a line taller than the screen scrolls to the words being sung
 			arcViewTall = arcView(sky, cfg.size, mc.options.fov().get());
@@ -658,6 +669,11 @@ public final class LyricsRenderer {
 		//?}
 	}
 
+	/** {@code lyrics} as shown: none when they are not timed and the player prefers nothing then (they can't follow the song). */
+	public static Lyrics shownKind(Lyrics lyrics, SkyLyricsConfig cfg) {
+		return !cfg.showPlainLyrics && !lyrics.synced() && !lyrics.instrumental() ? Lyrics.NONE : lyrics;
+	}
+
 	/** Takes up the lyrics to show, sets {@link #hasLyrics}, and returns the song time to show them at. */
 	long takeLyrics(SkyLyricsConfig cfg) {
 		// One read of the tracker, so the song and its position belong together
@@ -667,17 +683,17 @@ public final class LyricsRenderer {
 		Track loaded = snap.track();
 		// The tracker moves to a new song a moment before the lyrics are asked for: never show the old song's lines then
 		// (title and artist only: a late album alone doesn't reload the lyrics)
-		Lyrics current = loaded.title().equals(playing.title()) && loaded.artist().equals(playing.artist()) ? snap.lyrics() : Lyrics.NONE;
-		if (!cfg.showPlainLyrics && !current.synced() && !current.instrumental()) {
-			current = Lyrics.NONE; // unsynced lyrics can't follow the song, some people prefer nothing
-		}
-		long time = tracker.positionMs(now) + cfg.offsetFor(playing) + LEAD_MS;
+		Lyrics current = shownKind(loaded.title().equals(playing.title()) && loaded.artist().equals(playing.artist()) ? snap.lyrics() : Lyrics.NONE, cfg);
+		long time = songTime(tracker.positionMs(now), cfg, playing);
 		hasLyrics = !current.isEmpty() || current.instrumental();
 		if (hasLyrics) {
 			if (current != shown) {
 				shown = current;
 				clock.reset();
 				wrapCache.clear();
+				romajiRowCache.clear();
+				arcRomajiRowCache.clear();
+				romajiInfoCache.clear();
 				offsetCache.clear();
 				offsetCacheRtl.clear();
 				infoCache.clear();
@@ -703,6 +719,9 @@ public final class LyricsRenderer {
 			wrapCacheProbe = probe;
 			wrapCacheEpoch = epoch;
 			wrapCache.clear();
+			romajiRowCache.clear();
+			arcRomajiRowCache.clear();
+			romajiInfoCache.clear();
 			offsetCache.clear();
 			offsetCacheRtl.clear();
 			infoCache.clear();
@@ -1232,22 +1251,24 @@ public final class LyricsRenderer {
 		// Over by the time the next line comes, however short this one is: cut off half way, the stack hopped and the old line vanished
 		float p = changeProgress(now - clock.changedAt(), untilNextMs(shown, index, time), ANIM_NS);
 		boolean stepForward = index == clock.previous() + 1;
+		// Lines that change places in one spot: the old romaji goes before the new one comes (a stack that moves keeps each with its line)
+		float romajiOut = romajiChange(cfg.animation, stepForward, true, p), romajiIn = romajiChange(cfg.animation, stepForward, false, p);
 
 		switch (cfg.animation) {
 			case RISE -> {
 				if (stepForward) {
 					arrangement(draw, cfg, index, time, riseShift(p), visibility, 1, now);
 				} else {
-					crossfade(draw, cfg, index, time, p, now);
+					crossfade(draw, cfg, index, time, p, now, romajiOut, romajiIn);
 				}
 			}
-			case FADE -> crossfade(draw, cfg, index, time, p, now);
+			case FADE -> crossfade(draw, cfg, index, time, p, now, romajiOut, romajiIn);
 			case POP -> {
 				if (p < 1 && clock.previous() != Integer.MIN_VALUE) {
-					arrangement(draw, cfg, clock.previous(), time, 0, visibility * Math.max(0, 1 - p * 2.5f), 1, now);
+					arrangement(draw, cfg, clock.previous(), time, 0, visibility * Math.max(0, 1 - p * 2.5f), 1, now, romajiOut);
 				}
 				float pop = Calm.around(0.8f + 0.2f * easeOutBack(p), 1, Calm.motion());
-				arrangement(draw, cfg, index, time, 0, visibility * Math.min(1, p * 2f), pop, now);
+				arrangement(draw, cfg, index, time, 0, visibility * Math.min(1, p * 2f), pop, now, romajiIn);
 			}
 			case TYPEWRITER -> arrangement(draw, cfg, index, time, 0, visibility, 1, now);
 			case SLIDE -> {
@@ -1261,9 +1282,9 @@ public final class LyricsRenderer {
 			case WORDS -> {
 				// The old line fades away while the new one's words come in one after another
 				if (p < 1 && clock.previous() != Integer.MIN_VALUE) {
-					arrangement(draw, cfg, clock.previous(), time, 0, visibility * (1 - easeInOut(Math.min(1, p * 1.6f))), 1, now);
+					arrangement(draw, cfg, clock.previous(), time, 0, visibility * (1 - easeInOut(Math.min(1, p * 1.6f))), 1, now, romajiOut);
 				}
-				arrangement(draw, cfg, index, time, 0, visibility, 1, now);
+				arrangement(draw, cfg, index, time, 0, visibility, 1, now, romajiIn);
 			}
 		}
 	}
@@ -1369,12 +1390,12 @@ public final class LyricsRenderer {
 		return SLIDE_PART * easeInOut(Mth.clamp(p, 0, 1));
 	}
 
-	private void crossfade(Draw draw, SkyLyricsConfig cfg, int index, long time, float p, long now) {
+	private void crossfade(Draw draw, SkyLyricsConfig cfg, int index, long time, float p, long now, float romajiOut, float romajiIn) {
 		float e = easeInOut(p);
 		if (p < 1 && clock.previous() != Integer.MIN_VALUE) {
-			arrangement(draw, cfg, clock.previous(), time, 0, visibility * (1 - e), 1, now);
+			arrangement(draw, cfg, clock.previous(), time, 0, visibility * (1 - e), 1, now, romajiOut);
 		}
-		arrangement(draw, cfg, index, time, 0, visibility * e, 1, now);
+		arrangement(draw, cfg, index, time, 0, visibility * e, 1, now, romajiIn);
 	}
 
 	/**
@@ -1382,12 +1403,18 @@ public final class LyricsRenderer {
 	 * that many slots (1 = the previous layout, 0 = settled), which makes the scrolling animation.
 	 */
 	private void arrangement(Draw draw, SkyLyricsConfig cfg, int center, long time, float shift, float alpha, float popScale, long now) {
+		arrangement(draw, cfg, center, time, shift, alpha, popScale, now, 1);
+	}
+
+	/** {@link #arrangement} with the romaji under the line at {@code romajiShare} of its fade (see {@link #romajiChange}). */
+	private void arrangement(Draw draw, SkyLyricsConfig cfg, int center, long time, float shift, float alpha, float popScale, long now,
+			float romajiShare) {
 		if (alpha <= 0.01f) {
 			return;
 		}
 		// through: how far the singing is through the line, 0 to 1, for a line too tall for the view to scroll by
 		record Item(String text, float r, float scale, float alpha, float highlight, float sung, float through, int maxChars, float wordsT,
-				float flareT) {
+				float flareT, String romaji) {
 		}
 		List<Item> items = new ArrayList<>();
 		for (int i = center - 2; i <= center + 2; i++) {
@@ -1400,6 +1427,7 @@ public final class LyricsRenderer {
 				continue;
 			}
 			String text;
+			String romaji = "";
 			float sung;
 			float through = i < center ? 1 : 0;
 			if (i < 0) {
@@ -1423,6 +1451,9 @@ public final class LyricsRenderer {
 					*///?} else {
 					text = cfg.uppercase ? capitals(i, line.text()) : line.text();
 					//?}
+					if (romajiShown(cfg, line)) {
+						romaji = line.latin();
+					}
 					if (i < center || i == center && (!cfg.karaoke || !shown.synced())) {
 						sung = i == center || i < center ? 1 : 0;
 					} else if (i == center) {
@@ -1466,13 +1497,16 @@ public final class LyricsRenderer {
 				}
 			}
 			float stale = slotFade(shown, center, i, time);
-			items.add(new Item(text, r, scale, a * alpha * stale, highlight, sung, through, maxChars, wordsT, flareT));
+			items.add(new Item(text, r, scale, a * alpha * stale, highlight, sung, through, maxChars, wordsT, flareT, highlight > 0.02f ? romaji : ""));
 		}
 		if (items.isEmpty()) {
 			return;
 		}
 
 		float[] rs = new float[items.size()], heights = new float[items.size()], leans = new float[items.size()];
+		// The room each line's romaji takes under it (0 for most), and its rows; kept apart from the line's own height
+		float[] extras = new float[items.size()];
+		@Nullable List<List<String>> romajiRows = null;
 		for (int k = 0; k < items.size(); k++) {
 			Item it = items.get(k);
 			rs[k] = it.r;
@@ -1482,12 +1516,34 @@ public final class LyricsRenderer {
 				// Taller than the view: scroll to the words being sung
 				LineInfo info = draw.info(it.text, rows);
 				leans[k] = linesLean(info.starts, info.total, it.through, ROW_H * it.scale, draw.view);
+			} else if (!it.romaji.isEmpty()) {
+				// It grows in as the line comes to the middle, and takes its room, so the lines near it move aside; a line
+				// too tall to leave room for it in the view goes without
+				List<String> rr = draw.romajiRows(it.romaji);
+				float extra = romajiExtra(rr.size(), it.scale, it.highlight);
+				if (extra > 0 && heights[k] + extra <= draw.view) {
+					if (romajiRows == null) {
+						romajiRows = new ArrayList<>(java.util.Collections.nCopies(items.size(), List.<String>of()));
+					}
+					romajiRows.set(k, rr);
+					extras[k] = extra;
+					heights[k] += extra;
+					leans[k] = -extra / 2; // the line stays where it always sat; the romaji hangs below it
+				}
 			}
 		}
 		float[] ys = stack(rs, heights, leans);
 		for (int k = 0; k < items.size(); k++) {
 			Item it = items.get(k);
-			draw.line(it.text, ys[k], it.scale, it.alpha, it.highlight, it.sung, it.maxChars, it.wordsT, it.flareT);
+			draw.line(it.text, ys[k] - extras[k] / 2, it.scale, it.alpha, it.highlight, it.sung, it.maxChars, it.wordsT, it.flareT);
+			if (extras[k] > 0 && romajiRows != null) {
+				// Smaller and dimmer than the line, in the line's colour, filling as the line is sung
+				List<String> rr = romajiRows.get(k);
+				float scale = it.scale * ROMAJI_SCALE * Math.min(1, it.highlight);
+				float height = rr.size() * ROW_H * scale;
+				draw.line(it.romaji, rr, romajiCentre(ys[k], heights[k], height), scale, it.alpha * ROMAJI_ALPHA * Math.min(1, it.highlight) * romajiShare,
+						it.highlight, it.sung, -1, Float.NaN, Float.NaN);
+			}
 		}
 	}
 
@@ -1511,6 +1567,74 @@ public final class LyricsRenderer {
 	/** Whether the wait before a first line at {@code firstMs} shows the little notes that fill up until the singing starts. */
 	static boolean introNotes(long firstMs) {
 		return firstMs >= INTRO_NOTES_MS;
+	}
+
+	/** The romaji line is this much the size of the line it sits under (Lines), or of an Arc word (Arc), and this dim next to it. */
+	static final float ROMAJI_SCALE = 0.6f, ARC_ROMAJI_SCALE = 0.55f, ROMAJI_ALPHA = 0.75f;
+	/** Air between a Lines line and its romaji, and between the lowest word of an Arc line and its romaji (own units, before scaling). */
+	private static final float ROMAJI_PAD = 1.5f, ARC_ROMAJI_PAD = 2f;
+	/** How far below its middle a row of an Arc group reaches, with room for letters that hang under the line. */
+	private static final float ARC_HALF_ROW = 5f;
+
+	/** Whether the small romaji line is drawn for {@code line}: the setting is on, the line has some, and the layout is Lines or Arc (World is unchanged). */
+	static boolean romajiShown(SkyLyricsConfig cfg, LyricLine line) {
+		return cfg.showRomaji && cfg.layout != Layout.WORLD && !line.isBreak() && !line.latin().isEmpty();
+	}
+
+	/**
+	 * The room a Lines line's romaji takes under it: {@code rows} rows of small text and a little air, at the line's
+	 * {@code scale}, of which only {@code share} (0 to 1, how far the line is at the middle) is there yet, so the
+	 * neighbours move aside as it grows in and never meet it.
+	 */
+	static float romajiExtra(int rows, float scale, float share) {
+		if (rows <= 0 || !(share > 0)) {
+			return 0;
+		}
+		float s = Math.min(1, share);
+		return (rows * ROW_H * ROMAJI_SCALE + ROMAJI_PAD) * scale * s;
+	}
+
+	/** Whether the old line and the new one of a change share a spot (the old fades where the new comes in), so their romaji would be drawn on top of each other. */
+	static boolean changeOverlaps(Animation animation, boolean stepForward) {
+		return switch (animation) {
+			case WORDS, FADE, POP -> true;
+			case RISE -> !stepForward;
+			case SLIDE, TYPEWRITER -> false;
+		};
+	}
+
+	/** The share of a change (see {@link #changeProgress}) in which the old line's romaji fades out, and then the new one's fades in. */
+	private static final float ROMAJI_SWAP = 0.4f;
+
+	/**
+	 * How much of a line's romaji shows {@code p} into a change of line, as a share of its own fade (1 = as it is once settled).
+	 * Where the old line and the new one share a spot ({@link #changeOverlaps}), the old romaji is fully out before the new one
+	 * starts in, so the two small lines are never on top of each other (the lines above them are the ordinary crossfade).
+	 * {@code leaving} is for the old line's romaji.
+	 */
+	static float romajiChange(Animation animation, boolean stepForward, boolean leaving, float p) {
+		if (!changeOverlaps(animation, stepForward)) {
+			return 1;
+		}
+		return leaving ? Mth.clamp(1 - p / ROMAJI_SWAP, 0, 1) : Mth.clamp((p - ROMAJI_SWAP) / ROMAJI_SWAP, 0, 1);
+	}
+
+	/** Where the middle of a romaji {@code height} tall goes in a line's box of {@code boxHeight} centred at {@code boxCentre}: at its foot. */
+	static float romajiCentre(float boxCentre, float boxHeight, float height) {
+		return boxCentre + boxHeight / 2 - height / 2;
+	}
+
+	/**
+	 * Where the middle of {@code rows} rows of romaji goes under an Arc line, in the line's units: below the lowest edge of
+	 * any of its groups (turned and sized as they are, {@code space} between their words), with a little air.
+	 */
+	static float arcRomajiCentre(List<ArcLayout.Group> groups, float[] widths, float space, int rows) {
+		float bottom = -Float.MAX_VALUE;
+		for (ArcLayout.Group g : groups) {
+			float half = ArcLayout.width(widths, g.from(), g.to(), space) * g.scale() / 2;
+			bottom = Math.max(bottom, g.y() + ARC_HALF_ROW * g.scale() + half * Math.abs(Mth.sin(g.angle() * DEG)));
+		}
+		return bottom + ARC_ROMAJI_PAD + rows * ROW_H * ARC_ROMAJI_SCALE / 2;
 	}
 
 	/**
@@ -1805,6 +1929,16 @@ public final class LyricsRenderer {
 			return rows;
 		}
 
+		/** The rows of a line's romaji, wrapped as wide as the line's own rows are once it is drawn at {@link #ROMAJI_SCALE}. */
+		List<String> romajiRows(String text) {
+			List<String> rows = romajiRowCache.get(text);
+			if (rows == null) {
+				rows = wrap(font, base, text, wrapWidth / ROMAJI_SCALE);
+				romajiRowCache.put(text, rows);
+			}
+			return rows;
+		}
+
 		float[] offsets(String row, Display d, boolean rtl) {
 			// The same row is laid out differently by line direction (and apart from the default Display.of(row)), so it is part of the key
 			Map<String, float[]> cache = rtl ? offsetCacheRtl : offsetCache;
@@ -1824,6 +1958,15 @@ public final class LyricsRenderer {
 			if (info == null) {
 				info = LineInfo.of(text, rows);
 				infoCache.put(text, info);
+			}
+			return info;
+		}
+
+		LineInfo romajiInfo(String text, List<String> rows) {
+			LineInfo info = romajiInfoCache.get(text);
+			if (info == null) {
+				info = LineInfo.of(text, rows);
+				romajiInfoCache.put(text, info);
 			}
 			return info;
 		}
@@ -1884,7 +2027,7 @@ public final class LyricsRenderer {
 			// Cut into more rows when the usual ones would run off the sides of the view
 			List<ArcLayout.Group> groups = ArcLayout.fit(widths, pause, split.tight(), space, ArcLayout.seed(index, text),
 					TopBarWords.visualRanks(pieces), arcFitRoom);
-			return new ArcText(words.toArray(String[]::new), widths, firstChar, Math.max(1, cps.length), groups, rtl);
+			return new ArcText(words.toArray(String[]::new), widths, firstChar, Math.max(1, cps.length), groups, rtl, space);
 		}
 
 		/**
@@ -2004,6 +2147,41 @@ public final class LyricsRenderer {
 				}
 				canvas.pop();
 			}
+			// The romaji, small, under the lowest words (a line so tall it scrolls goes without)
+			if (focus == 0 && romajiShown(cfg, line) && !arc.groups().isEmpty()) {
+				float in = leaving ? 1 : timed ? Mth.clamp((sungAt - start) / (float) ARC_WORD_FADE_MS, 0, 1) : arcUntimedShown(since, 0);
+				arcRomaji(line.latin(), arc, alpha * ROMAJI_ALPHA * easeOutCubic(in), dark, light);
+			}
+			canvas.pop();
+		}
+
+		/** The rows of an Arc line's romaji: as wide as the line's own rows may be once it is drawn at {@link #ARC_ROMAJI_SCALE}. */
+		private List<String> arcRomajiRows(String text) {
+			List<String> rows = arcRomajiRowCache.get(text);
+			if (rows == null) {
+				float room = Math.min(2 * arcFitRoom * 0.9f, ArcLayout.ROW_WIDTH * 1.3f);
+				rows = wrap(font, base, text, room / ARC_ROMAJI_SCALE);
+				arcRomajiRowCache.put(text, rows);
+			}
+			return rows;
+		}
+
+		/** An Arc line's romaji, centred under its words in the line's colour at {@code alpha}, smaller than the words. */
+		private void arcRomaji(String text, ArcText arc, float alpha, int dark, int light) {
+			if (alpha <= 0.01f) {
+				return;
+			}
+			List<String> rows = arcRomajiRows(text);
+			if (rows.isEmpty()) {
+				return;
+			}
+			canvas.push(0, arcRomajiCentre(arc.groups(), arc.widths(), arc.space(), rows.size()), ARC_ROMAJI_SCALE, 0);
+			int face = toned(0.5f);
+			for (int r = 0; r < rows.size(); r++) {
+				String row = rows.get(r);
+				float width = LyricsFont.width(font, base, drawn(row, false));
+				word(row, false, -width / 2, (r - (rows.size() - 1) / 2f) * ROW_H - GLYPH_MIDDLE, alpha, face, dark, light, 0, false);
+			}
 			canvas.pop();
 		}
 
@@ -2057,15 +2235,21 @@ public final class LyricsRenderer {
 		 */
 		void line(String text, float y, float scale, float alpha, float highlight, float sung, int maxChars, float wordsT,
 				float flareT) {
+			line(text, null, y, scale, alpha, highlight, sung, maxChars, wordsT, flareT);
+		}
+
+		/** {@link #line(String, float, float, float, float, float, int, float, float)} with the rows given ({@code null}: wrapped as usual). */
+		void line(String text, @Nullable List<String> given, float y, float scale, float alpha, float highlight, float sung, int maxChars,
+				float wordsT, float flareT) {
 			alpha *= cfg.opacity;
 			if (alpha <= 0.01f) {
 				return;
 			}
-			List<String> rows = rows(text);
+			List<String> rows = given != null ? given : rows(text);
 			if (rows.isEmpty()) {
 				return; // only a line of nothing but spaces wraps to no rows
 			}
-			LineInfo info = info(text, rows);
+			LineInfo info = given != null ? romajiInfo(text, rows) : info(text, rows);
 			int[] starts = info.starts;
 			int total = info.total, words = info.words;
 			float sungChars = sung * total;
@@ -2106,7 +2290,8 @@ public final class LyricsRenderer {
 				float[] flare = scratchFlare;
 				int[] rank = wordRanks(row);
 				for (int v = 0; v < n; v++) {
-					int ci = charIndex + d.logical[v];
+					// By character (group), so a typed-in letter brings its vowel and tone marks with it
+					int ci = charIndex + d.group[v];
 					int word = wordIndex + rank[d.logical[v]];
 					float wordStart = byWord ? word * stagger : 0;
 					float f = 1;
@@ -2162,7 +2347,7 @@ public final class LyricsRenderer {
 						LastStyle last = new LastStyle();
 						FormattedCharSequence seq = sink -> {
 							for (int v = a0; v < a1; v++) {
-								float fill = Mth.clamp(sungChars - (start + d.logical[v]), 0, 1);
+								float fill = fillOf(sungChars, start, d.group[v]);
 								Style st;
 								if (tone < 0 && last.style != null && fill == last.fill) {
 									// Without a second tone the colour depends on the fill alone
@@ -2170,7 +2355,7 @@ public final class LyricsRenderer {
 								} else {
 									int c = mix(mix(secondary, mix(dim, bright, fill), highlight), 0xFFFFFF, 0.35f * fl);
 									if (tone >= 0) {
-										float t = letters < 2 ? 0 : (start + d.logical[v]) / (float) (letters - 1);
+										float t = letters < 2 ? 0 : (start + d.group[v]) / (float) (letters - 1);
 										int shade = mix(mix(secondaryTo, mix(dimTo, brightTo, fill), highlight), 0xFFFFFF, 0.35f * fl);
 										c = mix(c, shade, t);
 									}
@@ -2194,7 +2379,7 @@ public final class LyricsRenderer {
 								for (int v = a0; v < a1; v++) {
 									// Two-tone: the glow follows the letters into the second colour; only its strength comes from the copy
 									Style glowStyle = tone < 0 ? base
-											: colors.of(base, mix(halo, haloTo, letters < 2 ? 0 : (start + d.logical[v]) / (float) (letters - 1)));
+											: colors.of(base, mix(halo, haloTo, letters < 2 ? 0 : (start + d.group[v]) / (float) (letters - 1)));
 									if (!sink.accept(v, glowStyle, d.cps[v])) {
 										return false;
 									}
@@ -2262,6 +2447,14 @@ public final class LyricsRenderer {
 		return starts;
 	}
 
+	/**
+	 * How much of a glyph has been sung, 0 to 1, {@code sungChars} letters into the line: the character it belongs to
+	 * ({@code group}, from {@link Display#group}) counts as one letter, so a vowel or tone mark is filled together with its base.
+	 */
+	static float fillOf(float sungChars, int rowStart, int group) {
+		return Mth.clamp(sungChars - (rowStart + group), 0, 1);
+	}
+
 	private static final float WORD_STAGGER = 0.07f;
 	private static final float WORD_FADE = 0.25f;
 	static final float PULSE_RISE = 0.07f;
@@ -2306,8 +2499,13 @@ public final class LyricsRenderer {
 		return k * k;
 	}
 
-	/** A row in display order: right-to-left runs (Hebrew, Arabic) reversed, with each character's logical index. */
-	record Display(int[] cps, int[] logical) {
+	/**
+	 * A row in display order: right-to-left runs (Hebrew, Arabic) reversed, with each glyph's logical index.
+	 * {@code group} is the logical index of the first code point of the character the glyph belongs to (a letter with
+	 * its vowel or tone marks, an emoji with its skin tone): whatever is done per letter (karaoke fill, fade, typing)
+	 * goes by it, so a mark is never filled or shown apart from its letter. It is {@code logical} itself when no glyph joins another.
+	 */
+	record Display(int[] cps, int[] logical, int[] group) {
 		/**
 		 * The same rows and words are drawn every frame, so their layout is kept instead of recomputed. Big enough for
 		 * the World cards, the sky rows and every word of the top bar's old and new line at once, since a cache that
@@ -2375,8 +2573,9 @@ public final class LyricsRenderer {
 			for (int i = 0; i < n; i++) {
 				logical[i] = i;
 			}
+			int[] cluster = TextCut.clusterStarts(row);
 			if (!Bidi.requiresBidi(row.toCharArray(), 0, row.length())) {
-				return dropMarks(new Display(cps, logical));
+				return dropMarks(new Display(cps, logical, cluster));
 			}
 			int[] charToCp = new int[row.length() + 1];
 			for (int off = 0, i = 0; off < row.length(); i++) {
@@ -2404,8 +2603,7 @@ public final class LyricsRenderer {
 			for (int run : order) {
 				int from = charToCp[bidi.getRunStart(run)], to = charToCp[bidi.getRunLimit(run)];
 				boolean rtl = (bidi.getRunLevel(run) & 1) == 1;
-				for (int k = 0; k < to - from; k++) {
-					int i = rtl ? to - 1 - k : from + k;
+				for (int i : runOrder(cluster, from, to, rtl)) {
 					if (shaped[i] == ' ' && cps[i] != ' ') {
 						// The alef of a lam-alef, which is now part of the lam's letter
 						continue;
@@ -2422,7 +2620,35 @@ public final class LyricsRenderer {
 					outLogical[v++] = i;
 				}
 			}
-			return new Display(Arrays.copyOf(outCps, v), Arrays.copyOf(outLogical, v));
+			int[] outGroup = new int[v];
+			for (int k = 0; k < v; k++) {
+				outGroup[k] = cluster[outLogical[k]];
+			}
+			return new Display(Arrays.copyOf(outCps, v), Arrays.copyOf(outLogical, v), outGroup);
+		}
+
+		/**
+		 * The code points {@code from} to {@code to} of a run in the order they are drawn. A right-to-left run is written
+		 * backwards by character, not by code point: the last character first, each one's own code points in their order
+		 * (a letter, then its marks), so a mark never ends up before its letter.
+		 */
+		private static int[] runOrder(int[] cluster, int from, int to, boolean rtl) {
+			int[] order = new int[to - from];
+			int k = 0;
+			if (!rtl) {
+				for (int i = from; i < to; i++) {
+					order[k++] = i;
+				}
+				return order;
+			}
+			for (int end = to; end > from; ) {
+				int start = Math.max(from, cluster[end - 1]);
+				for (int i = start; i < end; i++) {
+					order[k++] = i;
+				}
+				end = start;
+			}
+			return order;
 		}
 
 		/**
@@ -2464,7 +2690,14 @@ public final class LyricsRenderer {
 					outLogical[v++] = d.logical()[i];
 				}
 			}
-			return new Display(outCps, outLogical);
+			int[] outGroup = new int[outCps.length];
+			v = 0;
+			for (int i = 0; i < cps.length; i++) {
+				if (!directionMark(cps[i])) {
+					outGroup[v++] = d.group()[i];
+				}
+			}
+			return new Display(outCps, outLogical, outGroup);
 		}
 
 		static boolean arabicMark(int cp) {
@@ -2729,9 +2962,7 @@ public final class LyricsRenderer {
 	}
 
 	private static String firstCharacter(String text) {
-		BreakIterator it = BreakIterator.getCharacterInstance();
-		it.setText(text);
-		return text.substring(0, it.next());
+		return TextCut.head(text);
 	}
 
 	/** The pieces of a word between the places where the line-break rules (and, for Thai, its dictionary) allow a break. */

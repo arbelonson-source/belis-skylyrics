@@ -1,0 +1,114 @@
+# Floating lyrics looking up, and the "line over for 1.5 s fades" rule, shot the way a player sees them (check/float307;
+# GUI scale 2, night, the demo song, music playing the whole time). Run it on 1.21.11 and 26.3:
+#   gh workflow run screenshots.yml -R arbelonson-source/belis-skylyrics --ref check/float307 -f version=1.21.11 -f script=.github/checks/float307.txt
+#
+# Why this replaces the Floating and Pauses shots of seen302-lyrics.txt:
+# - That script left the layout on World (the default). World words ignore Placement (they gather by Direction, standing
+#   in the world), so its "floating-60" and "-89" pictures were World cards seen edge-on, not Floating lyrics. Placement
+#   Floating is for Lines and Arc, so here the layout is set first.
+# - Its pause shots had a marked pause ("(Solo)") in the middle: the lines above and below the line being sung stay
+#   there by design, the 1.5 s fade is only for the line being sung (a long gap with no pause, the last line).
+#
+# Part 1, Lines + Floating (the stack follows your view, a little above the crosshair; look = yaw pitch, negative pitch = up):
+#  1-5. float307-lines-0, -20, -45, -60, -89: three lines of readable words, upright, the same distance above the crosshair
+#       in every picture (about 11 degrees above it), the crosshair never covered by words.
+# Part 2, Arc + Floating (a new line is aimed where you look when it starts, so each shot waits for a line change and
+#   is a burst of 3 pictures 0.4 s apart from that change):
+#  6-10. float307-arc-0_00 .. -89_02: each burst's words sit a little above the crosshair, upright, none squashed.
+# Part 3, "Pauses" (Lines, lines 20 s apart: each is sung for 12 s and then nothing comes for 8 s, with no pause marker):
+#  11. float307-gap-lit: 11.5 s into "Hello again": lit, "Second line" dim below it.
+#  12. float307-gap-fade_00 .. _09: from about 12.8 s, a picture every 0.2 s: "Hello again" is over at 12 s, stays
+#      lit until 13.4 s, then dims over the next 0.4 s and is gone by about 13.8 s (around _03 to _05); "Second line" below stays dim all along.
+#  13. float307-gap-gone: 17 s: "Hello again" is gone, only the dim "Second line" is left.
+#  14. float307-arc-gap_00 .. _09: the same in Arc: the line being sung is drawn whole, then fades out between 13.4 and 13.8 s.
+# Part 4, a marked pause for contrast (design: the stack stays, the notes fill the middle):
+#  15. float307-pause: "(Solo)" is a pause: three notes in the middle, "Hello again" above and "Last words here" below
+#      still there (they do not fade while the next line is still to come).
+# The game log must have no error from SkyLyrics.
+
+cmd weather clear
+cmd time set midnight
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+guiscale 2
+set recordCard false
+set nowPlayingHud true
+set hudOnlyOnChange false
+set layout LINES
+set placement FLOATING
+lines Every light is glowing softly | Over the quiet rooftops tonight | Hold on to the moment with me
+look 0 0
+sleep 6
+
+# Part 1: Lines, floating, looking up
+look 0 0
+sleep 2.5
+shot float307-lines-0
+look 0 -20
+sleep 2.5
+shot float307-lines-20
+look 0 -45
+sleep 2.5
+shot float307-lines-45
+look 0 -60
+sleep 2.5
+shot float307-lines-60
+look 0 -89
+sleep 2.5
+shot float307-lines-89
+
+# Part 2: Arc, floating: a line's spot is chosen when it starts, so each look waits for a line change
+look 0 0
+set layout ARC
+lines Every light is glowing softly tonight | Over the quiet rooftops we sing | Hold on to the moment with me
+sleep 5
+burstat float307-arc-0 3 400
+sleep 7
+look 0 -20
+sleep 1
+burstat float307-arc-20 3 400
+sleep 7
+look 0 -45
+sleep 1
+burstat float307-arc-45 3 400
+sleep 7
+look 0 -60
+sleep 1
+burstat float307-arc-60 3 400
+sleep 7
+look 0 -89
+sleep 1
+burstat float307-arc-89 3 400
+sleep 7
+look 0 -20
+set placement SKY
+
+# Part 3: a line that has been over for 1.5 s fades (Lines: 0, 20 and 40 s; each is sung for 12 s, then 8 s of nothing)
+set layout LINES
+fastlines 20000 Hello again | Second line | Third line
+seek 11
+sleep 0.5
+shot float307-gap-lit
+seek 12.6
+sleep 0.2
+burst float307-gap-fade 10 200
+sleep 3
+seek 16
+sleep 1
+shot float307-gap-gone
+
+# The same in Arc
+set layout ARC
+fastlines 20000 Hello again | Second line | Third line
+seek 12.6
+sleep 0.2
+burst float307-arc-gap 10 200
+sleep 3
+
+# Part 4: a marked pause for contrast
+set layout LINES
+lines Hello again | (Solo) | Last words here
+seek 4.6
+sleep 1
+shot float307-pause
+set layout WORLD

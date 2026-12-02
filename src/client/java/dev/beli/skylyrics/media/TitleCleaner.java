@@ -216,6 +216,14 @@ public final class TitleCleaner {
 	private static final Pattern FRONT_BRACKET = Pattern.compile(
 			"[(\\[\uFF08\uFF3B\u3010\u3014]([^)\\]\uFF09\uFF3D\u3011\u3015]*)[)\\]\uFF09\uFF3D\u3011\u3015]\\s*(\\S.*)");
 	/**
+	 * {@link #FRONT_BRACKET} for a singer's name in front of a cover: a full-width bracket may touch the song ("\u3010Name\u3011Song"), but a
+	 * plain "(" or "[" must be followed by a space or another bracket: "(G)I-DLE - TOMBOY" starts with a group's own name, whose
+	 * bracket is part of it.
+	 */
+	private static final Pattern FRONT_SINGER = Pattern.compile(
+			"[(\\[\uFF08\uFF3B\u3010\u3014]([^)\\]\uFF09\uFF3D\u3011\u3015]*)[)\\]\uFF09\uFF3D\u3011\u3015]"
+					+ "(?:(?<=[\uFF09\uFF3D\u3011\u3015])|(?=[\\s(\\[\uFF08\uFF3B\u3010\u3014]))\\s*(\\S.*)");
+	/**
 	 * A series tag in front of the artist: "[STATION]", "[SM STATION]", "[STATION X 0]" (SM Entertainment's SM STATION). Only a
 	 * bracket that starts with it: "[Gas Station]" or "[Space Station Live]" may be part of the song's own name.
 	 */
@@ -230,7 +238,17 @@ public final class TitleCleaner {
 			"\u30B0\u30DF", "meiko", "kaito", "\u91CD\u97F3\u30C6\u30C8", "kasaneteto", "\u53EF\u4E0D", "kafu", "\u7D50\u6708\u3086\u304B\u308A", "yuzukiyukari", "\u30EC\u30F3", "\u30EA\u30F3", "\u30EB\u30AB", "luka");
 	/** A bracket after a Vocaloid song that is no producer's name: a tag for the song, its kind or its video. */
 	private static final Pattern NOT_PRODUCER = Pattern.compile(
-			"(?i).*(\u30AA\u30EA\u30B8\u30CA\u30EB|original|\u30DC\u30AB\u30ED|\u30DC\u30FC\u30AB\u30ED|vocaloid|\u65B0\u66F2|\u66F2|\u7248|\\bver\\b|\\bmv\\b|\\bpv\\b|3d|\u6B4C|cover|\u30AB\u30D0\u30FC|feat|\u30D5\u30A3\u30FC\u30C1\u30E3\u30EA\u30F3\u30B0|\u5B57\u5E55|\u8abf\u6559).*");
+			"(?i).*(\u30AA\u30EA\u30B8\u30CA\u30EB|original|\u30DC\u30AB\u30ED|\u30DC\u30FC\u30AB\u30ED|vocaloid|\u65B0\u66F2|\u66F2|\u7248|\\bver\\b|\\bmv\\b|\\bpv\\b|3d|\u6B4C|cover|\u30AB\u30D0\u30FC|feat|\u30D5\u30A3\u30FC\u30C1\u30E3\u30EA\u30F3\u30B0|\u5B57\u5E55|\u8abf\u6559"
+					+ "|\\b(?:remix|mix|edit|version|acoustic|english|piano|short|full|live|arrange|instrumental|inst|karaoke|off[ -]?vocal)\\b|\u30A2\u30EC\u30F3\u30B8|\u30D4\u30A2\u30CE|\u82F1\u8A9E|\u30E9\u30A4\u30D6|\u30EA\u30DF\u30C3\u30AF\u30B9|\u30A4\u30F3\u30B9\u30C8|\u30AB\u30E9\u30AA\u30B1).*");
+
+	/**
+	 * Whether the bracket after a Vocaloid song names no producer: a tag word of {@link #NOT_PRODUCER}, or a version the title
+	 * patterns already know ("Remix", "Live", "Instrumental", "Karaoke", "Skrillex Remix").
+	 */
+	private static boolean notProducer(String who) {
+		return NOT_PRODUCER.matcher(who).matches() || VERSION_TAG.matcher(who).matches() || VERSION_END.matcher(who).matches()
+				|| NO_VOCALS.matcher(who).find();
+	}
 
 	/** Whether the bracket's words only name Vocaloid singing voices. */
 	private static boolean voices(String words) {
@@ -265,7 +283,7 @@ public final class TitleCleaner {
 		Matcher last = LAST_BRACKET.matcher(rest);
 		if (last.find() && last.start() > 0) {
 			String who = last.group(1).strip();
-			if (NOT_PRODUCER.matcher(who).matches()) {
+			if (notProducer(who)) {
 				return new String[] {rest.substring(0, last.start()).strip(), null}; // a tag ("\u3010\u30AA\u30EA\u30B8\u30CA\u30EB\u66F2\u3011"): goes, names no producer
 			}
 			if (!who.isEmpty() && !voices(who)) {
@@ -424,7 +442,7 @@ public final class TitleCleaner {
 			return null;
 		}
 		// "\u3010Hololive/Name\u3011Song\u3010\u6B4C\u3063\u3066\u307F\u305F\u3011": a bracket in front names the singer (and the group): it goes too
-		Matcher front = FRONT_BRACKET.matcher(t);
+		Matcher front = FRONT_SINGER.matcher(t);
 		if (front.matches() && !front.group(1).isBlank()) {
 			singers.add(front.group(1).strip());
 			t = front.group(2).strip();

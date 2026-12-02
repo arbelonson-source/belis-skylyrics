@@ -38,6 +38,7 @@ abstract class GlyphStitcherMixin {
 
 	@WrapMethod(method = "stitch")
 	private BakedSheetGlyph skylyrics$pagesByKind(GlyphInfo info, GlyphBitmap bitmap, Operation<BakedSheetGlyph> original) {
+		// unguarded: only sets flags, and the finally puts them back even if the game's own stitching throws
 		boolean before = SmoothPages.begin(texturePrefix.getNamespace(), bitmap);
 		try {
 			return original.call(info, bitmap);
@@ -52,6 +53,7 @@ abstract class GlyphStitcherMixin {
 
 	@WrapMethod(method = "stitch")
 	private BakedGlyph skylyrics$pagesByKind(SheetGlyphInfo bitmap, Operation<BakedGlyph> original) {
+		// unguarded: only sets flags, and the finally puts them back even if the game's own stitching throws
 		boolean before = SmoothPages.begin(name.getNamespace(), bitmap);
 		try {
 			return original.call(bitmap);

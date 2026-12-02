@@ -13,8 +13,8 @@ import org.slf4j.LoggerFactory;
  * A safety net for the places the game calls into the mod every frame or tick. One unexpected RuntimeException
  * there would crash the whole game, so it is caught instead: the first one is logged with its stack trace, later
  * ones only as a count once a minute, and that entry point sits out the next few seconds before it runs again.
- * Link errors (a method or class missing in one Minecraft version) are caught like exceptions; other Errors (out of
- * memory, stack overflow) are never caught.
+ * Every Throwable is caught (exceptions, link errors from a method or class missing in one Minecraft version, a stack
+ * overflow from a runaway recursion, an AssertionError) except the JVM's own fatal ones, see {@link #isFatal}.
  */
 public final class Guard {
 	/** How long an entry point stays off after it threw. */
@@ -62,7 +62,7 @@ public final class Guard {
 		this.sink = sink;
 	}
 
-	/** Runs {@code body} unless this entry point is muted; a RuntimeException or LinkageError from it is logged and mutes it. */
+	/** Runs {@code body} unless this entry point is muted; anything it throws (but a fatal error) is logged and mutes it. */
 	public static void run(String what, Runnable body) {
 		SHARED.attempt(what, body);
 	}
@@ -100,10 +100,24 @@ public final class Guard {
 		try {
 			body.accept(a, b);
 			return true;
-		} catch (RuntimeException | LinkageError e) {
+		} catch (Throwable e) {
+			if (isFatal(e)) {
+				throw e;
+			}
 			failed(what, state, e);
 			return false;
 		}
+	}
+
+	/**
+	 * The errors that are let through to the game: the JVM is out of memory or broken (OutOfMemoryError, InternalError,
+	 * UnknownError). Minecraft has its own handling for running out of memory (it frees what it can and shows its error
+	 * screen), and swallowing one here would hide it and leave the game running on a heap that fails again at the next
+	 * allocation. A StackOverflowError is not fatal: by the time it reaches the entry point the stack has unwound, so that
+	 * one feature is switched off and the rest goes on.
+	 */
+	public static boolean isFatal(Throwable e) {
+		return e instanceof VirtualMachineError && !(e instanceof StackOverflowError);
 	}
 
 	private void failed(String what, State state, Throwable e) {
@@ -132,7 +146,10 @@ public final class Guard {
 			} else if (count > 0) {
 				sink.count(what, count);
 			}
-		} catch (RuntimeException | LinkageError ignored) {
+		} catch (Throwable t) {
+			if (isFatal(t)) {
+				throw t;
+			}
 			// logging must never be what throws
 		}
 	}

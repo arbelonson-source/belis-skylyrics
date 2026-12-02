@@ -26,6 +26,12 @@ public final class SafeFile {
 		void move(Path from, Path to, CopyOption... options) throws IOException;
 	}
 
+	/** Removes a file (true if it was there); a seam so tests can make the removal fail. */
+	@FunctionalInterface
+	public interface Remover {
+		boolean remove(Path file) throws IOException;
+	}
+
 	/** Reads a file's text; a seam so tests can make the read fail. */
 	@FunctionalInterface
 	public interface Reader {
@@ -233,6 +239,35 @@ public final class SafeFile {
 			// can't be followed: as before
 		}
 		return link;
+	}
+
+	/** Removes a file, trying again a few times with growing pauses when it is held for a moment (see {@link #TRIES}). Throws the last error. */
+	public static void remove(Path file) throws IOException {
+		remove(file, Files::deleteIfExists, TRIES, PAUSE_MS);
+	}
+
+	public static void remove(Path file, Remover remover, int tries, long pauseMs) throws IOException {
+		IOException last = null;
+		for (int failures = 0; failures < tries; ) {
+			try {
+				remover.remove(file);
+				return;
+			} catch (java.nio.file.DirectoryNotEmptyException e) {
+				throw e; // not a lock: a folder with things in it, waiting changes nothing
+			} catch (IOException e) {
+				last = e;
+				failures++;
+				if (failures < tries && pauseMs > 0) {
+					try {
+						Thread.sleep(pauseMs << Math.min(failures - 1, 10));
+					} catch (InterruptedException ie) {
+						Thread.currentThread().interrupt();
+						break;
+					}
+				}
+			}
+		}
+		throw last != null ? last : new IOException("Couldn't remove " + file);
 	}
 
 	/** Replaces target with tmp. If it can't be done, tmp is deleted and the last error is thrown. */

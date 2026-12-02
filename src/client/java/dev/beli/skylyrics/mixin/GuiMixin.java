@@ -108,6 +108,7 @@ abstract class GuiMixin {
 	// (so under the action bar text and the chat). If either point isn't found, the callback in SkyLyricsClient draws them as before.
 	@Inject(method = "renderCameraOverlays", at = @At("HEAD"), require = 0)
 	private void skylyrics$lyricsLayer(GuiGraphics g, DeltaTracker delta, CallbackInfo ci) {
+		// guarded inside: LyricsRenderer.renderHud runs under its own Guard
 		SkyLyricsClient mod = SkyLyricsClient.get();
 		if (mod != null) {
 			mod.drawLyricsLayer(g, delta);
@@ -119,6 +120,7 @@ abstract class GuiMixin {
 	// the bar and the card check that themselves.
 	@Inject(method = "renderSleepOverlay", at = @At("HEAD"), require = 0)
 	private void skylyrics$barLayer(GuiGraphics g, DeltaTracker delta, CallbackInfo ci) {
+		// guarded inside: NowPlayingHud.render and RecordCard.render each run under their own Guard
 		SkyLyricsClient mod = SkyLyricsClient.get();
 		if (mod != null) {
 			mod.drawBarLayer(g, delta);

@@ -33,7 +33,10 @@ import dev.beli.skylyrics.media.DemoSource;
  * {@code lines <a | b | c>} (test lines in place of the demo song's), {@code plain <a | b | c>} (the same as lyrics without timing), {@code cmd <server command>}, {@code guiscale <n>} (0 = auto), {@code lang <code>},
  * {@code shot <name>} (saves the game frame alone to {@code screenshots/<name>.png}, without anything
  * the desktop draws on top), {@code uncap} (no frame limit, vsync or idle slowdown), {@code fps [seconds]} (logs the frame
- * rate over that long), {@code key <NAME> [ctrl] [shift] [alt]} (a key press and release on the open screen, plus the
+ * rate over that long), {@code frames <label> <seconds>} (times every rendered frame for that long, 1 to 600 s, and logs
+ * one line, {@code FRAMES label=<label> frames=<n> avg_ms=<x> p95_ms=<y> max_ms=<z>}: milliseconds from one frame's start to the
+ * next's, the average, the 95th percentile and the longest; run {@code uncap} first, or the frame limit is what is measured; a script can
+ * {@code wait FRAMES label=<label>} for it), {@code key <NAME> [ctrl] [shift] [alt]} (a key press and release on the open screen, plus the
  * typed character for letters, digits and space; names: A-Z, 0-9, F1-F25, TAB, ENTER, SPACE, ESCAPE, UP, DOWN, LEFT,
  * RIGHT, PAGE_UP, PAGE_DOWN, HOME, END, BACKSPACE, INSERT, DELETE; before 1.21.9 Ctrl/Shift/Alt only reach code that
  * reads the real keyboard state, so they have no effect there), {@code keydown <NAME> [mods]} and {@code keyup <NAME> [mods]}
@@ -108,6 +111,9 @@ import dev.beli.skylyrics.media.DemoSource;
  * song can be seeked: otherwise it logs "Test hook: seek needs the demo song". {@code where} logs the position and the line
  * the lyrics show there, e.g. "Test hook: at 23.40 s, line 5 'Six seven eight'" (line -1 before the first line).
  * <p>
+ * {@code shaders} logs "Test hook: shaders on" or "Test hook: shaders off": whether Iris reports a shader pack in use,
+ * the answer the sky drawing goes by (game-check.sh's shader pack option checks it).
+ * <p>
  * {@code option <name> <value>} sets one of the game's own video options for this run, as Video Settings does, without
  * saving options.txt: {@code option renderDistance 4} (chunks; the world and a server's view distance follow within a
  * tick), {@code option clouds off|fast|fancy}, {@code option cloudRange 32} (Cloud Distance in chunks, 1.21.6 and newer;
@@ -134,6 +140,12 @@ public final class DevTestHook {
 	/** Ticks left of a frame-rate measurement, and the rate it saw each second so far. */
 	private int fpsLeft;
 	private final List<Integer> fpsSeen = new ArrayList<>();
+	/** A {@code frames} measurement in progress (null when none): its label, when it ends, and the frame times so far. */
+	private FrameStats.Plan framesPlan;
+	private long framesEnd;
+	private FrameStats framesStats;
+	/** When the last rendered frame started, to time the next one against. */
+	private long lastFrameStart;
 
 	/** The running hook, for the per-frame call; null whenever the hook is off. */
 	private static volatile DevTestHook active;
@@ -165,6 +177,7 @@ public final class DevTestHook {
 				client.options.keyUse.setDown(false);
 			}
 			hook.keepHolds(client);
+			hook.timeFrame();
 			try {
 				hook.onFrame(client);
 			} catch (RuntimeException e) {
@@ -172,6 +185,36 @@ public final class DevTestHook {
 				hook.abortBurst();
 			}
 		}
+	}
+
+	/** Adds the time since the last frame started to a running {@code frames} measurement, and logs it when its time is up. */
+	private void timeFrame() {
+		long now = System.nanoTime();
+		long before = lastFrameStart;
+		lastFrameStart = now;
+		if (framesPlan == null || before == 0) {
+			return;
+		}
+		if (now >= framesEnd) {
+			SkyLyricsClient.LOG.info(framesStats.line(framesPlan.label()));
+			framesPlan = null;
+			framesStats = null;
+		} else {
+			framesStats.add(now - before);
+		}
+	}
+
+	/** "frames <label> <seconds>": starts timing every rendered frame; the result is logged as one FRAMES line. */
+	private void frames(String arg) {
+		FrameStats.Plan plan = FrameStats.parse(arg);
+		if (framesPlan != null) {
+			SkyLyricsClient.LOG.warn("Test hook: frames {} ignored, {} is still being measured", plan.label(), framesPlan.label());
+			return;
+		}
+		framesStats = new FrameStats();
+		framesEnd = System.nanoTime() + plan.seconds() * 1_000_000_000L;
+		framesPlan = plan;
+		SkyLyricsClient.LOG.info("Test hook: measuring frames {} for {} s", plan.label(), plan.seconds());
 	}
 
 	/**
@@ -413,6 +456,23 @@ public final class DevTestHook {
 	 */
 	private static void lines(Minecraft client, String arg) {
 		swapLyrics(LrcParser.parseSynced(TimedLrc.of(arg, 4000, DemoSource.TRACK.lengthMs())));
+	}
+
+	/**
+	 * "romaji a | b | c": gives the lines of the lyrics on show (the demo song's, or those of "lines") these romaji in turn, a
+	 * part for each line with words, so a check can show the small line under the sung one (the demo has none of its own).
+	 * "romaji" alone takes them away again. Made-up test phrases only, never real lyrics.
+	 */
+	private static void romaji(String arg) {
+		dev.beli.skylyrics.lyrics.Lyrics shown = SkyLyricsClient.get().lyrics().lyrics();
+		String[] parts = arg.isBlank() ? new String[0] : arg.strip().split("\\s*\\|\\s*");
+		java.util.List<dev.beli.skylyrics.lyrics.LyricLine> lines = new java.util.ArrayList<>();
+		int next = 0;
+		for (dev.beli.skylyrics.lyrics.LyricLine line : shown.lines()) {
+			String romaji = parts.length == 0 || line.isBreak() ? "" : parts[next++ % parts.length];
+			lines.add(new dev.beli.skylyrics.lyrics.LyricLine(line.timeMs(), line.text(), romaji));
+		}
+		swapLyrics(new dev.beli.skylyrics.lyrics.Lyrics(lines, shown.synced(), shown.instrumental()));
 	}
 
 	/** "fastlines ms a | b | c": like "lines", but one line every {@code ms} milliseconds (fast songs, rap). */
@@ -953,6 +1013,8 @@ public final class DevTestHook {
 					SkyLyricsClient.LOG.info("Test hook: the demo song's cover is now '{}'", file);
 				}
 				case "where" -> where();
+				case "shaders" -> SkyLyricsClient.LOG.info("Test hook: shaders {}",
+						dev.beli.skylyrics.render.ScreenLayer.shadersOn() ? "on" : "off");
 				case "music" -> music(arg);
 				case "meteor" -> {
 					String[] a = arg.isBlank() ? new String[0] : arg.split("\\s+");
@@ -1072,6 +1134,7 @@ public final class DevTestHook {
 				case "set" -> set(arg);
 				case "option" -> option(client, arg);
 				case "lines" -> lines(client, arg);
+				case "romaji" -> romaji(arg);
 				case "fastlines" -> fastLines(arg);
 			case "plain" -> plain(arg);
 				case "uncap" -> {
@@ -1082,6 +1145,7 @@ public final class DevTestHook {
 					client.options.inactivityFpsLimit().set(InactivityFpsLimit.MINIMIZED);
 					//?}
 				}
+				case "frames" -> frames(arg);
 				case "fps" -> {
 					fpsSeen.clear();
 					fpsLeft = ((arg.isEmpty() ? 5 : Integer.parseInt(arg)) + 1) * 20;

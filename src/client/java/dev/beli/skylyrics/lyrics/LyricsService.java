@@ -55,7 +55,7 @@ public final class LyricsService {
 	/** The version written into new cache files. */
 	private static final int CACHE_VERSION = 3;
 	/** Only our own lyrics files; the folder also holds the Spotify login. */
-	private static final Pattern CACHE_NAME = Pattern.compile("[0-9a-f]{24}\\.json(\\.tmp)?");
+	private static final Pattern CACHE_NAME = Pattern.compile("[0-9a-f]{24}\\.json(\\.[0-9a-f]{8})?(\\.tmp)?");
 
 	public enum State {
 		IDLE, LOADING, READY, NOT_FOUND, ERROR
@@ -65,19 +65,47 @@ public final class LyricsService {
 	 * @param v which version wrote the file; 0 (missing) for 0.7.8 and older, which also saved the backup site's
 	 *          stand-ins, so those can't be told apart from a real answer
 	 * @param backup the answer came from the backup site; missing in older files, which count as the main site's
+	 * @param romaji NetEase's timed romanisation of the lyrics (an LRC text), when it had one; missing in older files and for
+	 *               other sites' answers
+	 * @param romajiAsked NetEase was asked with romaji in the answer, so a missing {@code romaji} means it has none for the
+	 *                    song. Missing (false) in files saved before Romaji existed, whose answer from NetEase never
+	 *                    looked for it: those are asked once more when Romaji is on (see {@link #romajiMissing}). The cache
+	 *                    version stays as it was, so no other saved song is asked about again.
 	 */
-	record CacheEntry(String synced, String plain, boolean instrumental, long savedAt, int v, boolean backup) {
+	record CacheEntry(String synced, String plain, boolean instrumental, long savedAt, int v, boolean backup, String romaji,
+			boolean romajiAsked) {
+		CacheEntry(String synced, String plain, boolean instrumental, long savedAt, int v, boolean backup, String romaji) {
+			this(synced, plain, instrumental, savedAt, v, backup, romaji, false);
+		}
+
+		CacheEntry(String synced, String plain, boolean instrumental, long savedAt, int v, boolean backup) {
+			this(synced, plain, instrumental, savedAt, v, backup, null);
+		}
+
 		CacheEntry(String synced, String plain, boolean instrumental, long savedAt, int v) {
 			this(synced, plain, instrumental, savedAt, v, false);
 		}
 
 		static CacheEntry of(LrclibClient.Result r) {
-			return new CacheEntry(r.synced(), r.plain(), r.instrumental(), System.currentTimeMillis(), CACHE_VERSION, r.fromBackup());
+			return new CacheEntry(r.synced(), r.plain(), r.instrumental(), System.currentTimeMillis(), CACHE_VERSION, r.fromBackup(), r.romaji(), true);
+		}
+
+		/** The same answer stamped as asked about at {@code savedAt} by this version. */
+		CacheEntry stamped(long savedAt) {
+			return new CacheEntry(synced, plain, instrumental, savedAt, CACHE_VERSION, backup, romaji, romajiAsked);
+		}
+
+		/**
+		 * NetEase's own synced lyrics, saved without Romaji by a version before it: worth one more ask to NetEase when Romaji
+		 * is on. Not LRCLIB's lyrics, and not an entry saved since (even one with no romaji: NetEase has none for that song).
+		 */
+		boolean romajiMissing() {
+			return backup && !romajiAsked && romaji == null && result().hasTimedLines();
 		}
 
 		LrclibClient.Result result() {
 			// Saved before LRCLIB's copies lost NetEase's credit lines: they go as the copy is read, as for a new one
-			return new LrclibClient.Result(LrclibClient.withoutCredits(synced), LrclibClient.withoutCredits(plain), instrumental, false, backup);
+			return new LrclibClient.Result(LrclibClient.withoutCredits(synced), LrclibClient.withoutCredits(plain), instrumental, false, backup, romaji);
 		}
 
 		/**
@@ -95,6 +123,8 @@ public final class LyricsService {
 	private final long lookupWaitMs;
 	/** Whether lyrics may be looked up now: false while the player has Lyrics turned off. */
 	private final java.util.function.BooleanSupplier lookUp;
+	/** Whether the player has Romaji on: then a song saved before Romaji existed is asked about once more (see {@link CacheEntry#romajiMissing}). */
+	private final java.util.function.BooleanSupplier romajiWanted;
 	private final ScheduledThreadPoolExecutor executor = new ScheduledThreadPoolExecutor(1, r -> {
 		Thread t = new Thread(r, "SkyLyrics lyrics");
 		t.setDaemon(true);
@@ -119,6 +149,8 @@ public final class LyricsService {
 	}
 
 	private volatile Snapshot current = new Snapshot(Track.NONE, Lyrics.NONE, State.IDLE);
+	/** Reads a song's own .lrc, giving up after a couple of seconds so a hung network drive can't hold up every later song. */
+	volatile LocalLrc.Timed localLrc = new LocalLrc.Timed();
 	/** Test seam: runs just before a worker publishes its answer, after the work that takes time. */
 	volatile Runnable beforePublish = () -> { };
 	/** The fetch running or waiting (or the retry scheduled) for the current song. */
@@ -148,7 +180,13 @@ public final class LyricsService {
 
 	/** @param lookUp false while the player has Lyrics turned off: then no song is looked up (see {@link #wake}) */
 	public LyricsService(LyricsSource client, Path cacheDir, java.util.function.BooleanSupplier lookUp) {
-		this(client, cacheDir, LyricsService::retryDelayMs, lookUp, LOOKUP_WAIT_MS);
+		this(client, cacheDir, lookUp, () -> false);
+	}
+
+	/** @param romajiWanted true while the player has Romaji on: songs saved without it by an older version get NetEase's romaji */
+	public LyricsService(LyricsSource client, Path cacheDir, java.util.function.BooleanSupplier lookUp,
+			java.util.function.BooleanSupplier romajiWanted) {
+		this(client, cacheDir, LyricsService::retryDelayMs, lookUp, LOOKUP_WAIT_MS, romajiWanted);
 	}
 
 	LyricsService(LyricsSource client, Path cacheDir, IntToLongFunction retryDelayMs) {
@@ -162,7 +200,13 @@ public final class LyricsService {
 
 	/** @param lookupWaitMs how long a new song waits before it is first asked about (see {@link #LOOKUP_WAIT_MS}) */
 	LyricsService(LyricsSource client, Path cacheDir, IntToLongFunction retryDelayMs, java.util.function.BooleanSupplier lookUp, long lookupWaitMs) {
+		this(client, cacheDir, retryDelayMs, lookUp, lookupWaitMs, () -> false);
+	}
+
+	LyricsService(LyricsSource client, Path cacheDir, IntToLongFunction retryDelayMs, java.util.function.BooleanSupplier lookUp, long lookupWaitMs,
+			java.util.function.BooleanSupplier romajiWanted) {
 		this.client = client;
+		this.romajiWanted = romajiWanted;
 		this.lookupWaitMs = lookupWaitMs;
 		this.cacheDir = cacheDir;
 		this.retryDelayMs = retryDelayMs;
@@ -204,7 +248,7 @@ public final class LyricsService {
 		synchronized (fetchLock) {
 			Snapshot now = current;
 			Track old = now.track;
-			if (!newTrack.isNone() && newTrack.sameSong(old) && newTrack.lengthMs() == old.lengthMs()) {
+			if (!newTrack.isNone() && newTrack.sameSong(old) && newTrack.lengthMs() == old.lengthMs() && !otherFile(old, newTrack)) {
 				current = new Snapshot(newTrack, now.lyrics, now.state); // only the cover changed; keep the lyrics (or the lookup) going
 				return;
 			}
@@ -241,6 +285,14 @@ public final class LyricsService {
 			pendingFetch = executor.submit(() -> fetch(newTrack, gen, false, 0, askAfter));
 			pendingSkipCache = false;
 		}
+	}
+
+	/**
+	 * Whether the player now names another file for the song (the same title and artist, but a different local file, which may
+	 * have a .lrc of its own beside it). A page address that changes mid-song, or a late one, is not another file.
+	 */
+	private static boolean otherFile(Track old, Track fresh) {
+		return LocalLrc.isFileAddress(fresh.uri()) && !fresh.uri().equals(old.uri());
 	}
 
 	/**
@@ -399,15 +451,25 @@ public final class LyricsService {
 		}
 		Path file = cacheFile(t);
 		try {
+			// The song's own .lrc beside its file wins over the saved answer and the sites (the player chose it), and is
+			// not saved: it is on disk already. Read again on every Retry
+			String local = localLrc.read(t.uri());
+			if (local != null) {
+				apply(t, gen, new LrclibClient.Result(local, null, false), true);
+				return;
+			}
 			CacheEntry cached = skipCache ? null : readCache(file);
 			LrclibClient.Result result;
 			CacheEntry unchecked = null; // a found answer saved by an older version, to ask the main site about once more
 			CacheEntry stale = null; // a plain-only or backup answer that has aged, to ask about once more
+			CacheEntry noRomaji = null; // NetEase's synced answer saved before Romaji existed, to ask NetEase for it (Romaji on)
 			if (cached != null && keepCached(parse(cached.result(), t.lengthMs()), cached.savedAt, System.currentTimeMillis())) {
 				result = cached.result();
 				file.toFile().setLastModified(System.currentTimeMillis()); // played again, so kept longer
 				if (cached.v < CACHE_VERSION && found(parse(result, t.lengthMs()))) {
 					unchecked = cached;
+				} else if (cached.romajiMissing() && romajiWanted.getAsBoolean() && found(parse(result, t.lengthMs()))) {
+					noRomaji = cached;
 				} else if (cached.weak() && found(parse(result, t.lengthMs())) && aged(cached.savedAt, System.currentTimeMillis(), WEAK_TTL_MS)) {
 					stale = cached;
 				}
@@ -436,9 +498,11 @@ public final class LyricsService {
 				return;
 			}
 			if (unchecked != null) {
-				recheckLater(t, gen, file, unchecked, false);
+				recheckLater(t, gen, file, unchecked, Recheck.OLDER_VERSION);
+			} else if (noRomaji != null) {
+				recheckLater(t, gen, file, noRomaji, Recheck.ROMAJI);
 			} else if (stale != null) {
-				recheckLater(t, gen, file, stale, true);
+				recheckLater(t, gen, file, stale, Recheck.AGED);
 			}
 		} catch (InterruptedException e) {
 			Thread.currentThread().interrupt();
@@ -510,17 +574,27 @@ public final class LyricsService {
 		return client.find(t);
 	}
 
-	private void recheckLater(Track t, long gen, Path file, CacheEntry old, boolean aged) {
+	/** Why a saved answer is asked about once more after it was shown. */
+	private enum Recheck {
+		/** Saved by an older version: it may have been the backup's stand-in. */
+		OLDER_VERSION,
+		/** A plain-only or backup answer that has aged. */
+		AGED,
+		/** NetEase's lyrics saved before Romaji existed, with Romaji now on. */
+		ROMAJI
+	}
+
+	private void recheckLater(Track t, long gen, Path file, CacheEntry old, Recheck why) {
 		synchronized (fetchLock) {
 			if (generation.get() != gen) {
 				return; // a new song's load() came in meanwhile and owns pendingFetch now
 			}
 			try {
 				pendingFetch = executor.submit(() -> {
-					if (aged) {
-						recheckAged(t, gen, file, old);
-					} else {
-						recheck(t, gen, file, old);
+					switch (why) {
+						case AGED -> recheckAged(t, gen, file, old);
+						case ROMAJI -> recheckRomaji(t, gen, file, old);
+						case OLDER_VERSION -> recheck(t, gen, file, old);
 					}
 				});
 				pendingSkipCache = false;
@@ -564,13 +638,50 @@ public final class LyricsService {
 				apply(t, gen, result);
 			} else {
 				// A weak answer was just asked about, so its week starts now (no second ask on the next play)
-				writeCache(file, new CacheEntry(old.synced, old.plain, old.instrumental, old.weak() ? System.currentTimeMillis() : old.savedAt, CACHE_VERSION, old.backup));
+				writeCache(file, old.stamped(old.weak() ? System.currentTimeMillis() : old.savedAt));
 			}
 		} catch (InterruptedException e) {
 			Thread.currentThread().interrupt();
 		} catch (Exception e) {
 			LOG.debug("Couldn't check the saved lyrics for {} again: {}", t.key(), e.toString());
 		}
+	}
+
+	/**
+	 * Asks NetEase (only: LRCLIB's lyrics never carry romaji) for a song whose saved lyrics are NetEase's, from before Romaji
+	 * existed. Its answer is saved either way, with or without romaji, marked as asked, so the song isn't asked again. NetEase's
+	 * lyrics with their romaji replace the file and the shown lyrics; nothing usable keeps the saved lyrics and only marks the
+	 * file. NetEase being down (or another failure) leaves the file as it is: the shown lyrics stay, with no retry now, and the
+	 * next play tries once more. The saved time isn't touched, so an aged backup answer is still asked about as before.
+	 */
+	private void recheckRomaji(Track t, long gen, Path file, CacheEntry old) {
+		if (generation.get() != gen || !lookUp.getAsBoolean() || !romajiWanted.getAsBoolean()) {
+			return; // the file stays as it is, so a later play asks
+		}
+		try {
+			LrclibClient.Result result = askBackup(t, gen);
+			if (result.stopgap()) {
+				return;
+			}
+			if (result.found() && result.hasTimedLines() && found(parse(result, t.lengthMs()))) {
+				writeCache(file, new CacheEntry(result.synced(), result.plain(), result.instrumental(), old.savedAt, CACHE_VERSION, true, result.romaji(), true));
+				apply(t, gen, result.asFromBackup());
+			} else {
+				writeCache(file, new CacheEntry(old.synced, old.plain, old.instrumental, old.savedAt, old.v, old.backup, old.romaji, true));
+			}
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+		} catch (Exception e) {
+			LOG.debug("Couldn't ask for the romaji of {}: {}", t.key(), e.toString());
+		}
+	}
+
+	/** Asks only the backup site (NetEase); a lone source (a test's) is asked as it is. */
+	private LrclibClient.Result askBackup(Track t, long gen) throws IOException, InterruptedException {
+		if (client instanceof FallbackSource sites) {
+			return sites.findBackup(t, () -> generation.get() == gen && lookUp.getAsBoolean());
+		}
+		return client.find(t);
 	}
 
 	/**
@@ -595,7 +706,7 @@ public final class LyricsService {
 				writeCache(file, CacheEntry.of(result));
 				apply(t, gen, result);
 			} else {
-				writeCache(file, new CacheEntry(old.synced, old.plain, old.instrumental, System.currentTimeMillis(), CACHE_VERSION, old.backup));
+				writeCache(file, old.stamped(System.currentTimeMillis()));
 			}
 		} catch (InterruptedException e) {
 			Thread.currentThread().interrupt();
@@ -606,7 +717,15 @@ public final class LyricsService {
 
 	/** Parses first (that takes time), then publishes only if this song is still the current one. @return false if it was dropped */
 	private boolean apply(Track t, long gen, LrclibClient.Result result) {
+		return apply(t, gen, result, false);
+	}
+
+	/** @param fromFile the lyrics are the song's own .lrc file, which the Music tab then says */
+	private boolean apply(Track t, long gen, LrclibClient.Result result, boolean fromFile) {
 		Lyrics parsed = parse(result, t.lengthMs());
+		if (fromFile) {
+			parsed = parsed.asFromFile();
+		}
 		beforePublish.run();
 		synchronized (fetchLock) {
 			if (generation.get() != gen) {
@@ -638,7 +757,7 @@ public final class LyricsService {
 		if (result.synced() != null) {
 			Lyrics parsed = LrcParser.parseSynced(result.synced());
 			if (!parsed.isEmpty()) {
-				return parsed;
+				return LrcParser.withRomaji(parsed, result.romaji());
 			}
 			// Only stamps, no words: plain lyrics with words are better than "instrumental", unless the site says so itself
 			if (parsed.instrumental() && (result.instrumental() || !hasPlainWords(result, lengthMs))) {
@@ -737,7 +856,8 @@ public final class LyricsService {
 		if (Thread.currentThread().isInterrupted()) {
 			return; // this lookup was cancelled by a skip: the write would only fail halfway
 		}
-		Path tmp = file.resolveSibling(file.getFileName() + ".tmp");
+		// A name of its own: another game saving the same song at once must not cut this half-written file or move it into place
+		Path tmp = file.resolveSibling(file.getFileName() + "." + Integer.toHexString(java.util.concurrent.ThreadLocalRandom.current().nextInt() | 0x10000000) + ".tmp");
 		try {
 			Files.createDirectories(file.getParent());
 			Files.writeString(tmp, withoutLoneSurrogates(GSON.toJson(entry)), StandardCharsets.UTF_8);

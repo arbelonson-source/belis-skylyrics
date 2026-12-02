@@ -2,6 +2,7 @@ package dev.beli.skylyrics.media;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -1151,12 +1152,48 @@ class WindowsMediaSourceTest {
 	void theHelperNamesCoversWithAPartThatIsNewForEveryStart() throws Exception {
 		String script;
 		try (var in = WindowsMediaSource.class.getResourceAsStream("/skylyrics/windows-media.ps1")) {
-			script = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+			// a Windows checkout may give the script Windows line ends; the mutations below are written with \n
+			script = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).replace("\r\n", "\n");
 		}
-		var name = java.util.regex.Pattern.compile("'cover-' \\+ \\$PID \\+ '-' \\+ ([^\\r\\n]*?) \\+ '-' \\+ \\$script:coverCount").matcher(script);
-		assertTrue(name.find(), "the cover name is the process id, a per-start part and the count");
-		assertTrue(name.group(1).startsWith("$"), "the per-start part is a variable set when the helper starts");
-		assertTrue(script.contains("[Guid]::NewGuid()"), "and it is random");
+		assertEquals("", whyCoverNameRepeats(script), "the bundled helper");
+		// the check itself can fail: each of these breaks the promise in a different way
+		String guid = "[Guid]::NewGuid().ToString('N').Substring(0, 8)";
+		assertTrue(script.contains("$coverRun = " + guid + "\n"), "the mutations below start from this line");
+		assertNotEquals("", whyCoverNameRepeats(script.replace("$coverRun = " + guid, "$coverRun = 'abcd1234'")), "a constant");
+		assertNotEquals("", whyCoverNameRepeats(script.replace("$coverRun = " + guid + "\n", "\n")), "never set");
+		assertNotEquals("", whyCoverNameRepeats(script.replace("$coverRun = " + guid, "# $coverRun = " + guid)), "only in a comment");
+		assertNotEquals("", whyCoverNameRepeats(script.replace("$coverRun = " + guid, "$coverRun = " + guid + "\n$coverRun = '1'")), "set again to a constant");
+		assertNotEquals("", whyCoverNameRepeats(script.replace("$coverRun = " + guid, "$other = " + guid)), "a different variable is the random one");
+		assertNotEquals("", whyCoverNameRepeats(script.replace("$coverRun = " + guid, "function Reroll {\n\t$coverRun = " + guid + "\n}")), "set inside a function: not once per start");
+		assertNotEquals("", whyCoverNameRepeats(script.replace("'-' + $coverRun + '-'", "'-' + 'x' + '-'")), "not in the cover name");
+	}
+
+	/**
+	 * Why the helper's cover names could repeat across starts, or "" when they can't: the file name the script builds must hold a
+	 * variable, and that variable must be assigned a random Guid exactly once, at the top level of the script (not inside a
+	 * function or block, and not in a comment), and never assigned again.
+	 */
+	private static String whyCoverNameRepeats(String script) {
+		var name = java.util.regex.Pattern.compile("(?m)^[^#\\r\\n]*'cover-' \\+ \\$PID \\+ '-' \\+ (\\$\\w+) \\+ '-' \\+ \\$script:coverCount").matcher(script);
+		if (!name.find()) {
+			return "the cover name is not the process id, a per-start variable and the count";
+		}
+		String variable = name.group(1);
+		String quoted = java.util.regex.Pattern.quote(variable);
+		var assignments = java.util.regex.Pattern.compile("(?m)^[^#\\r\\n]*?(?<![\\w:])" + quoted + "\\s*=(?!=)[^\\r\\n]*$").matcher(script);
+		int count = 0;
+		String line = "";
+		while (assignments.find()) {
+			count++;
+			line = assignments.group();
+		}
+		if (count != 1) {
+			return variable + " is assigned " + count + " times, not once";
+		}
+		if (!java.util.regex.Pattern.compile("^" + quoted + "\\s*=\\s*\\[Guid\\]::NewGuid\\(\\)").matcher(line).find()) {
+			return variable + " is not set from [Guid]::NewGuid() at the top level of the script: " + line.strip();
+		}
+		return "";
 	}
 
 	@Test
@@ -1283,6 +1320,99 @@ class WindowsMediaSourceTest {
 				IOException e = assertThrows(IOException.class, source::poll);
 				assertEquals(again, MediaTracker.failureText(e));
 				assertFalse(Files.exists(dir.resolve("windows-media.ps1")), "no empty helper written");
+			} finally {
+				source.close();
+			}
+		}
+	}
+
+	// Plain quotes: inside the stand-in's single-quoted printf they need no backslash, and dash (Ubuntu's /bin/sh) would print one
+	private static final String ONE_SONG = "{\"seq\":%s,\"ok\":true,\"sessions\":[{\"index\":0,\"id\":\"Spotify.exe\",\"title\":\"Song\",\"status\":\"Playing\",\"positionMs\":1000,\"startMs\":0,\"endMs\":0,\"updatedMs\":0}]}";
+
+	/** Whether a process with this id still runs (the stand-in helpers are plain shells). */
+	private static boolean running(long pid) {
+		return ProcessHandle.of(pid).map(ProcessHandle::isAlive).orElse(false);
+	}
+
+	/**
+	 * Closing the source ends the helper process: no PowerShell is left behind when the game closes.
+	 * When the game is killed hard (a crash, the task manager) close() never runs; then what ends the helper is its input:
+	 * Windows closes the game's end of the pipe with the process, the script's ReadLine gets null and the script leaves its loop
+	 * (the next test pins that line). So a shutdown hook is not needed and would not run in that case either.
+	 */
+	@Test
+	@Timeout(60)
+	void closingTheSourceEndsTheHelperProcess() throws Exception {
+		assumeTrue(!WINDOWS && Files.isExecutable(Path.of("/bin/sh")), "needs a POSIX shell for the stand-in helper");
+		Path pid = dir.resolve("helper.pid");
+		String body = "echo $$ > '" + pid + "'; printf '{\"ready\":true}\\n'; while read n cmd rest; do printf '" + ONE_SONG + "\\n' \"$n\"; done";
+		WindowsMediaSource source = new WindowsMediaSource(() -> "", dir, (script, covers) -> List.of("/bin/sh", "-c", body), START_MS, REPLY_MS);
+		try {
+			assertEquals("Song", source.poll().track().title());
+			long id = Long.parseLong(Files.readString(pid).strip());
+			assertTrue(running(id));
+			source.close();
+			assertFalse(running(id), "the helper is gone after close()");
+		} finally {
+			source.close();
+		}
+	}
+
+	/** The script leaves its loop when its input ends: that is what stops it when the game dies without closing it. */
+	@Test
+	void theScriptEndsWhenItsInputCloses() throws Exception {
+		String script;
+		try (var in = WindowsMediaSource.class.getResourceAsStream("/skylyrics/windows-media.ps1")) {
+			script = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).replace("\r\n", "\n");
+		}
+		int read = script.indexOf("$line = $stdin.ReadLine()");
+		assertTrue(read > 0);
+		assertTrue(script.substring(read, read + 120).replaceAll("\\s+", " ").contains("if ($null -eq $line) { break"), "ends on end of input");
+	}
+
+	/** A helper that dies after it answered is started again once the wait for early exits is over, and a helper that keeps dying is not started in a loop. */
+	@Test
+	@Timeout(60)
+	void aHelperThatDiesIsStartedAgainButNotInALoop() throws Exception {
+		assumeTrue(!WINDOWS && Files.isExecutable(Path.of("/bin/sh")), "needs a POSIX shell for the stand-in helper");
+		int[] starts = {0};
+		String body = "printf '{\"ready\":true}\\n'; read n cmd rest; printf '" + ONE_SONG + "\\n' \"$n\"; exit 3";
+		WindowsMediaSource source = new WindowsMediaSource(() -> "", dir, (script, covers) -> {
+			starts[0]++;
+			return List.of("/bin/sh", "-c", body);
+		}, START_MS, REPLY_MS);
+		try {
+			assertEquals("Song", source.poll().track().title());
+			assertThrows(IOException.class, source::poll); // it died
+			for (int i = 0; i < 5; i++) {
+				assertThrows(IOException.class, source::poll);
+			}
+			assertEquals(1, starts[0], "an early death is waited out, not restarted on every poll");
+			source.retryNow();
+			assertEquals("Song", source.poll().track().title(), "started again once the wait is over");
+			assertEquals(2, starts[0]);
+			for (int i = 0; i < 5; i++) {
+				assertThrows(IOException.class, source::poll);
+			}
+			assertEquals(2, starts[0], "dying again waits again");
+		} finally {
+			source.close();
+		}
+	}
+
+	/** A helper that floods its output without answering, or says nothing at all, never holds a poll longer than the reply wait. */
+	@Test
+	@Timeout(60)
+	void aFloodingOrSilentHelperNeverStallsAPoll() throws Exception {
+		assumeTrue(!WINDOWS && Files.isExecutable(Path.of("/bin/sh")), "needs a POSIX shell for the stand-in helper");
+		String flood = "printf '{\"ready\":true}\\n'; while :; do printf '{\"seq\":0,\"ok\":true}\\n'; done";
+		String silent = "printf '{\"ready\":true}\\n'; while read l; do :; done";
+		for (String body : List.of(flood, silent)) {
+			WindowsMediaSource source = new WindowsMediaSource(() -> "", dir, (script, covers) -> List.of("/bin/sh", "-c", body), START_MS, 400);
+			try {
+				long t0 = System.nanoTime();
+				assertThrows(IOException.class, source::poll);
+				assertTrue((System.nanoTime() - t0) / 1_000_000 < 5_000, "the poll gave up after the reply wait");
 			} finally {
 				source.close();
 			}

@@ -1,0 +1,93 @@
+# Marks stay with their letter (fix/arcmarks312). Thai vowel and tone marks, Devanagari matras and viramas, Hebrew points,
+# emoji with a skin tone, a family and a flag, and a letter with a combining accent must be filled, typed in and dissolved
+# together with their base letter, never as a piece of their own. Compare a branch with main by running it twice:
+#   gh workflow run screenshots.yml -R arbelonson-source/belis-skylyrics --ref fix/arcmarks312 -f version=1.21.11 -f script=.github/checks/arcmarks312.txt
+#   gh workflow run screenshots.yml -R arbelonson-source/belis-skylyrics --ref fix/arcmarks312 -f version=1.21.11 -f mod_ref=main -f script=.github/checks/arcmarks312.txt
+# GUI scale 2, night, the demo song; the lines are 4 s each in a 12 s cycle, each shot is taken about 1.5 s into a line.
+#
+# Note: Minecraft's own font draws Thai and Devanagari marks imperfectly (a mark can sit a little to the side or leave a gap
+# next to its letter); that is the same in the game's own chat and in the top bar and is not what this checks. Look at
+# whether a mark is the same colour / the same fade as its letter and appears in the same frame as its letter.
+#
+# Item 1 (Lines layout, Type animation, karaoke on): the line is typed in and filled letter by letter.
+#   marks312-lines-thai_00 .. _05: Thai "ที่นี่ สวัสดีครับ": a vowel or tone mark is never typed in a frame before or after
+#     its letter, and never half-filled (one colour for the letter and its marks). Main: marks one step behind their letter.
+#   marks312-lines-hindi_00 .. _05: "नमस्ते दुनिया": the matra and virama are in the same frame and colour as their letter.
+#   marks312-lines-emoji_00 .. _05: "Hi 👍🏽 👨‍👩‍👧 🇮🇱 café": the skin tone, the family and the flag arrive whole (main: the
+#     tone square or the second half of the flag in its own frame).
+# Item 2 (Arc layout): the same three lines, each word placed on the arc.
+#   marks312-arc-thai_00 .. _05, marks312-arc-hindi_00 .. _05, marks312-arc-emoji_00 .. _05: each word comes in whole,
+#     marks with their letters; a Thai word is not torn into pieces and no mark floats away from its letter.
+# Item 3 (World layout, Type arrival, Dissolve leave): words type in and dissolve letter by letter.
+#   marks312-world-typing_00 .. _07 (Thai line): a mark is typed in with its letter; marks312-world-dissolve_00 .. _07
+#     (the same card leaving): a mark fades out in the same frame as its letter, not on its own.
+# Item 4 (Hebrew with points, Lines layout): "שָׁלוֹם עֲלֵיכֶם": each point sits on its own letter (main: reversed with the
+#   row, so the points ended up on the neighbouring letter).
+# The game log must have no error from SkyLyrics.
+
+cmd weather clear
+cmd time set midnight
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+look 0 -20
+guiscale 2
+set recordCard false
+set nowPlayingHud false
+set karaoke true
+set showPrevious false
+set showNext false
+sleep 6
+
+# 1: Lines layout, Type animation
+set layout LINES
+set animation TYPEWRITER
+lines ที่นี่ สวัสดีครับ ภาษาไทย | नमस्ते दुनिया क्षमा | Hi 👍🏽 👨‍👩‍👧 🇮🇱 café
+seek 1.2
+sleep 0.4
+burstat marks312-lines-thai 6 150
+sleep 3
+seek 5.2
+sleep 0.4
+burstat marks312-lines-hindi 6 150
+sleep 3
+seek 9.2
+sleep 0.4
+burstat marks312-lines-emoji 6 150
+sleep 2
+
+# 2: Arc layout
+set layout ARC
+seek 1.2
+sleep 0.4
+burstat marks312-arc-thai 6 150
+sleep 3
+seek 5.2
+sleep 0.4
+burstat marks312-arc-hindi 6 150
+sleep 3
+seek 9.2
+sleep 0.4
+burstat marks312-arc-emoji 6 150
+sleep 2
+
+# 3: World layout, words type in and dissolve
+set layout WORLD
+set worldArrival TYPE
+set worldLeave DISSOLVE
+seek 3.9
+sleep 0.4
+burstat marks312-world-typing 8 120
+sleep 1
+seek 7.9
+sleep 0.2
+burstat marks312-world-dissolve 8 120
+sleep 3
+
+# 4: Hebrew with points, Lines layout
+set layout LINES
+set animation TYPEWRITER
+lines שָׁלוֹם עֲלֵיכֶם | בְּרֵאשִׁית בָּרָא | שִׁיר חָדָשׁ
+seek 1.2
+sleep 0.4
+burstat marks312-lines-hebrew 6 150
+sleep 2

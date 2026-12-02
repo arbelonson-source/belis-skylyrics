@@ -57,6 +57,7 @@ import dev.beli.skylyrics.gui.Narration;
 import dev.beli.skylyrics.gui.SkyLyricsScreen;
 import dev.beli.skylyrics.lyrics.FallbackSource;
 import dev.beli.skylyrics.lyrics.LrclibClient;
+import dev.beli.skylyrics.lyrics.Lyrics;
 import dev.beli.skylyrics.lyrics.LyricsService;
 import dev.beli.skylyrics.lyrics.NeteaseClient;
 import dev.beli.skylyrics.media.ChosenSource;
@@ -125,6 +126,8 @@ public final class SkyLyricsClient implements ClientModInitializer {
 	private KeyMapping lyricsLate;
 	private KeyMapping lyricsEarly;
 	private KeyMapping lockView;
+	private KeyMapping sayLineKey;
+	private SayLine sayLine;
 	/** Whether the library key has been checked against the shader toggle yet. */
 	private boolean keysChecked;
 
@@ -181,7 +184,7 @@ public final class SkyLyricsClient implements ClientModInitializer {
 		tracker = new MediaTracker(music, () -> SkyLyricsConfig.get().demoMode);
 		// With Lyrics off nothing shows them or a cover, so no song goes to the lyrics sites or a cover server meanwhile
 		lyrics = new LyricsService(new FallbackSource(new LrclibClient(version), new NeteaseClient(version)), cache,
-				() -> SkyLyricsConfig.get().enabled);
+				() -> SkyLyricsConfig.get().enabled, () -> SkyLyricsConfig.get().showRomaji);
 		art = new AlbumArt(() -> SkyLyricsConfig.get().enabled);
 		covers = new CoverCache(cache.resolve("covers"));
 		renderer = new LyricsRenderer(tracker, lyrics, art);
@@ -219,7 +222,7 @@ public final class SkyLyricsClient implements ClientModInitializer {
 			//?} else {
 			/*if (entityRenderer instanceof PlayerRenderer avatar) {
 			*///?}
-				layers.register(new HatLayer(avatar, renderer));
+				Guard.run("hat layer", () -> layers.register(new HatLayer(avatar, renderer)));
 			}
 		});
 		//? if >=26.4-pre-3 {
@@ -261,10 +264,10 @@ public final class SkyLyricsClient implements ClientModInitializer {
 			barLayered = false;
 		});
 		*///?}
-		ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
+		ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> Guard.run("title screen hookup", () -> {
 			if (screen instanceof TitleScreen) {
 				if (!cfg.introSeen) {
-					client.execute(() -> {
+					client.execute(() -> Guard.run("intro screen", () -> {
 						//? if >=26.2 {
 						/*if (IntroScreen.shouldOpen(client.gui.screen(), screen)) {
 							client.gui.setScreen(new IntroScreen(screen));
@@ -274,7 +277,7 @@ public final class SkyLyricsClient implements ClientModInitializer {
 							client.setScreen(new IntroScreen(screen));
 						}
 						//?}
-					});
+					}));
 				}
 				//? if >=26.4-pre-3 {
 				/*ScreenEvents.afterExtract(screen).register((s, g) -> renderTitle(s, g));
@@ -284,19 +287,19 @@ public final class SkyLyricsClient implements ClientModInitializer {
 				ScreenEvents.afterRender(screen).register((s, g, mouseX, mouseY, delta) -> renderTitle(s, g));
 				//?}
 			}
-		});
+		}));
 		ClientTickEvents.END_CLIENT_TICK.register(this::tick);
 		// The attack key's clicks as the game is about to attack with them, before it uses them up; never cancels the attack
 		ClientPreAttackCallback.EVENT.register((client, player, clicks) -> {
-			attackPress.clicked(clicks);
+			Guard.run("attack key clicks", () -> attackPress.clicked(clicks));
 			return false;
 		});
 		// A locked view pins wherever you look first in a new world, never a stale spot from the last one. A leave the game
 		// thread hasn't applied yet goes first, so it can't clear the new world's fresh state
 		ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> leaving.joined(() -> {
-			ViewLock.joined();
-			renderer.onJoinWorld();
-			sky.onJoinWorld();
+			Guard.run("view lock on join", ViewLock::joined);
+			Guard.run("lyrics on join", renderer::onJoinWorld);
+			Guard.run("sky on join", sky::onJoinWorld);
 		}));
 		// Don't keep the old world's level alive on the title screen. Fabric calls this on the network thread when the
 		// connection closes or drops, while a frame may still be drawing the old world's words and stars, and just before
@@ -304,7 +307,7 @@ public final class SkyLyricsClient implements ClientModInitializer {
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> leaving.left());
 		if (DevTestHook.enabled()) {
 			testHook = new DevTestHook();
-			ClientTickEvents.END_CLIENT_TICK.register(testHook::tick);
+			ClientTickEvents.END_CLIENT_TICK.register(client -> Guard.run("test hook tick", () -> testHook.tick(client)));
 		}
 		ClientLifecycleEvents.CLIENT_STOPPING.register(client -> shutdown());
 		Updater.start(cfg.updatesAtStart(), version); // not the defaults of a settings file that could not be read
@@ -374,6 +377,8 @@ public final class SkyLyricsClient implements ClientModInitializer {
 		lyricsLate = key("lyrics_late", InputConstants.UNKNOWN.getValue(), category);
 		lyricsEarly = key("lyrics_early", InputConstants.UNKNOWN.getValue(), category);
 		lockView = key("lock_view", InputConstants.UNKNOWN.getValue(), category);
+		sayLineKey = key("say_line", InputConstants.UNKNOWN.getValue(), category);
+		sayLine = new SayLine(presses.get(sayLineKey));
 	}
 
 	/**
@@ -424,13 +429,26 @@ public final class SkyLyricsClient implements ClientModInitializer {
 	/** The update news, kept for chat until a world is open. */
 	private Component updateLine;
 
+	/**
+	 * The game's client tick. Each part is a feature of its own under its own Guard: an error in one (say, a pop-up) turns
+	 * only that part off for a few seconds and leaves the keys, the song and the rest of the tick running.
+	 */
 	private void tick(Minecraft client) {
 		// Its own part, so a paused client tick doesn't keep the old world in memory meanwhile
 		Guard.run("leaving a world", leaving::apply);
-		Guard.run("client tick", () -> doTick(client));
+		Guard.run("tick: song screen", () -> watchScreen(client));
+		Guard.run("tick: lyrics and cover upkeep", this::upkeep);
+		Guard.run("tick: update news", () -> updateNews(client));
+		Guard.run("tick: music player notice", () -> playerNotice(client));
+		Guard.run("tick: attack key", () -> attackKey(client));
+		Guard.run("tick: settings and library keys", () -> screenKeys(client));
+		Guard.run("tick: lyrics keys", () -> lyricsKeys(client));
+		Guard.run("tick: player keys", this::playerKeys);
+		Guard.run("tick: timing keys", () -> timingKeys(client));
+		Guard.run("tick: lock view key", () -> lockViewKey(client));
 	}
 
-	private void doTick(Minecraft client) {
+	private void watchScreen(Minecraft client) {
 		//? if >=26.2 {
 		/*Screen screen = client.gui.screen();
 		*///?} else {
@@ -440,10 +458,16 @@ public final class SkyLyricsClient implements ClientModInitializer {
 		// or the song readers' threads with an old answer to whether a song screen is open
 		ViewLock.tick(screen != null);
 		songScreen(isSongScreen(screen));
+	}
+
+	private void upkeep() {
 		// Lyrics just turned back on (key, settings, or the file): the song that came while they were off is looked up now
 		lyrics.wake();
 		art.wake();
 		art.upload();
+	}
+
+	private void updateNews(Minecraft client) {
 		// The update check runs in the background; its answer pops up once the player's language is loaded (after the loading
 		// screen), and is told in chat once a world is open
 		Updater.Notice update = Updater.takeNotice();
@@ -460,12 +484,6 @@ public final class SkyLyricsClient implements ClientModInitializer {
 					? Tr.t("SkyLyrics %s is downloaded — restart Minecraft to use it", update.version())
 					: Tr.t("SkyLyrics %s is out", update.version()));
 		}
-		if (tracker.takeReadFailure()) {
-			KeyMapping settingsKey = openSettingsKey();
-			Component title = Component.literal(tracker.networkDown() ? Tr.t("SkyLyrics can't reach the internet or Spotify") : Tr.t("SkyLyrics can't read your music player"));
-			Component body = Component.literal(Tr.t("Open the settings (%s) → Music to see why", settingsKey == null ? "J" : settingsKey.getTranslatedKeyMessage().getString()));
-			toast(client, Pop.PLAYER, title, body);
-		}
 		if (client.player != null && updateLine != null) {
 			Component line = updateLine;
 			updateLine = null;
@@ -479,6 +497,18 @@ public final class SkyLyricsClient implements ClientModInitializer {
 			//?}
 			narrate(client, line, false);
 		}
+	}
+
+	private void playerNotice(Minecraft client) {
+		if (tracker.takeReadFailure()) {
+			KeyMapping settingsKey = openSettingsKey();
+			Component title = Component.literal(tracker.networkDown() ? Tr.t("SkyLyrics can't reach the internet or Spotify") : Tr.t("SkyLyrics can't read your music player"));
+			Component body = Component.literal(Tr.t("Open the settings (%s) → Music to see why", settingsKey == null ? "J" : settingsKey.getTranslatedKeyMessage().getString()));
+			toast(client, Pop.PLAYER, title, body);
+		}
+	}
+
+	private void attackKey(Minecraft client) {
 		// A fresh press of the attack key in the world may knock a World word under the crosshair, a quick click too
 		//? if >=26.2 {
 		/*boolean inWorld = client.gui.screen() == null && client.player != null;
@@ -488,6 +518,9 @@ public final class SkyLyricsClient implements ClientModInitializer {
 		if (attackPress.pressed(inWorld, client.options.keyAttack.isDown())) {
 			renderer.swing();
 		}
+	}
+
+	private void screenKeys(Minecraft client) {
 		if (!keysChecked) {
 			keysChecked = true;
 			moveOffShaderToggle(client, openLibrary, SkyLyricsConfig.get());
@@ -512,6 +545,9 @@ public final class SkyLyricsClient implements ClientModInitializer {
 			//?}
 			}
 		}
+	}
+
+	private void lyricsKeys(Minecraft client) {
 		if (acts(toggleLyrics) > 0) {
 			SkyLyricsConfig cfg = SkyLyricsConfig.get();
 			cfg.enabled = !cfg.enabled;
@@ -522,6 +558,9 @@ public final class SkyLyricsClient implements ClientModInitializer {
 		for (int i = acts(showNowPlaying); i > 0; i--) {
 			hud.toggleForced();
 		}
+	}
+
+	private void playerKeys() {
 		if (acts(playPause) > 0) {
 			tracker.playPause();
 		}
@@ -531,18 +570,37 @@ public final class SkyLyricsClient implements ClientModInitializer {
 		if (acts(previousTrack) > 0) {
 			tracker.previous();
 		}
+	}
+
+	private void timingKeys(Minecraft client) {
 		for (int i = acts(lyricsLate); i > 0; i--) {
 			nudgeTiming(client, SYNC_STEP_MS);
 		}
 		for (int i = acts(lyricsEarly); i > 0; i--) {
 			nudgeTiming(client, -SYNC_STEP_MS);
 		}
+	}
+
+	private void lockViewKey(Minecraft client) {
 		for (int i = acts(lockView); i > 0; i--) {
 			SkyLyricsConfig cfg = SkyLyricsConfig.get();
 			String message = ViewLock.press(cfg);
 			cfg.save();
 			tell(client, Component.translatable(message));
 		}
+		sayLine.tick(drain(sayLineKey), sayLineKey.isDown(), this::lineToSay, words -> narrate(client, words, true));
+	}
+
+	/**
+	 * What the key that reads the lyrics out says now, from the same song, lyrics and time the sky draws (the player's
+	 * choice of showing unsynced lyrics and the song's timing included).
+	 */
+	private Component lineToSay() {
+		SkyLyricsConfig cfg = SkyLyricsConfig.get();
+		dev.beli.skylyrics.media.Snapshot now = tracker.snapshot();
+		Track playing = now.track();
+		Lyrics words = LyricsRenderer.shownKind(lyrics.snapshot().forSong(playing).lyrics(), cfg);
+		return SayLine.phrase(cfg.enabled, playing, words, LyricsRenderer.songTime(tracker.positionMs(now), cfg, playing));
 	}
 
 	private static final int SYNC_STEP_MS = 100;
@@ -619,16 +677,17 @@ public final class SkyLyricsClient implements ClientModInitializer {
 		*///?}
 	}
 
+	/** Each step on its own, so one that fails neither crashes the game on its way out nor keeps the others from running. */
 	private void shutdown() {
-		spotify.cancelLogin();
-		tracker.shutdown();
-		lyrics.shutdown();
-		heard.flush(2000); // a write stuck on a network drive must not keep the game open
-		spotify.awaitSaved(2000); // a Sign out just before quitting still removes the sign-in file
+		Guard.run("closing: Spotify sign-in", spotify::cancelLogin);
+		Guard.run("closing: music reader", tracker::shutdown);
+		Guard.run("closing: lyrics", lyrics::shutdown);
+		Guard.run("closing: recent songs", () -> heard.flush(2000)); // a write stuck on a network drive must not keep the game open
+		Guard.run("closing: Spotify files", () -> spotify.awaitSaved(2000)); // a Sign out just before quitting still removes the sign-in file
 		// A save still waiting for the writer, and the open settings screen's, which Minecraft closes after this event
-		SkyLyricsConfig.get().close(2000);
-		art.close();
-		covers.close();
+		Guard.run("closing: settings", () -> SkyLyricsConfig.get().close(2000));
+		Guard.run("closing: covers on screen", art::close);
+		Guard.run("closing: cover files", covers::close);
 	}
 
 	public MediaTracker tracker() {

@@ -13,11 +13,27 @@ public final class Lyrics {
 	private final List<LyricLine> lines;
 	private final boolean synced;
 	private final boolean instrumental;
+	private final boolean fromFile;
 
 	public Lyrics(List<LyricLine> lines, boolean synced, boolean instrumental) {
+		this(lines, synced, instrumental, false);
+	}
+
+	private Lyrics(List<LyricLine> lines, boolean synced, boolean instrumental, boolean fromFile) {
 		this.lines = List.copyOf(lines);
 		this.synced = synced;
 		this.instrumental = instrumental;
+		this.fromFile = fromFile;
+	}
+
+	/** Whether these lyrics were read from the song's own .lrc file beside it, not found on a lyrics site. */
+	public boolean fromFile() {
+		return fromFile;
+	}
+
+	/** The same lyrics, marked as read from the song's own .lrc file. */
+	public Lyrics asFromFile() {
+		return new Lyrics(lines, synced, instrumental, true);
 	}
 
 	public List<LyricLine> lines() {
@@ -36,9 +52,9 @@ public final class Lyrics {
 		return lines.isEmpty();
 	}
 
-	/** The same lines at the same times, synced or not alike, and the same instrumental mark: the same lyrics read again. */
+	/** The same lines at the same times, synced or not alike, the same instrumental mark and the same place: the same lyrics read again. */
 	public boolean sameAs(Lyrics other) {
-		return this == other || synced == other.synced && instrumental == other.instrumental && lines.equals(other.lines);
+		return this == other || synced == other.synced && instrumental == other.instrumental && fromFile == other.fromFile && lines.equals(other.lines);
 	}
 
 	/** Index of the line being sung at {@code timeMs}, or -1 before the first line. */
@@ -56,6 +72,29 @@ public final class Lyrics {
 			}
 		}
 		return found;
+	}
+
+	/** How long past its end a line still counts as the one being sung (a long gap with no marker shows no stale line). */
+	static final long STALE_MS = 1_500;
+
+	/**
+	 * Index of the line that is being sung at {@code timeMs}, as the top bar and the Record card show it: -1 between lines,
+	 * on a break, before the first line and in a long gap after a line's end.
+	 */
+	public int sungIndexAt(long timeMs) {
+		int i = indexAt(timeMs);
+		LyricLine line = get(i);
+		return line == null || line.isBreak() || timeMs > lineEnd(i) + STALE_MS ? -1 : i;
+	}
+
+	/** The first line with words that comes after the time {@code timeMs} (or the line sung then), or null when none does. */
+	public LyricLine nextLineAfter(long timeMs) {
+		for (int i = indexAt(timeMs) + 1; i < lines.size(); i++) {
+			if (!lines.get(i).isBreak()) {
+				return lines.get(i);
+			}
+		}
+		return null;
 	}
 
 	public LyricLine get(int index) {

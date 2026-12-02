@@ -213,7 +213,7 @@ public final class MediaTracker {
 			loggedFault = false;
 		} catch (Throwable e) {
 			if (!loggedFault && !stopping) {
-				LOG.warn("Media poll failed, carrying on", e);
+				LOG.warn("Media poll failed, carrying on: {}{}", dev.beli.skylyrics.util.LogText.chain(e), dev.beli.skylyrics.util.LogText.frames(e, 5));
 				loggedFault = true; // logged again only after a poll that went through
 			}
 		}
@@ -251,7 +251,7 @@ public final class MediaTracker {
 			}
 			if (!loggedError) {
 				if (setupPending(failure)) {
-					LOG.debug("The music player isn't set up yet: {}", error); // waiting for the player to do a step, not a problem
+					LOG.debug("The music player isn't set up yet: {}", dev.beli.skylyrics.util.LogText.scrub(error)); // waiting for the player to do a step, not a problem
 				} else {
 					// The reader's sentence can name a file in the game folder (the Windows reader's), so the home folder is cut from it too
 					LOG.warn("Couldn't read the music player: {}{}", dev.beli.skylyrics.util.LogText.redact(error, System.getProperty("user.home")),
@@ -344,6 +344,11 @@ public final class MediaTracker {
 		// Same song: only accept the new position if it really moved (seek), to avoid jitter
 		long predicted = positionAt(old, fresh.readAtNanos());
 		boolean jumped = Math.abs(predicted - fresh.positionMs()) > SEEK_THRESHOLD_MS;
+		if (zeroPolls >= 1 && zeroRunBase != null && old.playing() && fresh.playing() && fresh.positionMs() == 0) {
+			// Another 0 after a 0 while it plays: a player that never says where it is, not a seek. Taken as a jump to the
+			// top each time, the clock sat within a poll of 0 for the first seconds and then leapt ahead to the song's age.
+			jumped = false;
+		}
 		if (fresh.positionMs() != 0) {
 			noPosition = false;
 		}
@@ -518,7 +523,7 @@ public final class MediaTracker {
 		try {
 			r.run();
 		} catch (Throwable e) {
-			LOG.debug("Player control failed", e);
+			LOG.debug("Player control failed: {}", dev.beli.skylyrics.util.LogText.chain(e));
 		}
 	}
 

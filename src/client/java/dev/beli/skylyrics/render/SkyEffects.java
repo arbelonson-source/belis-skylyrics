@@ -374,6 +374,14 @@ public final class SkyEffects {
 				&& (living.hasEffect(MobEffects.BLINDNESS) || living.hasEffect(MobEffects.DARKNESS));
 	}
 
+	/**
+	 * The next presence for a frame. With no open sky (the Nether, water, Blindness) the sky is hidden at once, so
+	 * presence drops to 0 with it: otherwise a short dip came back popping in at the level it had slid to unseen.
+	 */
+	static float presenceStep(float presence, boolean on, boolean open, float dt) {
+		return open ? step(presence, on, dt) : 0;
+	}
+
 	/** Moves {@code presence} towards 1 (on) or 0 (off) so a full fade takes {@link #FADE_SECONDS}. */
 	static float step(float presence, boolean on, float dt) {
 		float next = presence + (on ? dt : -dt) / FADE_SECONDS;
@@ -483,7 +491,7 @@ public final class SkyEffects {
 			PoseStack.Pose mark = context.poseStack().last();
 			try {
 				draw(context);
-			} catch (RuntimeException | LinkageError e) {
+			} catch (Throwable e) {
 				LyricsRenderer.unwindTo(context.poseStack(), mark);
 				throw e;
 			}
@@ -497,7 +505,7 @@ public final class SkyEffects {
 			PoseStack.Pose mark = context.matrices().last();
 			try {
 				draw(context);
-			} catch (RuntimeException | LinkageError e) {
+			} catch (Throwable e) {
 				LyricsRenderer.unwindTo(context.matrices(), mark);
 				throw e;
 			}
@@ -527,7 +535,7 @@ public final class SkyEffects {
 		boolean open = level != null && overworldSky(level) && camera.getFluidInCamera() == FogType.NONE
 				&& !skyBlocked(mc) && !bossFog(mc);
 		boolean on = presenceTarget(wanted && cfg.enabled && tracker.playing() && !Visibility.hidden(mc, cfg), swapping, open);
-		presence = step(presence, on, dt);
+		presence = presenceStep(presence, on, open, dt);
 		// Swap once the old sky is gone; it has to happen here, as nothing below runs while the sky is hidden
 		if (!swapping || presence <= 0) {
 			effect = next;
@@ -861,7 +869,7 @@ public final class SkyEffects {
 		if (shown == null || !shown.synced() || shown.isEmpty()) {
 			return 0;
 		}
-		int index = shown.indexAt(tracker.positionMs(now) + cfg.offsetFor(playing) + LyricsRenderer.LEAD_MS);
+		int index = shown.indexAt(LyricsRenderer.songTime(tracker.positionMs(now), cfg, playing));
 		LyricLine line = shown.get(index);
 		if (line == null || line.isBreak()) {
 			return 0;
