@@ -1,0 +1,103 @@
+# The Look tab's colour rows ("Pick a colour", "Second colour") in German, French and Portuguese at GUI scale 4 (a
+# 1280x720 window: the game lowers it to 3, so 427x240), where "Wähle eine Farbe" was cut to "Wähle eine Fa…" with the
+# row looking half empty. Now a name that doesn't fit beside the 11 swatches puts them on a line under it. Shot names:
+# delabel294-<lang>-look-<n> (n: 1 = top of the Look tab, 2..3 = scrolled down in steps of three notches), English last.
+# What to look for, in every shot:
+# - the colour row's name whole ("Wähle eine Farbe", "Choisissez une couleur", "Escolha uma cor"), the swatches on the
+#   line under it, all 11 inside the row, the row not touching the one above or below;
+# - "Zweite Farbe" / "Seconde couleur" (the Second colour row, shown because the check turns Two-tone on) the same;
+# - English: "Pick a colour" still beside its swatches on one line, as before;
+# - no other row changed (the colour choices, the Two-tone switch, the Glow and Top bar cards' colour rows if in view).
+# Run it (1.21.11 and 26.3 at least; the script comes from --ref):
+#   gh workflow run screenshots.yml --ref fix/delabel294 -f version=1.21.11 -f script=.github/checks/delabel294.txt
+#   gh workflow run screenshots.yml --ref fix/delabel294 -f version=26.3 -f script=.github/checks/delabel294.txt
+
+cmd weather clear
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+look 0 -20
+sleep 6
+set recordCard true
+set colorMode FIXED
+set twoTone true
+
+lang de_de
+sleep 15
+guiscale 4
+sleep 2
+gui 0
+sleep 3
+gui 0
+sleep 2
+gui 1
+sleep 3
+shot delabel294-de_de-look-1
+scroll -3
+sleep 1
+shot delabel294-de_de-look-2
+scroll -3
+sleep 1
+shot delabel294-de_de-look-3
+close
+sleep 2
+
+lang fr_fr
+sleep 15
+guiscale 4
+sleep 2
+gui 0
+sleep 3
+gui 0
+sleep 2
+gui 1
+sleep 3
+shot delabel294-fr_fr-look-1
+scroll -3
+sleep 1
+shot delabel294-fr_fr-look-2
+scroll -3
+sleep 1
+shot delabel294-fr_fr-look-3
+close
+sleep 2
+
+lang pt_br
+sleep 15
+guiscale 4
+sleep 2
+gui 0
+sleep 3
+gui 0
+sleep 2
+gui 1
+sleep 3
+shot delabel294-pt_br-look-1
+scroll -3
+sleep 1
+shot delabel294-pt_br-look-2
+scroll -3
+sleep 1
+shot delabel294-pt_br-look-3
+close
+sleep 2
+
+lang en_us
+sleep 15
+guiscale 4
+sleep 2
+gui 0
+sleep 3
+gui 0
+sleep 2
+gui 1
+sleep 3
+shot delabel294-en_us-look-1
+scroll -3
+sleep 1
+shot delabel294-en_us-look-2
+scroll -3
+sleep 1
+shot delabel294-en_us-look-3
+close
+sleep 2
