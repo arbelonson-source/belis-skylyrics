@@ -29,6 +29,7 @@ class F3GroupsTest {
 
 	@Test
 	void aNewFrameForgetsTheLastFramesGroups() {
+		DebugText.record(new float[0][], false, 1L);
 		DebugText.record(new float[0][], true, 1L);
 		DebugText.addGroup(true, DebugText.groupBox(2, 2, 120, 40, 1));
 		DebugText.record(new float[0][], true, 2L); // the next frame's start
