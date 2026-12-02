@@ -45,12 +45,13 @@ shot lyr318-arc-longcjk
 set layout WORLD
 sleep 1
 
-# The library on the liked songs (demo songs): shelf, then carousel, each scrolled sideways
+# The library on the liked songs (demo songs): shelf, then carousel, each scrolled sideways. Before 26.2 a sideways amount
+# above 0 goes towards the start (ScrollSteps.RIGHT_IS_POSITIVE), so -2 / -1 move away from the first cover on 1.21.11
 set libraryView SHELF
 screen dev.beli.skylyrics.gui.LibraryScreen
 sleep 4
 shot scr318-shelf-0
-scroll 2 0
+scroll -2 0
 sleep 1.5
 shot scr318-shelf-sideways
 close
@@ -59,7 +60,7 @@ set libraryView CAROUSEL
 screen dev.beli.skylyrics.gui.LibraryScreen
 sleep 4
 shot scr318-carousel-0
-scroll 1 0
+scroll -1 0
 sleep 1.5
 shot scr318-carousel-sideways
 close
