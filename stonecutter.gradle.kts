@@ -104,10 +104,39 @@ stonecutter parameters {
 		if (current.parsed >= "26.3") string(true) {
 			replace("com.mojang.blaze3d.textures.", "com.mojang.renderpearl.api.textures.")
 			replace("com.mojang.blaze3d.buffers.GpuBufferSlice", "com.mojang.renderpearl.api.buffers.GpuBufferSlice")
-			replace("com.mojang.blaze3d.pipeline.RenderPipeline", "com.mojang.renderpearl.api.pipeline.RenderPipeline")
-			replace("Lcom/mojang/blaze3d/pipeline/RenderPipeline;", "Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;")
+			// 26.4 has the render pipeline class back in com.mojang.blaze3d.pipeline (see below)
+			if (current.parsed < "26.4-pre-3") {
+				replace("com.mojang.blaze3d.pipeline.RenderPipeline", "com.mojang.renderpearl.api.pipeline.RenderPipeline")
+				replace("Lcom/mojang/blaze3d/pipeline/RenderPipeline;", "Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;")
+			}
 			replace("pose.mulPose(", "pose.rotate(")
 			replace("RenderTypes.textBackground()", "RenderTypes.debugQuads()")
+		}
+		// 26.4-pre-3: Mth.clamp is gone, the GUI draws with a GuiPipeline, the render pipelines moved into their own package
+		// and the level render event hands over a LevelSubmitContext
+		// A key event takes whether it is a repeat as a fourth value
+		if (current.parsed >= "26.4-pre-3") regex(true) {
+			replace("new ((?:net\\.minecraft\\.client\\.input\\.)?KeyEvent)\\(((?:[^()]|\\([^()]*\\))*)\\)", "new $1($2, false)", "(?!)", "")
+		}
+		if (current.parsed >= "26.4-pre-3") string(true) {
+			replace("Mth.clamp(", "dev.beli.skylyrics.util.MthCompat.clamp(")
+			replace("import net.minecraft.client.renderer.RenderPipelines;", "import net.minecraft.client.gui.GuiPipeline;")
+			replace("RenderPipelines.GUI_TEXTURED", "GuiPipeline.TEXTURED")
+			replace("net.minecraft.client.renderer.RenderPipelines.", "net.minecraft.client.renderer.pipeline.RenderPipelines.")
+			replace("import com.mojang.blaze3d.pipeline.RenderPipeline;", "import net.minecraft.client.gui.GuiPipeline;")
+			replace("Lcom/mojang/blaze3d/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIII", "Lnet/minecraft/client/gui/GuiPipeline;Lnet/minecraft/resources/Identifier;IIII")
+			replace("RenderPipeline pipeline, Identifier sprite", "GuiPipeline pipeline, Identifier sprite")
+			replace("LevelRenderContext", "LevelSubmitContext")
+			replace("camera.getFluidInCamera()", "camera.getFogType()")
+			replace("widget.visible", "widget.isVisible()")
+			// A screen is drawn with one argument now, the context: it knows where the mouse is and what the frame's time is
+			replace("drawBackdrop(g, mouseX, mouseY, partialTick);", "drawBackdrop(g, g.mouseX(), g.mouseY(), g.partialTicks());")
+			replace("drawScreen(g, mouseX, mouseY, partialTick);", "drawScreen(g, g.mouseX(), g.mouseY(), g.partialTicks());")
+			// Tests' stand-ins for the text measuring (a split line's text; 26.4's getString takes a most)
+			replace("t -> t.getString().length() * 6", "t -> t.getString(Integer.MAX_VALUE).length() * 6")
+			replace("return width(text.getString());", "return width(text.getString(Integer.MAX_VALUE));")
+			replace("FormattedCharSequence.forward(text.getString(), Style.EMPTY)", "FormattedCharSequence.forward(text.getString(Integer.MAX_VALUE), Style.EMPTY)")
+			replace("LevelRenderEvents.END_MAIN.register(renderer::renderLate);", "// END_MAIN has no way to submit in 26.4: renderEarly submits at COLLECT_SUBMITS for every setup")
 		}
 	}
 }

@@ -45,7 +45,10 @@ abstract class LevelRendererMixin {
 			//? if >=1.21.2 {
 			GraphicsResourceAllocator allocator,
 			//?}
-			//? if >=26.3 {
+			//? if >=26.4-pre-3 {
+			/*boolean outline, CameraRenderState camera, GpuBufferSlice fog, boolean sectionOcclusion, CallbackInfo ci) {
+		ScreenLayer.capture(camera.viewRotationMatrix, camera.projectionMatrix);
+			*///?} else if >=26.3 {
 			/*boolean outline, CameraRenderState camera, GpuBufferSlice fog, Vector4f fogColor, boolean sky,
 			boolean sectionOcclusion, CallbackInfo ci) {
 		ScreenLayer.capture(camera.viewRotationMatrix, camera.projectionMatrix);
@@ -74,7 +77,9 @@ abstract class LevelRendererMixin {
 			Matrix4f view, Matrix4f projection, CallbackInfo ci) {
 		ScreenLayer.capture(view, projection);
 			*///?}
-		//? if >=1.21.6 {
+		//? if >=26.4-pre-3 {
+		/*SkyTint.fog(camera.fogData.color); // 26.4 keeps the fog colour with the camera's state, no longer passes it in
+		*///?} else if >=1.21.6 {
 		SkyTint.fog(fogColor);
 		//?}
 	}

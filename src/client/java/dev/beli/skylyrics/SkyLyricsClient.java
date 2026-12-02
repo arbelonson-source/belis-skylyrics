@@ -222,7 +222,14 @@ public final class SkyLyricsClient implements ClientModInitializer {
 				layers.register(new HatLayer(avatar, renderer));
 			}
 		});
-		//? if >=1.21.6 {
+		//? if >=26.4-pre-3 {
+		/*// 26.4 hands the HUD pass only the drawing context: the frame's time comes from it
+		HudElementRegistry.addFirst(id("lyrics"), g -> renderer.renderHud(g, g.deltaTracker()));
+		// Under the sleep fade (it comes right after the boss bars) and so under the action bar text and the chat, which
+		// stay readable when the bar sits at the bottom. Attached to the boss bars' slot, so F1 still hides them.
+		HudElementRegistry.attachElementAfter(VanillaHudElements.BOSS_BAR, id("now_playing"), g -> hud.render(g, g.deltaTracker()));
+		HudElementRegistry.attachElementAfter(VanillaHudElements.BOSS_BAR, id("record_card"), g -> card.render(g, g.deltaTracker()));
+		*///?} else if >=1.21.6 {
 		HudElementRegistry.addFirst(id("lyrics"), renderer::renderHud);
 		// Under the sleep fade (it comes right after the boss bars) and so under the action bar text and the chat, which
 		// stay readable when the bar sits at the bottom. Attached to the boss bars' slot, so F1 still hides them.
@@ -269,7 +276,9 @@ public final class SkyLyricsClient implements ClientModInitializer {
 						//?}
 					});
 				}
-				//? if >=26.1 {
+				//? if >=26.4-pre-3 {
+				/*ScreenEvents.afterExtract(screen).register((s, g) -> renderTitle(s, g));
+				*///?} else if >=26.1 {
 				/*ScreenEvents.afterExtract(screen).register((s, g, mouseX, mouseY, delta) -> renderTitle(s, g));
 				*///?} else {
 				ScreenEvents.afterRender(screen).register((s, g, mouseX, mouseY, delta) -> renderTitle(s, g));

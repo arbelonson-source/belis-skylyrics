@@ -131,6 +131,15 @@ final class Ui {
 		return ARGB.srgbLerp(Mth.clamp(t, 0, 1), a, b);
 	}
 
+	/** A split line's plain text. 26.4 dropped FormattedText's no-argument getString: it asks for a most, which no line comes near. */
+	static String plain(net.minecraft.network.chat.FormattedText text) {
+		//? if >=26.4-pre-3 {
+		/*return text.getString(Integer.MAX_VALUE);
+		*///?} else {
+		return text.getString();
+		//?}
+	}
+
 	static String clip(Font font, String text, int maxW) {
 		if (maxW <= 0) {
 			return "";
