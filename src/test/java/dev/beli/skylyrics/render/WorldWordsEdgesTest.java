@@ -89,9 +89,24 @@ class WorldWordsEdgesTest {
 		for (float pitch : new float[] {10, 0, -30}) {
 			for (double eyeY : new double[] {120.6, 121.6, 122.6}) {
 				for (Vec3 at : sing(new Vec3(0.5, eyeY, 0.5), pitch, 1, roof)) {
-					assertTrue(eyeY + at.y < 123, "eye " + eyeY + " pitch " + pitch + ": a card at y " + (eyeY + at.y) + " is in or over the roof");
+					assertTrue(eyeY + at.y < 123, "eye " + eyeY + " pitch " + pitch + ": a card at " + at + " y " + (eyeY + at.y) + " is in or over the roof");
 				}
 			}
+		}
+	}
+
+	/**
+	 * A low roof right above the eye and rock all round it, open only in a steep shaft below (more than 40 degrees down,
+	 * past the bottom of the 70 degrees tall view): looking level, a card may go nowhere into that shaft.
+	 */
+	@Test
+	void underALowRoofNoCardIsLoweredBelowTheBottomOfTheView() throws Exception {
+		Predicate<Vec3> world = p -> p.y >= 64.2 || (p.y >= 50 && 64.6 - p.y < 0.84 * Math.hypot(p.x - 0.5, p.z - 0.5));
+		Vec3 eye = new Vec3(0.5, 64.6, 0.5);
+		List<Vec3> all = sing(eye, 0, 1, world);
+		for (Vec3 at : all) {
+			double below = Math.toDegrees(Math.atan2(-at.y, Math.sqrt(at.x * at.x + at.z * at.z)));
+			assertTrue(below < 35 - WorldWords.ROW_MARGIN, "a card at " + at + " sits " + below + " degrees below level, off the bottom of the view");
 		}
 	}
 

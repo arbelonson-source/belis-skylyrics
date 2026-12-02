@@ -1622,8 +1622,9 @@ final class WorldWords {
 				// word, its own line's too. With no such place it stays where it was brought in to, on its own spot.
 				Vec3 there = eye.add(dir.scale(meant));
 				float highest = liftLimit(flow, centre[1], seenHalf);
+				float lowest = centre[1] + seenHalf - ROW_MARGIN;
 				List<float[]> words = null;
-				Vec3 roomy = null;
+				Vec3 roomy = null, offView = null;
 				// Up first; with no place up (a low ceiling, the Nether's bedrock roof) it goes down instead
 				for (int step = 1; step <= 2 * LIFT_STEPS; step++) {
 					int up = step <= LIFT_STEPS ? step : LIFT_STEPS - step;
@@ -1631,6 +1632,15 @@ final class WorldWords {
 					// A flowing line's words keep under the top as they float up (as its rows do); a scattered word as it lands
 					if (up > 0 && floatedTop(to, h, flow ? RISE_MAX * rise : 0) < highest) {
 						step = LIFT_STEPS; // every step up is higher still
+						continue;
+					}
+					// A lower place must still be on the screen: its middle above the bottom of the view
+					if (up < 0 && pitchOf(to) > lowest) {
+						// Skipped like a buried spot; kept only as a last resort under a ceiling (the Nether's roof), where a
+						// card nobody can see beats one stuck in the roof or above it
+						if (offView == null && !buried(level, lifted, dir, w, h) && inSight(level, eye, lifted, dir)) {
+							offView = lifted;
+						}
 						continue;
 					}
 					// Past a roof or a hillside the word would be out of sight behind it
@@ -1652,6 +1662,9 @@ final class WorldWords {
 				if (roomy != null && buried(level, pos, dir, w * shrink, h * shrink)) {
 					// Only crowded places are in sight: better on top of another word (which makes way) than inside the roof
 					pos = roomy;
+					shrink = 1;
+				} else if (offView != null && pos.y > eye.y && buried(level, pos, dir, w * shrink, h * shrink)) {
+					pos = offView;
 					shrink = 1;
 				}
 			}
