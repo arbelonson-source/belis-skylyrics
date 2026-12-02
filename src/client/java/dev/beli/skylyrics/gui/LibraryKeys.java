@@ -49,6 +49,11 @@ final class LibraryKeys {
 		return searchView && searchDirty;
 	}
 
+	/** Whether the shelf may ask for its next page: not while it still shows an older search's answer, which is about to be thrown away. */
+	static boolean mayLoadMore(boolean searchView, boolean searchDirty) {
+		return !staleResults(searchView, searchDirty);
+	}
+
 	/**
 	 * Which section tab a click at {@code mx} on the tabs' line picks: the tabs are {@code widths} wide, the first at
 	 * {@code left} and each {@code gap} from the next; -1 for none. None either for the second click of a double-click on
