@@ -103,14 +103,23 @@ public final class Updater {
 			return;
 		}
 		Thread thread = new Thread(() -> {
-			try {
-				check(mode, runningVersion);
-			} catch (Exception e) {
-				LOG.info("Update check skipped: {}", LogText.of(e));
-			}
+			quietly(() -> check(mode, runningVersion));
 		}, "SkyLyrics-update");
 		thread.setDaemon(true);
 		thread.start();
+	}
+
+	interface Attempt {
+		void run() throws Exception;
+	}
+
+	/** One try of the check: a failure (no network, a blocked GitHub, a bad certificate) is one quiet line, no trace, no notice. */
+	static void quietly(Attempt attempt) {
+		try {
+			attempt.run();
+		} catch (Exception e) {
+			LOG.info("Update check skipped: {}", LogText.of(e));
+		}
 	}
 
 	private static void check(Updates mode, String runningVersion) throws Exception {
@@ -766,6 +775,10 @@ public final class Updater {
 				}
 				if (!(JsonParser.parseString(new String(bytes, StandardCharsets.UTF_8)) instanceof JsonObject json)) {
 					throw new IOException("fabric.mod.json isn't a JSON object");
+				}
+				if (json.has("depends") && !json.get("depends").isJsonNull() && !json.get("depends").isJsonObject()) {
+					// Fabric Loader would not load a jar whose "depends" is not an object, so it is not installed
+					throw new IOException("fabric.mod.json \"depends\" isn't an object");
 				}
 				return json.has("depends") && json.get("depends").isJsonObject() ? json.getAsJsonObject("depends") : null;
 			}

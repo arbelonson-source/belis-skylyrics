@@ -162,6 +162,29 @@ class NetTest {
 	}
 
 	@Test
+	void coverRequestsNameTheModInTheUserAgentAndNothingElse() throws Exception {
+		List<String> agents = new java.util.concurrent.CopyOnWriteArrayList<>();
+		HttpServer s = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+		s.createContext("/", ex -> {
+			agents.add(String.valueOf(ex.getRequestHeaders().getFirst("User-Agent")));
+			ex.sendResponseHeaders(200, -1);
+			ex.close();
+		});
+		s.start();
+		try {
+			URI uri = URI.create("http://127.0.0.1:" + s.getAddress().getPort() + "/cover");
+			try (InputStream in = Net.getFollowing(client(), uri, Duration.ofSeconds(5)).body()) {
+				assertEquals(1, agents.size());
+				assertTrue(agents.get(0).startsWith("BelisSkyLyrics"), agents.get(0));
+				assertFalse(agents.get(0).contains(System.getProperty("user.name")), "no account name");
+				assertFalse(agents.get(0).contains(System.getProperty("user.home")), "no folder");
+			}
+		} finally {
+			s.stop(0);
+		}
+	}
+
+	@Test
 	void theHopLoopRefusesAClientThatFollowsByItself() {
 		HttpClient following = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).build();
 		assertThrows(IllegalArgumentException.class, () -> Net.getFollowing(following, URI.create("http://127.0.0.1:1/"), Duration.ofSeconds(1)));
