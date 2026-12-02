@@ -12,6 +12,8 @@
 # per line (the list is in DevTestHook.java), "sleep <seconds>", "wait <log text>" and "# comments"; see
 # .github/checks/example.txt. The run's summary page shows the graphics, the frame rate and any command the hook
 # couldn't run. The demo song is always on; a script that turns it off is refused.
+# With -f shaderpack=complementary-reimagined (or a https link to a pack's .zip, which pins the version) Iris starts with
+# that pack on; the summary says whether the mod sees shaders on.
 
 name: screenshots
 run-name: check ${{ inputs.version }} on ${{ inputs.mod_ref || github.ref_name }} (${{ inputs.script }})
@@ -32,6 +34,9 @@ on:
       size:
         description: Game window size (local test games use 1280x720)
         default: 1280x720
+      shaderpack:
+        description: Shader pack for Iris (a Modrinth project name like complementary-reimagined, or a https link to its .zip; empty = none)
+        default: ''
 
 permissions:
   contents: read
@@ -44,6 +49,7 @@ jobs:
       VERSION: ${{ inputs.version }}
       SCRIPT: ${{ inputs.script }}
       SIZE: ${{ inputs.size }}
+      SHADERPACK: ${{ inputs.shaderpack }}
     steps:
       - name: checkout the check tools
         uses: actions/checkout@v6

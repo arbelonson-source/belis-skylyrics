@@ -188,7 +188,7 @@ public final class ScreenLayer {
 	}
 
 	/** Asks Iris through its public API, without needing Iris to build or run. */
-	static boolean shadersOn() {
+	public static boolean shadersOn() {
 		// Asked up to three times a frame, and each ask is a reflective call: answer once per world frame
 		long now = System.nanoTime();
 		if (answerKept(shadersAskedFrame, frames, shadersAskedAt, now)) {

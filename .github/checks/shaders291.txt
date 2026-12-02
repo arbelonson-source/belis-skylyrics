@@ -1,0 +1,52 @@
+# Does the aurora look dimmer with a shader pack (Iris + Complementary) since batch 32? (fix/shaders291, 1280x720)
+# Batch 32 changed one thing in how the aurora is drawn: its quads went from "both windings, the culled one is thrown
+# away" to "only the winding that faces the camera" (commit 6e746be7; 403a3e3d is the commit just before it). Without
+# shaders that cannot change a pixel. If a shader pack's program draws both sides of a triangle, the old code drew every
+# curtain twice (twice as bright, added) and the new one once: that would be the "about half as bright" in the report.
+# Iris 1.10.5 keeps vanilla's face culling for this pipeline, so this is a test, not a known fact: run it and look.
+#
+# Pictures (a clear midnight, Sky effect Aurora, then Off for the same two views; the aurora's own light is the
+# difference between "aurora" and "off"; "a2" is the first view again to show how much the moving curtains vary):
+#   shaders291-aurora-a, shaders291-aurora-b, shaders291-aurora-a2, shaders291-off-a, shaders291-off-b
+# The summary page of a run with a shader pack says "shaders: Test hook: shaders on" when the mod sees the pack in use
+# (builds from before the hook command say "no answer": check the pictures look like the pack's sky then).
+#
+# The pack is pinned to one version so every run uses the same one (Complementary Reimagined r5.10). The workflow and
+# the script always come from --ref, the mod from mod_ref, so one --ref (fix/shaders291) serves every commit:
+#   P=https://cdn.modrinth.com/data/HVnmMxH1/versions/RKfUB9VC/ComplementaryReimagined_r5.10.zip
+#   gh workflow run screenshots.yml --ref fix/shaders291 -f version=1.21.11 -f script=.github/checks/shaders291.txt -f shaderpack=$P
+#   gh workflow run screenshots.yml --ref fix/shaders291 -f version=1.21.11 -f script=.github/checks/shaders291.txt -f shaderpack=$P -f mod_ref=main
+#   gh workflow run screenshots.yml --ref fix/shaders291 -f version=1.21.11 -f script=.github/checks/shaders291.txt -f shaderpack=$P -f mod_ref=403a3e3ddaec1ffd3eb726774565a5b982cfeb07
+# and the same without -f shaderpack=$P (main and 403a3e3d only) to show that nothing changes without shaders.
+# Reading it: main vs 403a3e3d with the pack. Aurora about half as bright on main: batch 32's winding is the cause (and
+# the fix is to write both windings while shaders are on). The same on both: batch 32 is not the cause, whatever dims
+# the aurora in the pack is the pack's own program (the same before). Mean brightness of a picture:
+#   magick shaders291-aurora-a.png -colorspace Gray -format '%[fx:mean]' info:
+
+cmd weather clear
+cmd time set midnight
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+set sky AURORA
+look 0 -30
+# A shader pack needs a while to compile its programs and the software renderer is slow: give the sky time to fade in
+sleep 25
+shaders
+shot shaders291-aurora-a
+look 0 -50
+sleep 6
+shot shaders291-aurora-b
+look 0 -30
+sleep 6
+shot shaders291-aurora-a2
+
+set sky OFF
+sleep 8
+shot shaders291-off-a
+look 0 -50
+sleep 6
+shot shaders291-off-b
+
+# Leave the sky on the default again
+set sky AURORA
+look 0 0
