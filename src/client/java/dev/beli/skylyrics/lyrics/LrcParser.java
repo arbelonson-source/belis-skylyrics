@@ -17,8 +17,6 @@ public final class LrcParser {
 	private static final Pattern WORD_TIME = Pattern.compile("<-?(?:\\d{1,2}:)?\\d{1,3}:\\d{1,2}(?:[.:,]\\d+)?>");
 	// A line of enhanced LRC that has no line stamp, only the first word's: "<00:12.34>Hello <00:12.80>world"; groups as in TIME
 	private static final Pattern FIRST_WORD_TIME = Pattern.compile("<(-)?(?:(\\d{1,2}):(?=\\d{1,3}:\\d{1,2}[.,]))?(\\d{1,3}):(\\d{1,2})(?:[.:,](\\d+))?>");
-	// Also old Mac files that end lines with a bare \r
-	private static final Pattern LINE_BREAK = Pattern.compile("\\r\\n|\\r|\\n|\\u2028|\\u2029");
 	// A whole line like "[Chorus]" or "[Verse 2: Someone]" names a part of the song, it isn't sung
 	private static final Pattern SECTION = Pattern.compile("\\[[^\\[\\]]*]");
 	// Whole line that is only an instrumental marker: "(Instrumental)", "[music]", "Instrumental". A bare "Music" stays a
@@ -151,6 +149,10 @@ public final class LrcParser {
 		long offset = 0;
 		List<LyricLine> lines = new ArrayList<>();
 		for (String raw : lines(lrc)) {
+			// Nothing on the line can be a stamp, a tag or a word stamp: skip it before any pattern looks at it
+			if (raw.indexOf('[') < 0 && raw.indexOf('\uFF3B') < 0 && raw.indexOf('<') < 0) {
+				continue;
+			}
 			raw = FULL_WIDTH.matcher(LEADING.matcher(raw).replaceFirst("")).replaceAll(r -> r.group().replace('［', '[').replace('］', ']').replace('：', ':').replace('．', '.').replace('－', '-'));
 			// Only a line that starts with the tag (or has only tags before it) sets it; a broken huge number is ignored instead of losing the lyrics (as is
 			// one past an hour, which put every line after the song's end or all on its first milliseconds)
@@ -380,12 +382,47 @@ public final class LrcParser {
 		return new Lyrics(collapseBreaks(lines), false, false);
 	}
 
-	private static String[] lines(String text) {
+	/**
+	 * More than a line with all its stamps and word stamps can need; the rest of a longer one is dropped before any pattern
+	 * sees it, so a 5 MB line costs no more than a long one.
+	 */
+	static final int MAX_RAW_LINE = 32_768;
+
+	/**
+	 * The lines of {@code text}, one at a time as they are asked for (a file read to its {@link #MAX_LINES}th line is not
+	 * cut into all its lines first). A line ends at \r\n, \n, a bare \r (old Mac files), or the Unicode line and paragraph
+	 * separators.
+	 */
+	private static Iterable<String> lines(String text) {
 		// A byte order mark in front would hide the first timestamp
-		if (text.charAt(0) == BOM) {
-			text = text.substring(1);
-		}
-		return LINE_BREAK.split(text);
+		String all = text.charAt(0) == BOM ? text.substring(1) : text;
+		return () -> new java.util.Iterator<>() {
+			private int pos = 0;
+
+			@Override
+			public boolean hasNext() {
+				return pos <= all.length();
+			}
+
+			@Override
+			public String next() {
+				int end = pos;
+				while (end < all.length()) {
+					char c = all.charAt(end);
+					if (c == '\n' || c == '\r' || c == '\u2028' || c == '\u2029') {
+						break;
+					}
+					end++;
+				}
+				String line = all.substring(pos, Math.min(end, pos + MAX_RAW_LINE));
+				if (end >= all.length()) {
+					pos = all.length() + 1;
+				} else {
+					pos = end + (all.charAt(end) == '\r' && end + 1 < all.length() && all.charAt(end + 1) == '\n' ? 2 : 1);
+				}
+				return line;
+			}
+		};
 	}
 
 	static String tidy(String text) {
