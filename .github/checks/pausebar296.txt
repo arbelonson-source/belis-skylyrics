@@ -1,0 +1,43 @@
+# The top bar steps down under "Game Paused" when F3 + Esc pauses without a menu, fix/pausebar296 (GUI scale 2).
+# Before, the text ran through the bar's lyric line.
+# Run: gh workflow run screenshots.yml --ref fix/pausebar296 -f version=1.21.11 -f script=.github/checks/pausebar296.txt
+# (and once with -f version=26.3; main for comparison: --ref main -f mod_ref=fix/pausebar296 as in hide-fixes.txt)
+# What to look for:
+# 0. pausebar296-back-first: no menu open: the top bar sits at its usual place at the top.
+# 1. pausebar296-nomenu: F3 + Esc's pause (only "Game Paused" at the top, y 10 to 19): the bar sits below the text, the text
+#    clear of the lyric line and the bar still showing its song and equaliser (main: the text is over the bar's line).
+# 2. pausebar296-pause-menu: the normal pause menu (Esc): the bar at its usual place, as before (its "Game Paused" is lower).
+# 3. pausebar296-chat: chat open: the bar at its usual place, as before.
+# 4. pausebar296-back: the pause closed: the bar is back at its usual place (it slides up in about a third of a second).
+# The game log must have no error from SkyLyrics.
+
+cmd weather clear
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+look 0 -20
+guiscale 2
+set nowPlayingHud true
+set barPosition TOP
+set hideInMenus false
+sleep 6
+seek 21
+sleep 2
+shot pausebar296-back-first
+pause nomenu
+sleep 2
+shot pausebar296-nomenu
+close
+sleep 2
+pause
+sleep 2
+shot pausebar296-pause-menu
+close
+sleep 2
+chat
+sleep 1.5
+shot pausebar296-chat
+close
+sleep 2
+shot pausebar296-back
+guiscale 0
