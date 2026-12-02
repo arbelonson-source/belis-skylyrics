@@ -12,6 +12,8 @@
 # per line (the list is in DevTestHook.java), "sleep <seconds>", "wait <log text>" and "# comments"; see
 # .github/checks/example.txt. The run's summary page shows the graphics, the frame rate and any command the hook
 # couldn't run. The demo song is always on; a script that turns it off is refused.
+# With -f extra_mods=jade,appleskin (Modrinth project names) the game also plays those Fabric mods, each newest build
+# for the version plus its required dependencies; the summary lists what was found (a name with no build is skipped).
 # With -f shaderpack=complementary-reimagined (or a https link to a pack's .zip, which pins the version) Iris starts with
 # that pack on; the summary says whether the mod sees shaders on.
 
@@ -39,6 +41,9 @@ on:
       loader:
         type: string
         default: fabric
+      extra_mods:
+        type: string
+        default: ''
   workflow_dispatch:
     inputs:
       version:
@@ -63,6 +68,9 @@ on:
         type: choice
         default: fabric
         options: [fabric, quilt]
+      extra_mods:
+        description: 'Other Fabric mods to play next to the mod: Modrinth project names separated by commas (jade,appleskin; empty = none)'
+        default: ''
 
 permissions:
   contents: read
@@ -77,6 +85,7 @@ jobs:
       SIZE: ${{ inputs.size }}
       SHADERPACK: ${{ inputs.shaderpack }}
       LOADER: ${{ inputs.loader == 'quilt' && 'quilt' || '' }}
+      EXTRA_MODS: ${{ inputs.extra_mods }}
     steps:
       - name: checkout the check tools
         uses: actions/checkout@v6
@@ -112,6 +121,9 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -y -q xvfb libgl1-mesa-dri libegl1 mesa-utils mesa-vulkan-drivers jq unzip \
             libxcursor1 libxi6 libxrandr2 libxinerama1 libxss1 libxkbcommon-x11-0 libxtst6
+      - name: fetch the extra mods
+        if: env.EXTRA_MODS != ''
+        run: bash tools/.github/scripts/fetch-extra-mods.sh "$EXTRA_MODS" "$VERSION" "$RUNNER_TEMP/extra-mods"
       - name: build the mod
         working-directory: mod
         run: chmod +x ./gradlew && ./gradlew ":$VERSION:assemble"
@@ -120,6 +132,7 @@ jobs:
         run: |
           script=$SCRIPT
           if [ ! -f "$script" ] && [ -f "../tools/$script" ]; then script=../tools/$script; fi
+          if [ -n "$EXTRA_MODS" ]; then export EXTRA_MODS_DIR=$RUNNER_TEMP/extra-mods; fi
           OUT=../out bash ../tools/.github/scripts/game-check.sh "$VERSION" "$script"
       - name: keep the pictures
         if: always()

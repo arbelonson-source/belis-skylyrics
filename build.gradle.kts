@@ -82,6 +82,10 @@ tasks.register<net.fabricmc.loom.task.prod.ClientProductionRunTask>("runProducti
 		mods.from(fileTree(project.property("modsDir").toString()) { include("*.jar") })
 	} else {
 		mods.from(productionMods)
+		// -Pextra_mods_dir=/path adds the jars in that folder (the screenshots workflow's extra_mods input)
+		if (project.hasProperty("extra_mods_dir")) {
+			mods.from(fileTree(project.property("extra_mods_dir").toString()) { include("*.jar") })
+		}
 	}
 	jvmArgs.add("-Dskylyrics.testHook=true")
 	// -PwindowSize=1600x900 sets the game window's size
