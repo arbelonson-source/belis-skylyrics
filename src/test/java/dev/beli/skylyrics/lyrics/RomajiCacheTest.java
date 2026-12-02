@@ -67,6 +67,9 @@ class RomajiCacheTest {
 	}
 
 	private static void drain(LyricsService s) throws Exception {
+		// Let the lookup finish (and its cache file be written) first: shutting down interrupts the worker, and on a slow
+		// runner that could cut the write short
+		s.awaitIdle(10, TimeUnit.SECONDS);
 		s.shutdownAndWait(10, TimeUnit.SECONDS);
 	}
 
