@@ -1,0 +1,38 @@
+# SkyLyrics next to popular HUD and render mods: the lyrics in the night sky, the top bar, the Record card, F3 once and
+# the settings screen, one picture each. The extra mods come from Modrinth (newest Fabric build for the version).
+# Run it: gh workflow run screenshots.yml --ref <branch> -f version=1.21.11 -f script=.github/checks/popular-mods.txt -f extra_mods=jade,xaeros-minimap,appleskin,immediatelyfast,entityculling
+# The summary lists the mods that were played; look for crashes and "Test hook" problems in game.log too.
+
+cmd weather clear
+cmd time set midnight
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+look 0 -20
+set layout WORLD
+set barPosition TOP
+set recordCard true
+sleep 8
+shot popmods-night
+
+# The top bar (next to Jade's tooltip and AppleSkin's hunger preview)
+set layout LINES
+sleep 2
+shot popmods-bar
+
+# The Record card
+set cardLyrics true
+set cardCorner BOTTOM_RIGHT
+sleep 2
+shot popmods-card
+
+# F3 once, with the minimap and the HUD mods around it
+debug on
+sleep 2
+shot popmods-f3
+debug off
+sleep 1
+
+gui 0
+sleep 4
+shot popmods-settings
+close
