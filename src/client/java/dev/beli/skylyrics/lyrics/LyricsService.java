@@ -55,7 +55,7 @@ public final class LyricsService {
 	/** The version written into new cache files. */
 	private static final int CACHE_VERSION = 3;
 	/** Only our own lyrics files; the folder also holds the Spotify login. */
-	private static final Pattern CACHE_NAME = Pattern.compile("[0-9a-f]{24}\\.json(\\.tmp)?");
+	private static final Pattern CACHE_NAME = Pattern.compile("[0-9a-f]{24}\\.json(\\.[0-9a-f]{8})?(\\.tmp)?");
 
 	public enum State {
 		IDLE, LOADING, READY, NOT_FOUND, ERROR
@@ -856,7 +856,8 @@ public final class LyricsService {
 		if (Thread.currentThread().isInterrupted()) {
 			return; // this lookup was cancelled by a skip: the write would only fail halfway
 		}
-		Path tmp = file.resolveSibling(file.getFileName() + ".tmp");
+		// A name of its own: another game saving the same song at once must not cut this half-written file or move it into place
+		Path tmp = file.resolveSibling(file.getFileName() + "." + Integer.toHexString(java.util.concurrent.ThreadLocalRandom.current().nextInt() | 0x10000000) + ".tmp");
 		try {
 			Files.createDirectories(file.getParent());
 			Files.writeString(tmp, withoutLoneSurrogates(GSON.toJson(entry)), StandardCharsets.UTF_8);
