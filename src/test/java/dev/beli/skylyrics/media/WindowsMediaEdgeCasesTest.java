@@ -523,6 +523,73 @@ class WindowsMediaEdgeCasesTest {
 				"controls pressed during the start, carried out once it was over");
 	}
 
+	/** One poll answer with a player that has a title and a state but no timeline at all (what Windows gives before the player's first write). */
+	private static JsonObject noTimeline(String status) {
+		return JsonParser.parseString("""
+				{"seq":1,"ok":true,"sessions":[{"index":0,"id":"Spotify.exe","title":"Made Up Song","artist":"Made Up Band","status":"%s","positionMs":0,"startMs":0,"endMs":0,"updatedMs":0}]}"""
+				.formatted(status)).getAsJsonObject();
+	}
+
+	/**
+	 * Just after the PC boots (or Windows' media service restarts) a player can play for a while before Windows has a timeline
+	 * for it: the title and Playing, and a timeline of all zeros. The position counts on from when the song was first seen, as
+	 * for a player that never says where it is, instead of standing at 0:00 until the first timeline arrives.
+	 */
+	@Test
+	void aSongPlayingBeforeAnyTimelineWasWrittenCountsOnFromWhenItWasSeen() {
+		long[][] r = read(
+				noTimeline("Playing"), 10_000L,
+				noTimeline("Playing"), 12_000L,
+				noTimeline("Playing"), 20_000L,
+				noTimeline("Playing"), 40_000L);
+		assertEquals(0, r[0][1], "first seen at the start of the count");
+		assertEquals(2_000, r[1][1], "the lyrics move although no timeline exists");
+		assertEquals(10_000, r[2][1]);
+		assertEquals(30_000, r[3][1]);
+		assertEquals(0, r[3][0], "no length is made up for the song");
+	}
+
+	/** A pause with no timeline stops the count where it got to, and playing again goes on from there. */
+	@Test
+	void aPausedSongWithNoTimelineDoesNotCountUp() {
+		long[][] r = read(
+				noTimeline("Playing"), 10_000L,
+				noTimeline("Playing"), 20_000L,
+				noTimeline("Paused"), 21_000L,
+				noTimeline("Paused"), 50_000L,
+				noTimeline("Playing"), 60_000L,
+				noTimeline("Playing"), 62_000L);
+		assertEquals(11_000, r[2][1], "paused where the count got to");
+		assertEquals(11_000, r[3][1], "and stays there");
+		assertEquals(11_000, r[4][1], "played again from the pause");
+		assertEquals(13_000, r[5][1]);
+	}
+
+	/** A paused song seen before any timeline stays at 0 and does not start counting by itself. */
+	@Test
+	void aSongSeenPausedWithNoTimelineStaysAtTheStart() {
+		long[][] r = read(noTimeline("Paused"), 10_000L, noTimeline("Paused"), 40_000L);
+		assertEquals(0, r[1][1]);
+	}
+
+	/**
+	 * The first real timeline takes over the moment it arrives: the position is the player's own (no jump backwards: the count
+	 * only ran from when the song was first seen, never ahead of the song), the length comes with it, and from then on it counts
+	 * from the player's write.
+	 */
+	@Test
+	void theFirstTimelineTakesOverFromTheCountWithoutGoingBack() {
+		long[][] r = read(
+				noTimeline("Playing"), 10_000L,
+				noTimeline("Playing"), 30_000L, // 20 s counted
+				reply("Made Up Song", "Playing", 45_000, 200_000, 31_000), 31_500L, // the first timeline: 45 s at 31 s
+				reply("Made Up Song", "Playing", 45_000, 200_000, 31_000), 33_500L);
+		assertEquals(20_000, r[1][1]);
+		assertEquals(200_000, r[2][0], "its length arrives");
+		assertEquals(45_500, r[2][1], "the player's own position, not the count");
+		assertEquals(47_500, r[3][1]);
+	}
+
 	private interface Check {
 		boolean ok() throws Exception;
 	}

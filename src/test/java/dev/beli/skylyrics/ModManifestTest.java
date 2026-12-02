@@ -1,5 +1,6 @@
 package dev.beli.skylyrics;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -9,7 +10,10 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Enumeration;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
@@ -29,6 +33,37 @@ class ModManifestTest {
 	/** The releases around every jar, each tried with the snapshot, pre-release and release candidate names Fabric gives them. */
 	private static final String[] RELEASES = {"1.21", "1.21.1", "1.21.2", "1.21.3", "1.21.4", "1.21.5", "1.21.6", "1.21.7", "1.21.8",
 			"1.21.9", "1.21.10", "1.21.11", "1.22", "26.1", "26.1.1", "26.1.2", "26.2", "26.2.1", "26.3", "26.3.1", "26.4", "27.1"};
+	/** Releases a jar could wrongly claim by an open or too wide range, besides RELEASES (older ones and the first patch releases). */
+	private static final String[] ALSO_CHECKED = {"1.20.4", "1.20.6", "1.21.0", "26.1.0", "26.2.0", "26.3.0"};
+
+	/**
+	 * The Minecraft releases each jar may claim, by the version in the jar's name (0.8.0+THIS). Each jar claims its own version;
+	 * the others in a set are claims with no build of their own and a written reason. Nothing is checked by running the game
+	 * on them: only 1.21.11 was ever played in game, and the extra claims below rest on the sources named in each comment.
+	 * Widening a range (or adding a jar) fails this list on purpose: add a version here only with its reason and proof.
+	 */
+	private static final Map<String, Set<String>> ALLOWED = Map.of(
+			"1.21.1", Set.of("1.21.1"),
+			"1.21.4", Set.of("1.21.4"),
+			"1.21.5", Set.of("1.21.5"),
+			// 1.21.6 and 1.21.7: on purpose, one jar for 1.21.6 to 1.21.8. Commit c8c32011 "Add Minecraft 1.21.6 to 1.21.8" added the
+			// range, commit 57331a0c pinned it to ">=1.21.6 <=1.21.8", the 0.7.0 release notes and README say "+1.21.8.jar (for
+			// 1.21.6, 1.21.7 and 1.21.8)", and PLAN-log-archive.md (2026-11-22 22:22, batch 119) records the check that every game reference
+			// and mixin point of the jar exists on 1.21.6, 1.21.7 and 1.21.8. A reading of the code only: no build, test or game
+			// run on 1.21.6 or 1.21.7 themselves.
+			"1.21.8", Set.of("1.21.6", "1.21.7", "1.21.8"),
+			"1.21.10", Set.of("1.21.10"), // 1.21.9 is not claimed: its Fabric API lacks the world-drawing events (stonecutter.properties.toml)
+			"1.21.11", Set.of("1.21.11"),
+			// 26.1 and 26.1.1: on purpose, one jar for all of 26.1.x. Commit d4a33b3b "Add Minecraft 26.1" says "One jar, +26.1,
+			// covers 26.1 to 26.1.2", the 0.7.0 release notes and README say the same, and PLAN-log-archive.md (batch 119) records the same
+			// reference-by-reference check on 26.1, 26.1.1 and 26.1.2. Only 26.1.2 has a build; 26.1 and 26.1.1 are read, not run.
+			// ("26.1.0" below is the same version as "26.1" to Fabric.)
+			"26.1", Set.of("26.1", "26.1.0", "26.1.1", "26.1.2"),
+			// 26.2 and 26.3 are written "~26.2" and "~26.3", which takes every later patch release of that version (26.2.1,
+			// 26.3.1, ...) too. Those releases do not exist yet (checked 2026-12-02), so nothing was built or run on them:
+			// unverified, see report. Held as it is today.
+			"26.2", Set.of("26.2", "26.2.0", "26.2.1"),
+			"26.3", Set.of("26.3", "26.3.0", "26.3.1"));
 	private static final String[] EARLY = {"-alpha.1", "-alpha.25.31.a", "-beta.1", "-pre.1", "-rc.1"};
 
 	/** This mod's own fabric.mod.json on the test classpath (Fabric API's modules bring theirs too). */
@@ -102,5 +137,25 @@ class ModManifestTest {
 		}
 		assertTrue(wrong.isEmpty(), "Minecraft " + manifest.getAsJsonObject("depends").get("minecraft")
 				+ " also takes snapshots of versions it doesn't run on: " + wrong);
+	}
+
+	@Test
+	void eachJarClaimsOnlyTheVersionsItIsAllowedTo() throws Exception {
+		JsonObject manifest = manifest();
+		String version = manifest.get("version").getAsString(); // like 0.8.0+1.21.8 or 0.8.0+26.1
+		String named = version.substring(version.indexOf('+') + 1);
+		Set<String> allowed = ALLOWED.get(named);
+		assertNotNull(allowed, "the jar named +" + named + " has no entry in ALLOWED: list the versions it may claim, each with its reason");
+		List<VersionPredicate> mc = minecraft(manifest);
+		Set<String> claimed = new LinkedHashSet<>();
+		List<String> all = new ArrayList<>(List.of(RELEASES));
+		all.addAll(List.of(ALSO_CHECKED));
+		for (String release : all) {
+			if (claims(mc, release)) {
+				claimed.add(release);
+			}
+		}
+		assertEquals(allowed, claimed, "the jar +" + named + " (" + manifest.getAsJsonObject("depends").get("minecraft")
+				+ ") claims a different set of Minecraft versions than ALLOWED lists");
 	}
 }
