@@ -238,6 +238,7 @@ class LocalLrcTest {
 		write(NAME + ".lrc", FILE_LINES);
 		String base = music.toUri().toASCIIString();
 		int n = 0;
+		List<String> wrong = new java.util.ArrayList<>();
 		for (String going : List.of("sub/../", "sub/%2e%2e/", "sub/%2E%2E/", "sub%2F..%2F")) {
 			asked.clear();
 			if (service != null) {
@@ -245,9 +246,11 @@ class LocalLrcTest {
 			}
 			playAndWaitForLyrics(song("Paper Moon " + ++n, base + going + "Nova%20Lane%20-%20Paper%20Moon.flac"));
 			settle();
-			assertEquals("A made-up line from a site", firstLine(service), going + ": the .lrc one folder up is not taken");
-			assertEquals(1, asked.size(), going);
+			if (!"A made-up line from a site".equals(firstLine(service)) || asked.size() != 1) {
+				wrong.add(going + " (shown \"" + firstLine(service) + "\", site asked " + asked.size() + " times)");
+			}
 		}
+		assertEquals(List.of(), wrong, "each of these must leave the .lrc one folder up alone and ask the site once");
 	}
 
 	@Test
