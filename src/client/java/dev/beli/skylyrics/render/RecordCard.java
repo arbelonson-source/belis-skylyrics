@@ -557,6 +557,11 @@ public final class RecordCard {
 		return bottom;
 	}
 
+	/** Where the top right card's top has to start under the icons and toasts (stub). */
+	static int topRightBottom(int effects, int toastSlots) {
+		return effects;
+	}
+
 	/**
 	 * The least a top left card's top may be so it keeps clear of the potion effect icons: Minecraft draws them from the
 	 * top right corner leftwards, 25 units each (good effects in a row along the top, bad ones in a second row under
