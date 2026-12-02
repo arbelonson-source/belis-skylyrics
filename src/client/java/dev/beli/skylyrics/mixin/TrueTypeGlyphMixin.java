@@ -43,11 +43,13 @@ abstract class TrueTypeGlyphMixin implements RgbaGlyph {
 
 	@Override
 	public void skylyrics$asPicture() {
+		// unguarded: sets a flag
 		skylyrics$picture = true;
 	}
 
 	@Inject(method = "isColored", at = @At("HEAD"), cancellable = true)
 	private void skylyrics$colored(CallbackInfoReturnable<Boolean> cir) {
+		// unguarded: reads a flag
 		if (skylyrics$picture) {
 			cir.setReturnValue(true);
 		}
@@ -56,6 +58,8 @@ abstract class TrueTypeGlyphMixin implements RgbaGlyph {
 	//? if >=1.21.5 {
 	@ModifyArg(method = "upload", at = @At(value = "INVOKE", target = WRITE), index = 1)
 	private NativeImage skylyrics$toPicture(NativeImage mask) {
+		// unguarded: has no fallback (the page is made for full-colour pictures, so the unconverted mask would be uploaded
+		// wrongly); the picture it makes is freed on every way out, and it only copies pixels
 		if (!skylyrics$picture) {
 			return mask;
 		}
@@ -75,9 +79,11 @@ abstract class TrueTypeGlyphMixin implements RgbaGlyph {
 	//? if >=26.3 {
 	/*@WrapMethod(method = "upload")
 	private void skylyrics$freePicture(int x, int y, com.mojang.renderpearl.api.textures.GpuTexture texture, Operation<Void> original) {
+		// unguarded: only frees the picture, in a finally
 	*///?} else {
 	@WrapMethod(method = "upload")
 	private void skylyrics$freePicture(int x, int y, com.mojang.blaze3d.textures.GpuTexture texture, Operation<Void> original) {
+		// unguarded: only frees the picture, in a finally
 	//?}
 		try {
 			original.call(x, y, texture);
@@ -94,6 +100,8 @@ abstract class TrueTypeGlyphMixin implements RgbaGlyph {
 			target = "Lcom/mojang/blaze3d/platform/NativeImage;upload(IIIIIIIZ)V"))
 	private void skylyrics$toPicture(NativeImage mask, int level, int x, int y, int skipX, int skipY, int width,
 			int height, boolean autoClose, Operation<Void> original) {
+		// unguarded: has no fallback (the page is made for full-colour pictures, so the unconverted mask would be uploaded
+		// wrongly); the picture it makes is freed on every way out, and it only copies pixels
 		if (!skylyrics$picture) {
 			original.call(mask, level, x, y, skipX, skipY, width, height, autoClose);
 			return;
@@ -121,6 +129,8 @@ abstract class TrueTypeGlyphMixin implements RgbaGlyph {
 			target = "Lcom/mojang/blaze3d/platform/NativeImage;upload(IIIIIIIZZ)V"))
 	private void skylyrics$toPicture(NativeImage mask, int level, int x, int y, int skipX, int skipY, int width,
 			int height, boolean blur, boolean autoClose, Operation<Void> original) {
+		// unguarded: has no fallback (the page is made for full-colour pictures, so the unconverted mask would be uploaded
+		// wrongly); the picture it makes is freed on every way out, and it only copies pixels
 		if (!skylyrics$picture) {
 			original.call(mask, level, x, y, skipX, skipY, width, height, blur, autoClose);
 			return;
