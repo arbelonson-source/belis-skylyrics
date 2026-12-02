@@ -1,0 +1,30 @@
+# The night sky fades back in after a short dip (fix/skyjump363, in land/batch193): a quick duck under water, or a quick
+# trip to the Nether and back, used to bring the aurora back popping in at ~90% at once; now it fades up from dark.
+# Run: gh workflow run screenshots.yml -R arbelonson-source/belis-skylyrics --ref check/skyfade378 -f version=1.21.11 -f script=.github/checks/skyfade378.txt
+#
+# 1. skyfade-before: the aurora at night, full.
+# 2. skyfade-water_00.._07: right after half a second with the head under water, frames 0.2 s apart.
+#    WHAT TO LOOK FOR: the first frames show little or no aurora, later frames more, the last as bright as skyfade-before.
+#    A first frame already near full brightness means the old pop-in.
+# 3. skyfade-nether_00.._07: the same after a quick trip to the Nether and back (it may start after the loading screen).
+# The game log must have no error from SkyLyrics.
+cmd weather clear
+cmd time set midnight
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+set sky AURORA
+look 0 -45
+sleep 10
+shot skyfade-before
+cmd execute as @p at @p run fill ~ ~ ~ ~ ~1 ~ minecraft:water
+sleep 0.5
+cmd execute as @p at @p run fill ~ ~ ~ ~ ~1 ~ minecraft:air
+burst skyfade-water 8 200
+sleep 6
+shot skyfade-water-after
+cmd execute in minecraft:the_nether run tp @p 0 100 0
+sleep 0.5
+cmd execute in minecraft:overworld run tp @p 0 ~ 0
+burst skyfade-nether 8 200
+sleep 6
+shot skyfade-nether-after
