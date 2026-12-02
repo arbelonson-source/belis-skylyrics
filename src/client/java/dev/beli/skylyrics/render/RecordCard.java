@@ -590,7 +590,7 @@ public final class RecordCard {
 		*///?} else if <26.2 {
 		BitSet taken = ((ToastsAccessor) mc.getToastManager()).skylyrics$getOccupiedSlots();
 		//?} else {
-		/*BitSet taken = ((ToastsAccessor) mc.toastManager()).skylyrics$getOccupiedSlots();
+		/*BitSet taken = ((ToastsAccessor) mc.gui.toastManager()).skylyrics$getOccupiedSlots();
 		*///?}
 		return taken.length();
 	}
