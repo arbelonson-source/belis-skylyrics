@@ -10,7 +10,7 @@ public final class SpotifyPace {
 	static final long BACKOFF_FIRST_NS = 4_000_000_000L;
 	/** Short enough that a song change shows up soon after the network returns. */
 	static final long BACKOFF_MAX_NS = 30_000_000_000L;
-	/** A 403 won't fix itself. */
+	/** A 403 won't fix itself, and neither does a 401 for a token that was renewed a moment ago. */
 	static final long FORBIDDEN_NS = 60_000_000_000L;
 
 	/** The tracker's smooth clock fills the gaps, so once a second while playing is plenty. */
@@ -44,9 +44,12 @@ public final class SpotifyPace {
 		return Math.min(ns, BACKOFF_MAX_NS);
 	}
 
-	/** How long to leave Spotify alone after a failure: a 403 won't fix itself, so it waits the longest right away. */
+	/**
+	 * How long to leave Spotify alone after a failure: a 403 won't fix itself, so it waits the longest right away. So does a
+	 * 401, which only comes out of a poll when the token renewed for it was refused too: only signing in again helps.
+	 */
 	static long failureDelayNs(int status, int failures) {
-		return status == 403 ? FORBIDDEN_NS : backoffNs(failures);
+		return status == 403 || status == 401 ? FORBIDDEN_NS : backoffNs(failures);
 	}
 
 	/** The {@code Retry-After} header as nanoseconds: seconds only (an HTTP date or junk reads as 10 s), kept within 1 to 300 s. */
