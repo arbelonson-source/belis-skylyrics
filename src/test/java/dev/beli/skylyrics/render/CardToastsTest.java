@@ -42,4 +42,24 @@ class CardToastsTest {
 			assertEquals(RecordCard.corner(c, W, H, 0)[1], RecordCard.corner(c, W, H, RecordCard.topRightBottom(0, 4))[1]);
 		}
 	}
+
+	@Test
+	void theMusicToastPutsTheCardBelowIt() {
+		// The "Now Playing" toast is not in the slot set; it is 30 high at the top of the column
+		float top = RecordCard.corner(CardCorner.TOP_RIGHT, W, H, RecordCard.topRightBottom(0, 0, RecordCard.MUSIC_TOAST_HEIGHT))[1];
+		assertTrue(top >= RecordCard.MUSIC_TOAST_HEIGHT, "card top " + top + " is inside the music toast");
+		assertTrue(top < RecordCard.MUSIC_TOAST_HEIGHT + 8, "card top " + top + " leaves a far bigger gap");
+		assertEquals(RecordCard.MARGIN, RecordCard.corner(CardCorner.TOP_RIGHT, W, H, RecordCard.topRightBottom(0, 0, 0))[1]);
+	}
+
+	@Test
+	void musicToastAndSlotToastsGoUnderTheLowerOne() {
+		int music = RecordCard.MUSIC_TOAST_HEIGHT;
+		// one slot (32) is lower than the music toast (30): the slot wins; three slots win by far
+		assertEquals(topAt(0, 1), RecordCard.corner(CardCorner.TOP_RIGHT, W, H, RecordCard.topRightBottom(0, 1, music))[1]);
+		assertEquals(topAt(0, 3), RecordCard.corner(CardCorner.TOP_RIGHT, W, H, RecordCard.topRightBottom(0, 3, music))[1]);
+		// the music toast is lower than one row of good effects (25), and the bad effects row (51) is lower than it
+		assertEquals(music, RecordCard.topRightBottom(RecordCard.GOOD_ROW, 0, music));
+		assertEquals(RecordCard.BAD_ROW, RecordCard.topRightBottom(RecordCard.BAD_ROW, 0, music));
+	}
 }

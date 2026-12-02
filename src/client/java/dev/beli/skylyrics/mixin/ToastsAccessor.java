@@ -21,4 +21,10 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 public interface ToastsAccessor {
 	@Accessor("occupiedSlots")
 	BitSet skylyrics$getOccupiedSlots();
+
+	//? if >=1.21.8 {
+	/** The "Now Playing" music toast's holder (its type is package-private); null while no music toast is up. 1.21.8 and later. */
+	@Accessor("nowPlayingToast")
+	Object skylyrics$getNowPlayingToast();
+	//?}
 }
