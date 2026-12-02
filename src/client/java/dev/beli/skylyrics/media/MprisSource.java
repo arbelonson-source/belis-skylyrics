@@ -590,7 +590,7 @@ public final class MprisSource implements MediaSource {
 		String held = emptyPolls > 0 ? current : null;
 		readings.addAll(ads);
 		Reading chosen = PlayerPicker.choose(readings, Reading::busName, r -> r.track.player(), r -> r.playing || r.busName.equals(held),
-				preferredPlayer.get(), current);
+				playerName(preferredPlayer.get()), current);
 		if (chosen == null) {
 			current = null;
 			emptyPolls = 0;
@@ -753,6 +753,19 @@ public final class MprisSource implements MediaSource {
 		long dots = id.chars().filter(c -> c == '.').count();
 		int first = id.indexOf('.');
 		return dots == 1 && first > 0 ? id.substring(0, first) : id;
+	}
+
+	/**
+	 * A player named in the settings as a bus name ("firefox.instance_1_42", as {@code playerctl -l} prints it, or with the
+	 * "org.mpris.MediaPlayer2." in front): the player's name alone, so the same player under a new instance name after it
+	 * was restarted is still found. Any other text is left as it is (it is matched by its own letters).
+	 */
+	static String playerName(String preferred) {
+		String name = preferred.strip();
+		if (name.regionMatches(true, 0, PREFIX, 0, PREFIX.length())) {
+			name = name.substring(PREFIX.length());
+		}
+		return name.replaceFirst("(?i)(\\.Sandboxed)?\\.instance[-_0-9]*$", "");
 	}
 
 	/** The bus names every browser built on Chromium, or on Firefox, takes: they don't say which browser it is. */

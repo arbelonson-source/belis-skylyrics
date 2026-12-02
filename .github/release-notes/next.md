@@ -145,6 +145,7 @@
 
 - **Finding players.** A launcher that hides your session, a stale or missing bus address, a bus that crashed or restarted, and a Flatpak that isn't allowed to talk to players are all handled: more players are found, the **Status** says why at once, and play buttons no longer wait up to 20 seconds. A frozen player no longer freezes the lyrics, and a muted browser tab isn't dropped between songs. *(tested only)*
 - **Players and files.** A player that shows nothing for a second between songs no longer jumps to a browser tab, a Spotify ad is no song, a stopped player still remembering its last song (Rhythmbox, VLC) is no longer shown, clicking the progress bar works on players that don't name their tracks, covers with spaces or accents in the file name show, and songs from the library open in the right player ("Spotify isn't open, so it can't play this"). Coming back from the demo song or Spotify Web no longer shows the old song for a moment. *(tested only)*
+- **Player choice and clock.** A player named in the settings by its bus name (`firefox.instance_1_42`, as `playerctl -l` shows it) is still found after it is restarted under a new number, and a player that never says where its song is (some browsers) counts on from when the song appeared right away, not from 0 again at each of the first polls and then leaping ahead. *(tested only)*
 
 #### Spotify
 
