@@ -364,6 +364,21 @@ class LocalLrcTest {
 		}
 	}
 
+	/** A read stuck for a long while (the test ends it): a thread that ignores its interrupt, as a hung drive does. */
+	private static void hangFor(java.util.concurrent.CountDownLatch release, long ms) {
+		long until = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(ms);
+		long left;
+		while ((left = until - System.nanoTime()) > 0) {
+			try {
+				if (release.await(left, TimeUnit.NANOSECONDS)) {
+					return;
+				}
+			} catch (InterruptedException ignored) {
+				// a hung disk read can't be interrupted either
+			}
+		}
+	}
+
 	@Test
 	void aFileReadThatNeverReturnsIsGivenUpOnAndTheSitesAreAsked() throws Exception {
 		java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
@@ -394,6 +409,80 @@ class LocalLrcTest {
 		waitFor(() -> !service.localLrc.stuck(), "the hung read to end");
 		service.load(song("Paper Moon three", "file:///mnt/nas/Nova%20Lane%20-%20Paper%20Moon%20three.flac"));
 		waitFor(() -> reads.get() == 2, "the next song's file to be read");
+	}
+
+	/**
+	 * What the game's own thread calls on the service: load (the tracker's song-change notice), wake (every client tick), retry
+	 * (the Retry button) and snapshot/state/lyrics/track (every frame: the lyrics line, the Now playing card, the sky). None of them
+	 * may wait on the disk: the read of the song's .lrc happens on its own thread, and a drive that never answers costs the game
+	 * thread nothing.
+	 */
+	@Test
+	void theGameThreadNeverWaitsOnTheLocalFileRead() throws Exception {
+		java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+		java.util.concurrent.CountDownLatch started = new java.util.concurrent.CountDownLatch(1);
+		List<Thread> readers = new CopyOnWriteArrayList<>();
+		Thread caller = Thread.currentThread();
+		try {
+			// A timeout far past the test: the worker really is held by the read for the whole loop
+			service().localLrc = new LocalLrc.Timed(uri -> {
+				readers.add(Thread.currentThread());
+				started.countDown();
+				hangFor(release, 20_000);
+				return null;
+			}, 60_000);
+			// Warm-up: the first call creates the worker and loads the classes, which is not what is measured
+			service.load(song("Warm up", "file:///mnt/nas/Warm%20up.flac"));
+			assertTrue(started.await(10, TimeUnit.SECONDS), "the read of the first song never started");
+			service.snapshot();
+			service.wake();
+
+			long slowest = 0;
+			long start = System.nanoTime();
+			for (int i = 0; i < 100; i++) {
+				Track next = song("Paper Moon " + i, "file:///mnt/nas/Nova%20Lane%20-%20Paper%20Moon%20" + i + ".flac");
+				long t0 = System.nanoTime();
+				service.load(next); // the song-change notice
+				long t1 = System.nanoTime();
+				service.wake(); // the client tick
+				long t2 = System.nanoTime();
+				for (int frame = 0; frame < 20; frame++) { // the frames drawn before the next notice
+					LyricsService.Snapshot snap = service.snapshot().forSong(next);
+					snap.lyrics().lines();
+					service.state();
+					service.lyrics();
+					service.track();
+				}
+				long t3 = System.nanoTime();
+				if (i % 10 == 9) {
+					service.retry(); // the Retry button, now and then
+				}
+				long t4 = System.nanoTime();
+				long worst = Math.max(Math.max(t1 - t0, t2 - t1), Math.max(t3 - t2, t4 - t3));
+				assertTrue(TimeUnit.NANOSECONDS.toMillis(worst) < 50, "round " + i + " had a call that took " + TimeUnit.NANOSECONDS.toMillis(worst) + " ms with the read blocked");
+				slowest = Math.max(slowest, worst);
+			}
+			// Lyrics turned off for a song and back on: wake() submits the lookup from the tick
+			on.set(false);
+			service.load(song("Paper Moon off", "file:///mnt/nas/Nova%20Lane%20-%20Paper%20Moon%20off.flac"));
+			on.set(true);
+			long w0 = System.nanoTime();
+			service.wake();
+			slowest = Math.max(slowest, System.nanoTime() - w0);
+			long totalMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
+
+			assertTrue(started.getCount() == 0 && !readers.isEmpty(), "the read never ran");
+			assertTrue(service.localLrc.stuck(), "the read should still be blocked while the calls were timed");
+			assertTrue(totalMs < 250, "100 song changes with their ticks, frames and Retries took " + totalMs + " ms with the read blocked");
+			assertTrue(TimeUnit.NANOSECONDS.toMillis(slowest) < 50, "one call took " + TimeUnit.NANOSECONDS.toMillis(slowest) + " ms with the read blocked");
+			for (Thread reader : readers) {
+				assertTrue(reader != caller, "the file was read on the calling thread");
+				assertTrue(reader.isDaemon(), "the reading thread must not hold the game open");
+			}
+			assertEquals(1, readers.size(), "no second read piles up behind the blocked one");
+		} finally {
+			release.countDown();
+		}
 	}
 
 	@Test
