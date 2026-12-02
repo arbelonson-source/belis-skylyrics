@@ -94,7 +94,8 @@ deps.iris = "1.11.7+26.3-fabric"
 # only resolve here, they won't start in the test game.
 ["26.4-pre-3"]
 mod.mc_compat = "~26.4-"
-mod.fabric_api_min = ">=0.153.1"
+# Not checked class by class like the others: the Fabric API this was built and tested with
+mod.fabric_api_min = ">=0.168.1"
 deps.fabric_api = "0.168.1+26.4"
 deps.modmenu = "22.0.0-alpha.8"
 deps.sodium = "mc26.3-0.9.3-beta.1-fabric"
