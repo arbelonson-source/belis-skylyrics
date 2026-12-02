@@ -75,6 +75,7 @@
 
 #### Lyrics finding and song titles
 
+- **Backup lyrics site (NetEase).** A song with the same title by another artist in Latin letters is no longer taken for yours just because it is about as long. When the site is busy or turns us away (429, 403), the next try waits longer, as with the main site. *(tested only)*
 - **Titles from browsers and files.**
   - "Levels - Skrillex Remix" is no longer split into a made-up artist and song, and "Song | Official Music Video" is looked up as "Song". Titles like "Song - From "Film"", "Song - Recorded at …", "Song - Bonus Track" and "Artist - Song - Remastered 2011" keep the real artist and song. *(tested only)*
   - Videos in full-width brackets ("Song［Official Video］", "【MV】Artist - Song", "【公式】", "（PV）", "(가사)") lose that part. A video that quotes its song ("Artist 'Song' Official MV", "Artist「Song」Music Video"), "Song / Artist" and "Song | Artist" titles, THE FIRST TAKE, 1theK "[MV] Artist _ Song", lyric videos and "(Prod. X)" credits show the real song and artist. Cover videos ("【歌ってみた】Song / Singer", "Song (Cover) / Singer", "【Hololive/Singer】Song【歌ってみた】") show just the song and look it up by its name and length. Dance videos ("(Dance Practice)", "(Relay Dance)", "(Choreography)"), SM STATION's "[STATION] Artist - Song" and Vocaloid videos ("【初音ミク】Song【Producer】", shown by the producer) show the real song and artist too. *(tested only)*

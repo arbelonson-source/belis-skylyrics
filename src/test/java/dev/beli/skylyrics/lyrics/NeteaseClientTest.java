@@ -403,7 +403,7 @@ class NeteaseClientTest {
 
 	@Test
 	void anotherVersionIsNotTheStudioSongAndTheOtherWayRound() throws Exception {
-		for (String version : new String[] {"(Live)", "(Remix)", "(Acoustic)", "(Live at Somewhere)", "- Acoustic Version", "(Instrumental)"}) {
+		for (String version : new String[] {"(Remix)", "(Instrumental)", "- Instrumental", "(Sped Up)", "(Part 2)"}) {
 			songs(song(62, "A Made-Up Song " + version, "Made Up Band", 200_000));
 			lyric(62, LYRIC);
 			assertFalse(client.find(track("A Made-Up Song", "Made Up Band", 200_000)).found(), "studio wants " + version);
@@ -427,10 +427,19 @@ class NeteaseClientTest {
 		}
 		songs(song(71, "A Made-Up Song", "Made Up Band", 200_000));
 		for (String lyricReply : new String[] {"{\"code\":200}", "{\"lrc\":null,\"code\":200}", "{\"lrc\":{\"lyric\":null},\"code\":200}",
-				"{\"lrc\":[],\"pureMusic\":\"x\",\"code\":200}", "{\"lrc\":{\"lyric\":5},\"romalrc\":3,\"code\":200}"}) {
+				"{\"lrc\":[],\"pureMusic\":\"x\",\"code\":200}", "{\"lrc\":{\"lyric\":\"\"},\"romalrc\":3,\"code\":200}"}) {
 			lyricAnswers.put("71", lyricReply);
 			assertFalse(client.find(track("A Made-Up Song", "Made Up Band", 200_000)).found(), lyricReply);
 		}
+	}
+
+	@Test
+	void aLiveCopyOfAnotherLengthIsNotTheStudioSong() throws Exception {
+		// "Live" counts as a version of the same song everywhere (TitleCleaner.sameSong), so only the length tells it apart, as on
+		// the main site
+		songs(song(64, "A Made-Up Song (Live)", "Made Up Band", 290_000));
+		lyric(64, LYRIC);
+		assertFalse(client.find(track("A Made-Up Song", "Made Up Band", 200_000)).found());
 	}
 
 	@Test

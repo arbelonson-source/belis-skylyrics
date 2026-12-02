@@ -162,6 +162,9 @@ public final class NeteaseClient implements LyricsSource {
 			Long duration = number(song, "duration");
 			double diff = seconds > 0 && duration != null ? Math.abs(duration / 1000.0 - seconds) : -1;
 			boolean sameArtist = sameArtist(song, wantArtist);
+			if (!sameArtist && otherLatinArtist(song, wantArtist)) {
+				continue; // "Someone Else" is not "Made Up Band", however close the length (the main site wants the same artist)
+			}
 			boolean ok = diff < 0 ? sameArtist : sameArtist ? diff <= DURATION_SLACK_S : diff <= STRICT_SLACK_S;
 			double rank = diff < 0 ? 0 : diff + (sameArtist ? 0 : DURATION_SLACK_S);
 			// equal otherwise, the exact title beats "Song (Live)"
@@ -187,6 +190,33 @@ public final class NeteaseClient implements LyricsSource {
 			return key(string(o, "name"));
 		}
 		return "";
+	}
+
+	/**
+	 * True when the song names artists, all of them in Latin letters, and so does the wanted artist, and none matches: a cover
+	 * or an namesake song, not a translated name. Only another alphabet may differ and still go by the length.
+	 */
+	private static boolean otherLatinArtist(JsonObject song, String wantArtist) {
+		if (wantArtist.isEmpty() || !latin(wantArtist) || !(song.get("artists") instanceof JsonArray artists)) {
+			return false;
+		}
+		boolean any = false;
+		for (JsonElement a : artists) {
+			if (a instanceof JsonObject o) {
+				String name = key(string(o, "name"));
+				if (!name.isEmpty()) {
+					if (!latin(name)) {
+						return false;
+					}
+					any = true;
+				}
+			}
+		}
+		return any;
+	}
+
+	private static boolean latin(String key) {
+		return key.codePoints().allMatch(c -> !Character.isLetter(c) || Character.UnicodeScript.of(c) == Character.UnicodeScript.LATIN);
 	}
 
 	private static boolean sameArtist(JsonObject song, String wantArtist) {
@@ -381,7 +411,9 @@ public final class NeteaseClient implements LyricsSource {
 		String body;
 		try (java.io.InputStream in = response.body()) {
 			if (response.statusCode() / 100 != 2) {
-				throw new IOException("NetEase answered " + response.statusCode());
+				// Like LRCLIB: the status goes up with its Retry-After, so a 429 waits longer and a 404 or 400 isn't "site down"
+				throw new LrclibClient.StatusException(response.statusCode(),
+						LrclibClient.retryAfterMs(response.headers().firstValue("Retry-After").orElse(null)));
 			}
 			// Too big or too slow counts as a failed try, like a dropped connection
 			dev.beli.skylyrics.util.Net.closeAfter(in, BODY_TIMEOUT);
