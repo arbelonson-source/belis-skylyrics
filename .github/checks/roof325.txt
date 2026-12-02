@@ -1,0 +1,35 @@
+# World words under a roof (fix/worldedge320, in land/batch192): with no clear place in front, a word goes up or down to
+# a spot in view, never into the ceiling or above it (hidden), and never below the bottom of the screen.
+# Run: gh workflow run screenshots.yml -R arbelonson-source/belis-skylyrics --ref check/roof325 -f version=1.21.11 -f script=.github/checks/roof325.txt
+#
+# 1. roof325-nether-level / -nether-up: the Nether, a wide room 3 blocks high under a bedrock ceiling (eye 1.4 below it).
+#    WHAT TO LOOK FOR: the demo song's words float in the room, inside the picture, in front of the walls; none cut by the
+#    ceiling or missing because they sit above it; none below the bottom edge.
+# 2. roof325-cave-level: the overworld, a stone cave 4 blocks high and 9 wide, walls 4 blocks away.
+#    WHAT TO LOOK FOR: the same; words may crowd, but stay in the picture.
+# The game log must have no error from SkyLyrics.
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+set layout WORLD
+cmd execute in minecraft:the_nether run tp @p 0 120 0
+sleep 4
+cmd execute as @p at @p run fill ~-12 ~-1 ~-12 ~12 ~-1 ~12 minecraft:netherrack
+cmd execute as @p at @p run fill ~-12 ~ ~-12 ~12 ~2 ~12 minecraft:air
+cmd execute as @p at @p run fill ~-12 ~3 ~-12 ~12 ~3 ~12 minecraft:bedrock
+look 0 0
+sleep 10
+shot roof325-nether-level
+sleep 4
+shot roof325-nether-level-2
+look 0 -20
+sleep 6
+shot roof325-nether-up
+cmd execute in minecraft:overworld run tp @p 0 40 0
+sleep 4
+cmd execute as @p at @p run fill ~-6 ~-2 ~-6 ~6 ~5 ~6 minecraft:stone
+cmd execute as @p at @p run fill ~-4 ~ ~-4 ~4 ~3 ~4 minecraft:air
+look 0 0
+sleep 10
+shot roof325-cave-level
+sleep 4
+shot roof325-cave-level-2
