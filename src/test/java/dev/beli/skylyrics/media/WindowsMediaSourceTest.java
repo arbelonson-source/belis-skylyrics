@@ -2,6 +2,7 @@ package dev.beli.skylyrics.media;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -1153,10 +1154,45 @@ class WindowsMediaSourceTest {
 		try (var in = WindowsMediaSource.class.getResourceAsStream("/skylyrics/windows-media.ps1")) {
 			script = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
 		}
-		var name = java.util.regex.Pattern.compile("'cover-' \\+ \\$PID \\+ '-' \\+ ([^\\r\\n]*?) \\+ '-' \\+ \\$script:coverCount").matcher(script);
-		assertTrue(name.find(), "the cover name is the process id, a per-start part and the count");
-		assertTrue(name.group(1).startsWith("$"), "the per-start part is a variable set when the helper starts");
-		assertTrue(script.contains("[Guid]::NewGuid()"), "and it is random");
+		assertEquals("", whyCoverNameRepeats(script), "the bundled helper");
+		// the check itself can fail: each of these breaks the promise in a different way
+		String guid = "[Guid]::NewGuid().ToString('N').Substring(0, 8)";
+		assertTrue(script.contains("$coverRun = " + guid + "\n"), "the mutations below start from this line");
+		assertNotEquals("", whyCoverNameRepeats(script.replace("$coverRun = " + guid, "$coverRun = 'abcd1234'")), "a constant");
+		assertNotEquals("", whyCoverNameRepeats(script.replace("$coverRun = " + guid + "\n", "\n")), "never set");
+		assertNotEquals("", whyCoverNameRepeats(script.replace("$coverRun = " + guid, "# $coverRun = " + guid)), "only in a comment");
+		assertNotEquals("", whyCoverNameRepeats(script.replace("$coverRun = " + guid, "$coverRun = " + guid + "\n$coverRun = '1'")), "set again to a constant");
+		assertNotEquals("", whyCoverNameRepeats(script.replace("$coverRun = " + guid, "$other = " + guid)), "a different variable is the random one");
+		assertNotEquals("", whyCoverNameRepeats(script.replace("$coverRun = " + guid, "function Reroll {\n\t$coverRun = " + guid + "\n}")), "set inside a function: not once per start");
+		assertNotEquals("", whyCoverNameRepeats(script.replace("'-' + $coverRun + '-'", "'-' + 'x' + '-'")), "not in the cover name");
+	}
+
+	/**
+	 * Why the helper's cover names could repeat across starts, or "" when they can't: the file name the script builds must hold a
+	 * variable, and that variable must be assigned a random Guid exactly once, at the top level of the script (not inside a
+	 * function or block, and not in a comment), and never assigned again.
+	 */
+	private static String whyCoverNameRepeats(String script) {
+		var name = java.util.regex.Pattern.compile("(?m)^[^#\\r\\n]*'cover-' \\+ \\$PID \\+ '-' \\+ (\\$\\w+) \\+ '-' \\+ \\$script:coverCount").matcher(script);
+		if (!name.find()) {
+			return "the cover name is not the process id, a per-start variable and the count";
+		}
+		String variable = name.group(1);
+		String quoted = java.util.regex.Pattern.quote(variable);
+		var assignments = java.util.regex.Pattern.compile("(?m)^[^#\\r\\n]*?(?<![\\w:])" + quoted + "\\s*=(?!=)[^\\r\\n]*$").matcher(script);
+		int count = 0;
+		String line = "";
+		while (assignments.find()) {
+			count++;
+			line = assignments.group();
+		}
+		if (count != 1) {
+			return variable + " is assigned " + count + " times, not once";
+		}
+		if (!java.util.regex.Pattern.compile("^" + quoted + "\\s*=\\s*\\[Guid\\]::NewGuid\\(\\)").matcher(line).find()) {
+			return variable + " is not set from [Guid]::NewGuid() at the top level of the script: " + line.strip();
+		}
+		return "";
 	}
 
 	@Test
