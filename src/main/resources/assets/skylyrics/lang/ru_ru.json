@@ -205,6 +205,7 @@
   "skylyrics.ui.instrumental_no_words": "Инструментал, без слов",
   "skylyrics.ui.found_with_timing": "Найден, с синхронизацией",
   "skylyrics.ui.found_without_timing": "Найден, без синхронизации",
+  "skylyrics.ui.found_in_the_song_s_lrc_file": "Найден, в файле .lrc",
   "skylyrics.ui.no_lyrics_found_for_this_song_try_retry": "Текст не найден. Нажмите «Повторить».",
   "skylyrics.ui.couldn_t_reach_the_lyrics_sites_check_your_inter": "Нет связи с сайтами текстов. Проверьте интернет и нажмите «Повторить».",
   "skylyrics.ui.not_set": "не назначена",

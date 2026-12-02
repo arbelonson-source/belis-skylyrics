@@ -900,6 +900,7 @@ public final class SkyLyricsScreen extends Screen {
 			case IDLE -> Tr.t("Waiting for a song");
 			case LOADING -> Tr.t("Looking for lyrics…");
 			case READY -> lyrics.instrumental() ? Tr.t("Instrumental, no words")
+					: lyrics.fromFile() ? Tr.t("Found, in the song's .lrc file")
 					: lyrics.synced() ? Tr.t("Found, with timing") : Tr.t("Found, without timing");
 			case NOT_FOUND -> Tr.t("No lyrics found for this song. Try Retry.");
 			case ERROR -> Tr.t("Couldn't reach the lyrics sites. Check your internet, then press Retry.");

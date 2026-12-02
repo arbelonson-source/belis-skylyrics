@@ -205,6 +205,7 @@
   "skylyrics.ui.instrumental_no_words": "Instrumental, sans paroles",
   "skylyrics.ui.found_with_timing": "Trouvées, synchronisées",
   "skylyrics.ui.found_without_timing": "Trouvées, non synchronisées",
+  "skylyrics.ui.found_in_the_song_s_lrc_file": "Trouvées, dans le fichier .lrc",
   "skylyrics.ui.no_lyrics_found_for_this_song_try_retry": "Paroles introuvables pour cette chanson. Appuyez sur Réessayer.",
   "skylyrics.ui.couldn_t_reach_the_lyrics_sites_check_your_inter": "Impossible d'accéder aux sites de paroles. Vérifiez votre connexion, puis appuyez sur Réessayer.",
   "skylyrics.ui.not_set": "non défini",

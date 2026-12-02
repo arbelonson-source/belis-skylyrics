@@ -70,6 +70,8 @@ Since version 0.7.8, when LRCLIB is down, doesn't have a song or only has untime
 
 If neither has a song, the mod can't show lyrics for it.
 
+**Your own .lrc files (Linux).** When your music player plays a file from your computer (an MPRIS player such as mpv, VLC, Amberol or Strawberry) and a "Song.lrc" sits next to "Song.flac" in the same folder, the mod reads that file first and asks no site for that song. A "Song.txt" with time stamps works too. The file wins over lyrics the mod saved earlier, isn't copied into the saved lyrics, and Retry reads it again. A file that has no timed lines, is over 1 MB, is a link to somewhere else, or an address that goes up a folder is ignored, and LRCLIB and NetEase are asked as usual. The Music tab says "Found, in the song's .lrc file". Nothing about your files is sent anywhere, and with **Lyrics** off nothing is read. Windows and Mac don't tell the mod where a song's file is, so this works on Linux only.
+
 ## Do I need Spotify, or Spotify Premium?
 
 No. To show lyrics you don't need Spotify at all, and no Premium: the mod follows whatever player you already use (see "Which music players work?" above).

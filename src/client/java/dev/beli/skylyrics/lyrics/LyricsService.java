@@ -119,6 +119,8 @@ public final class LyricsService {
 	}
 
 	private volatile Snapshot current = new Snapshot(Track.NONE, Lyrics.NONE, State.IDLE);
+	/** Reads a song's own .lrc, giving up after a couple of seconds so a hung network drive can't hold up every later song. */
+	volatile LocalLrc.Timed localLrc = new LocalLrc.Timed();
 	/** Test seam: runs just before a worker publishes its answer, after the work that takes time. */
 	volatile Runnable beforePublish = () -> { };
 	/** The fetch running or waiting (or the retry scheduled) for the current song. */
@@ -204,7 +206,7 @@ public final class LyricsService {
 		synchronized (fetchLock) {
 			Snapshot now = current;
 			Track old = now.track;
-			if (!newTrack.isNone() && newTrack.sameSong(old) && newTrack.lengthMs() == old.lengthMs()) {
+			if (!newTrack.isNone() && newTrack.sameSong(old) && newTrack.lengthMs() == old.lengthMs() && !otherFile(old, newTrack)) {
 				current = new Snapshot(newTrack, now.lyrics, now.state); // only the cover changed; keep the lyrics (or the lookup) going
 				return;
 			}
@@ -241,6 +243,14 @@ public final class LyricsService {
 			pendingFetch = executor.submit(() -> fetch(newTrack, gen, false, 0, askAfter));
 			pendingSkipCache = false;
 		}
+	}
+
+	/**
+	 * Whether the player now names another file for the song (the same title and artist, but a different local file, which may
+	 * have a .lrc of its own beside it). A page address that changes mid-song, or a late one, is not another file.
+	 */
+	private static boolean otherFile(Track old, Track fresh) {
+		return LocalLrc.isFileAddress(fresh.uri()) && !fresh.uri().equals(old.uri());
 	}
 
 	/**
@@ -399,6 +409,13 @@ public final class LyricsService {
 		}
 		Path file = cacheFile(t);
 		try {
+			// The song's own .lrc beside its file wins over the saved answer and the sites (the player chose it), and is
+			// not saved: it is on disk already. Read again on every Retry
+			String local = localLrc.read(t.uri());
+			if (local != null) {
+				apply(t, gen, new LrclibClient.Result(local, null, false), true);
+				return;
+			}
 			CacheEntry cached = skipCache ? null : readCache(file);
 			LrclibClient.Result result;
 			CacheEntry unchecked = null; // a found answer saved by an older version, to ask the main site about once more
@@ -606,7 +623,15 @@ public final class LyricsService {
 
 	/** Parses first (that takes time), then publishes only if this song is still the current one. @return false if it was dropped */
 	private boolean apply(Track t, long gen, LrclibClient.Result result) {
+		return apply(t, gen, result, false);
+	}
+
+	/** @param fromFile the lyrics are the song's own .lrc file, which the Music tab then says */
+	private boolean apply(Track t, long gen, LrclibClient.Result result, boolean fromFile) {
 		Lyrics parsed = parse(result, t.lengthMs());
+		if (fromFile) {
+			parsed = parsed.asFromFile();
+		}
 		beforePublish.run();
 		synchronized (fetchLock) {
 			if (generation.get() != gen) {
