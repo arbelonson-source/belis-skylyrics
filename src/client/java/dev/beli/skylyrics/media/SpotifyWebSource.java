@@ -730,6 +730,7 @@ public final class SpotifyWebSource implements MediaSource {
 	private JsonObject token(String body) throws IOException, InterruptedException {
 		HttpRequest request = HttpRequest.newBuilder(URI.create(ACCOUNTS + "/api/token"))
 				.timeout(Duration.ofSeconds(10))
+				.header("User-Agent", dev.beli.skylyrics.util.Net.USER_AGENT)
 				.header("Content-Type", "application/x-www-form-urlencoded")
 				.POST(HttpRequest.BodyPublishers.ofString(body))
 				.build();
@@ -1291,6 +1292,7 @@ public final class SpotifyWebSource implements MediaSource {
 	private HttpResponse<String> api(String method, String path, String token, @Nullable String json) throws IOException, InterruptedException {
 		HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(API + path))
 				.timeout(Duration.ofSeconds(8))
+				.header("User-Agent", dev.beli.skylyrics.util.Net.USER_AGENT)
 				.header("Authorization", "Bearer " + token);
 		if (json == null) {
 			request.method(method, HttpRequest.BodyPublishers.noBody());
