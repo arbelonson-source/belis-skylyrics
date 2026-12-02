@@ -102,7 +102,14 @@ tasks.register<net.fabricmc.loom.task.prod.ClientProductionRunTask>("runProducti
 // Quilt is told where the mods are (it reads loader.addMods, not fabric.addMods). Fabric API etc. stay the same.
 if (findProperty("loader") == "quilt") {
 	val quiltLoader: Configuration by configurations.creating { isTransitive = false }
-	repositories { maven("https://maven.quiltmc.org/repository/release/") { name = "Quilt" } }
+	// Exclusive, so Gradle asks only the Quilt repo for org.quiltmc: Maven Central came first and answered 429 (too many
+	// requests), which stops the resolution instead of falling through to the next repository
+	repositories {
+		exclusiveContent {
+			forRepository { maven("https://maven.quiltmc.org/repository/release/") { name = "Quilt" } }
+			filter { includeGroup("org.quiltmc") }
+		}
+	}
 	dependencies {
 		quiltLoader("org.quiltmc:quilt-loader:0.30.2")
 		quiltLoader("org.quiltmc:quilt-json5:1.0.4+final")
