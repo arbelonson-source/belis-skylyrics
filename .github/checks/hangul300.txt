@@ -1,0 +1,64 @@
+# Romaji for Korean, feat/hangul300 (1280x720): with the Romaji setting on, a line with Hangul and no romaji from NetEase gets a
+# small dimmer line of Latin letters under it, worked out on the computer (Revised Romanization), in the Lines and Arc layouts.
+# The demo song has no lyrics of its own to romanise, so this gives it Korean test lines with the test hook's "lines" command and
+# gives NO "romaji" for them: whatever shows under them is the worked-out one (the branch's romaji281 check gives them by hand).
+# Run it: gh workflow run screenshots.yml --ref feat/hangul300 -f version=1.21.11 -f script=.github/checks/hangul300.txt
+# (and once each with -f version=1.21.4 and -f version=26.3)
+# Needs a font with Hangul in the game (the unicode font is on by default in the CI game; the Hangul itself may show as boxes
+# in a bare Linux game, the Latin line under it is what is checked here, but note it).
+# The demo song's time is the lyrics' own: "lines" gives one line every 4 s from 0, the lyrics run 0.15 s ahead of the song, so
+# a line is sung from 4n - 0.15 s to 4n + 3.85 s. The music is paused and "seek" sets the spot: 2 s is the middle of the first
+# line, 6 s of the second, 10 s of the third, 14 s of the fourth (they are looped over the song).
+# What to look for:
+# 1. hangul300-off: Romaji off (as at first): the Korean lines as always, nothing under the sung one.
+# 2. hangul300-lines: Lines layout, the second line sung ("감사합니다 사랑해 baby"): under it a smaller, dimmer line reading
+#    "gamsahamnida saranghae baby" (the English stays, all else lower case), in the colour of the line; neighbours above and below
+#    keep their gap and don't touch it.
+# 3. hangul300-lines-sound: the third line ("국물 신라 같이 좋다 읽다 맑은"): "gungmul silla gachi jota ikda malgeun" (the sound
+#    changes: ng, ll, ch, aspirated t, k, liaison), wrapping to two small rows if it is too long, still under its line.
+# 4. hangul300-arc: Arc layout: the same small line centred under the last row of the tilted words, never over them.
+# 5. hangul300-world: World layout: no romaji, the words as in any World shot.
+# 6. hangul300-first, hangul300-english: the first line ("안녕하세요" -> "annyeonghaseyo") and the fourth, which has no Hangul at all
+#    ("Oh oh oh"): nothing under that one, even with Romaji on.
+# The game log must have no error from SkyLyrics.
+
+cmd weather clear
+cmd time set midnight
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+look 0 -20
+set layout LINES
+set showRomaji false
+lines 안녕하세요 | 감사합니다 사랑해 baby | 국물 신라 같이 좋다 읽다 맑은 | Oh oh oh
+music pause
+seek 6
+sleep 3
+shot hangul300-off
+
+set showRomaji true
+sleep 2
+shot hangul300-lines
+
+seek 10
+sleep 3
+shot hangul300-lines-sound
+
+set layout ARC
+sleep 3
+shot hangul300-arc
+
+set layout WORLD
+sleep 3
+shot hangul300-world
+
+set layout LINES
+seek 2
+sleep 3
+shot hangul300-first
+
+seek 14
+sleep 3
+shot hangul300-english
+
+set layout LINES
+set showRomaji false
