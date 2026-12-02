@@ -2,6 +2,8 @@ package dev.beli.skylyrics;
 
 import java.util.concurrent.atomic.AtomicBoolean;
 
+import dev.beli.skylyrics.util.Guard;
+
 /**
  * Leaving a world. Fabric says so on whichever thread notices (Netty's, when the connection closes or drops), but the
  * lyrics may only let go of the old world on the game thread, between frames. Not through the game thread's task queue:
@@ -31,7 +33,7 @@ final class WorldLeave {
 
 	/** Game thread: a world was joined. A leave not yet applied goes first, so it can't clear the new world's fresh state. */
 	void joined(Runnable join) {
-		apply();
+		Guard.run("leaving a world", this::apply); // an error in the old world's clean-up must not stop the join
 		join.run();
 	}
 }

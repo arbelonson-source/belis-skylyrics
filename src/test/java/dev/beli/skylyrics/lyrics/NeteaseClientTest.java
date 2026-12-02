@@ -79,6 +79,10 @@ class NeteaseClientTest {
 		lyricAnswers.put(Long.toString(id), "{\"lrc\":{\"version\":1,\"lyric\":\"" + lyric + "\"},\"code\":200}");
 	}
 
+	private void lyricWithRomaji(long id, String lyric, String romalrc) {
+		lyricAnswers.put(Long.toString(id), "{\"lrc\":{\"version\":1,\"lyric\":\"" + lyric + "\"},\"romalrc\":" + romalrc + ",\"code\":200}");
+	}
+
 	private static Track track(String title, String artist, long lengthMs) {
 		return new Track(title, artist, "Made Up Album", lengthMs, "", "spotify");
 	}
@@ -361,5 +365,31 @@ class NeteaseClientTest {
 		songs(song(43, "A Made-Up Song (加速版)", "Made Up Band", 160_000));
 		lyric(43, "[00:01.00]a sped-up made-up line");
 		assertEquals("[00:01.00]a sped-up made-up line", client.find(track("A Made-Up Song (Sped Up)", "Made Up Band", 160_000)).synced());
+	}
+
+	@Test
+	void readsTheRomanisedLyricsOfASavedAnswer() throws Exception {
+		songs(song(30, "A Made-Up Song", "Made Up Band", 200_000));
+		lyricWithRomaji(30, "[00:00.000] 作词 : Somebody\\n[00:12.50]あおいそら\\n[00:16.00]ひかり",
+				"{\"version\":3,\"lyric\":\"[00:00.000] 作词 : Somebody\\n[00:12.50]aoi sora\\n[00:16.00]hikari\"}");
+		LrclibClient.Result r = client.find(track("A Made-Up Song", "Made Up Band", 200_000));
+		assertEquals("[00:12.50]あおいそら\n[00:16.00]ひかり", r.synced());
+		assertEquals("[00:12.50]aoi sora\n[00:16.00]hikari", r.romaji());
+		assertTrue(asked.stream().anyMatch(q -> q.contains("/song/lyric") && q.contains("rv=-1")), "the romanisation is asked for: " + asked);
+		Lyrics shown = LyricsService.parse(r, 200_000);
+		assertEquals("aoi sora", shown.get(0).romaji());
+	}
+
+	@Test
+	void anAnswerWithNoOrEmptyRomalrcHasNoRomaji() throws Exception {
+		songs(song(31, "A Made-Up Song", "Made Up Band", 200_000));
+		lyric(31, LYRIC);
+		assertNull(client.find(track("A Made-Up Song", "Made Up Band", 200_500)).romaji());
+		lyricWithRomaji(31, LYRIC, "{\"version\":1,\"lyric\":\"\"}");
+		assertNull(client.find(track("A Made-Up Song", "Made Up Band", 200_500)).romaji());
+		lyricWithRomaji(31, LYRIC, "null");
+		assertNull(client.find(track("A Made-Up Song", "Made Up Band", 200_500)).romaji());
+		lyricWithRomaji(31, LYRIC, "[1,2]");
+		assertNull(client.find(track("A Made-Up Song", "Made Up Band", 200_500)).romaji());
 	}
 }

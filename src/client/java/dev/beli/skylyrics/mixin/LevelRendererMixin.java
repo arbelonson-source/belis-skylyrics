@@ -11,6 +11,7 @@ import net.minecraft.client.renderer.LightTexture;
 *///?}
 import dev.beli.skylyrics.render.ScreenLayer;
 import dev.beli.skylyrics.render.SkyTint;
+import dev.beli.skylyrics.util.Guard;
 //? if <26.1 {
 import net.minecraft.client.Camera;
 //?}
@@ -48,34 +49,34 @@ abstract class LevelRendererMixin {
 			//? if >=26.3 {
 			/*boolean outline, CameraRenderState camera, GpuBufferSlice fog, Vector4f fogColor, boolean sky,
 			boolean sectionOcclusion, CallbackInfo ci) {
-		ScreenLayer.capture(camera.viewRotationMatrix, camera.projectionMatrix);
+		Guard.run("world view matrices", () -> ScreenLayer.capture(camera.viewRotationMatrix, camera.projectionMatrix));
 			*///?} else if >=26.2 {
 			/*DeltaTracker delta, boolean outline, CameraRenderState camera, Matrix4fc view, GpuBufferSlice fog,
 			Vector4f fogColor, boolean sky, CallbackInfo ci) {
-		ScreenLayer.capture(view, camera.projectionMatrix);
+		Guard.run("world view matrices", () -> ScreenLayer.capture(view, camera.projectionMatrix));
 			*///?} else if >=26.1 {
 			/*DeltaTracker delta, boolean outline, CameraRenderState camera, Matrix4fc view, GpuBufferSlice fog,
 			Vector4f fogColor, boolean sky, ChunkSectionsToRender sections, CallbackInfo ci) {
-		ScreenLayer.capture(view, camera.projectionMatrix);
+		Guard.run("world view matrices", () -> ScreenLayer.capture(view, camera.projectionMatrix));
 			*///?} else if >=1.21.9 {
 			DeltaTracker delta, boolean outline, Camera camera, Matrix4f view, Matrix4f projection, Matrix4f culling,
 			GpuBufferSlice fog, Vector4f fogColor, boolean sky, CallbackInfo ci) {
-		ScreenLayer.capture(view, projection);
+		Guard.run("world view matrices", () -> ScreenLayer.capture(view, projection));
 			//?} else if >=1.21.6 {
 			/*DeltaTracker delta, boolean outline, Camera camera, Matrix4f view, Matrix4f projection,
 			GpuBufferSlice fog, Vector4f fogColor, boolean sky, CallbackInfo ci) {
-		ScreenLayer.capture(view, projection);
+		Guard.run("world view matrices", () -> ScreenLayer.capture(view, projection));
 			*///?} else if >=1.21.2 {
 			/*DeltaTracker delta, boolean outline, Camera camera, GameRenderer renderer, Matrix4f view,
 			Matrix4f projection, CallbackInfo ci) {
-		ScreenLayer.capture(view, projection);
+		Guard.run("world view matrices", () -> ScreenLayer.capture(view, projection));
 			*///?} else {
 			/*DeltaTracker delta, boolean outline, Camera camera, GameRenderer renderer, LightTexture light,
 			Matrix4f view, Matrix4f projection, CallbackInfo ci) {
-		ScreenLayer.capture(view, projection);
+		Guard.run("world view matrices", () -> ScreenLayer.capture(view, projection));
 			*///?}
 		//? if >=1.21.6 {
-		SkyTint.fog(fogColor);
+		Guard.run("sky fog colour", () -> SkyTint.fog(fogColor));
 		//?}
 	}
 	//? if <1.21.2 {
@@ -85,16 +86,18 @@ abstract class LevelRendererMixin {
 			target = "Lnet/minecraft/client/renderer/FogRenderer;levelFogColor()V"))
 	private void skylyrics$fogColor(DeltaTracker delta, boolean outline, Camera camera, GameRenderer renderer,
 			LightTexture light, Matrix4f view, Matrix4f projection, CallbackInfo ci) {
-		float[] fog = RenderSystem.getShaderFogColor();
-		SkyTint.fog(new Vector4f(fog[0], fog[1], fog[2], 1));
+		Guard.run("sky fog colour", () -> {
+			float[] fog = RenderSystem.getShaderFogColor();
+			SkyTint.fog(new Vector4f(fog[0], fog[1], fog[2], 1));
+		});
 	}
 	*///?} else if <1.21.6 {
 	/*
 	// 1.21.5 works the fog colour out inside renderLevel instead of passing it in
 	@com.llamalad7.mixinextras.injector.ModifyExpressionValue(method = "renderLevel", at = @At(value = "INVOKE",
 			target = "Lnet/minecraft/client/renderer/FogRenderer;computeFogColor(Lnet/minecraft/client/Camera;FLnet/minecraft/client/multiplayer/ClientLevel;IF)Lorg/joml/Vector4f;"))
-	private Vector4f skylyrics$fogColor(Vector4f fogColor) {
-		SkyTint.fog(fogColor);
+	private Vector4f skylyrics$fogColorValue(Vector4f fogColor) {
+		Guard.run("sky fog colour", () -> SkyTint.fog(fogColor));
 		return fogColor;
 	}
 	*///?}

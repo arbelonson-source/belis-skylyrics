@@ -5,7 +5,9 @@ mod.version = "0.8.0"
 
 deps.fabric_loader = "0.20.1"
 deps.dbus_java = "5.2.2"
-loomx.loom_version = "1.19-SNAPSHOT"
+# Fabric Loom, a released version and not the daily "1.19-SNAPSHOT": on 2026-12-01 a new snapshot asked for 1.19.7, which
+# GitHub's Windows machine couldn't resolve yet, and CI went red before any test. Raise it by hand and check all 9 versions.
+loomx.loom_version = "1.19.7"
 
 # mc_compat goes in fabric.mod.json. modmenu is optional; sodium and iris are only for the test game.
 # A range must not end in "<1.21.9": Fabric counts the 1.21.9 snapshots and pre-releases as below 1.21.9, and the jar

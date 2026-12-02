@@ -458,6 +458,23 @@ public final class DevTestHook {
 		swapLyrics(LrcParser.parseSynced(TimedLrc.of(arg, 4000, DemoSource.TRACK.lengthMs())));
 	}
 
+	/**
+	 * "romaji a | b | c": gives the lines of the lyrics on show (the demo song's, or those of "lines") these romaji in turn, a
+	 * part for each line with words, so a check can show the small line under the sung one (the demo has none of its own).
+	 * "romaji" alone takes them away again. Made-up test phrases only, never real lyrics.
+	 */
+	private static void romaji(String arg) {
+		dev.beli.skylyrics.lyrics.Lyrics shown = SkyLyricsClient.get().lyrics().lyrics();
+		String[] parts = arg.isBlank() ? new String[0] : arg.strip().split("\\s*\\|\\s*");
+		java.util.List<dev.beli.skylyrics.lyrics.LyricLine> lines = new java.util.ArrayList<>();
+		int next = 0;
+		for (dev.beli.skylyrics.lyrics.LyricLine line : shown.lines()) {
+			String romaji = parts.length == 0 || line.isBreak() ? "" : parts[next++ % parts.length];
+			lines.add(new dev.beli.skylyrics.lyrics.LyricLine(line.timeMs(), line.text(), romaji));
+		}
+		swapLyrics(new dev.beli.skylyrics.lyrics.Lyrics(lines, shown.synced(), shown.instrumental()));
+	}
+
 	/** "fastlines ms a | b | c": like "lines", but one line every {@code ms} milliseconds (fast songs, rap). */
 	private static void fastLines(String arg) {
 		String[] stepAndLines = arg.split("\\s+", 2);
@@ -1111,6 +1128,7 @@ public final class DevTestHook {
 				case "set" -> set(arg);
 				case "option" -> option(client, arg);
 				case "lines" -> lines(client, arg);
+				case "romaji" -> romaji(arg);
 				case "fastlines" -> fastLines(arg);
 			case "plain" -> plain(arg);
 				case "uncap" -> {

@@ -221,7 +221,7 @@ public final class NeteaseClient implements LyricsSource {
 	}
 
 	private LrclibClient.Result lyrics(long id, BooleanSupplier wanted) throws IOException, InterruptedException {
-		JsonObject answer = get("/song/lyric?lv=1&tv=-1&id=" + id, wanted);
+		JsonObject answer = get("/song/lyric?lv=1&tv=-1&rv=-1&id=" + id, wanted);
 		JsonObject lrc = object(answer, "lrc");
 		String text = lrc == null ? "" : clean(string(lrc, "lyric"));
 		if (bool(answer, "pureMusic") || isPlaceholder(text)) {
@@ -231,8 +231,18 @@ public final class NeteaseClient implements LyricsSource {
 			return LrclibClient.Result.NOT_FOUND;
 		}
 		return TIMED.matcher(text).find()
-				? new LrclibClient.Result(text, null, false)
+				? new LrclibClient.Result(text, null, false).withRomaji(romanised(answer))
 				: new LrclibClient.Result(null, text, false);
+	}
+
+	/**
+	 * The answer's "romalrc" (the lyrics in Latin letters, timed like the main ones: NetEase has it for many Japanese songs),
+	 * cleaned of credit lines, or null when the song has none or it holds no timed line.
+	 */
+	private static @Nullable String romanised(JsonObject answer) {
+		JsonObject roman = object(answer, "romalrc");
+		String text = roman == null ? "" : clean(string(roman, "lyric"));
+		return TIMED.matcher(text).find() ? text : null;
 	}
 
 	/**

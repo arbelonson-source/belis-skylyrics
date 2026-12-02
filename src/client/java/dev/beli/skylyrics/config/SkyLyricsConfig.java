@@ -308,6 +308,8 @@ public final class SkyLyricsConfig {
 	/** Extra timing for single songs, on top of {@link #syncOffsetMs}. Keyed by {@link #songKey}. */
 	public Map<String, Integer> songOffsets = new LinkedHashMap<>();
 	public boolean showPlainLyrics = true;
+	/** A small dimmed line of Latin letters under the line being sung, when the song has it (NetEase's romanised lyrics). Lines and Arc. */
+	public boolean showRomaji = false;
 
 	// Style
 	public ColorMode colorMode = ColorMode.FIXED;

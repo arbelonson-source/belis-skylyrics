@@ -27,6 +27,7 @@ abstract class FontPageMixin {
 
 	@Inject(method = "<init>", at = @At("CTOR_HEAD"))
 	private void skylyrics$pickSize(CallbackInfo ci) {
+		// unguarded: reads a flag and sets a number, nothing in it can fail
 		// Only the pages for our own smooth letters: a page for the pixel letters our fonts borrow keeps Minecraft's size
 		if (SmoothPages.newPageSmooth()) {
 			skylyrics$page = SKYLYRICS_PAGE;
@@ -36,12 +37,14 @@ abstract class FontPageMixin {
 	/** The page's texture and its free-space tree. */
 	@ModifyConstant(method = "<init>", constant = @Constant(intValue = 256))
 	private int skylyrics$pageSize(int size) {
+		// unguarded: picks between two numbers
 		return skylyrics$page > 0 ? skylyrics$page : size;
 	}
 
 	/** Where each letter sits on the page, as a fraction of its size. */
 	@ModifyConstant(method = "add", constant = @Constant(floatValue = 256.0F))
 	private float skylyrics$pageScale(float size) {
+		// unguarded: picks between two numbers
 		return skylyrics$page > 0 ? skylyrics$page : size;
 	}
 }

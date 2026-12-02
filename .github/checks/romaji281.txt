@@ -1,0 +1,78 @@
+# The Romaji setting, feat/romaji281 (1280x720): a small dimmer line of Latin letters under the line being sung, in the Lines
+# and Arc layouts, and nothing different in World or with the setting off.
+# The demo song has no romaji of its own (its words are English), so this gives its lines some with the test hook's "romaji"
+# command, which only the branch has: run it on the branch alone (main ignores the command). The lines are made-up Japanese
+# test phrases, so the real thing (NetEase's romanised lyrics matched by time) is covered by the unit tests, not here.
+# Run it: gh workflow run screenshots.yml --ref feat/romaji281 -f version=1.21.11 -f script=.github/checks/romaji281.txt
+# (and once each with -f version=1.21.4 and -f version=26.3)
+# The demo song's time here is the lyrics' own: "lines" gives one line every 4 s from 0 (the four phrases in turn), the
+# lyrics run 0.15 s ahead of the song, so a line is sung from 4n - 0.15 s to 4n + 3.85 s. The music is paused and "seek"
+# sets the spot, so the shots do not drift towards a line change: 6 s is the middle of the second line (the short one),
+# 10 s the middle of the third (the long one). Only romaji281-change* are shot at a change, on purpose.
+# What to look for:
+# 1. romaji281-off: Romaji is off (as at first): the lines as always, nothing under the sung one.
+# 2. romaji281-lines: Lines layout, the second line sung, in the middle of its time: under it a smaller, dimmer line of Latin
+#    letters, in the same colour as the line; the previous and next lines sit above and below with their usual gap and don't
+#    touch it. The next line is a little lower than in 1 because the romaji took room. One romaji, nothing drawn over it.
+# 3. romaji281-lines-long: the third line, a long romaji (wraps to two small rows) still sits under its line and above the next one.
+# 4. romaji281-arc: Arc layout: the same small line centred under the last row of the tilted words, never over them.
+# 5. romaji281-world: World layout: no romaji, the words as in any World shot.
+# 6. romaji281-change_00..09: the third line giving way to the fourth (default Words animation), a frame per rendered frame from
+#    the change on (the game runs about 6 frames a second here, so the change is two or three frames). The old romaji ("tooi
+#    machi no ...", two rows) fades out and is gone before the new one ("yume no tsuzuki o") fades in: no frame has both. The
+#    lines above and below show the ordinary crossfade of two lines, as on main, which is not the romaji's doing.
+# 7. romaji281-change-rise_00..09: the same change with the Rise animation: the stack scrolls up one place, each romaji
+#    riding with its own line (the old one up and out with its line, the new one coming in where the old one was), never
+#    two on top of each other.
+# The game log must have no error from SkyLyrics.
+
+cmd weather clear
+cmd time set midnight
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+look 0 -20
+set layout LINES
+set showRomaji false
+lines あおいそらをみあげて | ひかりのなかへ | とおいまちのうたがきこえる、ゆめのつづきをさがして | ゆめのつづきを
+romaji aoi sora o miagete | hikari no naka e | tooi machi no uta ga kikoeru, yume no tsuzuki o sagashite, hikari no naka e | yume no tsuzuki o
+music pause
+seek 6
+sleep 3
+shot romaji281-off
+
+set showRomaji true
+sleep 2
+shot romaji281-lines
+
+seek 10
+sleep 3
+shot romaji281-lines-long
+
+set layout ARC
+sleep 3
+shot romaji281-arc
+
+set layout WORLD
+sleep 3
+shot romaji281-world
+
+# The change: the music is let play from 11 s, 0.85 s before the third line ends (11.85 s); Words first, then Rise
+set layout LINES
+set animation WORDS
+seek 11
+sleep 2
+music play
+burstat romaji281-change 10 0
+wait burst romaji281-change wrote
+set animation RISE
+music pause
+seek 11
+sleep 2
+music play
+burstat romaji281-change-rise 10 0
+wait burst romaji281-change-rise wrote
+
+set animation WORDS
+set layout LINES
+set showRomaji false
+romaji

@@ -10,6 +10,9 @@ photos + videos, keep improving until it's perfect, then upload to GitHub (FOSS)
 - Record the PID when you start a background job (`cmd & echo $!`) and stop only that PID; never pkill, killall or pkill -f (2026-11-14 22:30 a name-matched kill took down every Gradle build on the PC, and `pkill -f` also matches its own shell).
 - Build: `JAVA_HOME=/usr/lib/jvm/java-25-openjdk ./gradlew build` builds and tests every Minecraft version
   (Loom needs Java 25 to run; the 1.21.11 jar targets Java 21, the 26.x jars Java 25). `:26.2:build` builds one.
+- Loom is pinned to a release (`loomx.loom_version` in stonecutter.properties.toml), never the daily `1.19-SNAPSHOT`: on 2026-12-01
+  a new snapshot asked for a Loom release GitHub's Windows machine couldn't resolve yet and CI went red before any test.
+  To raise it, change the number by hand and build all 9 versions.
 - Run the game with ONE version: `./gradlew :1.21.11:runProductionClient` (or `:26.1.2:`, `:26.2:`, `:26.3:`).
   A bare `runProductionClient` starts every version. 1.21.11 uses `run-prod/`, the others `run-prod-<version>/`.
 - There is one source tree for all versions (Stonecutter); the old `mc-26.2` branch is retired, don't merge into it.

@@ -71,6 +71,8 @@
   "skylyrics.ui.the_glow_flares_up_as_each_new_line_starts": "Das Leuchten flammt bei jeder neuen Zeile auf",
   "skylyrics.ui.capitals": "GROSSBUCHSTABEN",
   "skylyrics.ui.write_every_lyric_in_capital_letters": "Schreibt den ganzen Songtext in Grossbuchstaben",
+  "skylyrics.ui.romaji": "Romaji",
+  "skylyrics.ui.latin_letters_under_japanese_lines_if_any": "Lateinische Buchstaben unter japanischen Zeilen, wenn vorhanden",
   "skylyrics.ui.position": "Position",
   "skylyrics.ui.lines": "Zeilen",
   "skylyrics.ui.themes": "Designs",
