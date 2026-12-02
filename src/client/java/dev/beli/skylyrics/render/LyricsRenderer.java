@@ -1240,22 +1240,24 @@ public final class LyricsRenderer {
 		// Over by the time the next line comes, however short this one is: cut off half way, the stack hopped and the old line vanished
 		float p = changeProgress(now - clock.changedAt(), untilNextMs(shown, index, time), ANIM_NS);
 		boolean stepForward = index == clock.previous() + 1;
+		// Lines that change places in one spot: the old romaji goes before the new one comes (a stack that moves keeps each with its line)
+		float romajiOut = romajiChange(cfg.animation, stepForward, true, p), romajiIn = romajiChange(cfg.animation, stepForward, false, p);
 
 		switch (cfg.animation) {
 			case RISE -> {
 				if (stepForward) {
 					arrangement(draw, cfg, index, time, riseShift(p), visibility, 1, now);
 				} else {
-					crossfade(draw, cfg, index, time, p, now);
+					crossfade(draw, cfg, index, time, p, now, romajiOut, romajiIn);
 				}
 			}
-			case FADE -> crossfade(draw, cfg, index, time, p, now);
+			case FADE -> crossfade(draw, cfg, index, time, p, now, romajiOut, romajiIn);
 			case POP -> {
 				if (p < 1 && clock.previous() != Integer.MIN_VALUE) {
-					arrangement(draw, cfg, clock.previous(), time, 0, visibility * Math.max(0, 1 - p * 2.5f), 1, now);
+					arrangement(draw, cfg, clock.previous(), time, 0, visibility * Math.max(0, 1 - p * 2.5f), 1, now, romajiOut);
 				}
 				float pop = Calm.around(0.8f + 0.2f * easeOutBack(p), 1, Calm.motion());
-				arrangement(draw, cfg, index, time, 0, visibility * Math.min(1, p * 2f), pop, now);
+				arrangement(draw, cfg, index, time, 0, visibility * Math.min(1, p * 2f), pop, now, romajiIn);
 			}
 			case TYPEWRITER -> arrangement(draw, cfg, index, time, 0, visibility, 1, now);
 			case SLIDE -> {
@@ -1269,9 +1271,9 @@ public final class LyricsRenderer {
 			case WORDS -> {
 				// The old line fades away while the new one's words come in one after another
 				if (p < 1 && clock.previous() != Integer.MIN_VALUE) {
-					arrangement(draw, cfg, clock.previous(), time, 0, visibility * (1 - easeInOut(Math.min(1, p * 1.6f))), 1, now);
+					arrangement(draw, cfg, clock.previous(), time, 0, visibility * (1 - easeInOut(Math.min(1, p * 1.6f))), 1, now, romajiOut);
 				}
-				arrangement(draw, cfg, index, time, 0, visibility, 1, now);
+				arrangement(draw, cfg, index, time, 0, visibility, 1, now, romajiIn);
 			}
 		}
 	}
@@ -1377,12 +1379,12 @@ public final class LyricsRenderer {
 		return SLIDE_PART * easeInOut(Mth.clamp(p, 0, 1));
 	}
 
-	private void crossfade(Draw draw, SkyLyricsConfig cfg, int index, long time, float p, long now) {
+	private void crossfade(Draw draw, SkyLyricsConfig cfg, int index, long time, float p, long now, float romajiOut, float romajiIn) {
 		float e = easeInOut(p);
 		if (p < 1 && clock.previous() != Integer.MIN_VALUE) {
-			arrangement(draw, cfg, clock.previous(), time, 0, visibility * (1 - e), 1, now);
+			arrangement(draw, cfg, clock.previous(), time, 0, visibility * (1 - e), 1, now, romajiOut);
 		}
-		arrangement(draw, cfg, index, time, 0, visibility * e, 1, now);
+		arrangement(draw, cfg, index, time, 0, visibility * e, 1, now, romajiIn);
 	}
 
 	/**
@@ -1390,6 +1392,12 @@ public final class LyricsRenderer {
 	 * that many slots (1 = the previous layout, 0 = settled), which makes the scrolling animation.
 	 */
 	private void arrangement(Draw draw, SkyLyricsConfig cfg, int center, long time, float shift, float alpha, float popScale, long now) {
+		arrangement(draw, cfg, center, time, shift, alpha, popScale, now, 1);
+	}
+
+	/** {@link #arrangement} with the romaji under the line at {@code romajiShare} of its fade (see {@link #romajiChange}). */
+	private void arrangement(Draw draw, SkyLyricsConfig cfg, int center, long time, float shift, float alpha, float popScale, long now,
+			float romajiShare) {
 		if (alpha <= 0.01f) {
 			return;
 		}
@@ -1522,7 +1530,7 @@ public final class LyricsRenderer {
 				List<String> rr = romajiRows.get(k);
 				float scale = it.scale * ROMAJI_SCALE * Math.min(1, it.highlight);
 				float height = rr.size() * ROW_H * scale;
-				draw.line(it.romaji, rr, romajiCentre(ys[k], heights[k], height), scale, it.alpha * ROMAJI_ALPHA * Math.min(1, it.highlight),
+				draw.line(it.romaji, rr, romajiCentre(ys[k], heights[k], height), scale, it.alpha * ROMAJI_ALPHA * Math.min(1, it.highlight) * romajiShare,
 						it.highlight, it.sung, -1, Float.NaN, Float.NaN);
 			}
 		}
@@ -1573,6 +1581,31 @@ public final class LyricsRenderer {
 		}
 		float s = Math.min(1, share);
 		return (rows * ROW_H * ROMAJI_SCALE + ROMAJI_PAD) * scale * s;
+	}
+
+	/** Whether the old line and the new one of a change share a spot (the old fades where the new comes in), so their romaji would be drawn on top of each other. */
+	static boolean changeOverlaps(Animation animation, boolean stepForward) {
+		return switch (animation) {
+			case WORDS, FADE, POP -> true;
+			case RISE -> !stepForward;
+			case SLIDE, TYPEWRITER -> false;
+		};
+	}
+
+	/** The share of a change (see {@link #changeProgress}) in which the old line's romaji fades out, and then the new one's fades in. */
+	private static final float ROMAJI_SWAP = 0.4f;
+
+	/**
+	 * How much of a line's romaji shows {@code p} into a change of line, as a share of its own fade (1 = as it is once settled).
+	 * Where the old line and the new one share a spot ({@link #changeOverlaps}), the old romaji is fully out before the new one
+	 * starts in, so the two small lines are never on top of each other (the lines above them are the ordinary crossfade).
+	 * {@code leaving} is for the old line's romaji.
+	 */
+	static float romajiChange(Animation animation, boolean stepForward, boolean leaving, float p) {
+		if (!changeOverlaps(animation, stepForward)) {
+			return 1;
+		}
+		return leaving ? Mth.clamp(1 - p / ROMAJI_SWAP, 0, 1) : Mth.clamp((p - ROMAJI_SWAP) / ROMAJI_SWAP, 0, 1);
 	}
 
 	/** Where the middle of a romaji {@code height} tall goes in a line's box of {@code boxHeight} centred at {@code boxCentre}: at its foot. */

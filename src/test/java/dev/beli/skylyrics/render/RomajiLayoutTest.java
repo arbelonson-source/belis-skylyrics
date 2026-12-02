@@ -8,6 +8,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 import dev.beli.skylyrics.config.SkyLyricsConfig;
+import dev.beli.skylyrics.config.SkyLyricsConfig.Animation;
 import dev.beli.skylyrics.lyrics.LyricLine;
 
 /** The small romaji line under a line of the Lines layout and an Arc line: when it shows, and that it never overlaps what is near it. */
@@ -97,5 +98,43 @@ class RomajiLayoutTest {
 		float one = LyricsRenderer.arcRomajiCentre(groups, new float[] {20, 20, 20}, 3f, 1);
 		float two = LyricsRenderer.arcRomajiCentre(groups, new float[] {20, 20, 20}, 3f, 2);
 		assertEquals(10f * LyricsRenderer.ARC_ROMAJI_SCALE / 2, two - one, 1e-3);
+	}
+
+	@Test
+	void whereTheOldAndNewLinesShareASpotTheOldRomajiIsGoneBeforeTheNewOneComesIn() {
+		for (Animation animation : Animation.values()) {
+			for (boolean stepForward : new boolean[] {true, false}) {
+				boolean overlay = LyricsRenderer.changeOverlaps(animation, stepForward);
+				for (int i = 0; i <= 100; i++) {
+					float p = i / 100f;
+					float out = LyricsRenderer.romajiChange(animation, stepForward, true, p);
+					float in = LyricsRenderer.romajiChange(animation, stepForward, false, p);
+					String at = animation + " step " + stepForward + " p " + p;
+					if (overlay) {
+						assertEquals(0, out * in, 0, "never both at once: " + at);
+					} else {
+						assertEquals(1, out, 0, "nothing shares a spot, so nothing is held back: " + at);
+						assertEquals(1, in, 0, "nothing shares a spot, so nothing is held back: " + at);
+					}
+				}
+				assertEquals(1, LyricsRenderer.romajiChange(animation, stepForward, true, 0), 0, "the old one starts whole: " + animation);
+				assertEquals(1, LyricsRenderer.romajiChange(animation, stepForward, false, 1), 0, "the new one ends whole: " + animation);
+				if (overlay) {
+					assertEquals(0, LyricsRenderer.romajiChange(animation, stepForward, false, 0), 0, "the new one waits: " + animation);
+					assertEquals(0, LyricsRenderer.romajiChange(animation, stepForward, true, 1), 0, "the old one is gone: " + animation);
+				}
+			}
+		}
+	}
+
+	@Test
+	void theLinesThatShareASpotAreTheCrossfadingAnimationsAndNotTheOnesThatMoveApart() {
+		assertTrue(LyricsRenderer.changeOverlaps(Animation.WORDS, true), "the default: the old line fades where the new one comes in");
+		assertTrue(LyricsRenderer.changeOverlaps(Animation.FADE, true));
+		assertTrue(LyricsRenderer.changeOverlaps(Animation.POP, true));
+		assertTrue(LyricsRenderer.changeOverlaps(Animation.RISE, false), "Rise crossfades on a jump");
+		assertFalse(LyricsRenderer.changeOverlaps(Animation.RISE, true), "Rise on the next line scrolls one stack, each line with its own romaji");
+		assertFalse(LyricsRenderer.changeOverlaps(Animation.SLIDE, true));
+		assertFalse(LyricsRenderer.changeOverlaps(Animation.TYPEWRITER, true));
 	}
 }
