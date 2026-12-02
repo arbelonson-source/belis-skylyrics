@@ -1,0 +1,87 @@
+# What SkyLyrics costs per frame at its heaviest look, perf/frames289. The `frames <label> <seconds>` hook times every
+# rendered frame (milliseconds from one frame's start to the next's) and logs one line per measurement:
+#   FRAMES label=<label> frames=<n> avg_ms=<x> p95_ms=<y> max_ms=<z>
+# The lines are in latest.log (and game.log) of the check-<version> artifact. Same camera for all of them (World lyrics
+# where you look, midnight, no screen open), no frame limit or vsync (uncap), the demo song put back at second 5 before
+# each one so every 20 s window sings the same lines. The virtual screen draws in software (llvmpipe), so the numbers
+# are a CPU's: compare them with each other, not with a graphics card's frame time.
+# - lyrics-off: Lyrics off (the master switch), so nothing of the mod draws: the baseline.
+# - default-look: a new player's look (World layout, Aurora sky, no glow, no Record card), Effects Auto.
+# - heavy-look: Glow 1, Effects Full, Aurora, World layout, Record card shown.
+# - glow-only and card-only: the default look with just the Glow, or just the Record card, added (what each part costs).
+# - lyrics-off-2: the baseline again at the end, to see how much the same thing varies from one window to the next.
+# - frames289-<look>: a picture of each look after its measurement, to see the look was the one named.
+# Run it (1.21.11; the mod's hook is in this branch, so the old main can't be measured with it: -f mod_ref=main would only
+# log "unknown command frames"):
+#   gh workflow run screenshots.yml -R arbelonson-source/belis-skylyrics --ref perf/frames289 -f version=1.21.11 -f script=.github/checks/frames289.txt
+
+cmd weather clear
+cmd time set midnight
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+uncap
+guiscale 2
+set enabled true
+set layout WORLD
+set placement SKY
+set sky AURORA
+set glow 0
+set effects AUTO
+set recordCard false
+look 0 0
+# Warm up in the default look
+sleep 10
+
+# (a) Lyrics off
+set enabled false
+seek 5
+sleep 3
+frames lyrics-off 20
+wait FRAMES label=lyrics-off
+shot frames289-lyrics-off
+
+# (b) The default look
+set enabled true
+seek 5
+sleep 3
+frames default-look 20
+wait FRAMES label=default-look
+shot frames289-default-look
+
+# (c) The heaviest look
+set glow 1
+set effects FULL
+set recordCard true
+seek 5
+sleep 3
+frames heavy-look 20
+wait FRAMES label=heavy-look
+shot frames289-heavy-look
+
+# Each added part alone
+set effects AUTO
+set recordCard false
+set glow 1
+seek 5
+sleep 3
+frames glow-only 20
+wait FRAMES label=glow-only
+shot frames289-glow-only
+
+set glow 0
+set recordCard true
+seek 5
+sleep 3
+frames card-only 20
+wait FRAMES label=card-only
+shot frames289-card-only
+
+# The baseline again
+set recordCard false
+set enabled false
+seek 5
+sleep 3
+frames lyrics-off-2 20
+wait FRAMES label=lyrics-off-2
+set enabled true
+guiscale 0
