@@ -42,7 +42,10 @@ public record Track(String title, String artist, String album, long lengthMs, St
 			}
 			b.append(Character.getType(c) == Character.CONTROL ? ' ' : c);
 		}
-		return SPACES.matcher(b).replaceAll(" ").strip();
+		String spaced = SPACES.matcher(b).replaceAll(" ").strip();
+		// A Mac player sends "e" + an accent mark where another sends the one letter: one song, so one spelling
+		return java.text.Normalizer.isNormalized(spaced, java.text.Normalizer.Form.NFC)
+				? spaced : java.text.Normalizer.normalize(spaced, java.text.Normalizer.Form.NFC);
 	}
 
 	/**
