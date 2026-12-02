@@ -474,7 +474,7 @@ public final class SkyLyricsScreen extends Screen {
 		Row capitals = new Toggle(Tr.t("CAPITALS"), Tr.t("Write every lyric in capital letters"),
 				() -> cfg.uppercase, v -> cfg.uppercase = v);
 		// The World layout draws its own words and has no second line
-		Row romaji = new Toggle(Tr.t("Romaji"), Tr.t("Latin letters under Japanese lines, if any"),
+		Row romaji = new Toggle(Tr.t("Romaji"), Tr.t("Latin letters under Japanese and Korean lines, if any"),
 				() -> cfg.showRomaji, v -> cfg.showRomaji = v)
 				.when(() -> flatLayout(cfg.layout));
 
