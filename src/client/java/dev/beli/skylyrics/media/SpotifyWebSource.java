@@ -924,6 +924,7 @@ public final class SpotifyWebSource implements MediaSource {
 					LOG.warn("The Spotify sign-in {} isn't a plain file, so you are signed out.", loginFile.getFileName());
 					return;
 				}
+				dev.beli.skylyrics.util.PrivateFile.closeToOthers(loginFile); // a copy from a backup keeps the access it had
 				if (dev.beli.skylyrics.util.SafeFile.tooBig(loginFile)) {
 					damagedLogin("it is far too big to be ours");
 					return;
@@ -957,6 +958,8 @@ public final class SpotifyWebSource implements MediaSource {
 			// drive that lets every account on the PC read it), so it is made private like the sign-in itself
 			if (Files.getFileAttributeView(copy, java.nio.file.attribute.PosixFileAttributeView.class) == null) {
 				dev.beli.skylyrics.util.PrivateFile.restrictToOwner(copy);
+			} else {
+				dev.beli.skylyrics.util.PrivateFile.closeToOthers(copy); // on Linux and Mac a copy keeps the access of what it copies
 			}
 		} catch (IOException | RuntimeException e) {
 			LOG.warn("Couldn't keep a copy of the damaged Spotify sign-in file: {}", dev.beli.skylyrics.util.LogText.of(e));
@@ -973,6 +976,8 @@ public final class SpotifyWebSource implements MediaSource {
 	private final java.util.concurrent.atomic.AtomicBoolean writing = new java.util.concurrent.atomic.AtomicBoolean();
 	/** The tests' way to hold a save, or a sign-out's removal, on its way to the disk (a slow or network drive). */
 	volatile Runnable beforeSave = () -> { };
+	/** How a sign-out removes the file; the tests make it fail the way a Windows lock does. */
+	volatile dev.beli.skylyrics.util.SafeFile.Remover remover = Files::deleteIfExists;
 	/**
 	 * Whether a save is forced onto the disk before it replaces the sign-in ({@link dev.beli.skylyrics.util.SafeFile#writeDurably}).
 	 * Always in the game; only the fuzz tests turn it off, as their hundreds of saves are about Spotify's answers.
@@ -1014,7 +1019,9 @@ public final class SpotifyWebSource implements MediaSource {
 					beforeSave.run();
 					if (w.json() == null) {
 						try {
-							Files.deleteIfExists(loginFile);
+							// Tried again for a moment when Windows, an antivirus or OneDrive holds it: else the token stays on the disk
+							dev.beli.skylyrics.util.SafeFile.remove(loginFile, remover, dev.beli.skylyrics.util.SafeFile.TRIES,
+									dev.beli.skylyrics.util.SafeFile.PAUSE_MS);
 						} catch (IOException e) {
 							LOG.warn("Couldn't remove the Spotify sign-in: {}", dev.beli.skylyrics.util.LogText.of(e));
 						}

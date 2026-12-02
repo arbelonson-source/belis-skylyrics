@@ -63,6 +63,35 @@ public final class PrivateFile {
 		return restrict(file, view, PrivateFile::usable);
 	}
 
+	/**
+	 * On Linux and macOS: closes a file that group or others can read or write, to the owner alone. A file made by this
+	 * mod already is; this is for one that came from a backup, an archive or a hand copy, which nothing else rewrites.
+	 * Never throws (a file somebody else owns can't be changed; that is theirs to fix).
+	 * @return true if the file is owner-only now
+	 */
+	public static boolean closeToOthers(Path file) {
+		try {
+			java.nio.file.attribute.PosixFileAttributeView view = Files.getFileAttributeView(file, java.nio.file.attribute.PosixFileAttributeView.class);
+			if (view == null) {
+				return false;
+			}
+			Set<java.nio.file.attribute.PosixFilePermission> now = view.readAttributes().permissions();
+			Set<java.nio.file.attribute.PosixFilePermission> ownerOnly = EnumSet.noneOf(java.nio.file.attribute.PosixFilePermission.class);
+			for (java.nio.file.attribute.PosixFilePermission p : now) {
+				if (p == java.nio.file.attribute.PosixFilePermission.OWNER_READ || p == java.nio.file.attribute.PosixFilePermission.OWNER_WRITE) {
+					ownerOnly.add(p);
+				}
+			}
+			if (!ownerOnly.equals(now)) {
+				view.setPermissions(ownerOnly);
+			}
+			return true;
+		} catch (IOException | RuntimeException e) {
+			warn(file, LogText.of(e));
+			return false;
+		}
+	}
+
 	static boolean usable(Path file) {
 		return Files.isReadable(file) && Files.isWritable(file);
 	}
