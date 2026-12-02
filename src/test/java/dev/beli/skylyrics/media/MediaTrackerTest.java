@@ -366,6 +366,27 @@ class MediaTrackerTest {
 		}
 	}
 
+	/**
+	 * Polls half a second apart read 0 while the song plays: the clock counts on from when the song appeared at once, not
+	 * from each poll (it sat within half a second of 0 for the first two seconds, then jumped ahead).
+	 */
+	@Test
+	void aPlayerThatNeverSaysWhereItIsCountsOnFromTheFirstPollNotFromEachOne() throws InterruptedException {
+		FakeSource source = new FakeSource();
+		Track t = song(0, "");
+		long appeared = System.nanoTime() - 10_000_000_000L;
+		long half = 500_000_000L;
+		MediaTracker tracker = feed(source, new Snapshot(t, 0, true, appeared), new Snapshot(t, 0, true, appeared + half),
+				new Snapshot(t, 0, true, appeared + 2 * half));
+		try {
+			// the first three zeros are still taken as a position that may be real: the clock is the song's age, 10 s
+			assertTrue(tracker.positionMs() >= 9_900, "position " + tracker.positionMs());
+			assertTrue(tracker.positionMs() <= 10_500, "position " + tracker.positionMs());
+		} finally {
+			tracker.shutdown();
+		}
+	}
+
 	@Test
 	void aSeekToZeroThenALaterPositionStillWorks() throws InterruptedException {
 		FakeSource source = new FakeSource();

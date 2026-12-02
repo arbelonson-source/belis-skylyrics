@@ -344,6 +344,11 @@ public final class MediaTracker {
 		// Same song: only accept the new position if it really moved (seek), to avoid jitter
 		long predicted = positionAt(old, fresh.readAtNanos());
 		boolean jumped = Math.abs(predicted - fresh.positionMs()) > SEEK_THRESHOLD_MS;
+		if (zeroPolls >= 1 && zeroRunBase != null && old.playing() && fresh.playing() && fresh.positionMs() == 0) {
+			// Another 0 after a 0 while it plays: a player that never says where it is, not a seek. Taken as a jump to the
+			// top each time, the clock sat within a poll of 0 for the first seconds and then leapt ahead to the song's age.
+			jumped = false;
+		}
 		if (fresh.positionMs() != 0) {
 			noPosition = false;
 		}
