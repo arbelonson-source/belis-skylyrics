@@ -12,8 +12,9 @@ import org.junit.jupiter.api.Test;
  */
 class LrcBigFileTest {
 	private static final int SIZE = 5 * 1024 * 1024;
-	// 5 MB took 100-950 ms in the worst shapes before lines were read lazily and cut; now 5-220 ms on a slow laptop
-	private static final long LIMIT_MS = 600;
+	// 5 MB took 100-950 ms in the worst shapes before lines were read lazily and cut; now 5-220 ms on a slow laptop, and
+	// up to ~650 ms on a busy GitHub Mac runner, so the guard is set for those machines (the old code took seconds there)
+	private static final long LIMIT_MS = 2_000;
 
 	private static String repeatTo(String unit, int size) {
 		return unit.repeat(size / unit.length() + 1).substring(0, size);
