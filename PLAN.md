@@ -41,6 +41,8 @@ photos + videos, keep improving until it's perfect, then upload to GitHub (FOSS)
 
 ## Checklist
 
+Q-numbers refer to the night shift's work queue; folded in daily, last on 2026-12-02.
+
 ### v0.1 — core
 - [x] Project skeleton (Mojang mappings, Fabric API, client-only, Mod Menu hook)
 - [x] Now-playing detection on Linux via MPRIS (D-Bus): title, artist, album, length, position, playing/paused, art URL
@@ -81,13 +83,13 @@ photos + videos, keep improving until it's perfect, then upload to GitHub (FOSS)
 - [x] Tests: the helper script runs against a made-up media manager (needs PowerShell; `pwsh` on Linux, built in on Windows)
 - [x] CI builds and tests on windows-2025 too (talks to the real Windows media API there)
 - [x] README, FAQ, Troubleshooting, store pages and v0.2.0 notes mention Windows
-- [ ] First run on a real Windows PC: Spotify, Chrome/Edge, covers, controls, no console window flashing, Hebrew user names
+- [ ] First run on a real Windows PC: Spotify, Chrome/Edge, covers, controls, no console window flashing, Hebrew user names (Q10)
 - [ ] Settings screen on Windows: "Media Player" fits in the Player button
 
 ### macOS
 - [x] Spotify and Apple Music through AppleScript (osascript), only asked while they're open; Automation permission explained in the Music tab
 - [x] CI runs the real AppleScript on macos-15
-- [ ] First run on a real Mac: the permission prompt, Spotify and Music, controls
+- [ ] First run on a real Mac: the permission prompt, Spotify and Music, controls (Q10)
 
 ### Polish ideas (the loop keeps going)
 - [x] Optional handwritten "Script" font for the sky lyrics, like the brush lettering in the Neon Lyrics videos (OFL font, bundled)
@@ -95,6 +97,34 @@ photos + videos, keep improving until it's perfect, then upload to GitHub (FOSS)
 - [x] Top bar: optional clock on the left of the bar
 - [x] Current word slightly larger while it is being sung (optional)
 - [x] Settings screen: live preview of the sky lyrics inside the menu looks right at every GUI scale (seen 2026-11-18, game 67 on 26.3: the settings and the full-screen preview fit at GUI scales 1, 2, 3 and auto)
+
+### Night shift queue (2026-12-02)
+- [x] Q1 Release notes: .github/release-notes/next.md rewritten as grouped player notes (36 KB, all 336 old bullets mapped); landed batch 186, 030cfae5
+- [ ] Q2 Bump mod.version to 0.8.1 on a branch with those notes and run the full 9-version CI with the production run (Sodium + Iris); no tag, no release
+- [x] Q3 not needed: already on main, bd7e30f0 swaps the updater jar in two renames that each leave one jar; UpdaterSwap tests cover it
+- [x] Q4 not needed: already on main, LyricsService.temporary() never saves a timeout, 429 or 5xx as "not found" and retries with backoff
+- [x] Q5 Windows song position right after boot: no freeze in the code; guard tests c8ccc3f2 (fix/winboot277) landed batch 187
+- [x] Q6 LyricsRenderer per-line caches proven bounded (test/caps278, 3 test classes, each red with its cap removed); landed batch 187
+- [x] Q7 Test that the jars' declared Minecraft range never runs ahead of the verified version list (ModManifestTest); landed batch 187
+- [ ] Q8 Tests for SongNames080, GlyphMode and SkyCut (mutation-checked): on branch test/logic280, not landed yet
+- [ ] Q9 Aurora may look half as bright with a shader pack since batch 32: compare Complementary test-game shots at batch 32 vs before; fix if ours
+- [ ] Q10 Owner list for first runs on Windows and Mac (above); the CI part (settings screens in German, Russian, Hebrew at GUI scale 4) is on check/firstrun283, not landed yet
+- [x] Q11 Wait ~400 ms on a new song before asking LRCLIB/NetEase (songs saved on disk show at once); landed batch 186, 030cfae5 (fix/lookupwait275)
+- [ ] Q12 Record card and top bar follow Hide in menus and Hide when paused: on branch fix/hide276, not landed yet (pictures still to be checked)
+- [x] Q13 TitleCleaner SERIES_TAG only drops brackets starting with (SM )STATION, with 2 negative corpus rows; b192d98e (fix/match271) landed batch 186
+- [ ] Q14 Romaji line for Japanese songs from NetEase romalrc, off by default: on branch feat/romaji281, not landed yet
+- [x] Q15 PLAN.md Log entries 2026-10-25 to 2026-11-23 moved to PLAN-log-archive.md, PLAN.md 186 KB -> 33 KB; landed batch 187
+- [x] Q16 not needed: the cancelled Mac jobs were never picked up by a runner (GitHub macOS capacity), so a retry inside the workflow can't run
+- [ ] Q17 Hebrew/Arabic test-game shots of a long mixed line in every layout and size: in progress, shots on check/rtl282, not landed yet
+- [ ] Q18 Local .lrc files: read Song.lrc beside a local audio file before asking any site: on branch feat/locallrc284, not landed yet
+- [ ] Q19 Translation read-through since v0.8.0: Russian and Ukrainian fixed on fix/lang285, not landed yet; de, fr, es, pt, he still to read
+- [ ] Q20 Frame cost of lyrics off vs on at the heaviest look on 1.21.11 and 26.3: in progress
+- [ ] Q21 next.md items marked "seen in a test game" or "tested only": on branch docs/marks287, not landed yet
+- [ ] Q22 Remove landed worktrees under ~/Projects/sky-wt and the laptops' ~/work/skylyrics, report du before and after
+- [ ] Q23 Store page drafts and 6 gallery pictures in store/drafts/ (no upload): on branch docs/store288, not landed yet
+- [ ] Q24 Second translation pass (es, pt, others) by OpenCode, reviewed by a Claude helper: in progress
+- [ ] Q25 Fold the queue's Q-numbers into this checklist once a day (this section); in progress
+- [ ] Q26 Pin Loom (loomx.loom_version) to the newest release that builds all 9 versions, note the version here: in progress
 
 ## Log
 - Older entries (2026-10-25 to 2026-11-23, batches up to 165) are in PLAN-log-archive.md, unchanged and in the same order.
