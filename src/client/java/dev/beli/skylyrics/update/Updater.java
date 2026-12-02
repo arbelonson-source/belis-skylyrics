@@ -767,6 +767,10 @@ public final class Updater {
 				if (!(JsonParser.parseString(new String(bytes, StandardCharsets.UTF_8)) instanceof JsonObject json)) {
 					throw new IOException("fabric.mod.json isn't a JSON object");
 				}
+				if (json.has("depends") && !json.get("depends").isJsonNull() && !json.get("depends").isJsonObject()) {
+					// Fabric Loader would not load a jar whose "depends" is not an object, so it is not installed
+					throw new IOException("fabric.mod.json \"depends\" isn't an object");
+				}
 				return json.has("depends") && json.get("depends").isJsonObject() ? json.getAsJsonObject("depends") : null;
 			}
 		}
