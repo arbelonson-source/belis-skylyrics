@@ -69,6 +69,14 @@ public final class LyricsRenderer {
 	static final float SLIDE_PART = 0.35f;
 	/** Lines show a little before their timestamp so the animation has finished when the singing starts. */
 	public static final long LEAD_MS = 150;
+
+	/**
+	 * The song time the lyrics are shown at, for the song at {@code positionMs}: the general and the song's own timing and
+	 * {@link #LEAD_MS} added. The sky, the top bar and the key that has the Narrator read the line all ask here.
+	 */
+	public static long songTime(long positionMs, SkyLyricsConfig cfg, Track track) {
+		return positionMs + cfg.offsetFor(track) + LEAD_MS;
+	}
 	/** Copies of a word drawn around it for the glow, in the inner and the outer ring. */
 	private static final int GLOW_INNER = 6, GLOW_OUTER = 4;
 	/** Copies in the one ring that light effects draw. */
@@ -658,6 +666,11 @@ public final class LyricsRenderer {
 		//?}
 	}
 
+	/** {@code lyrics} as shown: none when they are not timed and the player prefers nothing then (they can't follow the song). */
+	public static Lyrics shownKind(Lyrics lyrics, SkyLyricsConfig cfg) {
+		return !cfg.showPlainLyrics && !lyrics.synced() && !lyrics.instrumental() ? Lyrics.NONE : lyrics;
+	}
+
 	/** Takes up the lyrics to show, sets {@link #hasLyrics}, and returns the song time to show them at. */
 	long takeLyrics(SkyLyricsConfig cfg) {
 		// One read of the tracker, so the song and its position belong together
@@ -667,11 +680,8 @@ public final class LyricsRenderer {
 		Track loaded = snap.track();
 		// The tracker moves to a new song a moment before the lyrics are asked for: never show the old song's lines then
 		// (title and artist only: a late album alone doesn't reload the lyrics)
-		Lyrics current = loaded.title().equals(playing.title()) && loaded.artist().equals(playing.artist()) ? snap.lyrics() : Lyrics.NONE;
-		if (!cfg.showPlainLyrics && !current.synced() && !current.instrumental()) {
-			current = Lyrics.NONE; // unsynced lyrics can't follow the song, some people prefer nothing
-		}
-		long time = tracker.positionMs(now) + cfg.offsetFor(playing) + LEAD_MS;
+		Lyrics current = shownKind(loaded.title().equals(playing.title()) && loaded.artist().equals(playing.artist()) ? snap.lyrics() : Lyrics.NONE, cfg);
+		long time = songTime(tracker.positionMs(now), cfg, playing);
 		hasLyrics = !current.isEmpty() || current.instrumental();
 		if (hasLyrics) {
 			if (current != shown) {
