@@ -216,6 +216,14 @@ public final class TitleCleaner {
 	private static final Pattern FRONT_BRACKET = Pattern.compile(
 			"[(\\[\uFF08\uFF3B\u3010\u3014]([^)\\]\uFF09\uFF3D\u3011\u3015]*)[)\\]\uFF09\uFF3D\u3011\u3015]\\s*(\\S.*)");
 	/**
+	 * {@link #FRONT_BRACKET} for a singer's name in front of a cover: a full-width bracket may touch the song ("\u3010Name\u3011Song"), but a
+	 * plain "(" or "[" must be followed by a space or another bracket: "(G)I-DLE - TOMBOY" starts with a group's own name, whose
+	 * bracket is part of it.
+	 */
+	private static final Pattern FRONT_SINGER = Pattern.compile(
+			"[(\\[\uFF08\uFF3B\u3010\u3014]([^)\\]\uFF09\uFF3D\u3011\u3015]*)[)\\]\uFF09\uFF3D\u3011\u3015]"
+					+ "(?:(?<=[\uFF09\uFF3D\u3011\u3015])|(?=[\\s(\\[\uFF08\uFF3B\u3010\u3014]))\\s*(\\S.*)");
+	/**
 	 * A series tag in front of the artist: "[STATION]", "[SM STATION]", "[STATION X 0]" (SM Entertainment's SM STATION). Only a
 	 * bracket that starts with it: "[Gas Station]" or "[Space Station Live]" may be part of the song's own name.
 	 */
@@ -424,7 +432,7 @@ public final class TitleCleaner {
 			return null;
 		}
 		// "\u3010Hololive/Name\u3011Song\u3010\u6B4C\u3063\u3066\u307F\u305F\u3011": a bracket in front names the singer (and the group): it goes too
-		Matcher front = FRONT_BRACKET.matcher(t);
+		Matcher front = FRONT_SINGER.matcher(t);
 		if (front.matches() && !front.group(1).isBlank()) {
 			singers.add(front.group(1).strip());
 			t = front.group(2).strip();
