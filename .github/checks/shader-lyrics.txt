@@ -1,0 +1,58 @@
+# Are the lyrics as readable with a shader pack as without? (fix/shaderlyrics, 1280x720, HUD on)
+# The demo song is paused inside "Every word is written in the stars" (seek 27.6), so every shot sees the same line,
+# at midnight and at noon, in the three layouts. Pictures: shader-lyrics-{arc,lines,world}-{night,noon}, plus
+# shader-lyrics-world-night-screen (World layout with "Draw on top: Screen", to see the words without the pack's program).
+# Run it with a pack, and once without (the baseline); compare the same picture name between runs:
+#   gh workflow run screenshots.yml --ref <branch> -f version=1.21.11 -f script=.github/checks/shader-lyrics.txt
+#   gh workflow run screenshots.yml --ref <branch> -f version=1.21.11 -f script=.github/checks/shader-lyrics.txt -f shaderpack=complementary-unbound
+#   (also -f shaderpack=bsl-shaders and -f shaderpack=complementary-reimagined)
+# How the words are drawn under Iris (1.10.5, read with javap; the check's summary says "shaders: Test hook: shaders on"):
+# - Arc and Lines: with a pack on, Draw on top: Auto puts them on the screen layer (ScreenLayer.wanted: shaders -> true),
+#   drawn over the finished picture with GuiGraphics, so no gbuffers/composite program of the pack touches them.
+# - World layout (the default): vanilla text through submitText (Font.DisplayMode SEE_THROUGH or NORMAL), at renderEarly
+#   when shaders are on. Iris maps that pipeline to ShaderKey.TEXT = the pack's gbuffers_entities_translucent (alpha test
+#   0.1, per-vertex fog, lightmap lighting), then the pack's composite/tonemap passes: fog, night tint and haze reach them.
+# - SkyEffects/painted sky already keep vanilla types under a pack (PaintedSkyType, AddedLightType); the text has no such switch.
+
+cmd weather clear
+cmd time set midnight
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+guiscale 3
+look 0 -20
+# A pack needs a while to compile its programs and the software renderer is slow
+sleep 25
+shaders
+music pause
+sleep 1
+seek 27.6
+sleep 3
+where
+
+set layout ARC
+sleep 6
+shot shader-lyrics-arc-night
+set layout LINES
+sleep 6
+shot shader-lyrics-lines-night
+set layout WORLD
+sleep 8
+shot shader-lyrics-world-night
+set layer SCREEN
+sleep 4
+shot shader-lyrics-world-night-screen
+set layer AUTO
+
+cmd time set noon
+sleep 8
+shot shader-lyrics-world-noon
+set layout ARC
+sleep 6
+shot shader-lyrics-arc-noon
+set layout LINES
+sleep 6
+shot shader-lyrics-lines-noon
+
+# Leave the defaults again
+set layout WORLD
+music play
