@@ -489,7 +489,7 @@ public final class SkyLyricsConfig {
 		} catch (java.nio.charset.CharacterCodingException e) {
 			keepCopy(file); // not valid UTF-8: damaged, same as a file that isn't JSON
 			LOG.warn("Settings file isn't valid text, kept a copy as skylyrics.json.bad and using defaults: {}", LogText.of(e));
-			return new SkyLyricsConfig();
+			return damagedStart();
 		} catch (IOException e) {
 			// Locked just now (antivirus, OneDrive) or not allowed. The file itself may be fine: use defaults for now but never write over it.
 			LOG.warn("Couldn't read {}; your settings won't be saved this session. Check the file's permissions or whether another program has it open: {}", LogText.of(file), LogText.of(e));
@@ -517,7 +517,18 @@ public final class SkyLyricsConfig {
 			LOG.warn("Couldn't read the settings file, using defaults: {}", LogText.of(e));
 			keepCopy(file);
 		}
-		return new SkyLyricsConfig();
+		return damagedStart();
+	}
+
+	/**
+	 * Defaults for a settings file that is there but unusable. The player's update choice is lost with it, and the default
+	 * (download and install) is for a new player: this one gets "tell me" instead, so a damaged file never turns on
+	 * installing by itself.
+	 */
+	private static SkyLyricsConfig damagedStart() {
+		SkyLyricsConfig cfg = new SkyLyricsConfig();
+		cfg.updates = Updates.NOTIFY;
+		return cfg;
 	}
 
 	/** Copies the settings file to {@code skylyrics.json.bad} (or the next free {@code .bad.N}), so a reset never costs the original; an identical copy isn't made twice. */
@@ -644,6 +655,7 @@ public final class SkyLyricsConfig {
 		java.util.List<String> bad = new java.util.ArrayList<>();
 		JsonObject json = readObject(text);
 		if (json == null) {
+			config.updates = Updates.NOTIFY; // the player's choice is lost with the file: see damagedStart()
 			return new Parsed(config, bad, true);
 		}
 		for (var field : SkyLyricsConfig.class.getDeclaredFields()) {
@@ -688,9 +700,14 @@ public final class SkyLyricsConfig {
 				if (read != null) {
 					field.setAccessible(true);
 					field.set(config, read);
+				} else if (field.getName().equals("updates")) {
+					config.updates = Updates.NOTIFY; // a value this version doesn't know (a newer one's): never install on a guess
 				}
 			} catch (Exception e) {
 				bad.add(field.getName());
+				if (field.getName().equals("updates")) {
+					config.updates = Updates.NOTIFY;
+				}
 			}
 		}
 		if (!json.has("barPing")) config.barPing = config.barStats;

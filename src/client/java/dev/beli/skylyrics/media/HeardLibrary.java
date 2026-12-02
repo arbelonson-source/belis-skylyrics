@@ -36,6 +36,12 @@ public final class HeardLibrary implements Library {
 	private static final Logger LOG = LoggerFactory.getLogger("SkyLyrics");
 	/** The oldest songs fall off the end after this many. */
 	public static final int CAP = 200;
+	/**
+	 * The most bytes the file is written with. A game reads back no file over {@link SafeFile#MAX_SMALL_FILE} (it is not
+	 * ours, and read whole it could fill the memory), so a list of {@link #CAP} songs with the longest names in a script of
+	 * three-byte letters would have been thrown away at the next start. The oldest songs go first.
+	 */
+	static final int MAX_BYTES = (int) (SafeFile.MAX_SMALL_FILE * 9 / 10);
 	static final int PAGE = 50;
 	private static final int MAX_FIELD = 1000;
 
@@ -336,7 +342,15 @@ public final class HeardLibrary implements Library {
 		if (!mergeFile()) {
 			return;
 		}
-		List<Entry> copy = snapshot();
+		List<Entry> all = snapshot();
+		List<Entry> copy = fitting(all);
+		if (copy.size() < all.size()) {
+			synchronized (lock) {
+				for (int drop = all.size() - copy.size(); drop > 0 && !songs.isEmpty(); drop--) {
+					songs.removeLast(); // what the file can't hold isn't kept in the list either (a song heard meanwhile is at the front)
+				}
+			}
+		}
 		if (!write(file, copy, mover, saveLog, savePauseMs)) {
 			return; // the file kept its old songs, so the baseline must too: what we removed stays removed on the next save
 		}
@@ -376,6 +390,18 @@ public final class HeardLibrary implements Library {
 			}
 			return false;
 		}
+	}
+
+	/** The newest songs of {@code entries} (newest first) whose file stays within {@link #MAX_BYTES}. */
+	static List<Entry> fitting(List<Entry> entries) {
+		long bytes = 32; // {"songs":[]} and a little room
+		for (int i = 0; i < entries.size(); i++) {
+			bytes += toJson(List.of(entries.get(i))).getBytes(StandardCharsets.UTF_8).length; // the wrapper stands for the separating comma
+			if (bytes > MAX_BYTES) {
+				return List.copyOf(entries.subList(0, i));
+			}
+		}
+		return entries;
 	}
 
 	static String toJson(List<Entry> entries) {
