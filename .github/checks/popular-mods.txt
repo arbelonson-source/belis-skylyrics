@@ -36,3 +36,13 @@ gui 0
 sleep 4
 shot popmods-settings
 close
+
+# Looking at a block: Jade's panel naming it sits at the top middle by default, where the top bar is
+look 0 55
+sleep 3
+shot popmods-block
+
+# Survival: AppleSkin draws on the hunger bar, next to the hotbar and below the Record card
+cmd gamemode survival
+sleep 3
+shot popmods-survival
