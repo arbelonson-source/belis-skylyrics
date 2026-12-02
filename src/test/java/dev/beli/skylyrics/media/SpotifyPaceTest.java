@@ -40,6 +40,7 @@ class SpotifyPaceTest {
 	@Test
 	void aForbiddenAnswerWaitsAMinuteAtOnce() {
 		assertEquals(60 * S, SpotifyPace.failureDelayNs(403, 1));
+		assertEquals(60 * S, SpotifyPace.failureDelayNs(401, 1));
 		assertEquals(4 * S, SpotifyPace.failureDelayNs(503, 1));
 		assertEquals(8 * S, SpotifyPace.failureDelayNs(0, 2));
 	}

@@ -438,6 +438,8 @@ clean	firefox	【cover】Lemon - Some Singer	Some Singer			Lemon		Lemon
 clean	firefox	Lemon (Cover) / Some Singer	Some Singer			Lemon		Lemon
 clean	firefox	Lemon (Cover)	Some Singer			Lemon		Lemon
 clean	firefox	Some Singer - Lemon (Cover)	Some Singer			Lemon		Lemon
+clean	firefox	(G)I-DLE - TOMBOY (Cover)	Some Singer			TOMBOY	(G)I-DLE	TOMBOY
+clean	firefox	[Live] Song 歌ってみた	Some Channel			Song		Song
 clean	firefox	【歌ってみた】KING / Kanaria【Some Singer】	Some Singer Ch.			KING	Kanaria	KING
 clean	firefox	【歌ってみた】KING / Kanaria	Some Singer Ch.			KING	Kanaria	KING
 clean	firefox	KING / Kanaria covered by Some Singer	Some Singer			KING	Kanaria	KING
@@ -551,6 +553,9 @@ clean	firefox	[Space Station Live] Some Band - Song	Some Band			Song	[Space Stat
 # A Nico-style Vocaloid video names its singing voice in a bracket in front: the voice is no part of the song; the bracket after is the producer
 clean	firefox	【初音ミク】Song【Some Producer】	Some Channel			Song	Some Producer	Song
 clean	firefox	【初音ミク】Song【オリジナル曲】	Some Channel			Song	Some Channel	Song
+clean	firefox	【初音ミク】Song【Remix】	Some Channel			Song	Some Channel	Song
+clean	firefox	【Miku】Song【Acoustic】	Some Channel			Song	Some Channel	Song
+clean	firefox	【Miku】Song【English】	Some Channel			Song	Some Channel	Song
 clean	firefox	【初音ミク・鏡音リン】Song【Some Producer】	Some Channel			Song	Some Producer	Song
 clean	firefox	【Hatsune Miku】Song【Some Producer】	Some Channel			Song	Some Producer	Song
 clean	firefox	【初音ミク】Some Producer - Song	Some Channel			Song	Some Producer	Song

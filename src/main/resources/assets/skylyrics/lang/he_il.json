@@ -72,7 +72,7 @@
   "skylyrics.ui.capitals": "אותיות גדולות",
   "skylyrics.ui.write_every_lyric_in_capital_letters": "כל המילים באותיות גדולות",
   "skylyrics.ui.romaji": "רומאג'י",
-  "skylyrics.ui.latin_letters_under_japanese_lines_if_any": "אותיות לטיניות מתחת לשורות ביפנית, כשיש",
+  "skylyrics.ui.latin_letters_under_japanese_and_korean_lines_if": "אותיות לטיניות מתחת לשורות ביפנית ובקוריאנית, כשיש",
   "skylyrics.ui.position": "מיקום",
   "skylyrics.ui.lines": "שורות",
   "skylyrics.ui.themes": "ערכות נושא",

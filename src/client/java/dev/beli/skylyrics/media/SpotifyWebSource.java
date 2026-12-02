@@ -442,6 +442,8 @@ public final class SpotifyWebSource implements MediaSource {
 		long deadline = System.currentTimeMillis() + loginTimeoutMs;
 		AtomicBoolean claimed = new AtomicBoolean();
 		AtomicInteger open = new AtomicInteger();
+		// Connections accepted whose request hasn't been read yet: it may still be the real redirect
+		AtomicInteger undecided = new AtomicInteger();
 		AtomicReference<Thread> winner = new AtomicReference<>();
 		try {
 			try (server) {
@@ -457,12 +459,20 @@ public final class SpotifyWebSource implements MediaSource {
 						closeQuietly(socket);
 						continue;
 					}
+					undecided.incrementAndGet();
+					AtomicBoolean decided = new AtomicBoolean();
+					Runnable decide = () -> {
+						if (decided.compareAndSet(false, true)) {
+							undecided.decrementAndGet();
+						}
+					};
 					Thread thread = new Thread(() -> {
 						try (socket) {
-							handle(socket, server, id, verifier, state, socketTimeoutMs, claimed, winner);
+							handle(socket, server, id, verifier, state, socketTimeoutMs, claimed, winner, decide);
 						} catch (IOException e) {
 							// An idle socket or a browser that hung up: only this connection is over
 						} finally {
+							decide.run();
 							open.decrementAndGet();
 						}
 					}, "SkyLyrics Spotify sign-in connection");
@@ -470,6 +480,9 @@ public final class SpotifyWebSource implements MediaSource {
 					thread.start();
 				}
 			} catch (SocketTimeoutException e) {
+				// The port is free now. A browser that connected in time but whose request is still being read isn't a timeout:
+				// it gets the time a request may take to be read, and then it either is the redirect (and reports its own result) or isn't
+				awaitUndecided(undecided);
 				// A sign-in already being exchanged reports its own result
 				if (!claimed.get()) {
 					setProblem(server, Tr.t("Sign-in timed out"));
@@ -494,8 +507,20 @@ public final class SpotifyWebSource implements MediaSource {
 		}
 	}
 
+	/** Waits until every connection has had its request read (or dropped), but at most as long as one request may take. */
+	private static void awaitUndecided(AtomicInteger undecided) {
+		long end = System.nanoTime() + REQUEST_DEADLINE_NS;
+		try {
+			while (undecided.get() > 0 && System.nanoTime() - end < 0) {
+				Thread.sleep(5);
+			}
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+		}
+	}
+
 	private void handle(Socket socket, ServerSocket server, String id, String verifier, String state, int socketTimeoutMs,
-			AtomicBoolean claimed, AtomicReference<Thread> winner) throws IOException {
+			AtomicBoolean claimed, AtomicReference<Thread> winner, Runnable decide) throws IOException {
 		socket.setSoTimeout(socketTimeoutMs);
 		Map<String, String> query = callbackQuery(requestLine(
 				bounded(socket.getInputStream(), System.nanoTime() + REQUEST_DEADLINE_NS, System::nanoTime, ms -> {
@@ -506,11 +531,15 @@ public final class SpotifyWebSource implements MediaSource {
 					}
 				}, socketTimeoutMs)));
 		// Browsers also ask for /favicon.ico and such; only the real answer counts, and only once
-		if (query == null || !state.equals(query.get("state")) || !claimed.compareAndSet(false, true)) {
+		boolean mine = query != null && state.equals(query.get("state")) && claimed.compareAndSet(false, true);
+		if (mine) {
+			winner.set(Thread.currentThread());
+		}
+		decide.run();
+		if (!mine) {
 			respond(socket.getOutputStream(), "404 Not Found", Tr.t("Nothing here."));
 			return;
 		}
-		winner.set(Thread.currentThread());
 		try {
 			String code = query.get("code");
 			if (code == null) {
@@ -924,6 +953,7 @@ public final class SpotifyWebSource implements MediaSource {
 					LOG.warn("The Spotify sign-in {} isn't a plain file, so you are signed out.", loginFile.getFileName());
 					return;
 				}
+				dev.beli.skylyrics.util.PrivateFile.closeToOthers(loginFile); // a copy from a backup keeps the access it had
 				if (dev.beli.skylyrics.util.SafeFile.tooBig(loginFile)) {
 					damagedLogin("it is far too big to be ours");
 					return;
@@ -957,6 +987,8 @@ public final class SpotifyWebSource implements MediaSource {
 			// drive that lets every account on the PC read it), so it is made private like the sign-in itself
 			if (Files.getFileAttributeView(copy, java.nio.file.attribute.PosixFileAttributeView.class) == null) {
 				dev.beli.skylyrics.util.PrivateFile.restrictToOwner(copy);
+			} else {
+				dev.beli.skylyrics.util.PrivateFile.closeToOthers(copy); // on Linux and Mac a copy keeps the access of what it copies
 			}
 		} catch (IOException | RuntimeException e) {
 			LOG.warn("Couldn't keep a copy of the damaged Spotify sign-in file: {}", dev.beli.skylyrics.util.LogText.of(e));
@@ -973,6 +1005,8 @@ public final class SpotifyWebSource implements MediaSource {
 	private final java.util.concurrent.atomic.AtomicBoolean writing = new java.util.concurrent.atomic.AtomicBoolean();
 	/** The tests' way to hold a save, or a sign-out's removal, on its way to the disk (a slow or network drive). */
 	volatile Runnable beforeSave = () -> { };
+	/** How a sign-out removes the file; the tests make it fail the way a Windows lock does. */
+	volatile dev.beli.skylyrics.util.SafeFile.Remover remover = Files::deleteIfExists;
 	/**
 	 * Whether a save is forced onto the disk before it replaces the sign-in ({@link dev.beli.skylyrics.util.SafeFile#writeDurably}).
 	 * Always in the game; only the fuzz tests turn it off, as their hundreds of saves are about Spotify's answers.
@@ -1014,7 +1048,9 @@ public final class SpotifyWebSource implements MediaSource {
 					beforeSave.run();
 					if (w.json() == null) {
 						try {
-							Files.deleteIfExists(loginFile);
+							// Tried again for a moment when Windows, an antivirus or OneDrive holds it: else the token stays on the disk
+							dev.beli.skylyrics.util.SafeFile.remove(loginFile, remover, dev.beli.skylyrics.util.SafeFile.TRIES,
+									dev.beli.skylyrics.util.SafeFile.PAUSE_MS);
 						} catch (IOException e) {
 							LOG.warn("Couldn't remove the Spotify sign-in: {}", dev.beli.skylyrics.util.LogText.of(e));
 						}
@@ -1200,9 +1236,7 @@ public final class SpotifyWebSource implements MediaSource {
 		Snapshot before = last;
 		HttpResponse<String> response = api("GET", "/me/player/currently-playing?additional_types=episode", token);
 		if (response.statusCode() == 401) {
-			synchronized (this) {
-				accessToken = null;
-			}
+			refused(token);
 			// Renewed first: the round trip the position is dated in starts only when the song is asked for again
 			String renewed = access();
 			sent = System.nanoTime();
@@ -1244,6 +1278,16 @@ public final class SpotifyWebSource implements MediaSource {
 		return api(method, path, token, null);
 	}
 
+	/**
+	 * Spotify refused {@code token}: forget it so the next {@link #access} renews. Only if it is still the one kept: another
+	 * request that was refused the same token first may have renewed it already, and throwing that new one away would renew twice.
+	 */
+	private synchronized void refused(String token) {
+		if (token.equals(accessToken)) {
+			accessToken = null;
+		}
+	}
+
 	private HttpResponse<String> api(String method, String path, String token, @Nullable String json) throws IOException, InterruptedException {
 		HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(API + path))
 				.timeout(Duration.ofSeconds(8))
@@ -1271,11 +1315,10 @@ public final class SpotifyWebSource implements MediaSource {
 
 	/** Calls the Web API as the signed-in user, fetching a fresh access token once if Spotify says it went stale. */
 	HttpResponse<String> call(String method, String path, @Nullable String json) throws IOException, InterruptedException {
-		HttpResponse<String> response = api(method, path, access(), json);
+		String token = access();
+		HttpResponse<String> response = api(method, path, token, json);
 		if (response.statusCode() == 401) {
-			synchronized (this) {
-				accessToken = null;
-			}
+			refused(token);
 			response = api(method, path, access(), json);
 		}
 		if (response.statusCode() == 429) {

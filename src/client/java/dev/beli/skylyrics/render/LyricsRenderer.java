@@ -1439,7 +1439,7 @@ public final class LyricsRenderer {
 					text = cfg.uppercase ? capitals(i, line.text()) : line.text();
 					//?}
 					if (romajiShown(cfg, line)) {
-						romaji = line.romaji();
+						romaji = line.latin();
 					}
 					if (i < center || i == center && (!cfg.karaoke || !shown.synced())) {
 						sung = i == center || i < center ? 1 : 0;
@@ -1565,7 +1565,7 @@ public final class LyricsRenderer {
 
 	/** Whether the small romaji line is drawn for {@code line}: the setting is on, the line has some, and the layout is Lines or Arc (World is unchanged). */
 	static boolean romajiShown(SkyLyricsConfig cfg, LyricLine line) {
-		return cfg.showRomaji && cfg.layout != Layout.WORLD && !line.isBreak() && !line.romaji().isEmpty();
+		return cfg.showRomaji && cfg.layout != Layout.WORLD && !line.isBreak() && !line.latin().isEmpty();
 	}
 
 	/**
@@ -2137,7 +2137,7 @@ public final class LyricsRenderer {
 			// The romaji, small, under the lowest words (a line so tall it scrolls goes without)
 			if (focus == 0 && romajiShown(cfg, line) && !arc.groups().isEmpty()) {
 				float in = leaving ? 1 : timed ? Mth.clamp((sungAt - start) / (float) ARC_WORD_FADE_MS, 0, 1) : arcUntimedShown(since, 0);
-				arcRomaji(line.romaji(), arc, alpha * ROMAJI_ALPHA * easeOutCubic(in), dark, light);
+				arcRomaji(line.latin(), arc, alpha * ROMAJI_ALPHA * easeOutCubic(in), dark, light);
 			}
 			canvas.pop();
 		}

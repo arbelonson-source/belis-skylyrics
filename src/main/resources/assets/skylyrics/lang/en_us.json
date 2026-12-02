@@ -72,7 +72,7 @@
   "skylyrics.ui.capitals": "CAPITALS",
   "skylyrics.ui.write_every_lyric_in_capital_letters": "Write every lyric in capital letters",
   "skylyrics.ui.romaji": "Romaji",
-  "skylyrics.ui.latin_letters_under_japanese_lines_if_any": "Latin letters under Japanese lines, if any",
+  "skylyrics.ui.latin_letters_under_japanese_and_korean_lines_if": "Latin letters under Japanese and Korean lines, if any",
   "skylyrics.ui.position": "Position",
   "skylyrics.ui.lines": "Lines",
   "skylyrics.ui.themes": "Themes",
