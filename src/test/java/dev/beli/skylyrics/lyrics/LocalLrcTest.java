@@ -468,7 +468,9 @@ class LocalLrcTest {
 				}
 				long t4 = System.nanoTime();
 				long worst = Math.max(Math.max(t1 - t0, t2 - t1), Math.max(t3 - t2, t4 - t3));
-				assertTrue(TimeUnit.NANOSECONDS.toMillis(worst) < 50, "round " + i + " had a call that took " + TimeUnit.NANOSECONDS.toMillis(worst) + " ms with the read blocked");
+				// The read hangs for 20 s: a call that waited on it would take that long. The limits leave room for a busy shared
+				// runner (a GitHub Mac runner once took 78 ms over one call), not for the read.
+				assertTrue(TimeUnit.NANOSECONDS.toMillis(worst) < 500, "round " + i + " had a call that took " + TimeUnit.NANOSECONDS.toMillis(worst) + " ms with the read blocked");
 				slowest = Math.max(slowest, worst);
 			}
 			// Lyrics turned off for a song and back on: wake() submits the lookup from the tick
@@ -482,8 +484,8 @@ class LocalLrcTest {
 
 			assertTrue(started.getCount() == 0 && !readers.isEmpty(), "the read never ran");
 			assertTrue(service.localLrc.stuck(), "the read should still be blocked while the calls were timed");
-			assertTrue(totalMs < 250, "100 song changes with their ticks, frames and Retries took " + totalMs + " ms with the read blocked");
-			assertTrue(TimeUnit.NANOSECONDS.toMillis(slowest) < 50, "one call took " + TimeUnit.NANOSECONDS.toMillis(slowest) + " ms with the read blocked");
+			assertTrue(totalMs < 3_000, "100 song changes with their ticks, frames and Retries took " + totalMs + " ms with the read blocked");
+			assertTrue(TimeUnit.NANOSECONDS.toMillis(slowest) < 500, "one call took " + TimeUnit.NANOSECONDS.toMillis(slowest) + " ms with the read blocked");
 			for (Thread reader : readers) {
 				assertTrue(reader != caller, "the file was read on the calling thread");
 				assertTrue(reader.isDaemon(), "the reading thread must not hold the game open");
