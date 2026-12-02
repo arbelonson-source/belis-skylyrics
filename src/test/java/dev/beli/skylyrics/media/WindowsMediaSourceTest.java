@@ -1152,7 +1152,8 @@ class WindowsMediaSourceTest {
 	void theHelperNamesCoversWithAPartThatIsNewForEveryStart() throws Exception {
 		String script;
 		try (var in = WindowsMediaSource.class.getResourceAsStream("/skylyrics/windows-media.ps1")) {
-			script = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+			// a Windows checkout may give the script Windows line ends; the mutations below are written with \n
+			script = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).replace("\r\n", "\n");
 		}
 		assertEquals("", whyCoverNameRepeats(script), "the bundled helper");
 		// the check itself can fail: each of these breaks the promise in a different way
