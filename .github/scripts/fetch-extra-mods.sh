@@ -2,7 +2,7 @@
 # Downloads popular Fabric mods from Modrinth for a test game (screenshots.yml's extra_mods input).
 # Usage: fetch-extra-mods.sh "<slug,slug,...>" <game version> <folder>
 # Per slug: the newest Fabric build for that game version, its primary file and its required dependencies (one level,
-# without fabric-api, which the test game has). A slug with no build is logged and skipped. What was fetched goes to the
+# without fabric-api, sodium, iris and modmenu, which the test game has). A slug with no build is logged and skipped. What was fetched goes to the
 # job summary.
 set -u
 SLUGS=$1 VER=$2 DEST=$3
@@ -48,7 +48,8 @@ def fetch(project, why):
     return v
 
 for slug in [s.strip() for s in sys.argv[1].split(",") if s.strip()]:
-    done.add("fabric-api")
+    # The test game already plays these (a second copy, of another version, stops the game at start)
+    done.update(("fabric-api", "sodium", "iris", "modmenu"))
     v = fetch(slug, "")
     if v is None:
         continue
