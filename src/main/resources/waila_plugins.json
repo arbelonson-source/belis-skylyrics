@@ -1,0 +1,8 @@
+{
+	"skylyrics:bar": {
+		"side": "client",
+		"entrypoints": {
+			"client": "dev.beli.skylyrics.compat.WthitCompat"
+		}
+	}
+}
