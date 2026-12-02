@@ -109,4 +109,4 @@ What's being worked on is tracked in [PLAN.md](PLAN.md).
 
 Lyrics are not part of this project. They're fetched from LRCLIB (or NetEase Cloud Music as a backup) while you play.
 
-The fonts are Poppins, Nunito, Kaushan Script, Noto Sans (Cyrillic, Greek and Vietnamese letters), Noto Sans Hebrew and Noto Sans Arabic, all under the SIL Open Font License (see [FONTS-LICENSE.txt](src/main/resources/assets/skylyrics/font/FONTS-LICENSE.txt)).
+The fonts are Poppins, Nunito, Kaushan Script, Noto Sans (Cyrillic, Greek and Vietnamese letters), Noto Sans Hebrew and Noto Sans Arabic, all under the SIL Open Font License (see [fonts-license.txt](src/main/resources/assets/skylyrics/font/fonts-license.txt)).
