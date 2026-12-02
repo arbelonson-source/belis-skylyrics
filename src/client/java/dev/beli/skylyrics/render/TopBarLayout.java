@@ -205,6 +205,16 @@ final class TopBarLayout {
 		return demo && rightEdge > demoTimerLeft(guiWidth, timerW) ? DEMO_TIMER_BOTTOM : 0;
 	}
 
+	/** The game's "Game Paused" text with no pause menu (F3 + Esc) is drawn from y 10, 9 units tall, at the top's middle. */
+	static final float PAUSE_TITLE_BOTTOM = 10 + 9;
+	/** Kept between that text and the bar under it. */
+	static final float PAUSE_GAP = 3;
+
+	/** How far down a bar at the top must start so it sits under the "Game Paused" text of a pause without its menu; else 0. */
+	static float pauseClear(boolean menuLessPause) {
+		return menuLessPause ? PAUSE_TITLE_BOTTOM + PAUSE_GAP : 0;
+	}
+
 	/** How far the effect rows' ends move down: {@link #DEMO_DROP} in the demo. */
 	static int effectRow(int row, boolean demo) {
 		return demo ? row + (int) DEMO_DROP : row;
