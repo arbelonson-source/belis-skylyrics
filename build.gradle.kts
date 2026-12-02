@@ -104,24 +104,23 @@ if (findProperty("loader") == "quilt") {
 	val quiltLoader: Configuration by configurations.creating { isTransitive = false }
 	repositories { maven("https://maven.quiltmc.org/repository/release/") { name = "Quilt" } }
 	dependencies {
-		quiltLoader("org.quiltmc:quilt-loader:0.20.0-beta.9")
+		quiltLoader("org.quiltmc:quilt-loader:0.30.2")
 		quiltLoader("org.quiltmc:quilt-json5:1.0.4+final")
-		quiltLoader("org.quiltmc:quilt-config:1.1.0-beta.3")
+		quiltLoader("org.quiltmc:quilt-config:1.3.3")
 	}
 	tasks.named<net.fabricmc.loom.task.prod.ClientProductionRunTask>("runProductionClient") {
 		val task = this
 		jvmArgs.add(provider { "-Dloader.addMods=" + task.mods.files.joinToString(File.pathSeparator) })
-		doFirst {
-			val base = net.fabricmc.loom.task.prod.AbstractProductionRunTask::class.java
-			val classpath = base.getDeclaredMethod("getClasspath").also { it.isAccessible = true }
-				.invoke(task) as ConfigurableFileCollection
-			@Suppress("UNCHECKED_CAST")
-			val mainClass = base.getDeclaredMethod("getMainClass").also { it.isAccessible = true }
-				.invoke(task) as Property<String>
-			val kept = classpath.files.filterNot { it.name.startsWith("fabric-loader-") }
-			classpath.setFrom(quiltLoader.files + kept)
-			mainClass.set("org.quiltmc.loader.impl.launch.knot.KnotClient")
-		}
+		// Done while the task is configured: Gradle freezes the class path before doFirst runs
+		val base = net.fabricmc.loom.task.prod.AbstractProductionRunTask::class.java
+		val classpath = base.getDeclaredMethod("getClasspath").also { it.isAccessible = true }
+			.invoke(task) as ConfigurableFileCollection
+		@Suppress("UNCHECKED_CAST")
+		val mainClass = base.getDeclaredMethod("getMainClass").also { it.isAccessible = true }
+			.invoke(task) as Property<String>
+		val original = project.files(*classpath.from.toTypedArray())
+		classpath.setFrom(quiltLoader, original.filter { !it.name.startsWith("fabric-loader-") })
+		mainClass.set("org.quiltmc.loader.impl.launch.knot.KnotClient")
 	}
 }
 
