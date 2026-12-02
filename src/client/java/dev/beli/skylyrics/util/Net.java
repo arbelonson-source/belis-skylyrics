@@ -25,6 +25,9 @@ public final class Net {
 	/** Most redirects followed by hand. */
 	public static final int MAX_HOPS = 5;
 
+	/** What requests without a site-specific agent send: names the mod and where it lives, nothing about the player. */
+	public static final String USER_AGENT = "BelisSkyLyrics (https://github.com/arbelonson-source/belis-skylyrics)";
+
 	private Net() {
 	}
 
@@ -158,7 +161,7 @@ public final class Net {
 
 	static HttpResponse<InputStream> getFollowing(HttpClient http, URI start, Duration timeout, BiPredicate<URI, URI> allowed)
 			throws IOException, InterruptedException {
-		return getFollowing(http, HttpRequest.newBuilder(start).timeout(timeout).GET().build(), allowed);
+		return getFollowing(http, HttpRequest.newBuilder(start).timeout(timeout).header("User-Agent", USER_AGENT).GET().build(), allowed);
 	}
 
 	/**
