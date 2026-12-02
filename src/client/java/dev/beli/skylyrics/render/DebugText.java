@@ -47,6 +47,44 @@ public final class DebugText {
 	}
 
 	/**
+	 * 26.4 draws F3 in groups, each with its own title and facts on one background, not in lines: a column starts its
+	 * frame (DebugScreenOverlayMixin) and then draws its groups top to bottom, each reported to {@link #group} with the
+	 * box the game gives it. Same measuring rules as {@link #drawn}.
+	 */
+	public static void groupsStarted(boolean leftColumn) {
+		Minecraft mc = Minecraft.getInstance();
+		if (measures(SkyLyricsConfig.get(), NowPlayingHud.f3Open(mc))) {
+			record(new float[0][], leftColumn, System.nanoTime());
+		}
+	}
+
+	/** One group drawn by 26.4's F3: its text box (x, y, width, height) in F3's units, as {@code Rect2i} the game gives. */
+	public static void group(boolean leftColumn, int x, int y, int width, int height) {
+		Minecraft mc = Minecraft.getInstance();
+		if (measures(SkyLyricsConfig.get(), NowPlayingHud.f3Open(mc))) {
+			float shrink = frame(mc, mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight()).shrink();
+			addGroup(leftColumn, groupBox(x, y, width, height, shrink));
+		}
+	}
+
+	/** A group's background as the game fills it (one unit wider than its text all round), shrunk to GUI units. */
+	static float[] groupBox(int x, int y, int width, int height, float shrink) {
+		return inGui(new float[][] {{x - 1, y - 1, x + width + 1, y + height + 1}}, shrink)[0];
+	}
+
+	/** Adds a group's box to its column's boxes of this frame. */
+	static void addGroup(boolean leftColumn, float[] box) {
+		float[][] now = leftColumn ? left : right;
+		float[][] next = java.util.Arrays.copyOf(now, now.length + 1);
+		next[now.length] = box;
+		if (leftColumn) {
+			left = next;
+		} else {
+			right = next;
+		}
+	}
+
+	/**
 	 * F3's own screen: its width and height in the units it is drawn in, and how big one of them is in GUI units (1, or
 	 * less when F3 is drawn smaller than the rest of the game).
 	 */
