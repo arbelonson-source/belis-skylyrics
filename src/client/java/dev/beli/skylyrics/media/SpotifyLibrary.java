@@ -238,12 +238,16 @@ public final class SpotifyLibrary implements Library {
 			running.set(result);
 			try {
 				result.complete(job.run());
-			} catch (Exception e) {
+			} catch (Throwable e) {
 				if (e instanceof IOException && !(e instanceof SpotifyWebSource.NotSetUp)) {
 					// The song library shows a sentence; what Java or Spotify said goes here
 					LOG.info("A Spotify song library request failed: {}", dev.beli.skylyrics.util.LogText.chain(e));
 				}
+				// Also an Error (too deep a list, out of memory): else the list would stay loading for ever
 				result.completeExceptionally(e);
+				if (e instanceof Error error) {
+					throw error;
+				}
 			} finally {
 				running.remove();
 			}
