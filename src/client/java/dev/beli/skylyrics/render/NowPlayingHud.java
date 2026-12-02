@@ -541,12 +541,13 @@ public final class NowPlayingHud {
 
 	/**
 	 * Where a bar at the top heads for without pinned debug lines: below the boss bars, the effect icons and demo timer it
-	 * reaches, and the "Game Paused" text of a pause without its menu.
+	 * reaches, Jade's block-info panel ({@link JadePanel}), and the "Game Paused" text of a pause without its menu.
 	 */
 	private static float topClearNow(Minecraft mc, SkyLyricsConfig cfg, int guiWidth, int guiHeight, Sizes sizes) {
 		TopBarLayout.Fit fit = sizes.fit();
-		return Math.max(Math.max(Math.max(topBelowBossBars(mc, guiHeight), effectsClear(mc, guiWidth, cfg, fit, sizes.statsW())),
-				TopBarLayout.pauseClear(menuLessPause(mc))),
+		float[] widest = widestTopBox(cfg, guiWidth, sizes, 0);
+		return Math.max(Math.max(Math.max(Math.max(topBelowBossBars(mc, guiHeight), effectsClear(mc, guiWidth, cfg, fit, sizes.statsW())),
+				TopBarLayout.pauseClear(menuLessPause(mc))), JadePanel.clearBelow(widest[0], widest[2], System.nanoTime())),
 				TopBarLayout.demoClear(mc.isDemo(), guiWidth, demoTimerWidth(mc),
 						TopBarLayout.barRight(guiWidth, cfg.barSize, fit.pill(), sizes.statsW(), fit.stats())));
 	}
