@@ -7,7 +7,7 @@
 #   OUT=out bash .github/scripts/game-check.sh 26.3 .github/checks/example.txt
 # OUT is where the pictures and logs go (default check-out), SIZE the window (default 1280x720), GRAPHICS the
 # graphics backend 26.x asks for (opengl, the default; vulkan; or default, the game's own pick), SHADERPACK a shader pack
-# for Iris (see below; empty = none).
+# for Iris (see below; empty = none), LOADER quilt to play on Quilt Loader instead of Fabric Loader (empty = Fabric).
 #
 # The script file has one test hook command per line (the list is in the Javadoc of DevTestHook.java), plus:
 #   # ...              a comment; blank lines are skipped too
@@ -191,7 +191,7 @@ rm -f "$LOG" "$RUN/skylyrics-test.txt"
 # are read from the game's own frame, not from the window, so they don't change.
 export SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER=skip
 LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 ${SCREEN_W}x${SCREEN_H}x24" \
-	./gradlew --no-configuration-cache ":$VER:runProductionClient" -PquickPlay=SkyTest -PwindowSize="$SIZE" \
+	./gradlew --no-configuration-cache ":$VER:runProductionClient" -PquickPlay=SkyTest -PwindowSize="$SIZE" ${LOADER:+-Ploader="$LOADER"} \
 	> "$OUT/game.log" 2>&1 &
 GAME=$!
 

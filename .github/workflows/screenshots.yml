@@ -18,6 +18,27 @@
 name: screenshots
 run-name: check ${{ inputs.version }} on ${{ inputs.mod_ref || github.ref_name }} (${{ inputs.script }})
 on:
+  workflow_call:
+    # Lets other workflows (quilt.yml) play a check; the same inputs as the dispatch below
+    inputs:
+      version:
+        type: string
+        default: '1.21.11'
+      mod_ref:
+        type: string
+        default: ''
+      script:
+        type: string
+        default: .github/checks/pictures.txt
+      size:
+        type: string
+        default: 1280x720
+      shaderpack:
+        type: string
+        default: ''
+      loader:
+        type: string
+        default: fabric
   workflow_dispatch:
     inputs:
       version:
@@ -37,6 +58,11 @@ on:
       shaderpack:
         description: Shader pack for Iris (a Modrinth project name like complementary-reimagined, or a https link to its .zip; empty = none)
         default: ''
+      loader:
+        description: Mod loader to play on (quilt = Quilt Loader with the same Fabric API, Sodium and Iris)
+        type: choice
+        default: fabric
+        options: [fabric, quilt]
 
 permissions:
   contents: read
@@ -50,6 +76,7 @@ jobs:
       SCRIPT: ${{ inputs.script }}
       SIZE: ${{ inputs.size }}
       SHADERPACK: ${{ inputs.shaderpack }}
+      LOADER: ${{ inputs.loader == 'quilt' && 'quilt' || '' }}
     steps:
       - name: checkout the check tools
         uses: actions/checkout@v6
