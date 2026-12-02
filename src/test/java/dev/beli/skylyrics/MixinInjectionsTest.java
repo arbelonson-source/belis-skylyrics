@@ -45,7 +45,7 @@ class MixinInjectionsTest {
 	private static final List<String> REQUIRED = List.of("FontPageMixin", "FontTextureMixin", "GlyphStitcherMixin", "TrueTypeGlyphMixin");
 	/** Reads fields only: a missing one fails the same way for the whole mod. */
 	private static final List<String> ACCESSORS = List.of("BossHealthOverlayAccessor", "ChatComponentAccessor", "GuiOverlayAccessor",
-			"SubtitleOverlayAccessor", "SubtitleTextAccessor", "SkyLyricsMixinPlugin");
+			"SubtitleOverlayAccessor", "SubtitleTextAccessor", "ToastsAccessor", "SkyLyricsMixinPlugin");
 	/** The one hook that has to skip the game's method: a page that doesn't take the letter says "no room" (null) at once. */
 	private static final Map<String, Integer> CANCELLABLE = Map.of("FontTextureMixin", 1);
 
