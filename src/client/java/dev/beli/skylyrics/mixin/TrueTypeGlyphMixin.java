@@ -1,6 +1,7 @@
 package dev.beli.skylyrics.mixin;
 
 import com.mojang.blaze3d.platform.NativeImage;
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -8,9 +9,7 @@ import dev.beli.skylyrics.render.RgbaGlyph;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
  * A TrueType letter's image, as Minecraft uploads it onto a font page. Once marked (see {@link GlyphStitcherMixin}) it
@@ -47,12 +46,11 @@ abstract class TrueTypeGlyphMixin implements RgbaGlyph {
 		skylyrics$picture = true;
 	}
 
-	@Inject(method = "isColored", at = @At("HEAD"), cancellable = true)
-	private void skylyrics$colored(CallbackInfoReturnable<Boolean> cir) {
+	// A return-value change, not a cancel: the game's own answer (and any other mod's change to it) still runs
+	@ModifyReturnValue(method = "isColored", at = @At("RETURN"))
+	private boolean skylyrics$colored(boolean colored) {
 		// unguarded: reads a flag
-		if (skylyrics$picture) {
-			cir.setReturnValue(true);
-		}
+		return skylyrics$picture || colored;
 	}
 
 	//? if >=1.21.5 {
