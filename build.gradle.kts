@@ -45,6 +45,9 @@ dependencies {
 	// Optional: adds a config button in Mod Menu when it is installed
 	modCompileOnly("com.terraformersmc:modmenu:${property("deps.modmenu")}")
 
+	// Optional: the top bar steps aside for Jade's block-info panel. Compiled against only (Jade loads the plugin class itself)
+	modCompileOnly("maven.modrinth:jade:${property("deps.jade")}")
+
 	// Only in the test game (runClient), to check the lyrics with Sodium + Iris shaders. Not shipped.
 	modLocalRuntime("maven.modrinth:sodium:${property("deps.sodium")}")
 	modLocalRuntime("maven.modrinth:iris:${property("deps.iris")}")

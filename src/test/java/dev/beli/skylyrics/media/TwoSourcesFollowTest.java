@@ -182,6 +182,10 @@ class TwoSourcesFollowTest {
 			assertEquals("Song A", tracker.track().title(), "second " + sec);
 		}
 		assertEquals(source.a.posMs, clockNow(), 300);
-		assertEquals(source.a.posMs, tracker.positionMs(), 300);
+		// positionMs() reads the real clock, the readings carry the simulated one: the song's true position on that same
+		// real clock is its position at the last report plus the real time since, so how long the loop took doesn't count
+		long realNow = System.nanoTime();
+		long expected = source.a.posMs + (realNow - source.now) / 1_000_000;
+		assertEquals(expected, tracker.positionMs(), 300);
 	}
 }
