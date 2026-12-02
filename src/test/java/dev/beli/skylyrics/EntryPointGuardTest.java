@@ -29,7 +29,7 @@ class EntryPointGuardTest {
 	private static final Pattern HANDLER = Pattern.compile("(?m)^[ \\t]*(?:public |private |protected )?[\\w<>\\[\\].?, ]+\\s(skylyrics\\$\\w+)\\(");
 	private static final Pattern MARKER = Pattern.compile("//\\s*(?:unguarded|guarded inside):\\s*\\S");
 	private static final Set<String> NOT_HOOKS = Set.of("BossHealthOverlayAccessor", "ChatComponentAccessor", "GuiOverlayAccessor",
-			"SubtitleOverlayAccessor", "SubtitleTextAccessor", "SkyLyricsMixinPlugin");
+			"SubtitleOverlayAccessor", "SubtitleTextAccessor", "ToastsAccessor", "SkyLyricsMixinPlugin");
 
 	private static String read(String relative) throws IOException {
 		return Files.readString(SOURCES.resolve(relative), StandardCharsets.UTF_8);

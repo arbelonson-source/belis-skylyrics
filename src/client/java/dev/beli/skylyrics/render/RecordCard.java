@@ -1,5 +1,6 @@
 package dev.beli.skylyrics.render;
 
+import java.util.BitSet;
 import java.util.Locale;
 
 import org.jspecify.annotations.Nullable;
@@ -27,6 +28,7 @@ import dev.beli.skylyrics.media.MediaTracker;
 import dev.beli.skylyrics.media.Snapshot;
 import dev.beli.skylyrics.media.Track;
 import dev.beli.skylyrics.mixin.ChatComponentAccessor;
+import dev.beli.skylyrics.mixin.ToastsAccessor;
 import dev.beli.skylyrics.util.Guard;
 
 /**
@@ -168,7 +170,7 @@ public final class RecordCard {
 		track = reading.track();
 		if (at == null) {
 			// Fading out: stay where the card last was
-			at = corner(mc, cfg.cardCorner, g.guiWidth(), g.guiHeight(), effectsBottom(mc), h);
+			at = corner(mc, cfg.cardCorner, g.guiWidth(), g.guiHeight(), topRightBottom(mc), h);
 			at[1] = Float.isNaN(cardY) ? at[1] : cardY;
 		}
 		cardY = ease(cardY, at[1], dt);
@@ -557,6 +559,42 @@ public final class RecordCard {
 		return bottom;
 	}
 
+	/** How high one slot in the toast column is (recipe, advancement and tutorial pop-ups). */
+	static final int TOAST_SLOT = 32;
+
+	/**
+	 * Where the bottom of what the game draws in the top right corner is: the lower of the effect icons ({@code effects},
+	 * see {@link #effectsBottom}) and the toast column ({@code toastSlots} slots from the top, as a BitSet's length gives).
+	 */
+	static int topRightBottom(int effects, int toastSlots) {
+		return Math.max(effects, Math.max(0, toastSlots) * TOAST_SLOT);
+	}
+
+	/** Where the top right card has to start under what the game draws there now: the effect icons and the toasts. */
+	static int topRightBottom(Minecraft mc) {
+		return topRightBottom(effectsBottom(mc), toastSlots(mc));
+	}
+
+	/** How many slots of the toast column are taken, counting from the top down to the lowest one. 0 when there is no toast. */
+	private static int toastSlots(Minecraft mc) {
+		try {
+			return toastSlotsTaken(mc);
+		} catch (RuntimeException | LinkageError e) {
+			return 0; // the card stays where it is without them
+		}
+	}
+
+	private static int toastSlotsTaken(Minecraft mc) {
+		//? if <1.21.4 {
+		/*BitSet taken = ((ToastsAccessor) mc.getToasts()).skylyrics$getOccupiedSlots();
+		*///?} else if <26.2 {
+		BitSet taken = ((ToastsAccessor) mc.getToastManager()).skylyrics$getOccupiedSlots();
+		//?} else {
+		/*BitSet taken = ((ToastsAccessor) mc.gui.toastManager()).skylyrics$getOccupiedSlots();
+		*///?}
+		return taken.length();
+	}
+
 	/**
 	 * The least a top left card's top may be so it keeps clear of the potion effect icons: Minecraft draws them from the
 	 * top right corner leftwards, 25 units each (good effects in a row along the top, bad ones in a second row under
@@ -731,7 +769,7 @@ public final class RecordCard {
 	 * wherever it reaches. Null when there is no room clear of them, which fades the card.
 	 */
 	private static float[] place(Minecraft mc, CardCorner corner, int guiW, int guiH, float h) {
-		int effects = effectsBottom(mc);
+		int effects = topRightBottom(mc);
 		boolean chatOpen = NowPlayingHud.chatOpen(mc);
 		double scale = mc.options.chatScale().get();
 		float chatW = (float) (ChatComponent.getWidth(mc.options.chatWidth().get()) * scale);
