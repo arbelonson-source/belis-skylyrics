@@ -85,7 +85,8 @@ class DevInertTest {
 		}
 		Path mixin = root().resolve("dev/beli/skylyrics/mixin/MinecraftFrameMixin.java");
 		assertTrue(Files.readString(mixin).contains("DevTestHook.frame("), "the frame mixin only calls the no-op frame entry");
-		assertTrue(Files.readString(root().resolve("dev/beli/skylyrics/mixin/SkyLyricsMixinPlugin.java"))
+		// a Windows checkout may give the file \r\n line ends; the text below is written with \n
+		assertTrue(Files.readString(root().resolve("dev/beli/skylyrics/mixin/SkyLyricsMixinPlugin.java")).replace("\r\n", "\n")
 				.contains("MinecraftFrameMixin\")) {\n\t\t\treturn TestHookSwitch.enabled();"), "the frame mixin applies only when the switch is on");
 		assertTrue(Files.readString(root().resolve("dev/beli/skylyrics/render/WorldWords.java")).contains("static final boolean HOOK = hookOn()"),
 				"the render path reads the switch once, into a constant");
