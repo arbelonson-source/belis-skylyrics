@@ -160,6 +160,7 @@
 - **Two games.** Two Minecraft games sharing a game folder no longer undo each other's settings and timings, keep both **Recently heard** lists, don't delete the new mod file the other installed, and never leave two SkyLyrics files in the mods folder, even when each installs a different version. *(tested only)*
 - **In more setups.** Updates install with your own mods folder (`-Dfabric.modsFolder=...`), on locked-down Windows PCs (Constrained Language Mode), and keep the old file's permissions on Linux and Mac. A mod file linked from elsewhere (Nix, GNU Stow) or brought by a packwiz modpack now only tells you a new version is out, instead of staying silent or fighting the pack, and a very long mods folder path on Windows does too. *(tested only)*
 - **Safer downloads.** A download is only used when it really is Beli's SkyLyrics in the expected version, only from the mod's own GitHub releases (at most 20 MB), and answers from the lyrics sites, Spotify and GitHub are limited in size and time. *(tested only)*
+- A damaged settings file, or one from a newer SkyLyrics, no longer turns automatic updates on: **Updates** falls back to **Tell me**. A new player still starts on **Install**. *(tested only)*
 
 #### Other
 
