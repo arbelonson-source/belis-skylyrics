@@ -96,7 +96,7 @@ abstract class LevelRendererMixin {
 	// 1.21.5 works the fog colour out inside renderLevel instead of passing it in
 	@com.llamalad7.mixinextras.injector.ModifyExpressionValue(method = "renderLevel", at = @At(value = "INVOKE",
 			target = "Lnet/minecraft/client/renderer/FogRenderer;computeFogColor(Lnet/minecraft/client/Camera;FLnet/minecraft/client/multiplayer/ClientLevel;IF)Lorg/joml/Vector4f;"))
-	private Vector4f skylyrics$fogColor(Vector4f fogColor) {
+	private Vector4f skylyrics$fogColorValue(Vector4f fogColor) {
 		Guard.run("sky fog colour", () -> SkyTint.fog(fogColor));
 		return fogColor;
 	}
