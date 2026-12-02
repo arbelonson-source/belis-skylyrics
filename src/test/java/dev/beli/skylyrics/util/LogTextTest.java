@@ -124,4 +124,13 @@ class LogTextTest {
 		}
 		assertTrue(LogText.scrub("callback?code=AQ_made_up_code&state=abc").contains("state=abc"));
 	}
+
+	@Test
+	void framesSayWhereWithoutAnythingPrivate() {
+		Exception e = new IllegalStateException("/home/alice/secret");
+		String where = LogText.frames(e, 3);
+		org.junit.jupiter.api.Assertions.assertTrue(where.startsWith(" at LogTextTest.framesSayWhereWithoutAnythingPrivate:"), where);
+		org.junit.jupiter.api.Assertions.assertFalse(where.contains("alice"), where);
+		org.junit.jupiter.api.Assertions.assertEquals(2, where.split(" < ").length - 1, where);
+	}
 }

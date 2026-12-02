@@ -213,7 +213,7 @@ public final class MediaTracker {
 			loggedFault = false;
 		} catch (Throwable e) {
 			if (!loggedFault && !stopping) {
-				LOG.warn("Media poll failed, carrying on: {}", dev.beli.skylyrics.util.LogText.chain(e));
+				LOG.warn("Media poll failed, carrying on: {}{}", dev.beli.skylyrics.util.LogText.chain(e), dev.beli.skylyrics.util.LogText.frames(e, 5));
 				loggedFault = true; // logged again only after a poll that went through
 			}
 		}

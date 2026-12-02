@@ -68,6 +68,21 @@ public final class LogText {
 	}
 
 	/**
+	 * Where a failure happened: the first few places in the code it went through, as class, method and line. Nothing private
+	 * is in these (no paths, no messages), so a warning that leaves out the full trace still says where to look.
+	 */
+	public static String frames(Throwable e, int count) {
+		StringBuilder out = new StringBuilder();
+		StackTraceElement[] trace = e.getStackTrace();
+		for (int i = 0; i < Math.min(count, trace.length); i++) {
+			String type = trace[i].getClassName();
+			out.append(i == 0 ? " at " : " < ").append(type.substring(type.lastIndexOf('.') + 1)).append('.')
+					.append(trace[i].getMethodName()).append(':').append(trace[i].getLineNumber());
+		}
+		return out.toString();
+	}
+
+	/**
 	 * The exception and what caused it, each as its class and message: the technical words (Java's, a server's) a
 	 * player is shown a plain sentence for instead.
 	 */
