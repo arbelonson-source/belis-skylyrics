@@ -39,7 +39,7 @@ Your settings, saved lyrics, Spotify sign-in, key bindings and per-song timings 
 ### Requirements
 
 - Minecraft 1.21.1, 1.21.4, 1.21.5, 1.21.6 to 1.21.8, 1.21.10, 1.21.11, 26.1, 26.2 or 26.3 (one jar per version)
-- Fabric Loader 0.17.0 or newer
+- Fabric Loader 0.17.0 or newer (Quilt Loader works too, with Fabric API; tested with Quilt Loader 0.30.2 on 1.21.11 and 26.3)
 - A recent [Fabric API](https://modrinth.com/mod/fabric-api) (if Minecraft says to update it, do)
 - Java 21 or newer for Minecraft 1.21.x, Java 25 for 26.x (the Minecraft launcher already includes it)
 - Linux, or Windows 10 or 11, with a music player that shows up in your media controls; or macOS with the Spotify or Music app

@@ -1,0 +1,10 @@
+# A short boot check for Quilt Loader (quilt.yml): the game starts, the world opens, the demo song's lyrics are drawn
+# and the settings open. game-check.sh itself waits for the mod to start and the world to open and fails on a
+# SkyLyrics error in the game log.
+sleep 8
+where
+shot quilt-boot
+gui 0
+sleep 3
+shot quilt-boot-settings
+close

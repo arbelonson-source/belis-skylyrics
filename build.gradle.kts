@@ -97,6 +97,40 @@ tasks.register<net.fabricmc.loom.task.prod.ClientProductionRunTask>("runProducti
 	runDir = rootProject.file(if (mc == "1.21.11") "run-prod" else "run-prod-$mc")
 }
 
+// -Ploader=quilt (the screenshots workflow's loader input) plays the same test game on Quilt Loader instead of Fabric
+// Loader: the game starts through Quilt's launcher class, Quilt's jar replaces Fabric Loader's on the class path and
+// Quilt is told where the mods are (it reads loader.addMods, not fabric.addMods). Fabric API etc. stay the same.
+if (findProperty("loader") == "quilt") {
+	val quiltLoader: Configuration by configurations.creating { isTransitive = false }
+	// Exclusive, so Gradle asks only the Quilt repo for org.quiltmc: Maven Central came first and answered 429 (too many
+	// requests), which stops the resolution instead of falling through to the next repository
+	repositories {
+		exclusiveContent {
+			forRepository { maven("https://maven.quiltmc.org/repository/release/") { name = "Quilt" } }
+			filter { includeGroup("org.quiltmc") }
+		}
+	}
+	dependencies {
+		quiltLoader("org.quiltmc:quilt-loader:0.30.2")
+		quiltLoader("org.quiltmc:quilt-json5:1.0.4+final")
+		quiltLoader("org.quiltmc:quilt-config:1.3.3")
+	}
+	tasks.named<net.fabricmc.loom.task.prod.ClientProductionRunTask>("runProductionClient") {
+		val task = this
+		jvmArgs.add(provider { "-Dloader.addMods=" + task.mods.files.joinToString(File.pathSeparator) })
+		// Done while the task is configured: Gradle freezes the class path before doFirst runs
+		val base = net.fabricmc.loom.task.prod.AbstractProductionRunTask::class.java
+		val classpath = base.getDeclaredMethod("getClasspath").also { it.isAccessible = true }
+			.invoke(task) as ConfigurableFileCollection
+		@Suppress("UNCHECKED_CAST")
+		val mainClass = base.getDeclaredMethod("getMainClass").also { it.isAccessible = true }
+			.invoke(task) as Property<String>
+		val original = project.files(*classpath.from.toTypedArray())
+		classpath.setFrom(quiltLoader, original.filter { !it.name.startsWith("fabric-loader-") })
+		mainClass.set("org.quiltmc.loader.impl.launch.knot.KnotClient")
+	}
+}
+
 sourceSets {
 	test {
 		compileClasspath += sourceSets["client"].output + sourceSets["client"].compileClasspath
