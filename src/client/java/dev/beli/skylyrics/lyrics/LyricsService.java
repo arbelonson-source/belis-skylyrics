@@ -119,6 +119,8 @@ public final class LyricsService {
 	}
 
 	private volatile Snapshot current = new Snapshot(Track.NONE, Lyrics.NONE, State.IDLE);
+	/** Reads a song's own .lrc, giving up after a couple of seconds so a hung network drive can't hold up every later song. */
+	volatile LocalLrc.Timed localLrc = new LocalLrc.Timed();
 	/** Test seam: runs just before a worker publishes its answer, after the work that takes time. */
 	volatile Runnable beforePublish = () -> { };
 	/** The fetch running or waiting (or the retry scheduled) for the current song. */
@@ -409,7 +411,7 @@ public final class LyricsService {
 		try {
 			// The song's own .lrc beside its file wins over the saved answer and the sites (the player chose it), and is
 			// not saved: it is on disk already. Read again on every Retry
-			String local = LocalLrc.read(t.uri());
+			String local = localLrc.read(t.uri());
 			if (local != null) {
 				apply(t, gen, new LrclibClient.Result(local, null, false), true);
 				return;

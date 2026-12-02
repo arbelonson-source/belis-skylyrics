@@ -230,22 +230,24 @@ class LocalLrcTest {
 		assertEquals(List.of(), asked);
 	}
 
+	/** Each way of writing ".." must fail on its own: the .lrc one folder up is never taken, so the site is asked, once. */
 	@Test
 	void anAddressGoingUpWithDotDotIsNotFollowed() throws Exception {
 		Files.createDirectory(music.resolve("sub"));
 		write(NAME + ".flac", "");
 		write(NAME + ".lrc", FILE_LINES);
 		String base = music.toUri().toASCIIString();
-		playAndWaitForLyrics(base + "sub/../Nova%20Lane%20-%20Paper%20Moon.flac");
-		assertEquals("A made-up line from a site", firstLine(service), "the .lrc one folder up is not taken");
-		assertEquals(1, asked.size());
-
-		asked.clear();
-		service.load(song("Paper Moon two", base + "sub/%2e%2e/Nova%20Lane%20-%20Paper%20Moon.flac"));
-		waitFor(() -> !asked.isEmpty(), "the site to be asked again");
-		asked.clear();
-		service.load(song("Paper Moon three", base + "sub%2F..%2FNova%20Lane%20-%20Paper%20Moon.flac"));
-		waitFor(() -> !asked.isEmpty(), "the site to be asked a third time");
+		int n = 0;
+		for (String going : List.of("sub/../", "sub/%2e%2e/", "sub/%2E%2E/", "sub%2F..%2F")) {
+			asked.clear();
+			if (service != null) {
+				service.shutdownAndWait(5, TimeUnit.SECONDS);
+			}
+			playAndWaitForLyrics(song("Paper Moon " + ++n, base + going + "Nova%20Lane%20-%20Paper%20Moon.flac"));
+			settle();
+			assertEquals("A made-up line from a site", firstLine(service), going + ": the .lrc one folder up is not taken");
+			assertEquals(1, asked.size(), going);
+		}
 	}
 
 	@Test
@@ -290,6 +292,105 @@ class LocalLrcTest {
 			assertEquals("A made-up line from a site", firstLine(service), uri);
 			assertEquals(1, asked.size(), uri);
 		}
+	}
+
+	private Path writeBytes(String name, byte[] bytes) throws IOException {
+		Path file = music.resolve(name);
+		Files.write(file, bytes);
+		return file;
+	}
+
+	private static byte[] withMark(byte[] mark, String text, java.nio.charset.Charset charset) {
+		byte[] body = text.getBytes(charset);
+		byte[] all = new byte[mark.length + body.length];
+		System.arraycopy(mark, 0, all, 0, mark.length);
+		System.arraycopy(body, 0, all, mark.length, body.length);
+		return all;
+	}
+
+	private static final String ACCENTED_LINES = "[00:01.00]Café ñandú – שלום\n[00:05.00]Another made-up line from the file";
+
+	@Test
+	void utf16WithItsByteOrderMarkIsRead() throws Exception {
+		Path audio = write(NAME + ".flac", "");
+		writeBytes(NAME + ".lrc", withMark(new byte[] {(byte) 0xFF, (byte) 0xFE}, ACCENTED_LINES, StandardCharsets.UTF_16LE));
+		playAndWaitForLyrics(address(audio));
+		assertEquals("Café ñandú – שלום", firstLine(service), "UTF-16 little endian");
+		settle();
+		assertEquals(List.of(), asked);
+
+		Path other = write("Big Endian.flac", "");
+		writeBytes("Big Endian.lrc", withMark(new byte[] {(byte) 0xFE, (byte) 0xFF}, ACCENTED_LINES, StandardCharsets.UTF_16BE));
+		service.shutdownAndWait(5, TimeUnit.SECONDS);
+		playAndWaitForLyrics(song("Big Endian", address(other)));
+		assertEquals("Café ñandú – שלום", firstLine(service), "UTF-16 big endian");
+		settle();
+		assertEquals(List.of(), asked);
+	}
+
+	@Test
+	void utf8WithAByteOrderMarkIsReadAndTheMarkIsNotInTheText() throws Exception {
+		Path audio = write(NAME + ".flac", "");
+		writeBytes(NAME + ".lrc", withMark(new byte[] {(byte) 0xEF, (byte) 0xBB, (byte) 0xBF}, ACCENTED_LINES, StandardCharsets.UTF_8));
+		String text = LocalLrc.read(address(audio));
+		assertEquals(ACCENTED_LINES, text, "no \\uFEFF in front: the timed-lines check doesn't lean on the parser dropping it");
+		playAndWaitForLyrics(address(audio));
+		assertEquals("Café ñandú – שלום", firstLine(service));
+		assertEquals(List.of(), asked);
+	}
+
+	@Test
+	void aLatin1FileThatIsNotUtf8IsLeftAloneAndTheSiteIsAsked() throws Exception {
+		Path audio = write(NAME + ".flac", "");
+		writeBytes(NAME + ".lrc", "[00:01.00]Café au lait\n[00:05.00]Another made-up line".getBytes(StandardCharsets.ISO_8859_1));
+		assertEquals(null, LocalLrc.read(address(audio)), "not UTF-8: not read, and no exception");
+		playAndWaitForLyrics(address(audio));
+		assertEquals("A made-up line from a site", firstLine(service));
+		assertEquals(1, asked.size());
+	}
+
+	/** Blocks for good, even when interrupted: a read stuck in the kernel on a network drive that has stopped answering. */
+	private static void hangForever(java.util.concurrent.CountDownLatch release) {
+		while (true) {
+			try {
+				release.await();
+				return;
+			} catch (InterruptedException ignored) {
+				// a hung disk read can't be interrupted either
+			}
+		}
+	}
+
+	@Test
+	void aFileReadThatNeverReturnsIsGivenUpOnAndTheSitesAreAsked() throws Exception {
+		java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+		java.util.concurrent.atomic.AtomicInteger reads = new java.util.concurrent.atomic.AtomicInteger();
+		try {
+			service().localLrc = new LocalLrc.Timed(uri -> {
+				reads.incrementAndGet();
+				hangForever(release);
+				return null;
+			}, LocalLrc.READ_TIMEOUT_MS);
+			long start = System.nanoTime();
+			service.load(song("Paper Moon", "file:///mnt/nas/Nova%20Lane%20-%20Paper%20Moon.flac"));
+			waitFor(() -> service.state() == LyricsService.State.READY, "the lyrics from the site");
+			long tookMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
+			assertEquals("A made-up line from a site", firstLine(service));
+			assertEquals(1, asked.size());
+			assertTrue(tookMs < 8_000, "the hung read held the lookup for " + tookMs + " ms");
+			assertTrue(service.localLrc.stuck());
+
+			// The song changes again while the drive is still hung: no second read is started, the site answers at once
+			service.load(song("Paper Moon two", "file:///mnt/nas/Nova%20Lane%20-%20Paper%20Moon%20two.flac"));
+			waitFor(() -> asked.size() == 2, "the site for the second song");
+			assertEquals(1, reads.get(), "no new read piles up behind the hung one");
+		} finally {
+			release.countDown();
+		}
+		// The drive answers again: the next song is read once more
+		waitFor(() -> !service.localLrc.stuck(), "the hung read to end");
+		service.load(song("Paper Moon three", "file:///mnt/nas/Nova%20Lane%20-%20Paper%20Moon%20three.flac"));
+		waitFor(() -> reads.get() == 2, "the next song's file to be read");
 	}
 
 	@Test

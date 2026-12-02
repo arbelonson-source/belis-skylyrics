@@ -14,6 +14,15 @@ import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.BasicFileAttributes;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Future;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.SynchronousQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Function;
 
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -35,7 +44,81 @@ final class LocalLrc {
 	/** What may follow the song's name, in this order. ".txt" counts only when it has timed lines like the others. */
 	private static final String[] ENDINGS = {".lrc", ".LRC", ".txt"};
 
+	/** How long the lyrics worker waits for the disk before it asks the sites as if there were no file. */
+	static final long READ_TIMEOUT_MS = 2000;
+
 	private LocalLrc() {
+	}
+
+	/**
+	 * Reads {@link LocalLrc#read} on a thread of its own and gives up after a time: a song on a network share that has
+	 * stopped answering (or a pipe put where the file was) blocks the read for good, and the worker that asked must go on to
+	 * the sites and to the next song. The stuck thread is left behind (it is a daemon, and ends when the disk answers); until
+	 * it does, no second read is started, so a hung share never piles up threads, however often the song changes.
+	 */
+	static final class Timed {
+		private final Function<@Nullable String, @Nullable String> reader;
+		private final long timeoutMs;
+		private final AtomicBoolean running = new AtomicBoolean();
+		private final AtomicBoolean told = new AtomicBoolean();
+		private final ThreadPoolExecutor executor = new ThreadPoolExecutor(0, 1, 10, TimeUnit.SECONDS, new SynchronousQueue<>(), r -> {
+			Thread t = new Thread(r, "SkyLyrics local lyrics file");
+			t.setDaemon(true);
+			return t;
+		});
+
+		Timed() {
+			this(LocalLrc::read, READ_TIMEOUT_MS);
+		}
+
+		Timed(Function<@Nullable String, @Nullable String> reader, long timeoutMs) {
+			this.reader = reader;
+			this.timeoutMs = timeoutMs;
+		}
+
+		/** Whether an earlier read is still waiting on the disk. */
+		boolean stuck() {
+			return running.get();
+		}
+
+		/** Same as {@link LocalLrc#read}, and null as well when the disk takes too long or an earlier read still hangs. */
+		@Nullable String read(@Nullable String uri) {
+			if (!isFileAddress(uri)) {
+				return null; // nothing to read: no thread needed
+			}
+			if (!running.compareAndSet(false, true)) {
+				return null; // the share hasn't answered the last one yet
+			}
+			Future<@Nullable String> job;
+			try {
+				job = executor.submit(() -> {
+					try {
+						return reader.apply(uri);
+					} finally {
+						running.set(false);
+					}
+				});
+			} catch (RejectedExecutionException e) {
+				running.set(false);
+				return null;
+			}
+			try {
+				return job.get(timeoutMs, TimeUnit.MILLISECONDS);
+			} catch (TimeoutException e) {
+				job.cancel(true); // frees it if it can be interrupted; if not it ends when the disk answers
+				if (told.compareAndSet(false, true)) {
+					LOG.warn("The lyrics file beside a song took over {} ms to read (a network drive that doesn't answer?). Lyrics sites are asked instead", timeoutMs);
+				}
+				return null;
+			} catch (InterruptedException e) {
+				job.cancel(true);
+				Thread.currentThread().interrupt(); // the song changed: the worker's own cancel goes on
+				return null;
+			} catch (ExecutionException e) {
+				LOG.debug("Couldn't read the lyrics file beside a song: {}", e.toString());
+				return null;
+			}
+		}
 	}
 
 	/** Whether the player reported a file on this computer ("file:///..." or "file://localhost/..."). */
@@ -153,7 +236,7 @@ final class LocalLrc {
 		return bytes.length > MAX_BYTES ? null : decode(bytes);
 	}
 
-	/** UTF-8 (the usual), or UTF-16 with its byte order mark (Notepad's "Unicode"); anything else isn't text we can read. */
+	/** UTF-8 (the usual, with or without its byte order mark), or UTF-16 with its mark (Notepad's "Unicode"); anything else isn't text we can read. */
 	private static @Nullable String decode(byte[] bytes) {
 		java.nio.charset.Charset charset = StandardCharsets.UTF_8;
 		int skip = 0;
@@ -163,6 +246,8 @@ final class LocalLrc {
 		} else if (bytes.length >= 2 && (bytes[0] & 0xFF) == 0xFF && (bytes[1] & 0xFF) == 0xFE) {
 			charset = StandardCharsets.UTF_16LE;
 			skip = 2;
+		} else if (bytes.length >= 3 && (bytes[0] & 0xFF) == 0xEF && (bytes[1] & 0xFF) == 0xBB && (bytes[2] & 0xFF) == 0xBF) {
+			skip = 3; // Notepad's "UTF-8 with BOM": not part of the text, and the timed-lines check shouldn't rely on the parser dropping it
 		}
 		try {
 			return charset.newDecoder().onMalformedInput(CodingErrorAction.REPORT).onUnmappableCharacter(CodingErrorAction.REPORT)
