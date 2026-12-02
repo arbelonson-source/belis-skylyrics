@@ -1,0 +1,265 @@
+package dev.beli.skylyrics.lyrics;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.URI;
+import java.net.URISyntaxException;
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.CodingErrorAction;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.BasicFileAttributes;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Future;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.SynchronousQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Function;
+
+import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * The lyrics file a music player's own library keeps beside a song: "Song.lrc" next to "Song.flac" (LRCGET and the
+ * MusicBrainz Picard plugins write them). Looked up from the address the player reports for the song (MPRIS xesam:url,
+ * "file:///music/Song.flac"), and only for a local file address.
+ *
+ * <p>Only a plain file in the song's own folder counts: an address going up with "..", a link, a folder, a file over
+ * {@link #MAX_BYTES} and one that has no timed lines are all left alone (the lyrics sites are asked, as for any song).
+ * Nothing about the song leaves the computer; the file is only read.
+ */
+final class LocalLrc {
+	private static final Logger LOG = LoggerFactory.getLogger("SkyLyrics");
+	/** About 1 MB: real lyrics files are a few KB, so a bigger one is not lyrics (or is somebody's trap). */
+	static final int MAX_BYTES = 1024 * 1024;
+	/** What may follow the song's name, in this order. ".txt" counts only when it has timed lines like the others. */
+	private static final String[] ENDINGS = {".lrc", ".LRC", ".txt"};
+
+	/** How long the lyrics worker waits for the disk before it asks the sites as if there were no file. */
+	static final long READ_TIMEOUT_MS = 2000;
+
+	private LocalLrc() {
+	}
+
+	/**
+	 * Reads {@link LocalLrc#read} on a thread of its own and gives up after a time: a song on a network share that has
+	 * stopped answering (or a pipe put where the file was) blocks the read for good, and the worker that asked must go on to
+	 * the sites and to the next song. The stuck thread is left behind (it is a daemon, and ends when the disk answers); until
+	 * it does, no second read is started, so a hung share never piles up threads, however often the song changes.
+	 */
+	static final class Timed {
+		private final Function<@Nullable String, @Nullable String> reader;
+		private final long timeoutMs;
+		private final AtomicBoolean running = new AtomicBoolean();
+		private final AtomicBoolean told = new AtomicBoolean();
+		private final ThreadPoolExecutor executor = new ThreadPoolExecutor(0, 1, 10, TimeUnit.SECONDS, new SynchronousQueue<>(), r -> {
+			Thread t = new Thread(r, "SkyLyrics local lyrics file");
+			t.setDaemon(true);
+			return t;
+		});
+
+		Timed() {
+			this(LocalLrc::read, READ_TIMEOUT_MS);
+		}
+
+		Timed(Function<@Nullable String, @Nullable String> reader, long timeoutMs) {
+			this.reader = reader;
+			this.timeoutMs = timeoutMs;
+		}
+
+		/** Whether an earlier read is still waiting on the disk. */
+		boolean stuck() {
+			return running.get();
+		}
+
+		/** Same as {@link LocalLrc#read}, and null as well when the disk takes too long or an earlier read still hangs. */
+		@Nullable String read(@Nullable String uri) {
+			if (!isFileAddress(uri)) {
+				return null; // nothing to read: no thread needed
+			}
+			if (!running.compareAndSet(false, true)) {
+				return null; // the share hasn't answered the last one yet
+			}
+			Future<@Nullable String> job;
+			try {
+				job = executor.submit(() -> {
+					try {
+						return reader.apply(uri);
+					} finally {
+						running.set(false);
+					}
+				});
+			} catch (RejectedExecutionException e) {
+				running.set(false);
+				return null;
+			}
+			try {
+				return job.get(timeoutMs, TimeUnit.MILLISECONDS);
+			} catch (TimeoutException e) {
+				job.cancel(true); // frees it if it can be interrupted; if not it ends when the disk answers
+				if (told.compareAndSet(false, true)) {
+					LOG.warn("The lyrics file beside a song took over {} ms to read (a network drive that doesn't answer?). Lyrics sites are asked instead", timeoutMs);
+				}
+				return null;
+			} catch (InterruptedException e) {
+				job.cancel(true);
+				Thread.currentThread().interrupt(); // the song changed: the worker's own cancel goes on
+				return null;
+			} catch (ExecutionException e) {
+				LOG.debug("Couldn't read the lyrics file beside a song: {}", e.toString());
+				return null;
+			}
+		}
+	}
+
+	/** Whether the player reported a file on this computer ("file:///..." or "file://localhost/..."). */
+	static boolean isFileAddress(@Nullable String uri) {
+		return uri != null && uri.regionMatches(true, 0, "file://", 0, 7);
+	}
+
+	/**
+	 * The text of the song's lrc, or null when there is none to use. The text has at least one timed line.
+	 *
+	 * @param uri the address the player reported for the song
+	 */
+	static @Nullable String read(@Nullable String uri) {
+		Path song = songFile(uri);
+		if (song == null) {
+			return null;
+		}
+		String name = song.getFileName().toString();
+		int dot = name.lastIndexOf('.');
+		// "Song.flac" -> "Song"; a name with no ending ("Song") or a dot in the middle of words ("Vol. 2 - Song") has no lrc name
+		if (dot <= 0 || !ending(name.substring(dot + 1))) {
+			return null;
+		}
+		String stem = name.substring(0, dot);
+		Path folder = song.getParent();
+		if (folder == null) {
+			return null;
+		}
+		for (String ending : ENDINGS) {
+			try {
+				String text = readFile(folder.resolve(stem + ending));
+				if (text != null && timed(text)) {
+					return text;
+				}
+			} catch (IOException | InvalidPathException | SecurityException e) {
+				LOG.debug("Couldn't read the lyrics file beside a song: {}", e.toString()); // the next ending, then the sites
+			}
+		}
+		return null;
+	}
+
+	/** A file ending ("flac", "mp3"): a few letters or digits, so "2 - Song" in "Vol. 2 - Song" isn't one. */
+	private static boolean ending(String s) {
+		if (s.isEmpty() || s.length() > 5) {
+			return false;
+		}
+		for (int i = 0; i < s.length(); i++) {
+			if (!Character.isLetterOrDigit(s.charAt(i))) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * The song's file as this computer names it, or null for anything but a file address of this computer that goes straight
+	 * to a file: no other machine's share, no ".." (also written "%2e%2e" or with an escaped slash).
+	 */
+	static @Nullable Path songFile(@Nullable String uri) {
+		if (!isFileAddress(uri)) {
+			return null;
+		}
+		String path;
+		try {
+			URI u = new URI(uri);
+			String authority = u.getAuthority();
+			if (authority != null && !authority.isEmpty() && !authority.equalsIgnoreCase("localhost")) {
+				return null; // a file on another machine
+			}
+			path = u.getPath(); // %-escapes decoded as UTF-8: spaces, Hebrew, Japanese
+		} catch (URISyntaxException e) {
+			// A player that didn't escape its spaces ("file:///music/Band - Song.mp3"): the rest is the path as it is
+			String rest = uri.substring("file://".length());
+			if (rest.regionMatches(true, 0, "localhost/", 0, 10)) {
+				rest = rest.substring("localhost".length());
+			}
+			path = rest;
+		}
+		if (path == null || !path.startsWith("/") || path.indexOf('\0') >= 0) {
+			return null;
+		}
+		try {
+			// Through a file URI so a Windows "/C:/music/x" becomes its drive path too (the tests run there)
+			Path file = Path.of(new URI("file", null, path, null));
+			if (!file.isAbsolute() || file.getFileName() == null) {
+				return null;
+			}
+			for (Path part : file) {
+				if (part.toString().equals("..")) {
+					return null;
+				}
+			}
+			return file;
+		} catch (URISyntaxException | IllegalArgumentException | java.nio.file.FileSystemNotFoundException e) {
+			return null;
+		}
+	}
+
+	/** The file's text, or null when it isn't a plain file (a link, a folder, a pipe), is over the limit, or isn't text. */
+	private static @Nullable String readFile(Path file) throws IOException {
+		BasicFileAttributes attributes;
+		try {
+			attributes = Files.readAttributes(file, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+		} catch (java.nio.file.NoSuchFileException e) {
+			return null;
+		}
+		if (!attributes.isRegularFile() || attributes.size() > MAX_BYTES) {
+			return null;
+		}
+		byte[] bytes;
+		// Opened without following a link too: one swapped in since the check above fails here instead of being read
+		try (InputStream in = Files.newInputStream(file, StandardOpenOption.READ, LinkOption.NOFOLLOW_LINKS)) {
+			bytes = in.readNBytes(MAX_BYTES + 1); // the file may have grown, or lie about its size
+		}
+		return bytes.length > MAX_BYTES ? null : decode(bytes);
+	}
+
+	/** UTF-8 (the usual, with or without its byte order mark), or UTF-16 with its mark (Notepad's "Unicode"); anything else isn't text we can read. */
+	private static @Nullable String decode(byte[] bytes) {
+		java.nio.charset.Charset charset = StandardCharsets.UTF_8;
+		int skip = 0;
+		if (bytes.length >= 2 && (bytes[0] & 0xFF) == 0xFE && (bytes[1] & 0xFF) == 0xFF) {
+			charset = StandardCharsets.UTF_16BE;
+			skip = 2;
+		} else if (bytes.length >= 2 && (bytes[0] & 0xFF) == 0xFF && (bytes[1] & 0xFF) == 0xFE) {
+			charset = StandardCharsets.UTF_16LE;
+			skip = 2;
+		} else if (bytes.length >= 3 && (bytes[0] & 0xFF) == 0xEF && (bytes[1] & 0xFF) == 0xBB && (bytes[2] & 0xFF) == 0xBF) {
+			skip = 3; // Notepad's "UTF-8 with BOM": not part of the text, and the timed-lines check shouldn't rely on the parser dropping it
+		}
+		try {
+			return charset.newDecoder().onMalformedInput(CodingErrorAction.REPORT).onUnmappableCharacter(CodingErrorAction.REPORT)
+					.decode(ByteBuffer.wrap(bytes, skip, bytes.length - skip)).toString();
+		} catch (CharacterCodingException e) {
+			return null;
+		}
+	}
+
+	/** Whether the text has at least one timed lyric line (a file of only tags, or plain words, has none). */
+	private static boolean timed(String text) {
+		Lyrics lyrics = LrcParser.parseSynced(text);
+		return lyrics.synced() && !lyrics.isEmpty();
+	}
+}

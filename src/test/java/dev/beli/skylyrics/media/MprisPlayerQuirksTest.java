@@ -303,4 +303,19 @@ class MprisPlayerQuirksTest {
 		assertEquals("", r.track().artist());
 		assertEquals(0, r.track().lengthMs(), "no length");
 	}
+
+	/**
+	 * A player with its own library reports the song's file as xesam:url. It reaches the track whole (spaces and other
+	 * alphabets still escaped), which is what the lyrics reader looks the song's own .lrc up from.
+	 */
+	@Test
+	void aLocalSongsFileAddressReachesTheTrack() {
+		String file = "file:///home/someone/Music/Nova%20Lane%20-%20Paper%20Moon.flac";
+		Track mpv = fileTrack(MPV, Map.of(
+				"xesam:title", new Variant<>("Paper Moon"),
+				"xesam:artist", new Variant<>(new String[] {"Nova Lane"}, "as"),
+				"xesam:url", new Variant<>(file)));
+		assertEquals(file, mpv.uri());
+		assertEquals("Paper Moon", mpv.title());
+	}
 }

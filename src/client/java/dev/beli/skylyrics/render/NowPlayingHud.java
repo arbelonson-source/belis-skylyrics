@@ -43,6 +43,8 @@ import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Mth;
 import net.minecraft.client.gui.components.SubtitleOverlay;
 import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.client.gui.screens.PauseScreen;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.numbers.NumberFormat;
 import net.minecraft.network.chat.numbers.StyledFormat;
 import net.minecraft.world.scores.DisplaySlot;
@@ -378,6 +380,8 @@ public final class NowPlayingHud {
 		//?}
 				&& (info || line != null)
 				&& !Visibility.hidden(mc, cfg)
+				// Hide in menus and Hide when paused, as for the lyrics
+				&& !Visibility.hiddenByChoice(mc, cfg, tracker.playing())
 				// The debug screen (F3) fills the top corners, and its text can reach down to a bar at the bottom
 				&& !f3HidesBar(mc, cfg, g, now, pinned)
 				// The player list (held Tab) is drawn after the bar, over it and see-through
@@ -535,10 +539,14 @@ public final class NowPlayingHud {
 		return TopBarLayout.bottomTop(guiHeight, mc.gameMode == null || mc.gameMode.canHurtPlayer(), healthTopUp(mc), actionBarShowing(mc));
 	}
 
-	/** Where a bar at the top heads for without pinned debug lines: below the boss bars, and the effect icons and demo timer it reaches. */
+	/**
+	 * Where a bar at the top heads for without pinned debug lines: below the boss bars, the effect icons and demo timer it
+	 * reaches, and the "Game Paused" text of a pause without its menu.
+	 */
 	private static float topClearNow(Minecraft mc, SkyLyricsConfig cfg, int guiWidth, int guiHeight, Sizes sizes) {
 		TopBarLayout.Fit fit = sizes.fit();
-		return Math.max(Math.max(topBelowBossBars(mc, guiHeight), effectsClear(mc, guiWidth, cfg, fit, sizes.statsW())),
+		return Math.max(Math.max(Math.max(topBelowBossBars(mc, guiHeight), effectsClear(mc, guiWidth, cfg, fit, sizes.statsW())),
+				TopBarLayout.pauseClear(menuLessPause(mc))),
 				TopBarLayout.demoClear(mc.isDemo(), guiWidth, demoTimerWidth(mc),
 						TopBarLayout.barRight(guiWidth, cfg.barSize, fit.pill(), sizes.statsW(), fit.stats())));
 	}
@@ -692,6 +700,22 @@ public final class NowPlayingHud {
 		} catch (RuntimeException e) {
 			return 0;
 		}
+	}
+
+	/**
+	 * Whether this screen is the pause of F3 + Esc: the game stopped with no menu, only "Game Paused" drawn near the top
+	 * centre. The pause menu (Esc), chat and no screen are not.
+	 */
+	static boolean menuLessPause(@Nullable Screen screen) {
+		return screen instanceof PauseScreen pause && !pause.showsPauseMenu();
+	}
+
+	private static boolean menuLessPause(Minecraft mc) {
+		//? if >=26.2 {
+		/*return menuLessPause(mc.gui.screen());
+		*///?} else {
+		return menuLessPause(mc.screen);
+		//?}
 	}
 
 	/** Whether the chat screen is open (the chat's box and the text field are then drawn over the bottom left). */

@@ -422,12 +422,10 @@ public final class LyricsRenderer {
 		boolean want = cfg.enabled && hasLyrics
 				//? if >=26.2 {
 				/*&& !(cfg.hideWithF1 && mc.gui.hud.isHidden())
-				&& !(cfg.hideInMenus && Visibility.inMenu(mc.gui.screen()))
 				*///?} else {
 				&& !(cfg.hideWithF1 && mc.options.hideGui)
-				&& !(cfg.hideInMenus && Visibility.inMenu(mc.screen))
 				//?}
-				&& !(cfg.hideWhenPaused && !tracker.playing()) && !Visibility.hidden(mc, cfg);
+				&& !Visibility.hiddenByChoice(mc, cfg, tracker.playing()) && !Visibility.hidden(mc, cfg);
 		visibility = approach(visibility, want ? 1 : 0, dt * 3f);
 		updateColor(cfg, dt, now, shown.indexAt(time));
 		updateDaylight(mc, camera, dt);
