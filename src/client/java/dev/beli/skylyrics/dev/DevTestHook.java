@@ -108,6 +108,9 @@ import dev.beli.skylyrics.media.DemoSource;
  * song can be seeked: otherwise it logs "Test hook: seek needs the demo song". {@code where} logs the position and the line
  * the lyrics show there, e.g. "Test hook: at 23.40 s, line 5 'Six seven eight'" (line -1 before the first line).
  * <p>
+ * {@code shaders} logs "Test hook: shaders on" or "Test hook: shaders off": whether Iris reports a shader pack in use,
+ * the answer the sky drawing goes by (game-check.sh's shader pack option checks it).
+ * <p>
  * {@code option <name> <value>} sets one of the game's own video options for this run, as Video Settings does, without
  * saving options.txt: {@code option renderDistance 4} (chunks; the world and a server's view distance follow within a
  * tick), {@code option clouds off|fast|fancy}, {@code option cloudRange 32} (Cloud Distance in chunks, 1.21.6 and newer;
@@ -947,6 +950,8 @@ public final class DevTestHook {
 					SkyLyricsClient.LOG.info("Test hook: the demo song's cover is now '{}'", file);
 				}
 				case "where" -> where();
+				case "shaders" -> SkyLyricsClient.LOG.info("Test hook: shaders {}",
+						dev.beli.skylyrics.render.ScreenLayer.shadersOn() ? "on" : "off");
 				case "music" -> music(arg);
 				case "meteor" -> {
 					String[] a = arg.isBlank() ? new String[0] : arg.split("\\s+");
