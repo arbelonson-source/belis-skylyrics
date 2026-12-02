@@ -24,7 +24,7 @@ sleep 6
 shot skyfade-water-after
 cmd execute in minecraft:the_nether run tp @p 0 100 0
 sleep 0.5
-cmd execute in minecraft:overworld run tp @p 0 ~ 0
+cmd execute in minecraft:overworld run tp @p ~ ~ ~
 burst skyfade-nether 8 200
 sleep 6
 shot skyfade-nether-after
