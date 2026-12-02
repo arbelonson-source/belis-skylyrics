@@ -7,7 +7,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 *///?}
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import net.minecraft.SharedConstants;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
@@ -43,9 +42,6 @@ class AddedLightDepthTest {
 
 	@Test
 	void theLyricsBehindTheAuroraAreNotHiddenByIt() throws Exception {
-		//? if >=26.4-pre-3 {
-		/*assumeTrue(false, "26.4-pre-3's added light is vanilla's own dragon rays type, which marks depth: a type of our own is not ported yet");
-		*///?}
 		boolean behind = false;
 		for (int rd : RENDER_DISTANCES) {
 			for (float setting : new float[] {64, 160}) {
@@ -66,9 +62,6 @@ class AddedLightDepthTest {
 
 	@Test
 	void theAddedLightLeavesNoDepthForTheCloudsToHideBehind() throws Exception {
-		//? if >=26.4-pre-3 {
-		/*assumeTrue(false, "26.4-pre-3's added light is vanilla's own dragon rays type, which marks depth: a type of our own is not ported yet");
-		*///?}
 		// The clouds are drawn after the sky and lie behind it: 128 blocks above you, the aurora at most 110 away
 		assertFalse(leavesDepth(SkyEffects.lightType(false)), "the added light marks its depth, hiding every cloud behind it");
 	}
@@ -79,8 +72,16 @@ class AddedLightDepthTest {
 		assertSame(RenderTypes.dragonRays(), SkyEffects.lightType(true));
 	}
 
-	// (26.4 has no pipelines of our own for it to check)
-	//? if >=26.3 && <26.4-pre-3 {
+	// 26.4 builds one pipeline for each stage of Improved Transparency (and one without it): none may write depth
+	//? if >=26.4-pre-3 {
+	/*@Test
+	void everyStageOfImprovedTransparencyLeavesNoDepthToo() {
+		assertFalse(AddedLightType.pipeline(null).getDepthStencilState().writeDepth());
+		for (net.minecraft.client.renderer.oit.OitStage stage : net.minecraft.client.renderer.oit.OitStage.values()) {
+			assertFalse(AddedLightType.pipeline(stage).getDepthStencilState().writeDepth(), "stage " + stage + " marks its depth");
+		}
+	}
+	*///?} else if >=26.3 {
 	/*@Test
 	void improvedTransparencyHasPipelinesForIt() throws Exception {
 		// With Improved Transparency on, 26.3 draws every blended type through its order independent pipelines, and

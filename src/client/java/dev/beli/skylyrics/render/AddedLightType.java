@@ -26,7 +26,7 @@ final class AddedLightType {
 	/** The type to draw the added light with; {@code shaders} when a shader pack is on. */
 	static RenderType get(boolean shaders) {
 		//? if >=26.4-pre-3 {
-		/*return RenderTypes.dragonRays(); // 26.4 builds its pipelines another way: not ported yet, so the vanilla type (with its depth) it is
+		/*return shaders || TYPE == null ? RenderTypes.dragonRays() : TYPE;
 		*///?} else if >=26.2 {
 		/*return shaders ? RenderTypes.dragonRays() : TYPE;
 		*///?} else {
@@ -35,7 +35,57 @@ final class AddedLightType {
 	}
 
 	//? if >=26.4-pre-3 {
-	/*// (no pipeline of our own on 26.4)
+	/*// 26.4 builds a pipeline for each stage of its order independent transparency (null: drawn without it) from a function,
+	// as vanilla does for the dragon rays (RenderPipelines.additiveVisualEffect): the same, with the depth left alone.
+	// The base snippet and RenderType.create are not public, so they are rebuilt and reached by reflection; if that fails
+	// (a changed game) the vanilla type is used, as with a shader pack.
+	private static final com.mojang.blaze3d.pipeline.RenderPipeline[] PIPELINES =
+			new com.mojang.blaze3d.pipeline.RenderPipeline[net.minecraft.client.renderer.oit.OitStage.values().length + 1];
+
+	static synchronized com.mojang.blaze3d.pipeline.RenderPipeline pipeline(net.minecraft.client.renderer.oit.@org.jspecify.annotations.Nullable OitStage stage) {
+		int slot = stage == null ? 0 : stage.ordinal() + 1;
+		if (PIPELINES[slot] == null) {
+			var builder = com.mojang.blaze3d.pipeline.RenderPipeline.builder(net.minecraft.client.renderer.pipeline.RenderPipelines.GLOBALS_SNIPPET)
+					.withBindGroupLayout(net.minecraft.client.renderer.BindGroupLayouts.PROJECTION)
+					.withBindGroupLayout(net.minecraft.client.renderer.BindGroupLayouts.DYNAMIC_TRANSFORMS)
+					.withBindGroupLayout(net.minecraft.client.renderer.BindGroupLayouts.FOG)
+					.withVertexShader("core/rendertype_lightning")
+					.withFragmentShader("core/rendertype_lightning")
+					.withVertexBinding(0, com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_COLOR)
+					.withPrimitiveTopology(com.mojang.renderpearl.api.pipeline.PrimitiveTopology.TRIANGLES)
+					.withDepthStencilState(new com.mojang.renderpearl.api.pipeline.DepthStencilState(
+							com.mojang.renderpearl.api.pipeline.DepthStencilState.DEFAULT.depthTest(), false));
+			if (stage == null) {
+				builder.withColorTargetState(new com.mojang.renderpearl.api.pipeline.ColorTargetState(
+						com.mojang.renderpearl.api.pipeline.BlendFunction.LIGHTNING));
+			} else {
+				builder.withShaderDefine("OIT_ADDITIVE");
+				switch (stage) {
+					case DEPTH_BOUNDS -> builder.withSnippet(net.minecraft.client.renderer.pipeline.RenderPipelines.OIT_DEPTH_BOUNDS_SNIPPET);
+					case TRANSMITTANCE -> builder.withSnippet(net.minecraft.client.renderer.pipeline.RenderPipelines.OIT_TRANSMITTANCE_SNIPPET);
+					case ACCUMULATE -> builder.withSnippet(net.minecraft.client.renderer.pipeline.RenderPipelines.OIT_ACCUMULATE_SNIPPET);
+				}
+			}
+			PIPELINES[slot] = builder.withLocation(dev.beli.skylyrics.SkyLyricsClient.id(
+					"pipeline/added_light" + (stage == null ? "" : "_" + stage.name().toLowerCase(java.util.Locale.ROOT)))).build();
+		}
+		return PIPELINES[slot];
+	}
+
+	private static final RenderType TYPE = create();
+
+	private static RenderType create() {
+		try {
+			java.lang.reflect.Method create = RenderType.class.getDeclaredMethod("create", String.class,
+					net.minecraft.client.renderer.rendertype.RenderSetup.class);
+			create.setAccessible(true);
+			return (RenderType) create.invoke(null, "skylyrics_added_light",
+					net.minecraft.client.renderer.rendertype.RenderSetup.builder(AddedLightType::pipeline).createRenderSetup());
+		} catch (ReflectiveOperationException | RuntimeException e) {
+			dev.beli.skylyrics.SkyLyricsClient.LOG.warn("SkyLyrics: the sky's added light keeps the vanilla render type: {}", e.toString());
+			return null;
+		}
+	}
 	*///?} else if >=26.3 {
 	/*static final com.mojang.renderpearl.api.pipeline.RenderPipeline PIPELINE = com.mojang.renderpearl.api.pipeline.RenderPipeline.builder(
 					net.minecraft.client.renderer.RenderPipelines.DRAGON_RAYS_SNIPPET)
