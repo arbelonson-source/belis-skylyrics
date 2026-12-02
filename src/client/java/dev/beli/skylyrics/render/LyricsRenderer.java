@@ -371,7 +371,7 @@ public final class LyricsRenderer {
 			PoseStack.Pose mark = context.poseStack().last();
 			try {
 				render(context);
-			} catch (RuntimeException | LinkageError e) {
+			} catch (Throwable e) {
 				unwindTo(context.poseStack(), mark);
 				throw e;
 			}
@@ -383,7 +383,7 @@ public final class LyricsRenderer {
 			PoseStack.Pose mark = context.matrices().last();
 			try {
 				render(context);
-			} catch (RuntimeException | LinkageError e) {
+			} catch (Throwable e) {
 				unwindTo(context.matrices(), mark);
 				throw e;
 			}

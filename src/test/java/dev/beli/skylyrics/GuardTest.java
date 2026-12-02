@@ -86,13 +86,79 @@ class GuardTest {
 	}
 
 	@Test
-	void otherErrorsAreNotCaught() {
+	void theJvmsFatalErrorsAreLetThroughToTheGame() {
+		// Minecraft has its own out-of-memory handling; swallowing one here would hide it
 		assertThrows(OutOfMemoryError.class, () -> guard.attempt("x", () -> {
 			throw new OutOfMemoryError();
 		}));
-		assertThrows(StackOverflowError.class, () -> guard.attempt("x", () -> {
+		assertThrows(InternalError.class, () -> guard.attempt("x", () -> {
+			throw new InternalError();
+		}));
+		assertEquals(List.of(), log, "nothing is logged or muted for them");
+		AtomicInteger ran = new AtomicInteger();
+		assertTrue(guard.attempt("x", ran::incrementAndGet), "the feature is not muted by it");
+	}
+
+	@Test
+	void everyOtherThrowableIsCaught() {
+		// A runaway recursion has unwound by the time it reaches the entry point; an assertion or a checked exception
+		// sneaked out of a lambda is just as much a bug in one feature, not a reason to end the game
+		assertFalse(guard.attempt("a", () -> {
 			throw new StackOverflowError();
 		}));
+		assertFalse(guard.attempt("b", () -> {
+			throw new AssertionError("bad state");
+		}));
+		assertFalse(guard.attempt("c", () -> sneaky(new java.io.IOException("disk"))));
+		assertEquals(3, log.size(), log.toString());
+	}
+
+	@SuppressWarnings("unchecked")
+	private static <T extends Throwable> void sneaky(Throwable t) throws T {
+		throw (T) t;
+	}
+
+	@Test
+	void aFeatureThatThrowsEveryFrameLogsOnceAndTheOthersKeepRunning() {
+		// The game calls three features every frame; the middle one is broken. Nothing escapes, one log line, the others run
+		int[] runs = new int[3];
+		for (int frame = 0; frame < 5_000; frame++) {
+			guard.attempt("hud", () -> runs[0]++);
+			guard.attempt("sky", () -> {
+				runs[1]++;
+				boom();
+			});
+			guard.attempt("hat", () -> runs[2]++);
+			now.addAndGet(1_000_000L); // a frame is a millisecond: 5 s in all, just short of the retry
+		}
+		assertEquals(5_000, runs[0], "the others run every frame");
+		assertEquals(5_000, runs[2], "the others run every frame");
+		assertEquals(1, runs[1], "the broken feature is off after its first failure");
+		assertEquals(List.of("first sky boom"), log, "exactly one log line");
+		// and it comes back after its pause, still without another line
+		now.addAndGet(Guard.MUTE_NANOS);
+		assertTrue(guard.attempt("sky", () -> runs[1]++));
+		assertEquals(2, runs[1]);
+		assertEquals(1, log.size());
+	}
+
+	@Test
+	void theGameWideGuardWritesOneErrorLineForAFeatureThatKeepsThrowing() {
+		try (LogCapture capture = new LogCapture()) {
+			int[] ok = {0};
+			for (int frame = 0; frame < 2_000; frame++) {
+				Guard.run("fault-injection feature", GuardTest::boom);
+				Guard.run("fault-injection neighbour", () -> ok[0]++);
+				assertFalse(Guard.test("fault-injection answer", () -> {
+					throw new IllegalStateException("answering");
+				}));
+			}
+			assertEquals(2_000, ok[0]);
+			List<String> errors = capture.lines().stream().filter(l -> l.startsWith("ERROR")).toList();
+			assertEquals(2, errors.size(), "one per broken feature, not one per frame: " + errors);
+			assertTrue(errors.stream().anyMatch(l -> l.contains("fault-injection feature") && l.contains("boom")), errors.toString());
+			assertTrue(errors.stream().anyMatch(l -> l.contains("fault-injection answer")), errors.toString());
+		}
 	}
 
 	@Test

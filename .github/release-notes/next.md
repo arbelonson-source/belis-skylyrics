@@ -156,6 +156,7 @@
 #### Other
 
 - **Crashes.** A rare error while drawing the sky, your hat, the top bar or a mod screen no longer crashes the game: the part that failed pauses for a few seconds and the error goes to the log, and the settings, library or tour go back with "Something went wrong, try again". Another mod's font changes no longer clash on 1.21.1 and 1.21.4, and a rare error in a song change no longer stops song detection.
+- **Errors while drawing.** If something in SkyLyrics goes wrong while drawing, in a key press, a game tick or the world view, only that part turns off for a few seconds and the game keeps running; the log says what happened.
 - **Privacy.** Your Spotify sign-in file stays private on shared Windows PCs, and no song names or home folder show in the game log. An old copy of your sign-in no longer stays on the disk after you sign out.
 - **Keys.** Holding **Show now-playing card** or **Lock lyrics here** acts once, and the lock key says only lyrics in the sky can be locked with **Placement** on **Floating**.
 - **Welcome tour.** It opens only over the title screen, keeps the look, layout and demo song you picked if you quit, and no longer says its name twice to the Narrator. In a right-to-left language its "<" and ">" buttons point outwards.

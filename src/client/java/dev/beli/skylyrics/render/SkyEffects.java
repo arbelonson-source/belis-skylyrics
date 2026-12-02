@@ -483,7 +483,7 @@ public final class SkyEffects {
 			PoseStack.Pose mark = context.poseStack().last();
 			try {
 				draw(context);
-			} catch (RuntimeException | LinkageError e) {
+			} catch (Throwable e) {
 				LyricsRenderer.unwindTo(context.poseStack(), mark);
 				throw e;
 			}
@@ -497,7 +497,7 @@ public final class SkyEffects {
 			PoseStack.Pose mark = context.matrices().last();
 			try {
 				draw(context);
-			} catch (RuntimeException | LinkageError e) {
+			} catch (Throwable e) {
 				LyricsRenderer.unwindTo(context.matrices(), mark);
 				throw e;
 			}

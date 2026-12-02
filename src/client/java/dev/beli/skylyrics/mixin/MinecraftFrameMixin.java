@@ -1,6 +1,7 @@
 package dev.beli.skylyrics.mixin;
 
 import dev.beli.skylyrics.dev.DevTestHook;
+import dev.beli.skylyrics.util.Guard;
 import net.minecraft.client.Minecraft;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -17,6 +18,6 @@ abstract class MinecraftFrameMixin {
 	// method only loses the burst command instead of failing to start
 	@Inject(method = "runTick", at = @At("HEAD"), require = 0)
 	private void skylyrics$frame(CallbackInfo ci) {
-		DevTestHook.frame((Minecraft) (Object) this);
+		Guard.run("test hook frame", () -> DevTestHook.frame((Minecraft) (Object) this));
 	}
 }
