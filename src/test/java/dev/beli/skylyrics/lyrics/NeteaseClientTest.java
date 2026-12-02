@@ -111,7 +111,7 @@ class NeteaseClientTest {
 		lyric(4, LYRIC);
 		assertFalse(client.find(track("A Made-Up Song", "Made Up Band", 200_000)).found());
 
-		songs(song(5, "A Made-Up Song", "Band Name In Another Alphabet", 200_400));
+		songs(song(5, "A Made-Up Song", "別のバンド", 200_400));
 		lyric(5, LYRIC);
 		assertTrue(client.find(track("A Made-Up Song", "Made Up Band", 200_000)).found());
 	}
