@@ -9,6 +9,7 @@ deps.dbus_java = "5.2.2"
 # GitHub's Windows machine couldn't resolve yet, and CI went red before any test. Raise it by hand and check all 9 versions.
 loomx.loom_version = "1.19.7"
 
+# deps.wthit: WTHIT (same panel, same job; its version is the Modrinth version name), compiled against only; never bundled.
 # deps.jade: Jade (the block-info panel at the top middle), compiled against only so the top bar can step aside for its panel; never bundled.
 # mc_compat goes in fabric.mod.json. modmenu is optional; sodium and iris are only for the test game.
 # A range must not end in "<1.21.9": Fabric counts the 1.21.9 snapshots and pre-releases as below 1.21.9, and the jar
@@ -25,6 +26,7 @@ deps.modmenu = "11.0.5"
 deps.sodium = "mc1.21.1-0.6.13-fabric"
 deps.iris = "1.8.8+1.21.1-fabric"
 deps.jade = "15.10.6+fabric"
+deps.wthit = "fabric-12.10.3"
 
 ["1.21.4"]
 mod.mc_compat = "1.21.4"
@@ -34,6 +36,7 @@ deps.modmenu = "13.0.4"
 deps.sodium = "mc1.21.4-0.6.13-fabric"
 deps.iris = "1.8.8+1.21.4-fabric"
 deps.jade = "17.2.2+fabric"
+deps.wthit = "fabric-14.6.2"
 
 ["1.21.5"]
 mod.mc_compat = "1.21.5"
@@ -43,6 +46,7 @@ deps.modmenu = "14.0.2"
 deps.sodium = "mc1.21.5-0.6.13-fabric"
 deps.iris = "1.8.11+1.21.5-fabric"
 deps.jade = "18.2.0+fabric"
+deps.wthit = "fabric-15.0.3"
 
 ["1.21.8"]
 mod.mc_compat = ">=1.21.6 <=1.21.8"
@@ -52,6 +56,7 @@ deps.modmenu = "15.0.2"
 deps.sodium = "mc1.21.8-0.7.3-fabric"
 deps.iris = "1.9.6+1.21.8-fabric"
 deps.jade = "19.3.2+fabric"
+deps.wthit = "fabric-16.0.4"
 
 ["1.21.10"]
 mod.mc_compat = "1.21.10"
@@ -61,6 +66,7 @@ deps.modmenu = "16.0.1"
 deps.sodium = "mc1.21.10-0.7.3-fabric"
 deps.iris = "1.9.7+1.21.10-fabric"
 deps.jade = "20.1.0+fabric"
+deps.wthit = "fabric-17.5.3"
 
 ["1.21.11"]
 mod.mc_compat = "~1.21.11"
@@ -70,6 +76,7 @@ deps.modmenu = "17.0.1"
 deps.sodium = "mc1.21.11-0.8.4-fabric"
 deps.iris = "1.10.5+1.21.11-fabric"
 deps.jade = "21.1.6+fabric"
+deps.wthit = "fabric-18.2.3"
 
 ["26.1.2"]
 mod.mc_compat = "~26.1"
@@ -80,6 +87,7 @@ deps.modmenu = "18.0.2"
 deps.sodium = "mc26.1.2-0.9.2-fabric"
 deps.iris = "1.11.4+26.1-fabric"
 deps.jade = "26.1.11+fabric"
+deps.wthit = "fabric-19.0.1"
 
 ["26.2"]
 mod.mc_compat = "~26.2"
@@ -89,6 +97,7 @@ deps.modmenu = "20.0.3"
 deps.sodium = "mc26.2-0.9.2-fabric"
 deps.iris = "1.11.4+26.2-fabric"
 deps.jade = "26.2.11+fabric"
+deps.wthit = "fabric-20.0.1"
 
 ["26.3"]
 mod.mc_compat = "~26.3"
@@ -98,3 +107,4 @@ deps.modmenu = "21.0.0"
 deps.sodium = "mc26.3-0.9.3-beta.1-fabric"
 deps.iris = "1.11.7+26.3-fabric"
 deps.jade = "26.3.5+fabric"
+deps.wthit = "fabric-21.0.0"

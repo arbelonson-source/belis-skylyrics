@@ -48,6 +48,9 @@ dependencies {
 	// Optional: the top bar steps aside for Jade's block-info panel. Compiled against only (Jade loads the plugin class itself)
 	modCompileOnly("maven.modrinth:jade:${property("deps.jade")}")
 
+	// Optional: the same for WTHIT's panel. Compiled against only (WTHIT loads the plugin class itself)
+	modCompileOnly("maven.modrinth:wthit:${property("deps.wthit")}")
+
 	// Only in the test game (runClient), to check the lyrics with Sodium + Iris shaders. Not shipped.
 	modLocalRuntime("maven.modrinth:sodium:${property("deps.sodium")}")
 	modLocalRuntime("maven.modrinth:iris:${property("deps.iris")}")
