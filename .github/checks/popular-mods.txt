@@ -43,6 +43,6 @@ sleep 3
 shot popmods-block
 
 # Survival: AppleSkin draws on the hunger bar, next to the hotbar and below the Record card
-cmd gamemode survival
+cmd gamemode survival @a
 sleep 3
 shot popmods-survival
