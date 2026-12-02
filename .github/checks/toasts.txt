@@ -1,0 +1,18 @@
+# The Record card in the top right corner while vanilla toasts (recipe and advancement pop-ups) come in there.
+# Run it: gh workflow run screenshots.yml --ref check/toasts -f version=1.21.11 -f script=.github/checks/toasts.txt
+
+cmd weather clear
+cmd time set noon
+cmd gamerule doDaylightCycle false
+look 0 -10
+set recordCard true
+set cardLyrics true
+set cardCorner TOP_RIGHT
+sleep 6
+shot toasts-card
+cmd recipe give @a minecraft:stone_bricks
+cmd advancement grant @a only minecraft:story/mine_stone
+sleep 1
+shot toasts-in
+sleep 2
+shot toasts-held

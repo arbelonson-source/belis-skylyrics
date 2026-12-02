@@ -78,6 +78,7 @@
 
 ### Fixed
 
+- **Record card under pop-ups.** With the Record card in the top right corner, it now moves down below recipe and advancement pop-ups while they show, and back up when they are gone, instead of sitting under them. *(seen in a test game)*
 #### Lyrics finding and song titles
 
 - **Backup lyrics site (NetEase).** A song with the same title by another artist in Latin letters is no longer taken for yours just because it is about as long. When the site is busy or turns SkyLyrics away, the next try waits longer, as with the main lyrics site. *(tested only)*
