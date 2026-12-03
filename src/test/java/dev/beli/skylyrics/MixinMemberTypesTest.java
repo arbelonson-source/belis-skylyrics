@@ -120,6 +120,9 @@ class MixinMemberTypesTest {
 			for (String side : List.of("mixins", "client", "server")) {
 				JsonArray names = json.has(side) ? json.getAsJsonArray(side) : new JsonArray();
 				for (JsonElement name : names) {
+					if (!dev.beli.skylyrics.mixin.SkyLyricsMixinPlugin.existsOnThisVersion(name.getAsString())) {
+						continue; // the plugin leaves it out on this version: its target class is not there
+					}
 					out.add(pkg + "/" + name.getAsString().replace('.', '/'));
 				}
 			}
