@@ -31,10 +31,15 @@ class LrcBigFileTest {
 	private static void within(String what, Supplier<String> text) {
 		String s = text.get();
 		LrcParser.parseSynced(s.substring(0, Math.min(s.length(), 200_000))); // warm up the regexes
-		long start = System.nanoTime();
-		LrcParser.parseSynced(s);
-		long ms = (System.nanoTime() - start) / 1_000_000;
-		System.out.println("5 MB " + what + ": " + ms + " ms");
+		// The fastest of three: one pause of a busy runner (a collection, another job) made one shape take 2148 ms on a
+		// GitHub Mac runner that usually needs 650; slow code is slow every time, so this still catches it
+		long ms = Long.MAX_VALUE;
+		for (int run = 0; run < 3 && ms >= LIMIT_MS / 4; run++) {
+			long start = System.nanoTime();
+			LrcParser.parseSynced(s);
+			ms = Math.min(ms, (System.nanoTime() - start) / 1_000_000);
+		}
+		System.out.println("5 MB " + what + ": " + ms + " ms (fastest run)");
 		assertTrue(ms < LIMIT_MS, what + " took " + ms + " ms");
 	}
 
