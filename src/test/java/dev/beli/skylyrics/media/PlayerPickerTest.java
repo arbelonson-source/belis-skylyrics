@@ -55,6 +55,14 @@ class PlayerPickerTest {
 		assertEquals(loud, choose(List.of(other, loud), "mpv", null), "a match inside a longer name, in any case");
 	}
 
+	/** The Music tab's Linux "Chrome" choice stores "chrom": it matches Brave, Vivaldi, Opera, Edge (bus name "chromium.instanceNNN"). */
+	@Test
+	void theChromeChoiceFollowsAChromiumBrowserUnderItsSharedBusName() {
+		P spotify = new P("org.mpris.MediaPlayer2.spotify", "spotify", true);
+		P brave = new P("org.mpris.MediaPlayer2.chromium.instance4242", "chromium", false);
+		assertEquals(brave, choose(List.of(spotify, brave), "chrom", null));
+	}
+
 	@Test
 	void preferredPlayerNotRunningFallsBackToWhateverPlays() {
 		P spotify = new P("s", "spotify", true);
