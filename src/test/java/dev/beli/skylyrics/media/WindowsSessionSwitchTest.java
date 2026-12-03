@@ -42,4 +42,20 @@ class WindowsSessionSwitchTest {
 			assertEquals("Second Song", source.poll().track().title(), between + ": and it is followed again once it plays");
 		}
 	}
+
+	/** An app that stays Opened (loaded, not playing) is idle, not between two songs: after a few seconds another app that plays is followed. */
+	@Test
+	void aFollowedAppThatStaysOpenedHandsOverAfterTheGrace() throws Exception {
+		// Red if "between songs" holds the follow for as long as the app says Opened: the lyrics would stay on an idle app
+		Deque<JsonObject> answers = new ArrayDeque<>();
+		answers.add(reply(item(0, "Spotify.exe", "First Song", "Playing"), item(1, "Chrome", "Video", "Playing")));
+		answers.add(reply(item(0, "Spotify.exe", "First Song", "Opened"), item(1, "Chrome", "Video", "Playing")));
+		WindowsMediaSource source = source(answers);
+		long[] now = {1_000_000_000L};
+		source.monoNanos = () -> now[0];
+		assertEquals("First Song", source.poll().track().title());
+		assertEquals("First Song", source.poll().track().title(), "held while it may be between two songs");
+		now[0] += (WindowsMediaSource.BETWEEN_GRACE_MS + 1_000) * 1_000_000L;
+		assertEquals("Video", source.poll().track().title(), "the app that plays is followed once the grace is over");
+	}
 }

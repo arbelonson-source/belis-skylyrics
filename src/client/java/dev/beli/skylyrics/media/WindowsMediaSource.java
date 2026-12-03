@@ -131,6 +131,11 @@ public final class WindowsMediaSource implements MediaSource {
 	LongSupplier wallMillis = System::currentTimeMillis;
 	/** A clock that only runs forward, in ns; positions are counted on it, so a clock change cannot move them. */
 	LongSupplier monoNanos = System::nanoTime;
+	/** How long a followed player may say Changing or Opened and still count as the one playing: longer, it is idle, not between two songs. */
+	static final long BETWEEN_GRACE_MS = 5_000;
+	/** The followed player that is between two songs, and since when ({@link #monoNanos}); null when none is. */
+	private @Nullable String betweenKey;
+	private long betweenSinceNs;
 	/** Opens the helper script inside the mod's jar (null when it isn't there); tests swap in a jar without it. */
 	Supplier<@Nullable InputStream> bundledScript = () -> WindowsMediaSource.class.getResourceAsStream("/skylyrics/" + SCRIPT);
 	private final Requester requester;
@@ -269,6 +274,21 @@ public final class WindowsMediaSource implements MediaSource {
 		return fresh;
 	}
 
+	/** Whether the followed player {@code follow} is between two songs and still within {@link #BETWEEN_GRACE_MS} of saying so. */
+	private boolean betweenSongs(List<Session> sessions, @Nullable String follow) {
+		Session followed = follow == null ? null : sessions.stream().filter(s -> s.key().equals(follow)).findFirst().orElse(null);
+		if (followed == null || !followed.between()) {
+			betweenKey = null;
+			return false;
+		}
+		long now = monoNanos.getAsLong();
+		if (!follow.equals(betweenKey)) {
+			betweenKey = follow;
+			betweenSinceNs = now;
+		}
+		return now - betweenSinceNs < BETWEEN_GRACE_MS * 1_000_000L;
+	}
+
 	/** While the helper is being started again and polls answer with the last reading: that the reader is starting. */
 	@Override
 	public @Nullable Throwable failing() {
@@ -288,8 +308,9 @@ public final class WindowsMediaSource implements MediaSource {
 		// A followed player between two songs (Changing, Opened) still counts as the one playing: taken for paused, another player
 		// that plays would be followed instead, and kept after the song starts
 		String follow = followKey(sessions, current);
+		boolean holdFollow = betweenSongs(sessions, follow);
 		Session chosen = PlayerPicker.choose(candidates, Session::key, s -> s.track().player(),
-				s -> s.playing() || s.between() && s.key().equals(follow), preferredPlayer.get(), follow);
+				s -> s.playing() || holdFollow && s.key().equals(follow), preferredPlayer.get(), follow);
 		currentSession = chosen;
 		if (chosen == null) {
 			current = null;
