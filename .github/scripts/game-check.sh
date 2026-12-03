@@ -432,7 +432,8 @@ check_mods_folder() { # when: exactly the new jar, byte for byte the release's, 
 }
 if [ -n "$RELEASE_JAR" ]; then update_check; fi
 
-pictures=$(find "$RUN/screenshots" -maxdepth 1 -name '*.png' 2>/dev/null | wc -l)
+# No screenshots folder at all when the script takes no pictures (the updater check): find fails then, and pipefail would stop here
+pictures=$(find "$RUN/screenshots" -maxdepth 1 -name '*.png' 2>/dev/null | wc -l || true)
 demo_after=$(grep -o '"demoMode"[^,}]*' "$RUN/config/skylyrics.json" || true)
 {
 	echo "### Minecraft $VER"
