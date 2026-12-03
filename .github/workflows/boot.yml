@@ -1,0 +1,34 @@
+# Starts the real game for a pull request that changes mixins or anything else that loads with the game. Builds and unit
+# tests never apply mixins: PR #4 was green on every system and crashed Minecraft at start. Never merge while this is red.
+# A branch named check/boot* runs it too, to try something without a pull request.
+name: boot
+run-name: boot test on ${{ github.head_ref || github.ref_name }}
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'src/client/java/dev/beli/skylyrics/mixin/**'
+      - 'src/client/java/dev/beli/skylyrics/compat/**'
+      - 'src/client/java/dev/beli/skylyrics/SkyLyricsClient.java'
+      - 'src/*/resources/*.json'
+      - '*.gradle.kts'
+      - 'stonecutter.properties.toml'
+      - '.github/workflows/boot.yml'
+  push:
+    branches: ['check/boot*']
+
+permissions:
+  contents: read
+
+jobs:
+  boot:
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ['1.21.1', '1.21.11', '26.3']
+    uses: ./.github/workflows/screenshots.yml
+    with:
+      version: ${{ matrix.version }}
+      # The pull request's own commit instead of GitHub's trial merge
+      mod_ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      script: .github/checks/boot.txt
