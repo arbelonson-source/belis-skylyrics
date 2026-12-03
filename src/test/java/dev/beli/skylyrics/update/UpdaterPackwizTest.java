@@ -103,4 +103,39 @@ class UpdaterPackwizTest {
 			assertTrue(look(new UpdaterChecksTest.Net(jarBytes())).downloaded(), text);
 		}
 	}
+
+	/** Install, as the game asks it: the real jar, its folder, and the game folder the manifest is looked for in. */
+	private Updater.Notice lookIn(Path jar, Path gameDir, UpdaterChecksTest.Net net) throws Exception {
+		return Updater.look(Updates.INSTALL, () -> LATEST, net, jar.toRealPath(), jar.toRealPath().getParent(), gameDir, "0.1.0+1.21.11",
+				"1.21.11", null, id -> null);
+	}
+
+	@Test
+	void aPacksJarInAModsFolderThatIsALinkIsStillTheOneItsInstallerKeeps() throws Exception {
+		// Launchers and players link the mods folder to one shared place; the jar's real path is then outside the game folder
+		Path shared = Files.createDirectory(game.resolve("shared-mods"));
+		Path jar = Files.writeString(shared.resolve("belis-skylyrics-0.1.0+1.21.11.jar"), "old");
+		Path instance = Files.createDirectory(game.resolve("instance"));
+		try {
+			Files.createSymbolicLink(instance.resolve("mods"), shared);
+		} catch (IOException | UnsupportedOperationException e) {
+			Assumptions.abort("no links here");
+		}
+		Files.writeString(instance.resolve("packwiz.json"), "{\"cachedFiles\":{\"mods/a.pw.toml\":{\"cachedLocation\":\"mods/" + jar.getFileName() + "\"}}}");
+		UpdaterChecksTest.Net net = new UpdaterChecksTest.Net(jarBytes());
+		Updater.Notice n = lookIn(jar, instance, net);
+		assertFalse(n.downloaded(), "the pack's installer would put the old jar back next to the new one");
+		assertEquals(0, net.requests.size());
+		assertTrue(Files.exists(jar));
+	}
+
+	@Test
+	void aPacksJarInASubfolderOfModsIsStillTheOneItsInstallerKeeps() throws Exception {
+		Path sub = Files.createDirectory(mods.resolve("extras"));
+		Path jar = Files.writeString(sub.resolve("belis-skylyrics-0.1.0+1.21.11.jar"), "old");
+		Files.writeString(game.resolve("packwiz.json"), "{\"cachedFiles\":{\"mods/a.pw.toml\":{\"cachedLocation\":\"mods/extras/" + jar.getFileName() + "\"}}}");
+		UpdaterChecksTest.Net net = new UpdaterChecksTest.Net(jarBytes());
+		assertFalse(lookIn(jar, game, net).downloaded());
+		assertEquals(0, net.requests.size());
+	}
 }
