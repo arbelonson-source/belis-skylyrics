@@ -51,6 +51,12 @@ public final class MacMediaSource implements MediaSource {
 	private static final long RETRY_NS = 15_000_000_000L;
 	private static final int MAX_FAILS = 3;
 	/**
+	 * After a poll waited the whole {@link #GIVE_UP_NS} and was killed (most likely a permission question nobody
+	 * answered, which dies with osascript), the player is left alone this long: asking again at once would pop the
+	 * question up again every minute.
+	 */
+	private static final long GIVE_UP_RETRY_NS = 120_000_000_000L;
+	/**
 	 * How long "is the app open" is remembered. Walking every process is the costly part of a poll. A wrong answer
 	 * is harmless: an app that quit meanwhile is skipped by the script's own {@code running of application} check
 	 * (which never launches anything), and one that just opened is noticed a moment later.
@@ -663,10 +669,15 @@ public final class MacMediaSource implements MediaSource {
 		Result result = run.await(WAIT_MS);
 		long finished = System.nanoTime();
 		if (result == null) {
-			if (!mayWait || System.nanoTime() - pendingSince > GIVE_UP_NS) {
+			if (!mayWait) {
 				run.kill();
 				pending = null;
 				throw failed(Tr.t("osascript didn't answer in time"));
+			}
+			if (System.nanoTime() - pendingSince > GIVE_UP_NS) {
+				run.kill();
+				pending = null;
+				throw backOff(Tr.t("osascript didn't answer in time"), GIVE_UP_RETRY_NS);
 			}
 			throw new IOException(Tr.t("Waiting for Spotify or Music. If macOS asks to let your launcher control them, click OK"));
 		}
@@ -691,9 +702,13 @@ public final class MacMediaSource implements MediaSource {
 	}
 
 	private IOException backOff(String message) {
+		return backOff(message, RETRY_NS);
+	}
+
+	private IOException backOff(String message, long waitNs) {
 		fails = 0;
 		retryError = message;
-		retryAt = System.nanoTime() + RETRY_NS;
+		retryAt = System.nanoTime() + waitNs;
 		if (!message.equals(loggedError)) { // osascript failing keeps repeating the same line
 			loggedError = message;
 			LOG.warn("Couldn't read Spotify or Music: {}", dev.beli.skylyrics.util.LogText.scrub(message));

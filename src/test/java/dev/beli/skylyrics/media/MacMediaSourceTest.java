@@ -860,10 +860,19 @@ class MacMediaSourceTest {
 		assertTrue(hung.killed, "given up on: ended");
 		assertEquals(1, runner.starts);
 
+		// Mistake caught: an ignored permission dialog was killed and asked again at once, so it popped up again every minute
+		for (int i = 0; i < 5; i++) {
+			assertThrows(IOException.class, source::poll);
+		}
+		assertEquals(1, runner.starts, "after giving up, the player is left alone for a while, not asked again at once");
+		java.lang.reflect.Field retry = MacMediaSource.class.getDeclaredField("retryAt");
+		retry.setAccessible(true);
+		retry.setLong(source, 0); // the pause is over
+
 		FakeRun hungAgain = new FakeRun(new MacMediaSource.Result(0, "", ""), Integer.MAX_VALUE);
 		runner.plans.add(hungAgain);
 		assertThrows(IOException.class, source::poll);
-		assertEquals(2, runner.starts, "one fresh osascript after the old one was ended");
+		assertEquals(2, runner.starts, "one fresh osascript after the old one was ended and the pause is over");
 		assertFalse(hungAgain.killed);
 		source.close();
 		assertTrue(hungAgain.killed, "closing ends the one that waits");
