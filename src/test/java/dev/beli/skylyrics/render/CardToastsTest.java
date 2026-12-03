@@ -42,4 +42,24 @@ class CardToastsTest {
 			assertEquals(RecordCard.corner(c, W, H, 0)[1], RecordCard.corner(c, W, H, RecordCard.topRightBottom(0, 4))[1]);
 		}
 	}
+
+	private static float top(CardCorner c, int music) {
+		return RecordCard.corner(c, W, H, 0, RecordCard.H, true, false, RecordCard.musicClear(c, music))[1];
+	}
+
+	@Test
+	void theMusicToastPutsATopLeftCardBelowIt() {
+		// The "Now Playing" toast slides in from the left edge at the top, 30 high
+		float top = top(CardCorner.TOP_LEFT, RecordCard.MUSIC_TOAST_HEIGHT);
+		assertTrue(top >= RecordCard.MUSIC_TOAST_HEIGHT, "card top " + top + " is inside the music toast");
+		assertTrue(top < RecordCard.MUSIC_TOAST_HEIGHT + 8, "card top " + top + " leaves a far bigger gap");
+		assertEquals(RecordCard.MARGIN, top(CardCorner.TOP_LEFT, 0));
+	}
+
+	@Test
+	void theMusicToastNeverMovesTheOtherCorners() {
+		for (CardCorner c : new CardCorner[] {CardCorner.TOP_RIGHT, CardCorner.BOTTOM_LEFT, CardCorner.BOTTOM_RIGHT}) {
+			assertEquals(top(c, 0), top(c, RecordCard.MUSIC_TOAST_HEIGHT), c.name());
+		}
+	}
 }

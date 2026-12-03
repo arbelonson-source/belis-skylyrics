@@ -727,6 +727,83 @@ public final class DevTestHook {
 		}
 	}
 
+	/** What "musictoast" changed in the options, so "musictoast off" can put it back (null = nothing changed). */
+	private static Double musicToastMasterBefore;
+	private static Double musicToastMusicBefore;
+	//? if <1.21.8 {
+	/*private static Object musicToastOptionBefore;
+	*///?} else if <1.21.11 {
+	/*private static Boolean musicToastOptionBefore;
+	*///?} else {
+	private static net.minecraft.client.MusicToastDisplayState musicToastOptionBefore;
+	//?}
+
+	/**
+	 * Puts vanilla's music toast up or away. Three things keep it from being drawn in a test game, so "on" fixes each: the
+	 * game's sound options (the test game has master volume 0, and SoundEngine.play does not start a sound whose volume is 0,
+	 * so the music manager never gets a song name), the toast option (ToastManager draws it only when the option allows it,
+	 * 1.21.8 and 1.21.10: showNowPlayingToast, 1.21.11 and later: musicToast with a state that renders the toast), and the
+	 * toast itself, which the music manager only shows when a track starts. "off" stops the track, takes the toast away and
+	 * puts the options back.
+	 */
+	private static void musicToast(Minecraft client, boolean off) {
+		//? if <1.21.8 {
+		/*SkyLyricsClient.LOG.info("Test hook: no music toast on this version");
+		*///?} else {
+		//? if <26.2 {
+		net.minecraft.client.gui.components.toasts.ToastManager toasts = client.getToastManager();
+		//?} else {
+		/*net.minecraft.client.gui.components.toasts.ToastManager toasts = client.gui.toastManager();
+		*///?}
+		net.minecraft.client.OptionInstance<Double> master = client.options.getSoundSourceOptionInstance(net.minecraft.sounds.SoundSource.MASTER);
+		net.minecraft.client.OptionInstance<Double> music = client.options.getSoundSourceOptionInstance(net.minecraft.sounds.SoundSource.MUSIC);
+		//? if <1.21.11 {
+		/*net.minecraft.client.OptionInstance<Boolean> toastOption = client.options.showNowPlayingToast();
+		*///?} else {
+		net.minecraft.client.OptionInstance<net.minecraft.client.MusicToastDisplayState> toastOption = client.options.musicToast();
+		//?}
+		if (off) {
+			client.getMusicManager().stopPlaying();
+			//? if <1.21.11 {
+			/*toasts.removeNowPlayingToast();
+			*///?} else {
+			toasts.setMusicToastDisplayState(net.minecraft.client.MusicToastDisplayState.NEVER);
+			//?}
+			if (musicToastOptionBefore != null) {
+				toastOption.set(musicToastOptionBefore);
+				musicToastOptionBefore = null;
+			}
+			if (musicToastMusicBefore != null) {
+				music.set(musicToastMusicBefore);
+				musicToastMusicBefore = null;
+			}
+			if (musicToastMasterBefore != null) {
+				master.set(musicToastMasterBefore);
+				musicToastMasterBefore = null;
+			}
+			return;
+		}
+		if (musicToastMasterBefore == null) {
+			musicToastMasterBefore = master.get();
+			musicToastMusicBefore = music.get();
+			musicToastOptionBefore = toastOption.get();
+		}
+		master.set(1.0);
+		music.set(1.0);
+		//? if <1.21.11 {
+		/*toastOption.set(true);
+		toasts.createNowPlayingToast();
+		*///?} else {
+		toastOption.set(net.minecraft.client.MusicToastDisplayState.PAUSE_AND_TOAST);
+		toasts.setMusicToastDisplayState(net.minecraft.client.MusicToastDisplayState.PAUSE_AND_TOAST);
+		//?}
+		client.getMusicManager().startPlaying(client.getSituationalMusic());
+		// MusicManager shows the toast only for a track that started at once; a track still starting shows it later
+		toasts.showNowPlayingToast();
+		SkyLyricsClient.LOG.info("Test hook: musictoast song {}", client.getMusicManager().getCurrentMusicTranslationKey());
+		//?}
+	}
+
 	/** Opens or closes the debug screen (F3). */
 	private static void debugScreen(Minecraft client, boolean on) {
 		//? if >=1.21.11 {
@@ -1120,6 +1197,8 @@ public final class DevTestHook {
 						default -> debugScreen(client, arg.equals("on"));
 					}
 				}
+				// "musictoast" shows vanilla's "Now Playing" toast (1.21.8 and later), "musictoast off" takes it away again
+				case "musictoast" -> musicToast(client, arg.equals("off"));
 				case "use" -> net.minecraft.client.KeyMapping.click(com.mojang.blaze3d.platform.InputConstants.getKey(client.options.keyUse.saveString()));
 				case "hold" -> hold(client, arg);
 				case "unbind" -> unbind(client, arg);

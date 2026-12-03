@@ -570,6 +570,35 @@ public final class RecordCard {
 		return Math.max(effects, Math.max(0, toastSlots) * TOAST_SLOT);
 	}
 
+	/** How high the "Now Playing" music toast is: it slides in from the left edge at the top, outside the slot set. */
+	static final int MUSIC_TOAST_HEIGHT = 30;
+
+	/**
+	 * The least a top left card's top may be so it keeps below the music toast while that is up ({@code musicToast} is its
+	 * height, 0 when it is not drawn). 0 for the other corners: the top right one has the toast column's own slots, and
+	 * the music toast is not at its side.
+	 */
+	static float musicClear(CardCorner corner, int musicToast) {
+		return corner == CardCorner.TOP_LEFT && musicToast > 0 ? musicToast + 2 : 0;
+	}
+
+	/** {@link #MUSIC_TOAST_HEIGHT} while vanilla's "Now Playing" toast is drawn (1.21.8 and later), else 0. */
+	private static int musicToastHeight() {
+		try {
+			return musicToastShowing() ? MUSIC_TOAST_HEIGHT : 0;
+		} catch (RuntimeException | LinkageError e) {
+			return 0; // the card stays where it is without it
+		}
+	}
+
+	private static boolean musicToastShowing() {
+		//? if <1.21.8 {
+		/*return false; // no music toast before 1.21.8
+		*///?} else {
+		return MusicToastState.showing();
+		//?}
+	}
+
 	/** Where the top right card has to start under what the game draws there now: the effect icons and the toasts. */
 	static int topRightBottom(Minecraft mc) {
 		return topRightBottom(effectsBottom(mc), toastSlots(mc));
@@ -845,7 +874,8 @@ public final class RecordCard {
 		float icons = effectsClear(corner, guiW, counts[0], counts[1], mc.isDemo());
 		float pinned = pinnedClear(corner, guiW, NowPlayingHud.pinnedLines(mc, System.nanoTime()));
 		return corner(corner, guiW, guiH, effects, h, rightHanded, indicator,
-				Math.max(Math.max(Math.max(bossClear(corner, guiW, guiH, bars), topCorner(corner) ? demo : 0), icons), pinned),
+				Math.max(Math.max(Math.max(Math.max(bossClear(corner, guiW, guiH, bars), topCorner(corner) ? demo : 0), icons), pinned),
+				musicClear(corner, musicToastHeight())),
 				liftUp(canHurt, NowPlayingHud.healthTopUp(mc)), NowPlayingHud.bottomBox(), NowPlayingHud.actionBarShowing(mc), NowPlayingHud.topBox());
 	}
 

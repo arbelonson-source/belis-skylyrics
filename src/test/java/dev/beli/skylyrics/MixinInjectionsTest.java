@@ -37,7 +37,7 @@ class MixinInjectionsTest {
 			"@(Inject|WrapOperation|WrapMethod|WrapWithCondition|ModifyExpressionValue|ModifyReturnValue|ModifyVariable|ModifyArg|ModifyArgs|ModifyConstant|Redirect)\\(");
 
 	/** Mixins of features that work without them: each hook needs {@code require = 0}. */
-	private static final List<String> OPTIONAL = List.of("DebugScreenOverlayMixin", "GuiMixin", "LevelRendererMixin", "MinecraftFrameMixin");
+	private static final List<String> OPTIONAL = List.of("DebugScreenOverlayMixin", "GuiMixin", "LevelRendererMixin", "MinecraftFrameMixin", "NowPlayingToastMixin");
 	/**
 	 * The smooth-font hooks, which only make sense all together (a page of one size with letters placed for another would
 	 * come out garbled), so a missed one must stop the start with a clear message instead of half applying.
