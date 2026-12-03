@@ -16,6 +16,11 @@
 # for the version plus its required dependencies; the summary lists what was found (a name with no build is skipped).
 # With -f shaderpack=complementary-reimagined (or a https link to a pack's .zip, which pins the version) Iris starts with
 # that pack on; the summary says whether the mod sees shaders on.
+# With -f release_jar=v0.8.0 the game plays that RELEASE's jar (downloaded from the public release address into the game's
+# mods folder, no build) with the in-game updater on, and the check fails unless the updater replaces it with the newest
+# release's jar for the same Minecraft version (update_to = that release, default the latest) and the restarted game runs it
+# (the script defaults to .github/checks/updater.txt; mod_ref still supplies the game folder setup, give it this branch):
+#   gh workflow run screenshots.yml --ref ci/updatercheck -f version=1.21.1 -f mod_ref=ci/updatercheck -f release_jar=v0.8.0
 
 name: screenshots
 run-name: check ${{ inputs.version }} on ${{ inputs.mod_ref || github.ref_name }} (${{ inputs.script }})
@@ -42,6 +47,12 @@ on:
         type: string
         default: fabric
       extra_mods:
+        type: string
+        default: ''
+      release_jar:
+        type: string
+        default: ''
+      update_to:
         type: string
         default: ''
   workflow_dispatch:
@@ -71,6 +82,12 @@ on:
       extra_mods:
         description: 'Other Fabric mods to play next to the mod: Modrinth project names separated by commas (jade,appleskin; empty = none)'
         default: ''
+      release_jar:
+        description: 'Updater check: play this release tag (v0.8.0) jar, not a build, with updates on, and require the update to the newest release (empty = a normal check)'
+        default: ''
+      update_to:
+        description: 'With release_jar: the release the updater must install (0.9.0; empty = the latest release)'
+        default: ''
 
 permissions:
   contents: read
@@ -86,6 +103,8 @@ jobs:
       SHADERPACK: ${{ inputs.shaderpack }}
       LOADER: ${{ inputs.loader == 'quilt' && 'quilt' || '' }}
       EXTRA_MODS: ${{ inputs.extra_mods }}
+      RELEASE_JAR: ${{ inputs.release_jar }}
+      UPDATE_TO: ${{ inputs.update_to }}
     steps:
       - name: checkout the check tools
         uses: actions/checkout@v6
@@ -125,12 +144,15 @@ jobs:
         if: env.EXTRA_MODS != ''
         run: bash tools/.github/scripts/fetch-extra-mods.sh "$EXTRA_MODS" "$VERSION" "$RUNNER_TEMP/extra-mods"
       - name: build the mod
+        # A released jar is played as it is; nothing to build
+        if: env.RELEASE_JAR == ''
         working-directory: mod
         run: chmod +x ./gradlew && ./gradlew ":$VERSION:assemble"
       - name: play the check
         working-directory: mod
         run: |
           script=$SCRIPT
+          if [ -n "$RELEASE_JAR" ] && [ "$script" = .github/checks/pictures.txt ]; then script=.github/checks/updater.txt; fi
           if [ ! -f "$script" ] && [ -f "../tools/$script" ]; then script=../tools/$script; fi
           if [ -n "$EXTRA_MODS" ]; then export EXTRA_MODS_DIR=$RUNNER_TEMP/extra-mods; fi
           OUT=../out bash ../tools/.github/scripts/game-check.sh "$VERSION" "$script"

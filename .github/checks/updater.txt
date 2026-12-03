@@ -1,0 +1,5 @@
+# The updater check (screenshots.yml with release_jar=v0.8.0, game-check.sh RELEASE_JAR): a released jar plays with updates
+# on. The checks themselves are in game-check.sh (the log, the mods folder, a restart); this list only has to be playable
+# by the OLD release's test hook, so it holds nothing but a wait. A release's test hook may lack commands the current
+# one has (git show v0.8.0:src/client/java/dev/beli/skylyrics/dev/DevTestHook.java): keep to those, or none.
+sleep 5
