@@ -3,3 +3,4 @@
 ### Fixed
 
 - **Updates in a modpack with a linked mods folder.** A SkyLyrics brought by a packwiz modpack now also only tells you a new version is out when the mods folder is a link to another place, or the jar sits in a folder inside mods, instead of swapping its jar and getting the old one back from the pack. *(tested only)*
+- **Updates in a CurseForge app or Prism modpack.** When the CurseForge app or a Prism modpack instance lists SkyLyrics' jar, SkyLyrics now only tells you a new version is out instead of swapping its jar and getting the old one back from the pack. *(tested only)*

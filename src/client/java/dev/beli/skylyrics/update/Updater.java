@@ -265,8 +265,8 @@ public final class Updater {
 			LOG.info("Update {} not installed: the mod's jar is not a plain file in the mods folder, telling the player instead", release.version());
 			mode = Updates.NOTIFY;
 		}
-		if (jar != null && mode == Updates.INSTALL && packwizKeeps(jar, gameDir)) {
-			LOG.info("Update {} not installed: the modpack's installer (packwiz) keeps {} and would put it back next to the new one, telling the player instead",
+		if (jar != null && mode == Updates.INSTALL && (packwizKeeps(jar, gameDir) || launcherKeeps(jar, gameDir))) {
+			LOG.info("Update {} not installed: the modpack's manager (packwiz, the CurseForge app, Prism) keeps {} and would put it back next to the new one, telling the player instead",
 					release.version(), jar.getFileName());
 			mode = Updates.NOTIFY;
 		}
@@ -394,6 +394,100 @@ public final class Updater {
 			LOG.info("Could not read the modpack's {}: {}", PACKWIZ_MANIFEST, LogText.of(e));
 		}
 		return false;
+	}
+
+	/** The CurseForge app's file in an instance folder (the game folder itself): every addon it installed, with its file name. */
+	static final String CURSEFORGE_INSTANCE = "minecraftinstance.json";
+	private static final long MAX_MANAGER_FILE = 16L * 1024 * 1024;
+
+	/**
+	 * True when the CurseForge app, or a Prism or MultiMC instance made from a modpack, lists this jar by name. The CurseForge
+	 * app keeps minecraftinstance.json in the instance folder (installedAddons[].fileNameOnDisk). Prism marks a pack's instance
+	 * with ManagedPack=true in instance.cfg (the folder above .minecraft) and keeps the pack's own lists beside it: mrpack/
+	 * modrinth.index.json (files[].path), the override lists (mrpack/overrides.txt, client-overrides.txt, flame/overrides.txt)
+	 * and the mods/.index/*.pw.toml of what it installed (filename). Updating or repairing the pack from the manager puts those
+	 * files back. The Modrinth app keeps no such file in the instance folder (its links are in its own database), so it is not
+	 * seen here. A file that can't be read counts as none.
+	 */
+	static boolean launcherKeeps(Path jar, Path gameDir) {
+		String name = jar.getFileName().toString();
+		Path mods = jar.getParent();
+		Path up = mods == null ? null : mods.getParent();
+		for (Path dir : new Path[] {up, gameDir}) {
+			if (dir != null && (curseforgeLists(dir, name) || prismLists(dir, name))) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static String readSmall(Path file) throws IOException {
+		return Files.isRegularFile(file) && Files.size(file) <= MAX_MANAGER_FILE ? Files.readString(file, StandardCharsets.UTF_8) : null;
+	}
+
+	private static boolean curseforgeLists(Path instance, String name) {
+		try {
+			String text = readSmall(instance.resolve(CURSEFORGE_INSTANCE));
+			if (text != null && JsonParser.parseString(text) instanceof JsonObject root && root.get("installedAddons") instanceof com.google.gson.JsonArray addons) {
+				for (var addon : addons) {
+					if (addon instanceof JsonObject a && (name.equals(string(a, "fileNameOnDisk"))
+							|| a.get("installedFile") instanceof JsonObject f && name.equals(string(f, "fileNameOnDisk")))) {
+						return true;
+					}
+				}
+			}
+		} catch (IOException | RuntimeException e) {
+			LOG.info("Could not read the CurseForge app's {}: {}", CURSEFORGE_INSTANCE, LogText.of(e));
+		}
+		return false;
+	}
+
+	/** {@code dir} is the game folder (.minecraft); the Prism instance folder is its parent, or the folder itself for a pack above it. */
+	private static boolean prismLists(Path dir, String name) {
+		for (Path instance : new Path[] {dir.getParent(), dir}) {
+			try {
+				String cfg = instance == null ? null : readSmall(instance.resolve("instance.cfg"));
+				if (cfg == null || cfg.lines().noneMatch(l -> l.strip().equalsIgnoreCase("ManagedPack=true"))) {
+					continue;
+				}
+				String index = readSmall(instance.resolve("mrpack").resolve("modrinth.index.json"));
+				if (index != null && JsonParser.parseString(index) instanceof JsonObject root && root.get("files") instanceof com.google.gson.JsonArray files) {
+					for (var file : files) {
+						if (file instanceof JsonObject f && string(f, "path") instanceof String at && endsWithFile(at, name)) {
+							return true;
+						}
+					}
+				}
+				for (String list : new String[] {"mrpack/overrides.txt", "mrpack/client-overrides.txt", "flame/overrides.txt"}) {
+					String text = readSmall(instance.resolve(list));
+					if (text != null && text.lines().anyMatch(l -> endsWithFile(l.strip(), name))) {
+						return true;
+					}
+				}
+				for (Path gameFolder : new Path[] {instance.resolve(".minecraft"), instance.resolve("minecraft"), dir}) {
+					Path index2 = gameFolder.resolve("mods").resolve(".index");
+					if (Files.isDirectory(index2)) {
+						try (var toml = Files.newDirectoryStream(index2, "*.pw.toml")) {
+							for (Path t : toml) {
+								String text = readSmall(t);
+								if (text != null && text.lines().anyMatch(l -> l.strip().matches("filename\\s*=\\s*\"" + java.util.regex.Pattern.quote(name) + "\""))) {
+									return true;
+								}
+							}
+						}
+					}
+				}
+			} catch (IOException | RuntimeException e) {
+				LOG.info("Could not read the Prism instance's pack files: {}", LogText.of(e));
+			}
+		}
+		return false;
+	}
+
+	/** True when the listed place (forward or back slashes) is this file in the mods folder (or below it). */
+	private static boolean endsWithFile(String listed, String name) {
+		String p = listed.replace('\\', '/');
+		return p.startsWith("mods/") && p.endsWith("/" + name);
 	}
 
 	/** The first of the paths that is a real .jar inside the mods folder (links followed), or null. */
