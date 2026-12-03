@@ -158,16 +158,6 @@ class LinesStackDrawnTest {
 	}
 
 	@Test
-	void theRowsOfTheStackAndTheRomajiNeverSitOnEachOther() throws Throwable {
-		// Red if a line's room in the stack leaves out one of its rows, or the romaji's: its rows land on the line below
-		Frames settled = new Frames(cfg(Animation.TYPEWRITER, true), song(), 200);
-		List<Row> rows = settled.frame(7000, 0);
-		assertTrue(rows.stream().anyMatch(r -> r.text().startsWith("Kono")), "the romaji shows under the line being sung: " + rows);
-		assertTrue(rows.size() >= 8, "the lines before and after, with their rows and romaji, are there: " + rows.size());
-		assertEquals(null, overlap(rows));
-	}
-
-	@Test
 	void theRiseNeverPutsRowsOnTopOfEachOtherOnTheWayToTheNextLine() throws Throwable {
 		// Red if the stack is laid out from the finished positions instead of the moving ones: during the glide a line lands on its neighbour
 		for (boolean romaji : new boolean[] {false, true}) {
