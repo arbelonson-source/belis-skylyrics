@@ -1,0 +1,79 @@
+# Lyrics on the title screen with a line that wraps to two rows, fix/menuQ100 (Minecraft 1.21.11, the demo song with
+# made-up test lines, the lines 4 s each). Branch against main:
+#   gh workflow run screenshots.yml --ref fix/menuQ100 -f version=1.21.11 -f script=.github/checks/menu-QG100.txt
+#   gh workflow run screenshots.yml --ref fix/menuQ100 -f version=1.21.11 -f mod_ref=main -f script=.github/checks/menu-QG100.txt
+# The line being sung is about 60 letters, so it takes two rows in the title screen's lyrics, with a short line before
+# it and a short one after it. Each picture is taken about 2 s into the long line (it starts at 4 s, the song is set to 5 s).
+# Under the buttons the lyrics may only use the gap between the lowest button (Options / Quit) and the version and
+# copyright line at the bottom. At 640x480 GUI scale 2 and 1280x720 GUI scale 4 the gap is too small for the lyrics, so
+# none show (both, as before); the bigger GUI sizes show the room that is left.
+# 1 (menuQG100-640x480-gui2, menuQG100-1280x720-gui4, menuQG100-1280x720-gui3): 320x240, 320x180 and 427x240 GUI units: the
+#   gap under the buttons is too small (12 units or none), so no lyrics show (both, as before).
+# 2 (menuQG100-1152x576-gui2): 576x288 GUI units, about the smallest window whose gap shows the lyrics at all (48 units): branch: the long line whole in two rows, the short
+#   lines smaller above and below it, all inside the gap, the one above not touching the Options and Quit buttons and
+#   the one below not touching the footer text; main: the stack is about 20 % too tall for the gap, so the line above
+#   sits on the buttons' lower edge and the line below on the footer.
+# 3 (menuQG100-romaji-*): the same with two rows of romaji under the long line: branch: smaller still, everything inside
+#   the gap; main: the stack runs well into the buttons and the footer. menuQG100-romaji-1280x720-gui3: no lyrics (both).
+#   At 1920x1080 GUI 3 (640x360 units) there is
+#   room to spare: both the same, at the biggest size.
+
+cmd weather clear
+cmd time set midnight
+set layout LINES
+set titleScreenLyrics true
+set showPrevious true
+set showNext true
+set animation FADE
+set showRomaji true
+sleep 6
+
+lines Quiet lanterns drift | Neon skyline over the water tonight, and every window glows | Paper boats come home
+romaji
+quit
+sleep 5
+
+# 1: the small windows
+resize 640x480
+guiscale 2
+sleep 1
+seek 5
+sleep 2
+shot menuQG100-640x480-gui2
+resize 1280x720
+guiscale 4
+sleep 1
+seek 5
+sleep 2
+shot menuQG100-1280x720-gui4
+
+# 2: 1280x720 at GUI scale 3 (no room), then a 1152x576 window at GUI 2 (room for the stack)
+guiscale 3
+sleep 1
+seek 5
+sleep 2
+shot menuQG100-1280x720-gui3
+resize 1152x576
+guiscale 2
+sleep 1
+seek 5
+sleep 2
+shot menuQG100-1152x576-gui2
+
+# 3: the same with romaji under the long line
+romaji Kono yoru wa itsu made mo tsuzuku to shinjite ita no ni kimi wa mou kaette konai to wakatte iru yo ne, sore demo ima mo | Mae
+seek 5
+sleep 2
+shot menuQG100-romaji-1152x576-gui2
+resize 1280x720
+guiscale 3
+sleep 1
+seek 5
+sleep 2
+shot menuQG100-romaji-1280x720-gui3
+resize 1920x1080
+guiscale 3
+sleep 1
+seek 5
+sleep 2
+shot menuQG100-romaji-1920x1080-gui3
