@@ -32,6 +32,8 @@ public final class IntroScreen extends Screen {
 	private static final int PANEL_W = 300;
 	private static final int PANEL_H = 190;
 	private static final int MARGIN = 4;
+	/** The buttons' usual widths on a full-size panel (see {@link #bw}). */
+	static final int SKIP_W = 80, SHOW_W = 120, BACK_W = 60, NEXT_W = 60, SETTINGS_W = 100, DONE_W = 60, LAYOUT_W = 84, DEMO_MARGIN = 70;
 
 	private final @Nullable Screen parent;
 	private final SkyLyricsConfig cfg = SkyLyricsConfig.get();
@@ -241,8 +243,8 @@ public final class IntroScreen extends Screen {
 		buttons.clear();
 		switch (page) {
 			case 0 -> {
-				add("skip", Tr.t("Skip"), null, px + 12, bottom, bw(80, pw), this::finish);
-				add("next", Tr.t("Show me around"), null, px + pw - 12 - bw(120, pw), bottom, bw(120, pw), () -> go(1));
+				add("skip", Tr.t("Skip"), null, px + 12, bottom, bw(SKIP_W, pw), this::finish);
+				add("next", Tr.t("Show me around"), null, px + pw - 12 - bw(SHOW_W, pw), bottom, bw(SHOW_W, pw), () -> go(1));
 				return;
 			}
 			case 1 -> {
@@ -252,7 +254,7 @@ public final class IntroScreen extends Screen {
 			}
 			case 2 -> {
 				Layout[] layouts = {Layout.WORLD, Layout.ARC, Layout.LINES};
-				int w3 = bw(84, pw);
+				int w3 = bw(LAYOUT_W, pw);
 				int x = px + (pw - 3 * w3 - 16) / 2;
 				for (Layout layout : layouts) {
 					String name = layoutName(layout);
@@ -264,7 +266,7 @@ public final class IntroScreen extends Screen {
 					x += w3 + 8;
 				}
 			}
-			case 3 -> add("demo", cfg.demoMode ? Tr.t("Demo song: on") : Tr.t("Demo song: off"), null, px + 70 * pw / PANEL_W, demoY(py, ph), pw - 140 * pw / PANEL_W, () -> {
+			case 3 -> add("demo", cfg.demoMode ? Tr.t("Demo song: on") : Tr.t("Demo song: off"), null, px + DEMO_MARGIN * pw / PANEL_W, demoY(py, ph), pw - 2 * DEMO_MARGIN * pw / PANEL_W, () -> {
 				cfg.demoMode = !cfg.demoMode;
 				unsaved = true;
 				SkyLyricsClient mod = SkyLyricsClient.get();
@@ -274,19 +276,19 @@ public final class IntroScreen extends Screen {
 				rebuild();
 			});
 			case 4 -> {
-				add("back", Tr.t("Back"), null, px + 12, bottom, bw(60, pw), () -> go(3));
-				add("settings", Tr.t("All settings"), null, px + pw / 2 - bw(100, pw) / 2, bottom, bw(100, pw), () -> {
+				add("back", Tr.t("Back"), null, px + 12, bottom, bw(BACK_W, pw), () -> go(3));
+				add("settings", Tr.t("All settings"), null, px + pw / 2 - bw(SETTINGS_W, pw) / 2, bottom, bw(SETTINGS_W, pw), () -> {
 					finish();
 					setScreen(new SkyLyricsScreen(parent));
 				});
-				add("done", Tr.t("Done"), null, px + pw - 12 - bw(60, pw), bottom, bw(60, pw), this::finish);
+				add("done", Tr.t("Done"), null, px + pw - 12 - bw(DONE_W, pw), bottom, bw(DONE_W, pw), this::finish);
 				return;
 			}
 			default -> {
 			}
 		}
-		add("back", Tr.t("Back"), null, px + 12, bottom, bw(60, pw), () -> go(page - 1));
-		add("next", Tr.t("Next"), null, px + pw - 12 - bw(60, pw), bottom, bw(60, pw), () -> go(page + 1));
+		add("back", Tr.t("Back"), null, px + 12, bottom, bw(BACK_W, pw), () -> go(page - 1));
+		add("next", Tr.t("Next"), null, px + pw - 12 - bw(NEXT_W, pw), bottom, bw(NEXT_W, pw), () -> go(page + 1));
 	}
 
 	/**

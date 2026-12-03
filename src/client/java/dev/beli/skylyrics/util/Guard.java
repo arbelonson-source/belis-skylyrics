@@ -41,7 +41,7 @@ public final class Guard {
 	private static final Guard SHARED = new Guard(System::nanoTime, new Sink() {
 		@Override
 		public void first(String what, Throwable error) {
-			LOG.error("Error in {}; its drawing pauses for a few seconds (later ones are only counted)", what, error);
+			LOG.error("Error in {}; its drawing pauses for a few seconds (later ones are only counted)\n{}", what, scrubbedTrace(error));
 		}
 
 		@Override
@@ -49,6 +49,13 @@ public final class Guard {
 			LOG.error("{} more error(s) in {} in the last minute", errors, what);
 		}
 	});
+
+	/** The error with its stack trace and causes as text for the log, minus the player's home folder, tokens and sign-in codes. */
+	public static String scrubbedTrace(Throwable error) {
+		java.io.StringWriter text = new java.io.StringWriter();
+		error.printStackTrace(new java.io.PrintWriter(text));
+		return LogText.scrub(text.toString());
+	}
 
 	/** Runs a plain body through the two-value {@link #attempt}. */
 	private static final BiConsumer<Runnable, Object> RUN = (body, unused) -> body.run();
