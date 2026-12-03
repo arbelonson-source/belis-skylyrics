@@ -40,6 +40,9 @@ jobs:
         run: chmod +x ./gradlew
       - name: build
         run: ./gradlew build
+      - name: test the release latest-mark script
+        if: matrix.os == 'ubuntu-24.04'
+        run: bash .github/scripts/test-may-be-latest.sh
       - name: check the music helper tests really ran
         if: matrix.os != 'macos-15'
         # The tests that drive the real PowerShell helper skip themselves when PowerShell isn't found, so check by name
