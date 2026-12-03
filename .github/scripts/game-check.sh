@@ -190,6 +190,9 @@ rm -f "$LOG" "$RUN/skylyrics-test.txt"
 # this SDL finds no window type, the game falls back to Vulkan and Iris crashes there (it calls OpenGL). The pictures
 # are read from the game's own frame, not from the window, so they don't change.
 export SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER=skip
+# The runner has no sound card, so the game turned its sound off and never played music (no "Now Playing" toast). OpenAL
+# Soft's null driver gives it a silent one.
+export ALSOFT_DRIVERS=null
 LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 ${SCREEN_W}x${SCREEN_H}x24" \
 	./gradlew --no-configuration-cache ":$VER:runProductionClient" -PquickPlay=SkyTest -PwindowSize="$SIZE" ${LOADER:+-Ploader="$LOADER"} ${EXTRA_MODS_DIR:+-Pextra_mods_dir="$EXTRA_MODS_DIR"} \
 	> "$OUT/game.log" 2>&1 &

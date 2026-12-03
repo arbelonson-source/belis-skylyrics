@@ -10,8 +10,20 @@ import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
 
 /** Leaves out mixins that another installed mod already does the job of, so the two don't fight over the same code. */
 public final class SkyLyricsMixinPlugin implements IMixinConfigPlugin {
+	/** False for a mixin whose target class this Minecraft version does not have (the "Now Playing" toast came in 1.21.8). */
+	public static boolean existsOnThisVersion(String mixinSimpleName) {
+		//? if <1.21.8 {
+		/*return !mixinSimpleName.equals("NowPlayingToastMixin");
+		*///?} else {
+		return true;
+		//?}
+	}
+
 	@Override
 	public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
+		if (!existsOnThisVersion(mixinClassName.substring(mixinClassName.lastIndexOf('.') + 1))) {
+			return false;
+		}
 		// The per-frame hook for the dev test screen is only needed when the test hook is on
 		if (mixinClassName.endsWith(".MinecraftFrameMixin")) {
 			return TestHookSwitch.enabled();
