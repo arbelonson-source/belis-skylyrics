@@ -1,0 +1,37 @@
+# Shelf: Right in the last column (fix/libviewsQG11), with the demo's made-up library, shelf view, GUI scale 2 in a
+# 1280x960 window (640x480 GUI), so the shelf has several rows.
+# - libraryQG11-shelf-end: End chooses the last cover (the bottom of the last column); Right twice must leave it chosen.
+# - libraryQG11-shelf-lastcol: Up chooses the cover above it in the same column; Right once more must leave that cover
+#   chosen. Before the fix the choice slid back down to the column's last cover.
+# Run it: gh workflow run screenshots.yml --ref <branch> -f version=1.21.11 -f script=.github/checks/library-QG11.txt
+
+cmd weather clear
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+look 0 -20
+sleep 6
+resize 1280x960
+guiscale 2
+sleep 2
+
+set libraryView SHELF
+screen dev.beli.skylyrics.gui.LibraryScreen
+sleep 3
+key end
+sleep 1
+key end
+sleep 1
+key end
+sleep 1.5
+key right
+sleep 0.5
+key right
+sleep 1.5
+shot libraryQG11-shelf-end
+key up
+sleep 0.5
+key right
+sleep 1.5
+shot libraryQG11-shelf-lastcol
+close
