@@ -143,7 +143,7 @@ public final class Updater {
 				.resolve("update-refused.json");
 		notice = look(mode, () -> {
 			return fetchReply(api, LATEST, Updater::allowedApiRedirect);
-		}, http, jar, mods, runningVersion, mcKey, memory, Updater::running);
+		}, http, jar, mods, FabricLoader.getInstance().getGameDir(), runningVersion, mcKey, memory, Updater::running);
 	}
 
 	/**
@@ -237,6 +237,12 @@ public final class Updater {
 	 */
 	static Notice look(Updates mode, Latest latest, HttpClient http, Path jar, Path mods, String runningVersion, String mcKey,
 			Path memory, UnaryOperator<String> running) throws Exception {
+		return look(mode, latest, http, jar, mods, null, runningVersion, mcKey, memory, running);
+	}
+
+	/** As above, with the game folder given ({@code gameDir}, null when it isn't known): where a modpack's manifest is looked for as well. */
+	static Notice look(Updates mode, Latest latest, HttpClient http, Path jar, Path mods, Path gameDir, String runningVersion,
+			String mcKey, Path memory, UnaryOperator<String> running) throws Exception {
 		if (mode == Updates.OFF || mcKey == null) {
 			return null;
 		}
@@ -259,7 +265,7 @@ public final class Updater {
 			LOG.info("Update {} not installed: the mod's jar is not a plain file in the mods folder, telling the player instead", release.version());
 			mode = Updates.NOTIFY;
 		}
-		if (jar != null && mode == Updates.INSTALL && packwizKeeps(jar)) {
+		if (jar != null && mode == Updates.INSTALL && packwizKeeps(jar, gameDir)) {
 			LOG.info("Update {} not installed: the modpack's installer (packwiz) keeps {} and would put it back next to the new one, telling the player instead",
 					release.version(), jar.getFileName());
 			mode = Updates.NOTIFY;
@@ -348,12 +354,19 @@ public final class Updater {
 	 * be back next to the new one. Its manifest is in the pack folder, the game folder holding the mods folder, and gives
 	 * each file's place relative to it ("cachedLocation", like "mods/x.jar"). A manifest that can't be read counts as none.
 	 */
-	static boolean packwizKeeps(Path jar) {
+	static boolean packwizKeeps(Path jar, Path gameDir) {
+		// The jar's path is the real one (links followed), so its folder's parent is not the game folder when the mods folder
+		// is a link, and a jar in a subfolder of mods has the mods folder there: the game folder Fabric gave is looked in too
 		Path mods = jar.getParent();
-		Path pack = mods == null ? null : mods.getParent();
-		if (pack == null) {
-			return false;
-		}
+		Path up = mods == null ? null : mods.getParent();
+		return up != null && packwizLists(jar, up) || gameDir != null && !gameDir.equals(up) && packwizLists(jar, gameDir);
+	}
+
+	static boolean packwizKeeps(Path jar) {
+		return packwizKeeps(jar, null);
+	}
+
+	private static boolean packwizLists(Path jar, Path pack) {
 		Path manifest = pack.resolve(PACKWIZ_MANIFEST);
 		try {
 			if (!Files.isRegularFile(manifest) || Files.size(manifest) > MAX_PACKWIZ_MANIFEST) {
@@ -364,10 +377,12 @@ public final class Updater {
 				return false;
 			}
 			Path own = jar.toAbsolutePath().normalize();
+			Path ownReal = real(jar);
 			for (var entry : files.entrySet()) {
 				if (entry.getValue() instanceof JsonObject file && string(file, "cachedLocation") instanceof String at) {
 					try {
-						if (pack.resolve(at).toAbsolutePath().normalize().equals(own)) {
+						Path listed = pack.resolve(at).toAbsolutePath().normalize();
+						if (listed.equals(own) || real(listed).equals(ownReal)) {
 							return true;
 						}
 					} catch (java.nio.file.InvalidPathException e) {
