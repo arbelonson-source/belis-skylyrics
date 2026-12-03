@@ -141,10 +141,21 @@ public final class SafeFile {
 	/** A settings-sized file (heard list, sign-in) bigger than this is not ours: reading it whole could run the game out of memory. */
 	public static final long MAX_SMALL_FILE = 1_000_000;
 
+	/**
+	 * The settings file's limit. A real one is about 30 KB with 500 song timings; the worst the game can write (500 timings
+	 * with the longest keys, in 3-byte characters) is about 1.5 MB, over {@link #MAX_SMALL_FILE}, so it has its own.
+	 */
+	public static final long MAX_SETTINGS_FILE = 10_000_000;
+
 	/** True when the file is bigger than {@link #MAX_SMALL_FILE}; false when it can't be sized (the read will say why). */
 	public static boolean tooBig(Path file) {
+		return tooBig(file, MAX_SMALL_FILE);
+	}
+
+	/** True when the file is bigger than {@code limit} bytes; false when it can't be sized (the read will say why). */
+	public static boolean tooBig(Path file, long limit) {
 		try {
-			return Files.size(file) > MAX_SMALL_FILE;
+			return Files.size(file) > limit;
 		} catch (IOException e) {
 			return false;
 		}
