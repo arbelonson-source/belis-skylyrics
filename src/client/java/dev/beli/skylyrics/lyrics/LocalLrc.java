@@ -196,6 +196,11 @@ final class LocalLrc {
 		if (path == null || !path.startsWith("/") || path.indexOf('\0') >= 0) {
 			return null;
 		}
+		// "file:////server/share/x" is a path starting "//": Windows opens it as the network share \\server\share (another machine, and a
+		// sign-in sent to it), so it is as foreign as "file://server/..." above
+		if (path.startsWith("//") || path.indexOf('\\') >= 0 && java.io.File.separatorChar == '\\') {
+			return null;
+		}
 		try {
 			// Through a file URI so a Windows "/C:/music/x" becomes its drive path too (the tests run there)
 			Path file = Path.of(new URI("file", null, path, null));
@@ -232,7 +237,7 @@ final class LocalLrc {
 		return bytes.length > MAX_BYTES ? null : decode(bytes);
 	}
 
-	/** UTF-8 (the usual, with or without its byte order mark), or UTF-16 with its mark (Notepad's "Unicode"); anything else isn't text we can read. */
+	/** UTF-8 (the usual, with or without its byte order mark), or UTF-16 (Notepad's "Unicode", with its mark or, spotted by its NULs, without); anything else isn't text we can read. */
 	private static @Nullable String decode(byte[] bytes) {
 		java.nio.charset.Charset charset = StandardCharsets.UTF_8;
 		int skip = 0;
@@ -244,6 +249,10 @@ final class LocalLrc {
 			skip = 2;
 		} else if (bytes.length >= 3 && (bytes[0] & 0xFF) == 0xEF && (bytes[1] & 0xFF) == 0xBB && (bytes[2] & 0xFF) == 0xBF) {
 			skip = 3; // Notepad's "UTF-8 with BOM": not part of the text, and the timed-lines check shouldn't rely on the parser dropping it
+		} else if (bytes.length >= 4 && bytes[0] != 0 && bytes[1] == 0 && bytes[2] != 0 && bytes[3] == 0) {
+			charset = StandardCharsets.UTF_16LE; // no mark, but "[\0" "0\0": a file's first line is "[" and digits (UTF-8 never has a NUL there)
+		} else if (bytes.length >= 4 && bytes[0] == 0 && bytes[1] != 0 && bytes[2] == 0 && bytes[3] != 0) {
+			charset = StandardCharsets.UTF_16BE;
 		}
 		try {
 			return charset.newDecoder().onMalformedInput(CodingErrorAction.REPORT).onUnmappableCharacter(CodingErrorAction.REPORT)

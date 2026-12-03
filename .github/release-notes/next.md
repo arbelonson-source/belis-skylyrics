@@ -2,6 +2,7 @@
 
 ### Fixed
 
+- **Lyrics file saved as plain "Unicode".** A .lrc file beside a song that was saved as UTF-16 without the invisible marker some programs leave is now read, instead of being ignored in favour of the lyrics sites; and a song address written as `file:////server/share/...` is no longer treated as a file on this computer (on Windows it pointed at another machine's share). *(tested only)*
 - **Switching apps between songs.** On Windows, when the app you listen to says "changing" or "opened" for a moment between two songs while another app (a browser tab, say) is also playing, SkyLyrics no longer jumps over to the other app and stays there. *(tested only)*
 - **Shelf: Right at the end.** In the library's shelf view, pressing Right in the last column of covers no longer slides the choice down that column; it stays put, so the arrow keys can go on to the line after the covers. *(seen in a test game)*
 - **Long line on the title screen.** A lyric line that wraps to two rows, or has romaji under it, no longer pushes the lines above and below it onto the title screen's buttons or the version text: the lyrics there now get smaller to fit the room under the buttons, and sit in the middle of it. *(seen in a test game)*
