@@ -217,7 +217,7 @@ public final class ScreenLayer {
 					Class<?> api = Class.forName("net.irisshaders.iris.api.v0.IrisApi");
 					irisInstance = api.getMethod("getInstance");
 					irisShadersOn = api.getMethod("isShaderPackInUse");
-				} catch (ReflectiveOperationException e) {
+				} catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
 					SkyLyricsClient.LOG.warn("Couldn't reach the Iris API, assuming no shaders: {}", e.toString());
 					SkyLyricsClient.LOG.debug("Iris API lookup failed", e);
 				}
@@ -226,10 +226,23 @@ public final class ScreenLayer {
 		if (irisShadersOn == null) {
 			return false;
 		}
+		return askShaders(irisInstance, irisShadersOn, e -> {
+			irisShadersOn = null; // switched off for the rest of the session, like a failed lookup
+			SkyLyricsClient.LOG.warn("Iris's shader question failed, assuming no shaders from now on: {}", e.toString());
+			SkyLyricsClient.LOG.debug("Iris shader question failed", e);
+		});
+	}
+
+	/**
+	 * Asks Iris whether a shader pack is in use. This runs in the world-render events with nothing around it, so whatever
+	 * Iris's API does (throws, or answers with a type this build does not expect after a rename) is handed to
+	 * {@code failed} (once, the caller switches the question off) and answered as "no shaders", never thrown.
+	 */
+	static boolean askShaders(Method instance, Method inUse, java.util.function.Consumer<Throwable> failed) {
 		try {
-			return (boolean) irisShadersOn.invoke(irisInstance.invoke(null));
-		} catch (ReflectiveOperationException e) {
-			irisShadersOn = null;
+			return (boolean) inUse.invoke(instance.invoke(null));
+		} catch (Exception | LinkageError e) { // not the JVM's own fatal errors
+			failed.accept(e instanceof java.lang.reflect.InvocationTargetException && e.getCause() != null ? e.getCause() : e);
 			return false;
 		}
 	}
