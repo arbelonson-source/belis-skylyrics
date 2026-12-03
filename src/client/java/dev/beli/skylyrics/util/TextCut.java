@@ -56,8 +56,21 @@ public final class TextCut {
 
 	/** The first whole character people see in {@code text} (a flag, an emoji with its joiners, a letter with its accents), after leading space is dropped; "" if there is none. */
 	public static String first(String text) {
-		String s = text.strip();
+		String s = visible(text);
 		return s.isEmpty() ? "" : firstOf(s);
+	}
+
+	/** {@code text} without what can't be seen in front of it: spaces, and marks such as left-to-right (U+200E), zero-width space or a byte-order mark. */
+	private static String visible(String text) {
+		int i = 0;
+		while (i < text.length()) {
+			int cp = text.codePointAt(i);
+			if (!(Character.isWhitespace(cp) || Character.isSpaceChar(cp) || Character.getType(cp) == Character.FORMAT || Character.isISOControl(cp))) {
+				break;
+			}
+			i += Character.charCount(cp);
+		}
+		return text.substring(i);
 	}
 
 	/** Longest first character kept whole: a family emoji is 11 units, so a bigger one is a pile of marks. */
@@ -65,7 +78,7 @@ public final class TextCut {
 
 	/** {@link #first}, but a character with more than {@link #MAX_INITIAL} units (hundreds of combining marks) is cut to its base character. */
 	public static String initial(String text) {
-		String s = text.strip();
+		String s = visible(text);
 		if (s.isEmpty()) {
 			return "";
 		}
