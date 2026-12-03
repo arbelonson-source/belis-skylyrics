@@ -2,5 +2,6 @@
 
 ### Fixed
 
+- **Lyric line lost behind an offset tag.** A line like `[offset:+500][00:12.00]words`, with the offset tag right in front of the time stamp, was dropped from the lyrics; it is shown now, and the offset still applies. *(tested only)*
 - **Record card under the music pop-up.** On Minecraft 1.21.8 and later, a Record card in the top left corner now moves down below Minecraft's own "Now Playing" music pop-up while it shows, and back up when it slides away, instead of sitting on top of it. *(seen in a test game)*
 - **Update that does not fit your game.** When an update is skipped because it needs another Minecraft version, the pop-up now says "Minecraft >=1.21.11 <1.22.0" instead of the made-up "Minecraft 1.21.11.x". *(tested only)*
