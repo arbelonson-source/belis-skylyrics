@@ -3,6 +3,7 @@ package dev.beli.skylyrics.media;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -1119,6 +1120,72 @@ class SpotifyWebSourceTest {
 		assertTrue(slept[0] > 0 && slept[0] <= 3500, "it waited a bounded while for the other game: " + slept[0]);
 		assertFalse(Files.exists(dir.resolve("login.json")));
 		assertEquals(SpotifyWebSource.Account.SIGNED_OUT, source.account());
+	}
+
+	@Test
+	void aDroppedConnectionAtRenewalKeepsTheSignInAndWorksWhenTheNetworkReturns(@TempDir Path dir) throws Exception {
+		// Catches: a network error treated like a revoked token (signed out, file deleted) so the player has to sign in again
+		FakeHttp http = new FakeHttp(204);
+		SpotifyWebSource source = signedIn(dir, http);
+		source.sleeper = ms -> fail("a dropped connection isn't a refused token, no other login is waited for");
+		http.tokenThrows = new java.net.ConnectException("Network is unreachable");
+		assertThrows(IOException.class, source::poll);
+		assertEquals(SpotifyWebSource.Account.SIGNED_IN, source.account());
+		assertTrue(Files.readString(dir.resolve("login.json")).contains("\"refreshToken\":\"r\""));
+		http.tokenThrows = null;
+		source.settle(System.nanoTime() - 60_000_000_000L);
+		source.poll();
+		assertEquals(List.of("Bearer fresh"), http.bearers);
+		assertNull(source.failing());
+	}
+
+	@Test
+	void aRevokedRefreshTokenSignsOutOnceAndNeverAsksSpotifyAgain(@TempDir Path dir) throws Exception {
+		// Catches: a revoked token (400 invalid_grant) kept and tried again at every poll, a refresh storm
+		FakeHttp http = new FakeHttp(204);
+		SpotifyWebSource source = signedIn(dir, http);
+		source.sleeper = ms -> { };
+		http.acceptedRefresh = java.util.Set.of();
+		IOException first = assertThrows(IOException.class, source::poll);
+		assertEquals("Spotify signed you out, sign in again", first.getMessage());
+		for (int i = 0; i < 5; i++) {
+			source.settle(System.nanoTime() - 60_000_000_000L);
+			IOException again = assertThrows(IOException.class, source::poll);
+			assertNotEquals(first.getMessage(), again.getMessage(), "the signed-out notice is shown once");
+		}
+		assertEquals(List.of("token"), http.calls, "one token call, no api call, nothing after the sign-out");
+		assertEquals(SpotifyWebSource.Account.SIGNED_OUT, source.account());
+	}
+
+	@Test
+	void twoRequestsNeedingANewTokenAtOnceShareOneRefresh(@TempDir Path dir) throws Exception {
+		// Catches: the library and the now-playing poll both refreshing, so the second one overwrites the first one's token
+		FakeHttp http = new FakeHttp(204);
+		SpotifyWebSource source = signedIn(dir, http);
+		java.util.concurrent.atomic.AtomicInteger tokenCalls = new java.util.concurrent.atomic.AtomicInteger();
+		java.util.concurrent.CountDownLatch inside = new java.util.concurrent.CountDownLatch(1);
+		http.duringToken = () -> {
+			tokenCalls.incrementAndGet();
+			inside.countDown();
+			try {
+				Thread.sleep(300); // long enough for the other request to arrive while this refresh is on its way
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
+		};
+		java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+		try {
+			java.util.concurrent.Future<java.net.http.HttpResponse<String>> a = pool.submit(() -> source.call("GET", "/me/player", null));
+			assertTrue(inside.await(10, java.util.concurrent.TimeUnit.SECONDS));
+			java.util.concurrent.Future<java.net.http.HttpResponse<String>> b = pool.submit(() -> source.call("GET", "/me/player", null));
+			String tokenA = a.get(20, java.util.concurrent.TimeUnit.SECONDS).request().headers().firstValue("Authorization").orElse("");
+			String tokenB = b.get(20, java.util.concurrent.TimeUnit.SECONDS).request().headers().firstValue("Authorization").orElse("");
+			assertEquals("Bearer fresh", tokenA);
+			assertEquals(tokenA, tokenB);
+			assertEquals(1, tokenCalls.get());
+		} finally {
+			pool.shutdownNow();
+		}
 	}
 
 	@Test
