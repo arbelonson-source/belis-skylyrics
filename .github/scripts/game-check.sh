@@ -386,6 +386,11 @@ update_check() {
 	done
 	echo "- updater lines of the first start:" >> "$SUMMARY"
 	{ grep -E "Updated SkyLyrics|Update |update |SkyLyrics.*(is out|downloaded)" "$LOG" | head -8 | sed 's/^/  - `/; s/$/`/'; } >> "$SUMMARY" || true
+	if [ -z "$found" ] && grep -qE "Update check got HTTP (403|429)" "$LOG"; then
+		# The updater asks GitHub's API without a sign-in, 60 times an hour per address, and runners share addresses
+		echo "- **FAILED: GitHub's API turned the update check away (HTTP 403/429, its limit for the runner's shared address); run it again**" >> "$SUMMARY"
+		fail "GitHub's API turned the update check away (rate limit for the runner's shared address): run it again, this says nothing about the updater" "$LOG"
+	fi
 	if [ -z "$found" ]; then
 		echo "- **FAILED: the updater did not install $NEW_NAME in 5 minutes**" >> "$SUMMARY"
 		fail "the updater of $RELEASE_JAR did not install $NEW_NAME (log line \"$ok\" never came)" "$LOG"
