@@ -187,8 +187,8 @@ final class LibraryViews {
 		}
 		int index = newCol * rows + newRow;
 		if (index >= count) {
-			// A short last column: land on its last cover, but never move backwards
-			return dCol > 0 && count - 1 > selected ? count - 1 : selected;
+			// A short last column: land on its last cover, but only when there is a column to go to (not down within the last one)
+			return dCol > 0 && newCol * rows < count ? count - 1 : selected;
 		}
 		return index;
 	}
