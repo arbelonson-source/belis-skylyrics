@@ -1,7 +1,7 @@
 # Beli's SkyLyrics
 
 Synced lyrics for the song you're listening to, glowing in the Minecraft sky.
-A free, open-source Fabric mod for Minecraft 1.21.1, 1.21.4, 1.21.5, 1.21.6 to 1.21.8, 1.21.10, 1.21.11, 26.1, 26.2 and 26.3.
+A free, open-source mod for Fabric and Quilt, for Minecraft 1.21.1, 1.21.4, 1.21.5, 1.21.6 to 1.21.8, 1.21.10, 1.21.11, 26.1, 26.2 and 26.3.
 
 ![Lyrics fading in word by word over a sunset](docs/demo.webp)
 
@@ -13,6 +13,7 @@ Download it from the [Releases page](https://github.com/arbelonson-source/belis-
 
 - Sees what's playing on your PC: Spotify, a browser tab, or any other player that shows up in your media controls. Works on Linux and on Windows 10 and 11. On macOS it works with the Spotify and Apple Music apps.
 - Gets the synced lyrics from [LRCLIB](https://lrclib.net) and shows them line by line, in time with the song. When LRCLIB is down or doesn't have a song, it asks [NetEase Cloud Music](https://music.163.com) instead.
+- On Linux, your own .lrc files come first: if your music player plays a file from your computer and there is a "Song.lrc" next to "Song.flac" (the kind LRCGET and the MusicBrainz Picard plugins make), SkyLyrics shows that file's lyrics before asking any lyrics site. A "Song.txt" works too when it has time stamps. Nothing about your files is sent anywhere.
 - Three layouts. **Arc** shows the line being sung on a gentle curve, each word tilted a little. **Lines** shows the previous, current and next lines, straight and centred. **World** places each word or two in the world around you as it's sung.
 - In the **World** layout, words can flow into a line that glides in and lands with a flash. Each row bows gently, like handwriting across the sky. They keep clear of the middle of your view, slide out of each other's way, come out in front of hills and walls instead of sinking into them, and move off other players (handy in PvP). Hit a word to knock it back. When you die, the words drop out of the sky, spinning as they fade. You choose how words arrive (pop, drop, zoom, fade in, or typed letter by letter) and how they leave (shrink, float up, blow away, sink or dissolve). Their glow is a deeper shade of the letters' colour, like neon, and **Soft edges** drops the dark outline for the softest look. Most of these can be turned off under **Position**.
 - **Sky mode** puts the lyrics far away in the sky. **Floating mode** keeps them in front of you. **View lock** (under **Lyrics → Position**, or the "Lock lyrics here" key you set) pins the lyrics where you are looking right now, so they stay put while you look around.
@@ -33,14 +34,14 @@ Download it from the [Releases page](https://github.com/arbelonson-source/belis-
 - A **song library** (press **N**) with your Spotify liked songs and playlists. Show it as a grid, a shelf or a carousel. Search, then click a song to play it. Sign in to Spotify on the **Music** tab first. Without Spotify, it shows a **Recently heard** list of the songs you have played lately instead, kept on this computer only (clicking one to play it again works on Linux). You can empty it with **Forget recently heard** on the **Music** tab.
 - Lyrics that have no timing are spread evenly over the song (**Untimed lyrics** on the **Music** tab, on at first). When a lyrics file gives a line and its translation at the same time, they show together as "line / translation". For songs whose lyrics NetEase also has in Latin letters (many Japanese songs), **Romaji** (**Lyrics** tab, **Lines** card) shows them as a small dimmer line under the sung line in the Lines and Arc layouts (off at first). Korean lines get one worked out on your computer when NetEase has none.
 - Lyrics come early or late? Fix the timing once and it's remembered for that song.
-- Works with Sodium and Iris shaders. The smooth letters stay smooth with shader packs on. The **Draw on top** setting keeps the lyrics bright and in front of shader clouds, rain and fog.
+- Works with Sodium and Iris shaders. It was also played next to Jade, WTHIT, Xaero's Minimap and World Map, AppleSkin, ImmediatelyFast, Entity Culling, Distant Horizons, Zoomify, Dynamic FPS, Continuity and BetterF3 (on two or three of Minecraft 1.21.1, 1.21.11 and 26.3 each): the lyrics, the top bar, the Record card and the settings showed as usual. With Jade or WTHIT installed, the top bar moves down below their block panel while you look at a block. The smooth letters stay smooth with shader packs on. The **Draw on top** setting keeps the lyrics bright and in front of shader clouds, rain and fog.
 - A settings screen with a live preview and play/pause/next buttons. Open it with **J** or through Mod Menu. You can use it with the keyboard alone (Tab or the arrow keys to move, Left and Right to change a value, Enter or Space to press, Page Up and Page Down to scroll, Ctrl+Tab for the next tab, Ctrl+F, or Cmd+F on a Mac, to search). With the Narrator on, each row reads out its name, its value and its place in the list, and so does the song library. The Narrator also reads the mod's messages above the hotbar and its pop-ups.
 - A demo mode with a built-in song, so you can try it without any music playing.
 - Hebrew and Arabic lyrics are written from the right, with Arabic letters joined properly.
 - Smooth letters for Latin, Cyrillic (Russian, Ukrainian and more), Greek, Vietnamese, Hebrew and Arabic lyrics. Chinese, Japanese, Korean, Thai and emoji are drawn with Minecraft's own font, as sharp with the smooth letter styles as with the Minecraft one.
 - A short welcome tour the first time you start the game lets you pick a look and a layout, and tells you how your music is found.
 - Updates itself: a new version downloads in the background and a pop-up tells you to restart Minecraft. An update that needs a newer Minecraft or Fabric API than yours isn't installed: the pop-up tells you what to update, and your working version stays. On the **About** tab you can set **Updates** to **Tell me** for just a notice, or turn it off. In a modpack that packwiz keeps up to date, it only tells you.
-- English, Spanish, Portuguese (Brazil and Portugal), German, French, Russian, Ukrainian and Hebrew. The settings, their numbers and the top bar's clock follow your Minecraft language.
+- English, Spanish (Spain and Latin America), Portuguese (Brazil and Portugal), German (Germany, Austria and Switzerland), French (France and Canada), Russian, Ukrainian and Hebrew. The settings, song library, top bar, Record card and tour, their numbers and the top bar's clock follow your Minecraft language.
 
 ## Pictures
 
@@ -61,9 +62,9 @@ Download it from the [Releases page](https://github.com/arbelonson-source/belis-
 
 ## Install
 
-Each release has one jar per Minecraft version. Pick the one whose name ends in your version: `+1.21.1.jar`, `+1.21.4.jar`, `+1.21.5.jar`, `+1.21.8.jar` (for 1.21.6, 1.21.7 and 1.21.8), `+1.21.10.jar`, `+1.21.11.jar`, `+26.1.jar` (for 26.1, 26.1.1 and 26.1.2), `+26.2.jar` or `+26.3.jar`.
+Each release has nine jars, one per Minecraft version from 1.21.1 to 26.3. Pick the one whose name ends in your version: `+1.21.1.jar`, `+1.21.4.jar`, `+1.21.5.jar`, `+1.21.8.jar` (for 1.21.6, 1.21.7 and 1.21.8), `+1.21.10.jar`, `+1.21.11.jar`, `+26.1.jar` (for 26.1, 26.1.1 and 26.1.2), `+26.2.jar` or `+26.3.jar`.
 
-You need Fabric Loader 0.17.0 or newer, and Java 21 for the 1.21.x jars or Java 25 for the 26.x jars (the Minecraft launcher already brings the right Java).
+You need Fabric Loader 0.17.0 or newer (Quilt Loader works too, together with Fabric API: it was tested with Quilt Loader 0.30.2 on Minecraft 1.21.11 and 26.3), and Java 21 for the 1.21.x jars or Java 25 for the 26.x jars (the Minecraft launcher already brings the right Java).
 
 Works on **Linux**, **Windows 10 or 11** and **macOS**. On Linux the mod finds your song through MPRIS. On Windows it reads the media controls that pop up when you press a media key. On macOS it works with the **Spotify** and **Apple Music** apps only, not browsers or other players. The first time, macOS asks whether your launcher (Minecraft, Prism Launcher…) may control them: click **OK**.
 
