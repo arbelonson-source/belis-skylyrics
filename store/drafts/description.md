@@ -17,12 +17,18 @@ It's free and open source, and it always will be.
 - **Song library** (press **N**): your Spotify liked songs and playlists, or a **Recently heard** list that works without Spotify.
 - **Timing** you can fix per song: if a song's lyrics run early or late, nudge them with the **This song** slider or with keys, and the fix is remembered.
 - **Spotify Web** follows your Spotify account, even when the song plays on your phone. It needs Spotify Premium and a free developer app, set up once on the **Music** tab.
+- **Romaji** under Japanese and Korean lyrics: an optional small line of Latin letters under the line being sung, so you can sing along without reading kana or hangul.
 - **A demo song** with made-up lyrics, for trying the settings without any music.
-- Client side only: it works in single player and on any server, with Sodium, Iris and Mod Menu.
+- **Your own .lrc files** (Linux): a "Song.lrc" next to your music file is used before any lyrics site.
+- Client side only: it works in single player and on any server, with Sodium, Iris and Mod Menu. Also played next to Jade, WTHIT, Xaero's Minimap and World Map, AppleSkin, ImmediatelyFast, Entity Culling, Distant Horizons, Zoomify, Dynamic FPS, Continuity and BetterF3.
 
 ### New since 0.8.0
 
-- **More languages.** The settings, song library, top bar, Record card and welcome tour now come in English, Spanish, Portuguese, German, French, Russian, Ukrainian and Hebrew, following your Minecraft language. Translations are new, so if a sentence reads oddly, please tell me.
+- **Quilt.** SkyLyrics also runs on Quilt Loader (tested with Quilt Loader 0.30.2 on Minecraft 1.21.11 and 26.3, with Fabric API).
+- **Romaji.** A new **Romaji** setting shows a small, dimmer line of Latin letters under the line being sung in Japanese and Korean songs (off at first; in the Lines and Arc layouts).
+- **Your own .lrc files (Linux).** If your music player plays a file from your computer and there is a "Song.lrc" next to it, SkyLyrics shows that file's lyrics first, before asking any lyrics site.
+- **Popular mods.** SkyLyrics was played next to Jade, WTHIT, Xaero's Minimap and World Map, AppleSkin, ImmediatelyFast, Entity Culling, Distant Horizons, Zoomify, Dynamic FPS, Continuity and BetterF3, each on two or three of Minecraft 1.21.1, 1.21.11 and 26.3: the lyrics, the top bar, the Record card and the settings showed as usual. With Jade or WTHIT, the top bar moves below their block panel while you look at a block.
+- **More languages.** The settings, song library, top bar, Record card and welcome tour now come in Spanish (Spain and Latin America), Portuguese (Brazil and Portugal), German (Germany, Austria and Switzerland), French (France and Canada), Russian and Ukrainian, and Hebrew and English as before, following your Minecraft language. Numbers and the top bar's clock are written your language's way. Translations are new, so if a sentence reads oddly, please tell me.
 - **Lyrics in more alphabets.** Russian, Ukrainian, other Cyrillic, Greek and Vietnamese lyrics use smooth letters like the rest of the line. Hebrew and Arabic lyrics read the right way round, also in mixed lines.
 - **Skies that fade instead of popping.** The sky effects fade in and out when the time of day jumps, when you leave the Nether or End, and when you change a sky setting. Synthwave, Moonlight and Eclipse fade in evenly at dusk.
 - **A calmer top bar and Record card** that keep clear of F3, the player list, chat, boss bars and the hotbar, and keep the last song and cover on screen while they fade out.
