@@ -758,4 +758,32 @@ class TitleCleanerTest {
 		assertEquals(TitleCleaner.key("\u6F22\u5B57"), TitleCleaner.key("\u6F22\uDB40\uDD00\u5B57"));
 		different("Paper Hearts \u2764", "Paper Hearts \u2764 Part 2");
 	}
+
+	@Test
+	void anOfficialRemixIsNotTheOriginal() {
+		// "(Official Remix)" is a noise bracket by its first word, but it names another recording: its lyrics are timed differently
+		assertEquals("Summer (Remix)", TitleCleaner.clean(track("Mira Vale - Summer (Official Remix)", "Mira Vale", "firefox")).title());
+		assertEquals("Summer (Remix)", TitleCleaner.clean(track("Mira Vale - Summer (Official Remix Video)", "Mira Vale", "firefox")).title());
+		assertEquals("Summer", TitleCleaner.clean(track("Mira Vale - Summer (Official Video)", "Mira Vale", "firefox")).title());
+	}
+
+	@Test
+	void otherDashesAndBarsSplitArtistFromSong() {
+		// Japanese uploads write a full-width bar or hyphen; others a horizontal bar or a minus sign
+		for (String sep : new String[] {"\uFF5C", "\uFF0D", "\u2015", "\u2212", "\u2010"}) {
+			Track t = TitleCleaner.clean(track("Mira Vale " + sep + " Paper Lanterns", "Label Channel", "firefox"));
+			assertEquals("Mira Vale", t.artist(), sep);
+			assertEquals("Paper Lanterns", t.title(), sep);
+		}
+		assertEquals("Paper Lanterns", TitleCleaner.clean(track("Mira Vale - Paper Lanterns \uFF5C Official Video", "Mira Vale", "firefox")).title());
+	}
+
+	@Test
+	void aGuestCreditDoesNotSwallowTheRemixAfterIt() {
+		assertEquals("Summer (Remix)", TitleCleaner.forSearch("Summer feat. Guest (Remix)"));
+		assertEquals("Summer [Live]", TitleCleaner.forSearch("Summer ft. Guest [Live]"));
+		assertEquals("Summer", TitleCleaner.forSearch("Summer feat. Jay-Z"));
+		assertEquals("Summer", TitleCleaner.forSearch("Summer feat. Guest"));
+		assertFalse(TitleCleaner.sameSong("Summer", "Summer feat. Guest (Remix)"));
+	}
 }

@@ -38,8 +38,13 @@ public final class TitleCleaner {
 					+ "[^)\\]）］】〕]*[)\\]）］】〕]",
 			Pattern.CASE_INSENSITIVE);
 	private static final Pattern ARTIST_NOISE = Pattern.compile("(?i)(\\s*-\\s*topic|vevo|\\s+official)$");
+	/**
+	 * What a title may use for a spaced dash: a hyphen, the en and em dashes, and the look-alikes other scripts' keyboards and
+	 * uploads use (hyphen U+2010, figure dash, horizontal bar, minus sign, full-width hyphen).
+	 */
+	private static final String DASHES = "\\-\u2010\u2012\u2013\u2014\u2015\u2212\uFF0D";
 	/** Between artist and song in a video title: a dash, "|", or "_" as 1theK (원더케이) writes "[MV] Artist _ Song". */
-	private static final Pattern DASH = Pattern.compile("\\s+[-\u2013\u2014|_]\\s+");
+	private static final Pattern DASH = Pattern.compile("\\s+[" + DASHES + "|\uFF5C_]\\s+");
 
 	private static final Pattern TOPIC = Pattern.compile("(?i).*\\s-\\s*topic$");
 	/**
@@ -66,7 +71,7 @@ public final class TitleCleaner {
 	 * word only when it can't be a song name.
 	 */
 	private static final Pattern NOISE_TAIL = Pattern.compile(
-			"(?i)\\s+[|\\-\u2013\u2014]\\s+(?:" + NOISE_WORD + "(?:\\s+" + NOISE_WORD + ")+|" + NOISE_ALONE + ")$");
+			"(?i)\\s+[|\uFF5C" + DASHES + "]\\s+(?:" + NOISE_WORD + "(?:\\s+" + NOISE_WORD + ")+|" + NOISE_ALONE + ")$");
 
 	/**
 	 * " / THE FIRST TAKE" after the song in "Artist - Song / THE FIRST TAKE", the show's name, as are " / THE FIRST TAKE FES" and
@@ -82,9 +87,10 @@ public final class TitleCleaner {
 			"\\s*[(\\[\uFF08\uFF3B\u3010\u3014]\\s*(?:(?:feat|ft|prod)\\.\\s*(?=[^\\s)\\]\uFF09\uFF3D\u3011\u3015])|(?:feat|ft|featuring|with|prod)[\\s\uFF1A:])"
 					+ "[^)\\]\uFF09\uFF3D\u3011\u3015]*[)\\]\uFF09\uFF3D\u3011\u3015]",
 			Pattern.CASE_INSENSITIVE);
-	/** "Song feat. X" at the end, also "Song feat.初音ミク" (no space after the dot) and "Song ft X". */
+	/** "Song feat. X" at the end, up to a bracket or a spaced dash after it ("Song feat. X (Remix)" is the remix), also "Song feat.初音ミク" (no space after the dot) and "Song ft X". */
 	private static final Pattern GUEST_TAIL = Pattern.compile(
-			"(?<=\\S)\\s+(?:(?:feat|ft)\\.\\s*|(?:ft|featuring)\\s+)\\S.*$", Pattern.CASE_INSENSITIVE);
+			"(?<=\\S)\\s+(?:(?:feat|ft)\\.\\s*|(?:ft|featuring)\\s+)\\S.*?(?=\\s+[(\\[\uFF08\uFF3B\u3010\u3014]|\\s+[" + DASHES + "]\\s|$)",
+			Pattern.CASE_INSENSITIVE);
 
 	private TitleCleaner() {
 	}
@@ -117,7 +123,7 @@ public final class TitleCleaner {
 	/** A web stream's address (a radio station's), not a file's ("file://"), a music app's ("spotify:") or none. */
 	private static final Pattern STREAM = Pattern.compile("(?i)(https?|mms[htu]?|rtsp|rtmp|icyx?)://");
 	/** A spaced dash: "Artist - Song" in a stream's title, "Song - Instrumental" in Spotify's. */
-	private static final Pattern SPACED_DASH = Pattern.compile("\\s+[-\u2013\u2014]\\s+");
+	private static final Pattern SPACED_DASH = Pattern.compile("\\s+[" + DASHES + "]\\s+");
 	/**
 	 * "01" in "01 - Intro.mp3", a file a web server sends under its own name: a track number, not an artist. Up to two digits
 	 * or a leading 0; a station plays bands called "311" or "112", so three digits are a name.
@@ -541,6 +547,9 @@ public final class TitleCleaner {
 			if (vocals.find()) {
 				kept.append(" (").append(vocals.group()).append(')');
 			}
+			if (REMIX.matcher(m.group()).find()) {
+				kept.append(" (Remix)");
+			}
 			Matcher speed = RETIMED_KEPT.matcher(m.group());
 			if (speed.find()) {
 				kept.append(" (").append(speed.group()).append(')');
@@ -554,7 +563,7 @@ public final class TitleCleaner {
 	 * Acoustic", "Song - Recorded at ..."): a version of the same song, like those in brackets. Not "Instrumental", nor
 	 * "Acoustic Instrumental" or "Live Instrumental": that recording has no words, and the tag says so.
 	 */
-	private static final Pattern DASH_VERSION = Pattern.compile("(?i)\\s+[-\u2013\u2014]\\s+(\\d{4}\\s*)?(remaster(ed)?|mono|stereo|single|radio edit"
+	private static final Pattern DASH_VERSION = Pattern.compile("(?i)\\s+[" + DASHES + "]\\s+(\\d{4}\\s*)?(remaster(ed)?|mono|stereo|single|radio edit"
 			+ "|live|version|edit|from .*|album version|acoustic|stripped|(mtv\\s+)?unplugged|demo|bonus track|recorded\\s+(live\\s+)?(at|in|from|for|on))\\b.*$");
 
 	/** A stricter version used only for looking lyrics up: "Song - Remastered 2011" -> "Song". */
@@ -692,6 +701,8 @@ public final class TitleCleaner {
 			+ "|(?:加速|降速|减速|減速|慢速|变速|變速)版|倍速");
 
 	/** The speed words of {@link #RETIMED} as a noise bracket keeps them: "Sped Up", "Slowed + Reverb", "加速版". */
+	/** A remix word in a noise bracket ("(Official Remix)"): another recording, so it is kept as "(Remix)". */
+	private static final Pattern REMIX = Pattern.compile("(?i)\\bremix\\b");
 	private static final Pattern RETIMED_KEPT = Pattern.compile("(?i)\\b(?:sped[ -]?up|speed[ -]?up|slowed(?:\\s+down)?|nightcore|daycore)\\b"
 			+ "(?:\\s*(?:[+&]|and)\\s*reverb\\b)?|(?:加速|降速|减速|減速|慢速|变速|變速)版|倍速");
 
