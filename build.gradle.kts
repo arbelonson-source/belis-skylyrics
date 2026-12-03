@@ -93,6 +93,13 @@ tasks.register<net.fabricmc.loom.task.prod.ClientProductionRunTask>("runProducti
 			mods.from(fileTree(project.property("extra_mods_dir").toString()) { include("*.jar") })
 		}
 	}
+	// -Pjar_from_mods=true (the screenshots workflow's release_jar input) leaves this build's own jar out of the mods (the
+	// task adds it by itself too): a released jar sits in the game's own mods folder, where Fabric finds it and the
+	// in-game updater can replace it
+	if (project.hasProperty("jar_from_mods")) {
+		val all = project.files(*mods.from.toTypedArray())
+		mods.setFrom(all.filter { !it.name.startsWith("belis-skylyrics") })
+	}
 	jvmArgs.add("-Dskylyrics.testHook=true")
 	// -PwindowSize=1600x900 sets the game window's size
 	if (project.hasProperty("windowSize")) {

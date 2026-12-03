@@ -9,6 +9,11 @@
 # graphics backend 26.x asks for (opengl, the default; vulkan; or default, the game's own pick), SHADERPACK a shader pack
 # for Iris (see below; empty = none), LOADER quilt to play on Quilt Loader instead of Fabric Loader (empty = Fabric).
 #
+# RELEASE_JAR (a release tag like v0.8.0; empty = the normal check) plays a RELEASED jar instead of a fresh build, with the
+# in-game updater on (updates INSTALL), and checks that the updater takes it to the newest release (UPDATE_TO, default what
+# github.com/<repo>/releases/latest points at): see update_check below. The script file then only needs commands that
+# released version knows (.github/checks/updater.txt has none that matter).
+#
 # The script file has one test hook command per line (the list is in the Javadoc of DevTestHook.java), plus:
 #   # ...              a comment; blank lines are skipped too
 #   sleep <seconds>    waits (decimals are fine)
@@ -30,6 +35,9 @@ WORK=$(realpath -m .check)
 if [ "$VER" = 1.21.11 ]; then RUN=$(realpath -m run-prod); else RUN=$(realpath -m "run-prod-$VER"); fi
 LOG=$RUN/logs/latest.log
 GAME=""
+RELEASE_JAR=${RELEASE_JAR:-}
+UPDATE_TO=${UPDATE_TO:-}
+REPO=${GITHUB_REPOSITORY:-arbelonson-source/belis-skylyrics}
 mkdir -p "$OUT" "$WORK" "$RUN/saves" "$RUN/config"
 : > "$OUT/hook-warnings.txt"
 
@@ -136,10 +144,17 @@ if [ ! -f "$RUN/saves/SkyTest/level.dat" ]; then
 	rm -f "$RUN/saves/SkyTest/session.lock"
 fi
 
-# Demo song on, no update downloads. Everything else as a new player has it; the script changes the rest with `set`.
-cat > "$RUN/config/skylyrics.json" <<'EOF'
+# Demo song on, no update downloads (with RELEASE_JAR: updates on, as a player has them). Everything else as a new player
+# has it; the script changes the rest with `set`.
+if [ -n "$RELEASE_JAR" ]; then
+	cat > "$RUN/config/skylyrics.json" <<'EOF'
+{ "demoMode": true, "updates": "INSTALL" }
+EOF
+else
+	cat > "$RUN/config/skylyrics.json" <<'EOF'
 { "demoMode": true, "updates": "OFF" }
 EOF
+fi
 # No first-start screens, a small render distance (the virtual screen draws in software), GUI scale 2, no sound,
 # no slowdown when the window has no focus. The version line keeps the game from "updating" these options (26.x
 # would put the graphics backend back to its own pick).
@@ -185,15 +200,54 @@ if [ -n "$SHADERPACK" ]; then
 	echo "- shader pack: \`$pack_file\`" >> "$SUMMARY"
 fi
 
+# RELEASE_JAR: the released jar goes into the game's own mods folder (where the updater looks for the jar it replaces; the
+# built jar is left out, -Pjar_from_mods in build.gradle.kts), downloaded from the public release address.
+OLD_VER=""
+NEW_VER=""
+if [ -n "$RELEASE_JAR" ]; then
+	[[ $RELEASE_JAR =~ ^v[0-9][A-Za-z0-9._-]*$ ]] || fail "RELEASE_JAR must be a release tag like v0.8.0, not $RELEASE_JAR"
+	OLD_VER=${RELEASE_JAR#v}
+	NEW_VER=${UPDATE_TO#v}
+	if [ -z "$NEW_VER" ]; then
+		# github.com/<repo>/releases/latest answers with a redirect to the newest release's tag page
+		latest=$(curl -sSI --retry 5 -o /dev/null -w '%{redirect_url}' "https://github.com/$REPO/releases/latest" || true)
+		[[ $latest == */releases/tag/v* ]] || fail "could not read the newest release from github.com/$REPO/releases/latest (got \"$latest\")"
+		NEW_VER=${latest##*/v}
+	fi
+	[[ $NEW_VER =~ ^[0-9][A-Za-z0-9._-]*$ ]] || fail "UPDATE_TO must be a version like 0.9.0, not $NEW_VER"
+	[ "$NEW_VER" != "$OLD_VER" ] || fail "RELEASE_JAR $RELEASE_JAR is already the newest release, there is nothing to update to"
+	mkdir -p "$RUN/mods" "$WORK/release"
+	if [ -n "$(find "$RUN/mods" -maxdepth 1 -name 'belis-skylyrics*' -print -quit)" ]; then
+		fail "the mods folder $RUN/mods already holds a SkyLyrics file; start from a fresh run folder"
+	fi
+	OLD_NAME=belis-skylyrics-$OLD_VER+$VER.jar
+	NEW_NAME=belis-skylyrics-$NEW_VER+$VER.jar
+	curl -sSfL --retry 5 -A skylyrics-game-check -o "$RUN/mods/$OLD_NAME" \
+		"https://github.com/$REPO/releases/download/$RELEASE_JAR/$OLD_NAME" || fail "could not download $OLD_NAME from release $RELEASE_JAR"
+	curl -sSfL --retry 5 -A skylyrics-game-check -o "$WORK/release/$NEW_NAME" \
+		"https://github.com/$REPO/releases/download/v$NEW_VER/$NEW_NAME" || fail "release v$NEW_VER has no $NEW_NAME"
+	[ "$(unzip -p "$RUN/mods/$OLD_NAME" fabric.mod.json | jq -r .version)" = "$OLD_VER+$VER" ] \
+		|| fail "$OLD_NAME does not hold mod version $OLD_VER+$VER"
+	[ "$(unzip -p "$WORK/release/$NEW_NAME" fabric.mod.json | jq -r .version)" = "$NEW_VER+$VER" ] \
+		|| fail "$NEW_NAME does not hold mod version $NEW_VER+$VER"
+	OLD_SHA=$(sha256sum "$RUN/mods/$OLD_NAME" | cut -d' ' -f1)
+	NEW_SHA=$(sha256sum "$WORK/release/$NEW_NAME" | cut -d' ' -f1)
+	echo "Updater check: $OLD_NAME ($OLD_SHA) should become $NEW_NAME ($NEW_SHA)"
+fi
+
 rm -f "$LOG" "$RUN/skylyrics-test.txt"
 # 26.3 opens its window with SDL and asks for an sRGB-capable OpenGL window. The virtual screen has none, so without
 # this SDL finds no window type, the game falls back to Vulkan and Iris crashes there (it calls OpenGL). The pictures
 # are read from the game's own frame, not from the window, so they don't change.
 export SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER=skip
-LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 ${SCREEN_W}x${SCREEN_H}x24" \
-	./gradlew --no-configuration-cache ":$VER:runProductionClient" -PquickPlay=SkyTest -PwindowSize="$SIZE" ${LOADER:+-Ploader="$LOADER"} ${EXTRA_MODS_DIR:+-Pextra_mods_dir="$EXTRA_MODS_DIR"} \
-	> "$OUT/game.log" 2>&1 &
-GAME=$!
+start_game() { # the game in the background, its console in $1
+	LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 ${SCREEN_W}x${SCREEN_H}x24" \
+		./gradlew --no-configuration-cache ":$VER:runProductionClient" -PquickPlay=SkyTest -PwindowSize="$SIZE" ${LOADER:+-Ploader="$LOADER"} ${EXTRA_MODS_DIR:+-Pextra_mods_dir="$EXTRA_MODS_DIR"} ${RELEASE_JAR:+-Pjar_from_mods=true} \
+		> "$1" 2>&1 &
+	GAME=$!
+	CONSOLE=$1
+}
+start_game "$OUT/game.log"
 
 new_lines() { # from line: the game log after that line
 	tail -n "+$(($1 + 1))" "$LOG" 2>/dev/null || true
@@ -202,7 +256,7 @@ log_lines() {
 	if [ -f "$LOG" ]; then wc -l < "$LOG"; else echo 0; fi
 }
 alive() { # game.log has the game's own log too, and also what it says as it crashes
-	kill -0 "$GAME" 2>/dev/null || fail "the game stopped" "$OUT/game.log"
+	kill -0 "$GAME" 2>/dev/null || fail "the game stopped" "$CONSOLE"
 }
 wait_log() { # extended regex, seconds, from line [-F for plain text]: waits for a new game log line that matches
 	local i
@@ -215,15 +269,18 @@ wait_log() { # extended regex, seconds, from line [-F for plain text]: waits for
 }
 
 # The mod says whether the demo song is on as it starts; stop at once if it isn't
-wait_log "Beli's SkyLyrics .* ready" 1200 0 || fail "the mod didn't start" "$OUT/game.log"
-ready=$(grep -m1 "Beli's SkyLyrics .* ready" "$LOG")
-case $ready in
-	*"demo true"*) ;;
-	*) fail "the demo song is off: $ready" ;;
-esac
-wait_log "joined the game" 600 0 || fail "the world didn't open" "$LOG"
-echo "In the world; letting the chunks and the demo song settle"
-sleep 20
+await_world() { # settle seconds, console log: the mod has started (demo song on) and the world is open
+	wait_log "Beli's SkyLyrics .* ready" 1200 0 || fail "the mod didn't start" "$2"
+	ready=$(grep -m1 "Beli's SkyLyrics .* ready" "$LOG")
+	case $ready in
+		*"demo true"*) ;;
+		*) fail "the demo song is off: $ready" ;;
+	esac
+	wait_log "joined the game" 600 0 || fail "the world didn't open" "$LOG"
+	echo "In the world; letting the chunks and the demo song settle"
+	sleep "$1"
+}
+await_world 20 "$OUT/game.log"
 
 BATCH=()
 SENT_AT=0
@@ -307,6 +364,73 @@ for raw in "${LINES[@]}"; do
 done
 send
 sleep 3 # pictures still being written
+
+# RELEASE_JAR: the released jar has been playing with updates on. The updater must have found the newest release's jar for
+# this Minecraft version, checked it and put it in the mods folder in place of itself (on Linux at once; Windows swaps when
+# the game quits, which this does not cover). Then the game is restarted once and must run the new version.
+mods_listing() { find "$RUN/mods" -maxdepth 1 -mindepth 1 -printf '%f %s bytes\n' | sort; }
+update_check() {
+	local i bad found="" listing
+	local ok="Updated SkyLyrics: $NEW_NAME replaces $OLD_NAME"
+	# What the 0.8.0 updater says when it gives up (HTTP error, no jar for this version, failed check, bad download)
+	bad='Update check skipped|Update check got HTTP|has no jar for Minecraft|Update download|Downloaded update .* failed its check|Update not downloaded|Could not install the update|Could not remove the old jar'
+	{
+		echo "### Updater check: $OLD_NAME to $NEW_NAME"
+		echo "- played $RELEASE_JAR with updates INSTALL; the newest release is v$NEW_VER"
+	} >> "$SUMMARY"
+	for ((i = 0; i < 300; i++)); do
+		if grep -qF "$ok" "$LOG"; then found=yes; break; fi
+		if grep -qE "$bad" "$LOG"; then break; fi
+		alive
+		sleep 1
+	done
+	echo "- updater lines of the first start:" >> "$SUMMARY"
+	{ grep -E "Updated SkyLyrics|Update |update |SkyLyrics.*(is out|downloaded)" "$LOG" | head -8 | sed 's/^/  - `/; s/$/`/'; } >> "$SUMMARY" || true
+	if [ -z "$found" ]; then
+		echo "- **FAILED: the updater did not install $NEW_NAME in 5 minutes**" >> "$SUMMARY"
+		fail "the updater of $RELEASE_JAR did not install $NEW_NAME (log line \"$ok\" never came)" "$LOG"
+	fi
+	listing=$(mods_listing)
+	{ echo "- mods folder after the update, before the restart:"; sed 's/^/  - /' <<< "$listing"; } >> "$SUMMARY"
+	echo "Mods folder after the update:"; echo "$listing"
+	check_mods_folder "after the update"
+	# Quit the game and start it again, as the player does
+	stop_game
+	cp "$LOG" "$OUT/before-restart.log" 2>/dev/null || true
+	rm -f "$LOG" "$RUN/skylyrics-test.txt"
+	start_game "$OUT/game-restart.log"
+	await_world 5 "$OUT/game-restart.log"
+	listing=$(mods_listing)
+	{ echo "- mods folder after the restart:"; sed 's/^/  - /' <<< "$listing"; } >> "$SUMMARY"
+	echo "Mods folder after the restart:"; echo "$listing"
+	check_mods_folder "after the restart"
+	local running
+	running=$(grep -m1 "Beli's SkyLyrics .* ready" "$LOG" | sed -E "s/.*Beli's SkyLyrics ([^ ]+) ready.*/\1/") || true
+	echo "- game after the restart: SkyLyrics \`$running\` ($(grep -m1 -o 'Loading Minecraft.*' "$LOG" | cut -c1-90))" >> "$SUMMARY"
+	if [ "$running" != "$NEW_VER+$VER" ]; then
+		echo "- **FAILED: the game runs SkyLyrics $running, expected $NEW_VER+$VER**" >> "$SUMMARY"
+		fail "after the restart the game runs SkyLyrics $running, not $NEW_VER+$VER" "$LOG"
+	fi
+	if grep -qE "SkyLyrics.*(ERROR|Exception)|\[SkyLyrics\].*(ERROR|WARN)" "$LOG"; then
+		warn "the restarted game logged SkyLyrics errors or warnings: $(grep -m3 -E 'SkyLyrics.*(ERROR|Exception)|\[SkyLyrics\].*(ERROR|WARN)' "$LOG" | cut -c1-200 | tr '\n' ' ')"
+	fi
+	echo "- **Passed:** $OLD_NAME was replaced by $NEW_NAME (same sha256 as the release download: \`$NEW_SHA\`), and the game restarted on $running" >> "$SUMMARY"
+	echo "Updater check passed"
+}
+check_mods_folder() { # when: exactly the new jar, byte for byte the release's, no old jar, no leftovers
+	local have sha
+	have=$(find "$RUN/mods" -maxdepth 1 -mindepth 1 -name 'belis-skylyrics*' -printf '%f\n' | sort)
+	if [ "$have" != "$NEW_NAME" ]; then
+		echo "- **FAILED $1: the mods folder holds [$(tr '\n' ' ' <<< "$have")], expected only $NEW_NAME**" >> "$SUMMARY"
+		fail "$1 the mods folder holds [$(tr '\n' ' ' <<< "$have")] and not only $NEW_NAME"
+	fi
+	sha=$(sha256sum "$RUN/mods/$NEW_NAME" | cut -d' ' -f1)
+	if [ "$sha" != "$NEW_SHA" ]; then
+		echo "- **FAILED $1: $NEW_NAME has sha256 $sha, the release's file has $NEW_SHA**" >> "$SUMMARY"
+		fail "$1 the installed $NEW_NAME is not the release's file (sha256 $sha, release $NEW_SHA)"
+	fi
+}
+if [ -n "$RELEASE_JAR" ]; then update_check; fi
 
 pictures=$(find "$RUN/screenshots" -maxdepth 1 -name '*.png' 2>/dev/null | wc -l)
 demo_after=$(grep -o '"demoMode"[^,}]*' "$RUN/config/skylyrics.json" || true)
