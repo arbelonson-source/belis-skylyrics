@@ -263,29 +263,34 @@ public final class LrcParser {
 		String[] matched = new String[mine.size()];
 		boolean[] used = new boolean[theirs.size()];
 		boolean any = false;
-		// Exact stamps first, so a near stamp never takes the line that belongs to a neighbour
+		// Exact stamps first, so a near stamp never takes the line that belongs to a neighbour; within a pass the closest
+		// pairs go first, so an earlier line can't take a romanised line that sits nearer to the next one
 		for (long slack : new long[] {0, ROMAJI_SLACK_MS}) {
+			List<long[]> pairs = new ArrayList<>(); // {offset, lyric line, romanised line}
 			for (int i = 0; i < mine.size(); i++) {
 				LyricLine line = mine.get(i);
 				if (matched[i] != null || line.isBreak()) {
 					continue;
 				}
-				int best = -1;
-				long bestOff = Long.MAX_VALUE;
 				for (int j = firstAtOrAfter(theirs, line.timeMs() - slack); j < theirs.size() && theirs.get(j).timeMs() <= line.timeMs() + slack; j++) {
-					long off = Math.abs(theirs.get(j).timeMs() - line.timeMs());
-					if (!used[j] && off < bestOff) {
-						best = j;
-						bestOff = off;
+					if (!used[j]) {
+						pairs.add(new long[] {Math.abs(theirs.get(j).timeMs() - line.timeMs()), i, j});
 					}
 				}
-				if (best >= 0) {
-					used[best] = true; // taken even when it is not romaji: a credit at that stamp is not for the next line
-					String text = theirs.get(best).text();
-					if (isRomaji(text, line.text())) {
-						matched[i] = text;
-						any = true;
-					}
+			}
+			pairs.sort(java.util.Comparator.<long[]>comparingLong(x -> x[0]).thenComparingLong(x -> x[1]).thenComparingLong(x -> x[2]));
+			boolean[] handled = new boolean[mine.size()]; // each lyric line takes one romanised line per pass
+			for (long[] pair : pairs) {
+				int i = (int) pair[1], j = (int) pair[2];
+				if (handled[i] || used[j]) {
+					continue;
+				}
+				handled[i] = true;
+				used[j] = true; // taken even when it is not romaji: a credit at that stamp is not for the next line
+				String text = theirs.get(j).text();
+				if (isRomaji(text, mine.get(i).text())) {
+					matched[i] = text;
+					any = true;
 				}
 			}
 		}
