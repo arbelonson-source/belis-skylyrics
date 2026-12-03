@@ -1,13 +1,9 @@
-# Shelf: Right in the last column (fix/libviewsQG11), with the demo's made-up library (28 liked songs, 12 to a page).
-# At GUI scale 2 in a 1280x960 window (640x480) the shelf has several rows. End three times chooses the last song, in
-# the last column. Then Right must leave it alone. On the branch the same cover stays chosen ("Nether Portal Hum").
-# On main the last column's first cover moves down to the next one (or the choice slides down the column), so the
-# chosen cover is a different one, or the choice jumps from the top of that column to its last cover.
-# - libraryQG11-shelf-end: End three times, then Right twice: the last cover chosen, as after End. On main the same
-#   here (the last cover is at the bottom); compare with the next shot.
-# - libraryQG11-shelf-lastcol: Home, then Right until the last column, Up to its top cover, then Right once more: on
-#   the branch that top cover is still chosen. On main the choice drops to the column's last cover.
-# Run it: gh workflow run screenshots.yml --ref main -f version=1.21.11 -f mod_ref=fix/libviewsQG11 -f script=.github/checks/library-QG11.txt
+# Shelf: Right in the last column (fix/libviewsQG11), with the demo's made-up library, shelf view, GUI scale 2 in a
+# 1280x960 window (640x480 GUI), so the shelf has several rows.
+# - libraryQG11-shelf-end: End chooses the last cover (the bottom of the last column); Right twice must leave it chosen.
+# - libraryQG11-shelf-lastcol: Up chooses the cover above it in the same column; Right once more must leave that cover
+#   chosen. Before the fix the choice slid back down to the column's last cover.
+# Run it: gh workflow run screenshots.yml --ref <branch> -f version=1.21.11 -f script=.github/checks/library-QG11.txt
 
 cmd weather clear
 cmd time set noon
