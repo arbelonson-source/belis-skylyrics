@@ -48,6 +48,9 @@ class MixinMemberTypesTest {
 		List<String> problems = new ArrayList<>();
 		int[] checked = new int[1];
 		for (String mixin : mixinClasses()) {
+			if (!dev.beli.skylyrics.mixin.SkyLyricsMixinPlugin.existsOnThisVersion(mixin.substring(mixin.lastIndexOf('/') + 1))) {
+				continue; // the plugin leaves it out on this version: its target class is not there
+			}
 			problems.addAll(check(mixin, checked));
 		}
 		assertTrue(problems.isEmpty(), "These mixin members would fail when the game starts:\n" + String.join("\n", problems));
