@@ -727,6 +727,29 @@ public final class DevTestHook {
 		}
 	}
 
+	/** Puts vanilla's music toast up or away without a playing track (the toast is shown by its manager's field alone). */
+	private static void musicToast(Minecraft client, boolean off) {
+		//? if <1.21.8 {
+		/*SkyLyricsClient.LOG.info("Test hook: no music toast on this version");
+		*///?} else {
+		//? if <26.2 {
+		net.minecraft.client.gui.components.toasts.ToastManager toasts = client.getToastManager();
+		//?} else {
+		/*net.minecraft.client.gui.components.toasts.ToastManager toasts = client.gui.toastManager();
+		*///?}
+		//? if <1.21.11 {
+		/*if (off) {
+			toasts.removeNowPlayingToast();
+		} else {
+			toasts.createNowPlayingToast();
+		}
+		*///?} else {
+		toasts.setMusicToastDisplayState(off ? net.minecraft.client.MusicToastDisplayState.NEVER
+				: net.minecraft.client.MusicToastDisplayState.PAUSE_AND_TOAST);
+		//?}
+		//?}
+	}
+
 	/** Opens or closes the debug screen (F3). */
 	private static void debugScreen(Minecraft client, boolean on) {
 		//? if >=1.21.11 {
@@ -1120,6 +1143,8 @@ public final class DevTestHook {
 						default -> debugScreen(client, arg.equals("on"));
 					}
 				}
+				// "musictoast" shows vanilla's "Now Playing" toast (1.21.8 and later), "musictoast off" takes it away again
+				case "musictoast" -> musicToast(client, arg.equals("off"));
 				case "use" -> net.minecraft.client.KeyMapping.click(com.mojang.blaze3d.platform.InputConstants.getKey(client.options.keyUse.saveString()));
 				case "hold" -> hold(client, arg);
 				case "unbind" -> unbind(client, arg);

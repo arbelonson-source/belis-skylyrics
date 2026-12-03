@@ -16,3 +16,10 @@ sleep 1
 shot toasts-in
 sleep 2
 shot toasts-held
+
+# The "Now Playing" music toast (1.21.8 and later): the test word shows it without a playing track, so the card steps under it.
+# On older versions the word only logs that there is no music toast.
+sleep 1
+musictoast
+sleep 1
+shot toasts-music
