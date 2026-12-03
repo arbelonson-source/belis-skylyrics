@@ -135,7 +135,12 @@ final class Ui {
 		if (maxW <= 0) {
 			return "";
 		}
-		return CLIPS.get(Language.getInstance(), dev.beli.skylyrics.util.GlyphMode.current(), font, text, maxW, () -> clip(font, text, maxW, font.width(text)));
+		return CLIPS.get(Language.getInstance(), dev.beli.skylyrics.util.GlyphMode.current(), font, text, maxW, () -> clipDrawn(font.getSplitter(), text, maxW));
+	}
+
+	/** {@link #clip(Font, String, int)} on a splitter: cut by how wide the game draws the text (Arabic joined, which is narrower than the letters alone). */
+	static String clipDrawn(net.minecraft.client.StringSplitter splitter, String text, int maxW) {
+		return clipBy(text, maxW, t -> (int) Math.ceil(LyricsFont.drawnWidth(splitter, net.minecraft.network.chat.Style.EMPTY, t)));
 	}
 
 	/** Cuts remembered between frames, per (font, text, room), dropped when the language object or the glyph mode changes. Render thread only. */

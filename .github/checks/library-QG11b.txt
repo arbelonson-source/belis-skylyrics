@@ -1,0 +1,31 @@
+# Song library names and resizing (fix/libnamesQG11b), with the demo's made-up library. Only a regression check: the fix
+# (a long Arabic name is cut by its joined width, not its letters alone) can't be shown, because the made-up songs have
+# no Arabic names; unit tests cover it (UiClipTest). Compare each shot with the same script on main: nothing may differ.
+# - library-QG11b-shelf: the shelf in a 1280x960 window at GUI scale 4, Right twice: the chosen cover's name and artist
+#   under the shelf, cut with "…" only where they do not fit, never over the panel's edge.
+# - library-QG11b-resized: the same after a resize to 1000x700 and GUI scale 3: the same cover still chosen, still in view.
+# Run it: gh workflow run screenshots.yml --ref main -f version=1.21.11 -f mod_ref=fix/libnamesQG11b -f script=.github/checks/library-QG11b.txt
+
+cmd weather clear
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+look 0 -20
+sleep 6
+resize 1280x960
+guiscale 4
+sleep 2
+
+set libraryView SHELF
+screen dev.beli.skylyrics.gui.LibraryScreen
+sleep 3
+key right
+sleep 0.5
+key right
+sleep 1.5
+shot library-QG11b-shelf
+resize 1000x700
+guiscale 3
+sleep 2
+shot library-QG11b-resized
+close
