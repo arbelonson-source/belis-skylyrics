@@ -770,7 +770,7 @@ public final class LyricsRenderer {
 			} else {
 				above += height / 2;
 				below += height / 2;
-				if (romajiShown(cfg, shown.get(i))) {
+				if (i >= 0 && romajiShown(cfg, shown.get(i))) { // the intro (-1) has no line, so no romaji
 					below += romajiExtra(draw.romajiRows(shown.get(i).latin()).size(), 1, 1);
 				}
 			}

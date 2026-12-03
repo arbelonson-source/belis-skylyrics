@@ -89,6 +89,11 @@ class MenuStackDrawnTest {
 	}
 
 	private static Stack stack(boolean romaji) throws Throwable {
+		return stack(romaji, 1);
+	}
+
+	/** {@link #stack(boolean)}, with the room measured as if line {@code index} were being sung (-1: the intro before the first line). */
+	private static Stack stack(boolean romaji, int index) throws Throwable {
 		SkyLyricsConfig cfg = new SkyLyricsConfig();
 		cfg.layout = SkyLyricsConfig.Layout.LINES;
 		cfg.showRomaji = romaji;
@@ -122,7 +127,7 @@ class MenuStackDrawnTest {
 		content.invokeExact(lyrics, d, cfg, 7000L, NOW + 2000 * MS);
 		MethodHandle fit = lookup.unreflect(LyricsRenderer.class.getDeclaredMethod("menuFit", drawClass, SkyLyricsConfig.class, int.class))
 				.asType(MethodType.methodType(float[].class, LyricsRenderer.class, Object.class, SkyLyricsConfig.class, int.class));
-		return new Stack(notes.rows, (float[]) fit.invokeExact(lyrics, d, cfg, 1));
+		return new Stack(notes.rows, (float[]) fit.invokeExact(lyrics, d, cfg, index));
 	}
 
 	private static float staticField(String name) throws Exception {
@@ -184,5 +189,12 @@ class MenuStackDrawnTest {
 			}
 		}
 		assertTrue(shownCases > 4, "the sweep includes windows whose room is small but big enough to show the lyrics: " + shownCases);
+	}
+
+	@Test
+	void theIntroBeforeTheFirstLineIsMeasuredToo() throws Throwable {
+		// Red if the intro (index -1, before the first line) asks the missing line for its romaji: the title screen's lyrics stop with an error
+		float[] fit = stack(true, -1).fit();
+		assertTrue(fit[0] >= 0 && fit[1] > 0, "the intro's dots and the first line under them: " + fit[0] + ", " + fit[1]);
 	}
 }
