@@ -2,6 +2,7 @@
 
 ### Fixed
 
+- **Updates on Quilt Loader.** SkyLyrics now finds its jar in the mods folder you gave Quilt with `-Dloader.modsDir` (it only knew Fabric's setting), and a jar Quilt gives no single path for no longer hides the "update available" notice. *(tested only)*
 - **Switching apps between songs.** On Windows, when the app you listen to says "changing" or "opened" for a moment between two songs while another app (a browser tab, say) is also playing, SkyLyrics no longer jumps over to the other app and stays there. *(tested only)*
 - **Shelf: Right at the end.** In the library's shelf view, pressing Right in the last column of covers no longer slides the choice down that column; it stays put, so the arrow keys can go on to the line after the covers. *(seen in a test game)*
 - **Long line on the title screen.** A lyric line that wraps to two rows, or has romaji under it, no longer pushes the lines above and below it onto the title screen's buttons or the version text: the lyrics there now get smaller to fit the room under the buttons, and sit in the middle of it. *(seen in a test game)*

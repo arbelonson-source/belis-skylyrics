@@ -124,7 +124,7 @@ public final class Updater {
 
 	private static void check(Updates mode, String runningVersion) throws Exception {
 		String mcKey = UpdateCheck.mcKey(runningVersion);
-		Path mods = real(modsFolder(FabricLoader.getInstance().getGameDir(), System.getProperty(MODS_FOLDER)));
+		Path mods = real(modsFolder(FabricLoader.getInstance().getGameDir(), modsSetting(System::getProperty, onQuilt())));
 		Path jar = ownJar(mods);
 		// A dev run has no Minecraft key; there is nothing to update. A jar that is not a plain file in mods (linked
 		// from elsewhere) still gets the notice, it just can't be swapped
@@ -322,7 +322,41 @@ public final class Updater {
 		if (container == null) {
 			return null;
 		}
-		return ownJar(mods, container.getOrigin().getPaths());
+		return ownJarFrom(mods, () -> container.getOrigin().getPaths());
+	}
+
+	/**
+	 * As {@link #ownJar(Path, Iterable)}, with the origin's paths asked for here: a mod whose origin has no single path (a jar
+	 * inside another jar; on Quilt Loader, any mod with more than one source path) makes getPaths() throw, and that is no jar to
+	 * swap, not a reason to skip the whole update notice.
+	 */
+	static Path ownJarFrom(Path mods, java.util.function.Supplier<? extends Iterable<Path>> origin) {
+		Iterable<Path> paths;
+		try {
+			paths = origin.get();
+		} catch (RuntimeException e) {
+			LOG.info("Own jar not found, the origin gives no paths: {}", LogText.of(e));
+			return null;
+		}
+		return ownJar(mods, paths);
+	}
+
+	/** The Java setting that moves Quilt Loader's mods folder ({@code -Dloader.modsDir=...}); Quilt does not read Fabric's. */
+	static final String QUILT_MODS_FOLDER = "loader.modsDir";
+
+	/** The mods folder setting of the loader running: Quilt Loader reads loader.modsDir, Fabric Loader fabric.modsFolder. */
+	static String modsSetting(java.util.function.UnaryOperator<String> props, boolean quilt) {
+		return props.apply(quilt ? QUILT_MODS_FOLDER : MODS_FOLDER);
+	}
+
+	/** True when Quilt Loader is the loader (it brings Fabric's loader API along as a compatibility layer). */
+	static boolean onQuilt() {
+		try {
+			Class.forName("org.quiltmc.loader.api.QuiltLoader", false, Updater.class.getClassLoader());
+			return true;
+		} catch (ClassNotFoundException | LinkageError e) {
+			return false;
+		}
 	}
 
 	/** The Java setting that moves Fabric's mods folder away from the game folder ({@code -Dfabric.modsFolder=...}). */

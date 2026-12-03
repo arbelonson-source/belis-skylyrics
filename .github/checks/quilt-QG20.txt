@@ -1,0 +1,6 @@
+# The updater on Quilt Loader (screenshots.yml with loader=quilt and release_jar=v0.8.0, game-check.sh RELEASE_JAR): a released jar
+# plays on Quilt Loader with updates on. It shows, in a real Quilt game, what the code can only guess: that ModContainer.getOrigin()
+# gives the jar in mods/ (Quilt Loader makes it from its own source paths), so the updater finds its own jar, swaps it and leaves
+# one SkyLyrics jar. game-check.sh does the checks (the log, the mods folder, a restart); this list only waits, like updater.txt,
+# because the old release's test hook must be able to play it.
+sleep 5
