@@ -57,17 +57,19 @@ It's free and open source, and it always will be.
 - **Music controls**: play, pause, skip and see the song's progress from the settings screen or with keys you choose.
 - **Pinning and more**: **View lock** keeps the lyrics where you looked, **Show underground too** keeps them visible in caves, an optional **Record card** shows the song with the lines around the one being sung, and a **Recently heard** list in the song library works without Spotify.
 - **Settings with the keyboard** and the Narrator: Tab or the arrow keys, Enter or Space, Page Up and Page Down, Ctrl+Tab, Ctrl+F.
-- **English, Spanish, Portuguese, German, French, Russian, Ukrainian and Hebrew** settings screen, following your Minecraft language.
+- **English, Spanish (Spain and Latin America), Portuguese (Brazil and Portugal), German (Germany, Austria and Switzerland), French (France and Canada), Russian, Ukrainian and Hebrew** settings, song library, top bar and Record card, following your Minecraft language.
+- **Romaji** under Japanese and Korean lyrics: an optional small line of Latin letters under the line being sung
+- **Your own .lrc files** (Linux): a "Song.lrc" next to your music file is used before any lyrics site
 - **Spotify Web** follows your Spotify account, even when the song plays on your phone. It needs Spotify Premium and a free developer app, set up once on the **Music** tab. The song library (press **N**) shows your liked songs and playlists.
 - **Demo song** with made-up lyrics, for trying the settings without music.
-- Works with Sodium, Iris and shader packs. Client side only, so it works in single player and on any server.
+- Works with Sodium, Iris and shader packs, and was played next to Jade, WTHIT, Xaero's Minimap and World Map, AppleSkin, ImmediatelyFast, Entity Culling, Distant Horizons, Zoomify, Dynamic FPS, Continuity and BetterF3. Client side only, so it works in single player and on any server.
 
 ![Aurora over the lyrics with shaders](https://raw.githubusercontent.com/arbelonson-source/belis-skylyrics/main/docs/aurora-shaders.jpg)
 
 ### Requirements
 
 - Minecraft 1.21.1, 1.21.4, 1.21.5, 1.21.6 to 1.21.8, 1.21.10, 1.21.11, 26.1, 26.2 and 26.3
-- Fabric Loader 0.17.0 or newer
+- Fabric Loader 0.17.0 or newer (Quilt Loader works too, with Fabric API; tested with Quilt Loader 0.30.2 on 1.21.11 and 26.3)
 - A recent [Fabric API](https://modrinth.com/mod/fabric-api) (each jar needs a minimum version; if Minecraft says to update it, do)
 - Java 21 or newer for Minecraft 1.21.x, Java 25 for 26.x (the Minecraft launcher already includes it)
 - Linux, or Windows 10 or 11, with a music player that shows up in your media controls; or macOS with the Spotify or Music app
