@@ -23,3 +23,6 @@ sleep 1
 musictoast
 sleep 1
 shot toasts-music
+# The toast slides away after about 5 seconds; it is still updated every frame then, but no longer drawn, so the card goes back up.
+sleep 8
+shot toasts-music-gone

@@ -7,12 +7,12 @@ import org.junit.jupiter.api.Test;
 
 class MusicToastStateTest {
 	@Test
-	void notShowingBeforeTheToastWasEverUpdated() {
+	void notShowingBeforeTheToastWasEverDrawn() {
 		assertFalse(MusicToastState.showing(false, 0, 0));
 	}
 
 	@Test
-	void showingWhileUpdatesAreRecentAndGoneWhenTheyStop() {
+	void showingWhileDrawsAreRecentAndGoneWhenTheyStop() {
 		long t = 10_000_000_000L;
 		assertTrue(MusicToastState.showing(true, t, t + MusicToastState.WINDOW_NANOS));
 		assertFalse(MusicToastState.showing(true, t, t + MusicToastState.WINDOW_NANOS + 1));
