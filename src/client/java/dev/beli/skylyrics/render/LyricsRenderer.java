@@ -738,7 +738,53 @@ public final class LyricsRenderer {
 
 	/** The title screen lyrics' size: what fits the height under the buttons and the width beside them, at most 1.5 x Size. */
 	static float menuScale(float height, float maxWidth, float size) {
-		return Math.min(Math.min(height / MENU_ROWS, MENU_MAX_SCALE * size), maxWidth / MENU_WRAP);
+		return menuScale(height, maxWidth, size, MENU_ROWS);
+	}
+
+	/** {@link #menuScale(float, float, float)} for a stack {@code units} tall (see {@link #menuFit}): {@link #MENU_ROWS} when every line is one row. */
+	static float menuScale(float height, float maxWidth, float size, float units) {
+		return Math.min(Math.min(height / Math.max(units, MENU_ROWS), MENU_MAX_SCALE * size), maxWidth / MENU_WRAP);
+	}
+
+	/** Air around the title screen stack beyond its rows: with one row per line it makes the {@link #MENU_ROWS} the room was sized for. */
+	private static final float MENU_PAD = MENU_ROWS - (2 * (ROW_H * SECONDARY + GAP) + ROW_H);
+
+	/**
+	 * How far the title screen's stack reaches above and below the middle of the line being sung (in its own units, at
+	 * scale 1), as it is drawn settled: the line may wrap to two rows or more and carry romaji under it, and a neighbour
+	 * may wrap too, so the stack is as tall as its rows are, not always {@link #MENU_ROWS}. Index 0 is above, 1 below.
+	 */
+	private float[] menuFit(Draw draw, SkyLyricsConfig cfg, int index) {
+		float above = 0, below = 0;
+		for (int i = index - 1; i <= index + 1; i++) {
+			if (!hasSlot(shown, i) || i != index && !(i < index ? cfg.showPrevious : cfg.showNext)) {
+				continue;
+			}
+			float scale = i == index ? 1 : SECONDARY;
+			String text = i < 0 || shown.get(i).isBreak() ? DOTS : menuText(cfg, i);
+			float height = draw.rows(text).size() * ROW_H * scale;
+			if (i < index) {
+				above += height + GAP;
+			} else if (i > index) {
+				below += GAP + height;
+			} else {
+				above += height / 2;
+				below += height / 2;
+				if (i >= 0 && romajiShown(cfg, shown.get(i))) { // the intro (-1) has no line, so no romaji
+					below += romajiExtra(draw.romajiRows(shown.get(i).latin()).size(), 1, 1);
+				}
+			}
+		}
+		return new float[] {above, below};
+	}
+
+	/** The text a line is drawn with (see {@link #arrangement}). */
+	private String menuText(SkyLyricsConfig cfg, int i) {
+		//? if >=26.1 {
+		/*return cfg.uppercase ? capitals(i, shown.get(i).drawString()) : shown.get(i).drawString();
+		*///?} else {
+		return cfg.uppercase ? capitals(i, shown.get(i).text()) : shown.get(i).text();
+		//?}
 	}
 
 	/** A title screen frame more than this after its last one is a new visit, whose lyrics fade in from nothing. */
@@ -767,16 +813,26 @@ public final class LyricsRenderer {
 		menuFrameAt = now;
 		updateColor(cfg, dt, now, shown.indexAt(time));
 		daylight = approach(daylight, 1, dt * 2f); // menus have no time of day, and the dark halo reads on any backdrop
-		float scale = menuScale(bottom - top, maxWidth, cfg.size);
-		if (visibility <= 0.01f || shown.isEmpty() && !shown.instrumental() || scale < MENU_MIN_SCALE) {
+		if (visibility <= 0.01f || shown.isEmpty() && !shown.instrumental() || menuScale(bottom - top, maxWidth, cfg.size) < MENU_MIN_SCALE) {
 			return;
 		}
 		wrapAt(mc, cfg, MENU_WRAP);
 		// The title screen's lines are sized to fit the room under the buttons: none scrolls
 		Draw draw = new Draw(new ScreenCanvas(g, mc.font), mc.font, cfg, rgb(), MENU_WRAP, Float.POSITIVE_INFINITY);
+		// A line that wraps to two rows, or has romaji, makes the stack taller: smaller to fit it whole, and centred in the room
+		float scale = menuScale(bottom - top, maxWidth, cfg.size);
+		float shift = 0;
+		if (!shown.instrumental()) {
+			float[] fit = menuFit(draw, cfg, shown.indexAt(time));
+			scale = menuScale(bottom - top, maxWidth, cfg.size, fit[0] + fit[1] + MENU_PAD);
+			shift = (fit[1] - fit[0]) / 2;
+		}
+		if (scale < MENU_MIN_SCALE) {
+			return;
+		}
 		g.pose().pushMatrix();
 		try {
-			g.pose().translate(g.guiWidth() / 2f, (top + bottom) / 2f);
+			g.pose().translate(g.guiWidth() / 2f, (top + bottom) / 2f - shift * scale);
 			g.pose().scale(scale, scale);
 			drawContent(draw, cfg, time, now);
 		} finally {

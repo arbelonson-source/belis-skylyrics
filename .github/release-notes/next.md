@@ -3,6 +3,7 @@
 ### Fixed
 
 - **Shelf: Right at the end.** In the library's shelf view, pressing Right in the last column of covers no longer slides the choice down that column; it stays put, so the arrow keys can go on to the line after the covers. *(tested only)*
+- **Long line on the title screen.** A lyric line that wraps to two rows, or has romaji under it, no longer pushes the lines above and below it onto the title screen's buttons or the version text: the lyrics there now get smaller to fit the room under the buttons, and sit in the middle of it. *(tested only)*
 - **Remixes and wrong song names.** A video titled "Song (Official Remix)" or "Song feat. Guest (Remix)" is now looked up as the remix, not as the original song, and a title that separates artist and song with a full-width bar "｜" or another look-alike dash is split into artist and song like one with a plain dash. *(tested only)*
 - **Lyric line lost behind an offset tag.** A line like `[offset:+500][00:12.00]words`, with the offset tag right in front of the time stamp, was dropped from the lyrics; it is shown now, and the offset still applies. *(tested only)*
 - **Huge settings file.** A settings file that has grown to many megabytes (a broken tool, a disk error) is no longer read whole at start, which could run the game out of memory: a copy is kept as skylyrics.json.bad and SkyLyrics starts from defaults, with updates set to "tell me". *(tested only)*
