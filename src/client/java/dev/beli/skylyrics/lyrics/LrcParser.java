@@ -165,7 +165,12 @@ public final class LrcParser {
 					}
 				} catch (NumberFormatException ignored) {
 				}
-				continue;
+				// "[offset:+500][00:12.00]words": a stamp right after the tag makes it a sung line as well
+				String rest = LEADING.matcher(raw.substring(off.end())).replaceFirst("");
+				if (!TIME.matcher(rest).lookingAt() && !FIRST_WORD_TIME.matcher(rest).lookingAt()) {
+					continue;
+				}
+				raw = rest;
 			}
 			Matcher m = TIME.matcher(raw);
 			List<Long> times = new ArrayList<>();
