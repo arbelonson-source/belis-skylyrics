@@ -159,8 +159,8 @@ class SpotifyLibraryPagingTest {
 		CompletableFuture<?> running = library.liked(0);
 		CompletableFuture<?> queued = library.liked(50);
 		assertTrue(limited.await(30, TimeUnit.SECONDS));
-		running.cancel(true); // the screen closed: Shelf.cancel
-		queued.cancel(true);
+		queued.cancel(true); // the screen closed: Shelf.cancel; the waiting page first, or the freed worker could start it
+		running.cancel(true);
 		// The one worker thread is free again at once (no 25 s wait), and afterwards it still answers
 		assertEquals(50, library.liked(100).get(15, TimeUnit.SECONDS).items().size());
 		// Mutation: pausing with Thread.sleep instead of job.get(...) in pause() keeps the worker 25 s and turns this red;
