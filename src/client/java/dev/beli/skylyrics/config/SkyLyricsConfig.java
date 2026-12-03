@@ -481,6 +481,11 @@ public final class SkyLyricsConfig {
 		if (!Files.isRegularFile(file)) {
 			return new SkyLyricsConfig();
 		}
+		if (dev.beli.skylyrics.util.SafeFile.tooBig(file, dev.beli.skylyrics.util.SafeFile.MAX_SETTINGS_FILE)) {
+			keepCopy(file); // not ours (a broken tool, a disk error): never read whole into memory, damaged like any other
+			LOG.warn("Settings file is far too big to be ours, kept a copy as skylyrics.json.bad and using defaults");
+			return damagedStart();
+		}
 		String text;
 		try {
 			text = dev.beli.skylyrics.util.SafeFile.readText(file, reader, tries, pauseMs);
