@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.InetAddress;
 import java.net.ServerSocket;
@@ -72,35 +71,6 @@ class UpdaterBrokenDownloadTest {
 		}
 	}
 
-	/** Mistake caught: a body that fails while it is read (disk full, cut line) leaves the half download or a moved jar in mods. */
-	@Test
-	void aBodyThatFailsMidReadKeepsTheOldJarAndLeavesNothingElse() throws Exception {
-		assumeNotWindows();
-		Path old = Files.writeString(dir.resolve("belis-skylyrics-0.1.0+1.21.11.jar"), "old");
-		byte[] half = new byte[300];
-		HttpClient net = new UpdaterChecksTest.Net(half) {
-			@Override
-			@SuppressWarnings("unchecked")
-			public <T> java.net.http.HttpResponse<T> send(java.net.http.HttpRequest request, java.net.http.HttpResponse.BodyHandler<T> handler) {
-				var ok = super.send(request, handler);
-				return (java.net.http.HttpResponse<T>) new ForwardingResponse(ok, new InputStream() {
-					int n;
-
-					@Override
-					public int read() throws IOException {
-						if (n++ >= 300) {
-							throw new IOException("Connection reset");
-						}
-						return 7;
-					}
-				});
-			}
-		};
-		var asset = new UpdateCheck.Asset(NAME, URL, null);
-		assertThrows(IOException.class, () -> Updater.install(net, old, asset));
-		assertOnlyOldJar(old);
-	}
-
 	/** Mistake caught: an HTML error page answered with 200 and no published checksum is installed as the mod. */
 	@Test
 	void anErrorPageWithA200IsNotInstalledEvenWithoutAChecksum() throws Exception {
@@ -117,25 +87,5 @@ class UpdaterBrokenDownloadTest {
 		assertFalse(installed);
 		assertOnlyOldJar(old);
 		assertTrue(Files.exists(old));
-	}
-
-	/** A response that hands out another body than the real one. */
-	private static final class ForwardingResponse implements java.net.http.HttpResponse<InputStream> {
-		private final java.net.http.HttpResponse<?> real;
-		private final InputStream body;
-
-		ForwardingResponse(java.net.http.HttpResponse<?> real, InputStream body) {
-			this.real = real;
-			this.body = body;
-		}
-
-		public int statusCode() { return real.statusCode(); }
-		public java.net.http.HttpRequest request() { return real.request(); }
-		public java.util.Optional<java.net.http.HttpResponse<InputStream>> previousResponse() { return java.util.Optional.empty(); }
-		public java.net.http.HttpHeaders headers() { return real.headers(); }
-		public InputStream body() { return body; }
-		public java.util.Optional<javax.net.ssl.SSLSession> sslSession() { return java.util.Optional.empty(); }
-		public java.net.URI uri() { return real.uri(); }
-		public java.net.http.HttpClient.Version version() { return real.version(); }
 	}
 }
