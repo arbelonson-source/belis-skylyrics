@@ -16,9 +16,3 @@ sleep 1
 shot toasts-in
 sleep 2
 shot toasts-held
-
-# The "Now Playing" music toast (1.21.8 and later) cannot be made to show from here. It is shown only when the game's own
-# music starts (MusicManager.startPlaying, after a random delay of minutes in a world), which no command reaches: /playsound
-# and a jukebox play a sound without going through MusicManager (a jukebox shows its disc as an action bar line, not a toast).
-# The card steps under it by the unit test CardToastsTest; to see it, wait in a world with Music > Show Toast on, or add a
-# test-hook word that calls ToastManager.setMusicToastDisplayState (1.21.11+) / createNowPlayingToast (1.21.8, 1.21.10).
