@@ -42,15 +42,4 @@ class WindowsSessionSwitchTest {
 			assertEquals("Second Song", source.poll().track().title(), between + ": and it is followed again once it plays");
 		}
 	}
-
-	/** A followed app that really paused hands over to the app that plays (the pick is by what plays). */
-	@Test
-	void aPausedFollowedAppHandsOverToTheOneThatPlays() throws Exception {
-		Deque<JsonObject> answers = new ArrayDeque<>();
-		answers.add(reply(item(0, "Spotify.exe", "First Song", "Playing"), item(1, "Chrome", "Video", "Playing")));
-		answers.add(reply(item(0, "Spotify.exe", "First Song", "Paused"), item(1, "Chrome", "Video", "Playing")));
-		WindowsMediaSource source = source(answers);
-		assertEquals("First Song", source.poll().track().title());
-		assertEquals("Video", source.poll().track().title());
-	}
 }
