@@ -105,6 +105,15 @@ final class Needs {
 		return false;
 	}
 
+	/** Fabric's "~1.21.11" is 1.21.11 up to (not including) 1.22.0, never "1.21.11.x"; "~26.2" and "~1" are 26.2.x and 1.x. */
+	private static String tilde(String version) {
+		java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\d+)\\.(\\d{1,9})\\.\\d+").matcher(version);
+		if (m.matches()) {
+			return ">=" + version + " <" + m.group(1) + "." + (Integer.parseInt(m.group(2)) + 1) + ".0";
+		}
+		return version + ".x";
+	}
+
 	/** Plain words for the constraints: ">=0.137.0" is "0.137.0 or newer", several are joined with "or". */
 	static String describe(List<String> constraints) {
 		List<String> parts = new ArrayList<>();
@@ -113,7 +122,7 @@ final class Needs {
 			if (s.startsWith(">=") && s.indexOf(' ') < 0) {
 				parts.add(dev.beli.skylyrics.Tr.t("%s or newer", s.substring(2)));
 			} else if (s.startsWith("~") && s.indexOf(' ') < 0) {
-				parts.add(s.substring(1) + ".x");
+				parts.add(tilde(s.substring(1)));
 			} else {
 				parts.add(s);
 			}

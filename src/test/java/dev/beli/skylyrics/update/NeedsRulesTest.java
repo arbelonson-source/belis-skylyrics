@@ -89,6 +89,14 @@ class NeedsRulesTest {
 		assertEquals("Minecraft a version it can't tell", Needs.unmet(d("{\"minecraft\":null}"), mc("1.21.11")).text());
 	}
 
+	/** Mistake caught: "~1.21.11" (what the 1.21.11 jar declares) was shown as "1.21.11.x", a version that doesn't exist. */
+	@Test
+	void aTildeWithAPatchIsNotShownAsAFourPartVersion() {
+		assertEquals("Minecraft >=1.21.11 <1.22.0", Needs.unmet(d("{\"minecraft\":\"~1.21.11\"}"), mc("1.21.10")).text());
+		assertEquals("Minecraft 1.21.x", Needs.unmet(d("{\"minecraft\":\"~1.21\"}"), mc("1.20.6")).text());
+		assertEquals("Minecraft 26.2.x", Needs.unmet(d("{\"minecraft\":\"~26.2\"}"), mc("26.3")).text());
+	}
+
 	@org.junit.jupiter.api.Test
 	void aDependsThatIsNotAnObjectIsNotInstalled(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
 		for (String depends : new String[] {"[\"minecraft\"]", "\">=1\"", "5"}) {
