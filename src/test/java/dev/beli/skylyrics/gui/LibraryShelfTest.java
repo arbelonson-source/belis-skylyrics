@@ -33,6 +33,26 @@ class LibraryShelfTest {
 	}
 
 	@Test
+	void aPageThatFailsMidListKeepsTheSongsAndShowsTheFailureUntilItIsAskedAgain() {
+		java.util.concurrent.atomic.AtomicBoolean down = new java.util.concurrent.atomic.AtomicBoolean(true);
+		LibraryScreen.Shelf shelf = new LibraryScreen.Shelf(offset -> offset == 0
+				? CompletableFuture.completedFuture(new SpotifyLibrary.Page<>(List.of(new LibraryItem("a", "x:a", "A", "B", "C", "", 1000, "")), 2, 0))
+				: down.get() ? CompletableFuture.<SpotifyLibrary.Page<LibraryItem>>failedFuture(new java.io.IOException("503"))
+				: CompletableFuture.completedFuture(new SpotifyLibrary.Page<>(List.of(new LibraryItem("b", "x:b", "B", "B", "C", "", 1000, "")), 2, 1)), () -> 0);
+		shelf.more();
+		shelf.more(); // the second page fails
+		// Mutation: letting a failed page set next = -1 in Shelf.poll would end the list short with no error
+		assertEquals(1, shelf.items.size());
+		assertFalse(shelf.error.isEmpty(), "a failed page must say so, not look like the end");
+		assertEquals(1, shelf.next, "asks for the same page again");
+		assertEquals(2, shelf.size());
+		down.set(false);
+		shelf.more();
+		assertEquals(2, shelf.items.size());
+		assertTrue(shelf.error.isEmpty());
+	}
+
+	@Test
 	void aListStillOnItsWayIsLoadingUntilItComes() {
 		CompletableFuture<SpotifyLibrary.Page<LibraryItem>> later = new CompletableFuture<>();
 		LibraryScreen.Shelf shelf = new LibraryScreen.Shelf(offset -> later, () -> 0);
