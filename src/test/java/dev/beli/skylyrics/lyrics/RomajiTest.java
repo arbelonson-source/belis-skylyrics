@@ -91,6 +91,14 @@ class RomajiTest {
 	}
 
 	@Test
+	void aStampOffByAFewMsGoesToTheNearerLineNotTheEarlierOne() {
+		// catches: an earlier line taking a romaji stamped nearer to its neighbour (A at 10.00 took 10.20, 100 ms from B at 10.30)
+		Lyrics l = merged("[00:10.00]あ\n[00:10.30]い", "[00:10.20]i");
+		assertEquals("", l.get(0).romaji());
+		assertEquals("i", l.get(1).romaji());
+	}
+
+	@Test
 	void romajiThatIsNotTimedOrEmptyChangesNothing() {
 		Lyrics plain = LrcParser.parseSynced(MAIN);
 		assertTrue(plain.sameAs(LrcParser.withRomaji(plain, "")));
