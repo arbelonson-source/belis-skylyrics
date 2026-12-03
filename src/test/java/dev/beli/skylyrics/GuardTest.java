@@ -214,4 +214,16 @@ class GuardTest {
 		assertEquals(210_000, sum[0]);
 		assertTrue(used < 50_000, "allocated " + used + " bytes for 10000 calls");
 	}
+
+	// red if the first error's trace reaches the game log with the player's home folder or a token in an exception message
+	@Test
+	void theLoggedTraceHidesHomeFolderAndTokens() {
+		String home = System.getProperty("user.home");
+		Exception e = new RuntimeException("can't read " + home + "/.minecraft/x.json?refresh_token=AQ_made_up_code",
+				new java.io.IOException("Bearer BQD_made_up_token_123"));
+		String text = Guard.scrubbedTrace(e);
+		assertFalse(text.contains(home), text);
+		assertFalse(text.contains("made_up"), text);
+		assertTrue(text.contains("RuntimeException") && text.contains("Caused by") && text.contains("theLoggedTraceHidesHomeFolderAndTokens"), text);
+	}
 }

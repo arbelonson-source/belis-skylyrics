@@ -45,7 +45,7 @@ public final class LogText {
 	private static final Pattern OTHER_HOME = Pattern.compile("(?i)(?:/home/|/Users/|[A-Z]:[/\\\\]+Users[/\\\\]+)[^/\\\\\\s\"'<>:*?|]+");
 	/** A token or code given as name=value or "name":"value" (sign-in code, verifier, access and refresh tokens, secret). */
 	private static final Pattern SECRET_FIELD = Pattern.compile(
-			"(?i)(\"?\\b(?:access_token|refresh_token|id_token|code_verifier|client_secret|code|token)\"?\\s*[=:]\\s*\"?)(?=[^\"&\\s,;}]{8,})[^\"&\\s,;}]+");
+			"(?i)((?:\\\\?\")?\\b(?:access_token|refresh_token|id_token|code_verifier|client_secret|code|token)(?:\\\\?\")?\\s*[=:]\\s*(?:\\\\?\")?)(?=[^\"&\\s,;}]{8,})[^\"&\\s,;}]+");
 	private static final Pattern BEARER = Pattern.compile("(?i)\\b(Bearer|Basic)\\s+[A-Za-z0-9._~+/=-]+");
 
 	/** Everything a log line must lose before a player pastes it: the real home folder, any other home folder, tokens and sign-in codes. */

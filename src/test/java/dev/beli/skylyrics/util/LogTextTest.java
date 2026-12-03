@@ -133,4 +133,11 @@ class LogTextTest {
 		org.junit.jupiter.api.Assertions.assertFalse(where.contains("alice"), where);
 		org.junit.jupiter.api.Assertions.assertEquals(2, where.split(" < ").length - 1, where);
 	}
+
+	// red if a refresh token inside JSON that is itself escaped in a log line (\"refresh_token\":\"...\") reaches the log
+	@Test
+	void tokensInEscapedJsonNeverReachTheLog() {
+		String out = LogText.scrub("body=\"{\\\"refresh_token\\\":\\\"AQ_made_up_code\\\",\\\"access_token\\\":\\\"BQD_made_up_token_123\\\"}\"");
+		assertFalse(out.contains("made_up"), out);
+	}
 }
