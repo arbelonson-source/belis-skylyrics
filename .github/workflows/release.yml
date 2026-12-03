@@ -55,4 +55,9 @@ jobs:
           # --target makes the tag on this commit when it doesn't exist yet (Run workflow)
           # no hand-written notes, no release: rename next.md to $TAG.md first
           test -f "$notes" || { echo "missing $notes: rename .github/release-notes/next.md to $TAG.md first"; exit 1; }
-          gh release create "$TAG" $jars --target "$GITHUB_SHA" --title "Beli's SkyLyrics $TAG" --notes-file "$notes"
+          # The updater follows GitHub's "latest" release, so an older line published late must not take the mark
+          published=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 1000 --json tagName,isDraft,isPrerelease \
+            --jq '.[] | select(.isDraft or .isPrerelease | not) | .tagName')
+          latest=$(bash .github/scripts/may-be-latest.sh "$TAG" $published)
+          echo "make $TAG the latest release: $latest"
+          gh release create "$TAG" $jars --target "$GITHUB_SHA" --title "Beli's SkyLyrics $TAG" --notes-file "$notes" --latest="$latest"
