@@ -211,8 +211,13 @@ public final class WindowsMediaSource implements MediaSource {
 	 * One player as the helper reports it.
 	 *
 	 * @param index its place in the helper's list; browsers give every tab the same {@code id}, so this tells them apart
+	 * @param between the player says Changing or Opened: it is between two songs, not paused
 	 */
-	record Session(int index, String id, Track track, long positionMs, boolean playing, double rate) {
+	record Session(int index, String id, Track track, long positionMs, boolean playing, double rate, boolean between) {
+		Session(int index, String id, Track track, long positionMs, boolean playing, double rate) {
+			this(index, id, track, positionMs, playing, rate, false);
+		}
+
 		String key() {
 			return id + "#" + index;
 		}
@@ -280,8 +285,11 @@ public final class WindowsMediaSource implements MediaSource {
 		List<Session> candidates = new ArrayList<>(sessions.size());
 		sessions.stream().filter(s -> !s.track().isNone()).forEach(candidates::add);
 		sessions.stream().filter(s -> s.track().isNone()).forEach(candidates::add);
-		Session chosen = PlayerPicker.choose(candidates, Session::key, s -> s.track().player(), Session::playing,
-				preferredPlayer.get(), followKey(sessions, current));
+		// A followed player between two songs (Changing, Opened) still counts as the one playing: taken for paused, another player
+		// that plays would be followed instead, and kept after the song starts
+		String follow = followKey(sessions, current);
+		Session chosen = PlayerPicker.choose(candidates, Session::key, s -> s.track().player(),
+				s -> s.playing() || s.between() && s.key().equals(follow), preferredPlayer.get(), follow);
 		currentSession = chosen;
 		if (chosen == null) {
 			current = null;
@@ -412,6 +420,7 @@ public final class WindowsMediaSource implements MediaSource {
 			}
 			String id = string(o, "id");
 			boolean playing = "Playing".equalsIgnoreCase(string(o, "status"));
+			boolean between = "Changing".equalsIgnoreCase(string(o, "status")) || "Opened".equalsIgnoreCase(string(o, "status"));
 			long start = number(o, "startMs");
 			long length = Math.max(0, number(o, "endMs") - start);
 			double rate = rate(o);
@@ -480,7 +489,7 @@ public final class WindowsMediaSource implements MediaSource {
 			Track sent = new Track(title, artist, album, shownLength, coverUrl(string(o, "cover")), player);
 			Track track = spotifyAd(player, title, artist, album) ? new Track("", "", "", 0, "", player)
 					: SongNames080.note(sent, TitleCleaner.clean(fromFileName(sent)));
-			out.add(new Session((int) number(o, "index"), id, track, position, playing, rate));
+			out.add(new Session((int) number(o, "index"), id, track, position, playing, rate, between));
 		}
 		return out;
 	}
