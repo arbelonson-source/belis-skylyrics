@@ -100,7 +100,7 @@ public final class LyricsFont {
 	}
 
 	/** {@link #drawnWidth(Font, Style, String)} on a splitter. */
-	static float drawnWidth(StringSplitter splitter, Style style, String text) {
+	public static float drawnWidth(StringSplitter splitter, Style style, String text) {
 		return width(splitter, style, joined(text));
 	}
 

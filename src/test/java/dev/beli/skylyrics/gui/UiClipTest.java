@@ -1,7 +1,9 @@
 package dev.beli.skylyrics.gui;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import net.minecraft.client.StringSplitter;
 import org.junit.jupiter.api.Test;
 
 class UiClipTest {
@@ -81,5 +83,19 @@ class UiClipTest {
 			cache.get("l", "f", "t" + i, 5, () -> "x");
 		}
 		assertEquals(4, cache.size());
+	}
+
+	/** Arabic letters joined into the forms of a word (U+FB50..U+FEFC) are narrower than the same letters standing alone. */
+	private static final StringSplitter JOINED_NARROW = new StringSplitter((cp, style) -> cp >= 0xFB50 && cp <= 0xFEFC ? 3 : 6);
+
+	@Test
+	void anArabicNameThatFitsAsDrawnIsNotCutShort() {
+		// Catches: measuring the letters unjoined (11 letters + 2 spaces = 78) when the game draws them joined (11 * 3 + 2 * 6 = 45):
+		// a name that fits a 50 wide card got "…". Mutation: clipDrawn measuring with splitter.stringWidth(t) alone turns this red.
+		String name = "كتاب جميل جدا";
+		assertEquals(name, Ui.clipDrawn(JOINED_NARROW, name, 50));
+		String cut = Ui.clipDrawn(JOINED_NARROW, name + " " + name, 50);
+		assertEquals('…', cut.charAt(cut.length() - 1));
+		assertTrue(Math.ceil(dev.beli.skylyrics.render.LyricsFont.drawnWidth(JOINED_NARROW, net.minecraft.network.chat.Style.EMPTY, cut)) <= 50, cut);
 	}
 }
