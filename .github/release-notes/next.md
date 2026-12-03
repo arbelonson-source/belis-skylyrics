@@ -3,6 +3,8 @@
 ### Fixed
 
 - **Switching apps between songs.** On Windows, when the app you listen to says "changing" or "opened" for a moment between two songs while another app (a browser tab, say) is also playing, SkyLyrics no longer jumps over to the other app and stays there. *(tested only)*
+- **Romaji on the wrong line.** When NetEase's romaji for a song was timed a fraction of a second off and two short lines sat close together, the earlier line could take the romaji that belonged to the next one; each romaji now goes to the closest line. *(tested only)*
+- **macOS permission question coming back.** When macOS asks whether your launcher may control Spotify or Music and the question is left unanswered, SkyLyrics no longer cancels it after a minute and asks again at once, so it does not pop up again and again; it waits two minutes before asking again. *(tested only)*
 - **Shelf: Right at the end.** In the library's shelf view, pressing Right in the last column of covers no longer slides the choice down that column; it stays put, so the arrow keys can go on to the line after the covers. *(seen in a test game)*
 - **Long line on the title screen.** A lyric line that wraps to two rows, or has romaji under it, no longer pushes the lines above and below it onto the title screen's buttons or the version text: the lyrics there now get smaller to fit the room under the buttons, and sit in the middle of it. *(seen in a test game)*
 - **Remixes and wrong song names.** A video titled "Song (Official Remix)" or "Song feat. Guest (Remix)" is now looked up as the remix, not as the original song, and a title that separates artist and song with a full-width bar "｜" or another look-alike dash is split into artist and song like one with a plain dash. *(tested only)*
