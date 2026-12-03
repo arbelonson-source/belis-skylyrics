@@ -336,6 +336,9 @@ class MixinTargetsTest {
 				continue;
 			}
 			String simple = name.substring(name.lastIndexOf('/') + 1);
+			if (!SkyLyricsMixinPlugin.existsOnThisVersion(simple)) {
+				continue; // the plugin leaves it out on this version: its target class is not there
+			}
 			for (String targetName : targets(mixin)) {
 				ClassNode target = read(targetName);
 				if (target == null) {
