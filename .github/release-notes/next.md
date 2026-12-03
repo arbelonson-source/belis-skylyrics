@@ -1,1 +1,5 @@
 <!-- Marks to strip before release (each is a trailing *(...)* at the end of a bullet): *(seen in a test game)* = the change was seen working in a game, in a test game or in its pictures; *(tested only)* = unit tests only, nothing seen in a game; *(partly seen in a test game, the rest tested only)* = some of the bullet was seen, the rest only has tests. A bullet that only introduces sub-bullets has no mark, its sub-bullets carry them. -->
+
+### Fixed
+
+- **Record card under the music pop-up.** On Minecraft 1.21.8 and later, a Record card in the top left corner now moves down below Minecraft's own "Now Playing" music pop-up while it shows, and back up when it slides away, instead of sitting on top of it. *(seen in a test game)*
