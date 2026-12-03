@@ -12,6 +12,7 @@ import java.nio.file.Path;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -65,6 +66,10 @@ class UpdaterPackManagersTest {
 	}
 
 	private void assertInstalled(Path game, Path jar) throws Exception {
+		// Windows installs later (the new jar waits as .new for a script after the game quits), like UpdaterChecksTest's
+		// install tests this checks the immediate swap only; the "kept" cases above run everywhere
+		Assumptions.assumeFalse(System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("win"),
+				"Windows swaps after the game quits");
 		UpdaterChecksTest.Net net = new UpdaterChecksTest.Net(jarBytes());
 		Updater.Notice n = Updater.look(Updates.INSTALL, () -> LATEST, net, jar.toRealPath(), jar.toRealPath().getParent(), game, "0.1.0+1.21.11",
 				"1.21.11", null, id -> null);
