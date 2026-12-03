@@ -1,0 +1,30 @@
+# The Record card in the top left corner while vanilla's "Now Playing" music toast (1.21.8 and later) slides in there.
+# "musictoast" starts the game's own music track, so the toast has a song name and is really drawn; "musictoast off" ends it.
+# On older versions the word only logs that there is no music toast.
+# Run it: gh workflow run screenshots.yml --ref check/musictoast -f version=1.21.11 -f script=.github/checks/musictoast.txt
+
+cmd weather clear
+cmd time set noon
+cmd gamerule doDaylightCycle false
+look 0 -10
+set recordCard true
+set cardLyrics true
+set cardCorner TOP_LEFT
+sleep 6
+shot musictoast-before
+musictoast
+sleep 2
+# The toast is up in the top left corner and the card sits under it
+shot musictoast-card-below
+# It slides away after about 5 seconds; it is still updated every frame then, but no longer drawn, so the card goes back up
+sleep 9
+shot musictoast-card-back
+musictoast off
+
+# A top right card is not moved by it
+set cardCorner TOP_RIGHT
+sleep 3
+shot musictoast-right-before
+musictoast
+sleep 2
+shot musictoast-right-during
