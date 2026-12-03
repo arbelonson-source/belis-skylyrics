@@ -190,4 +190,12 @@ class LibraryViewsTest {
 		assertEquals(3, LibraryViews.shelfPageColumns(280, 92));
 		assertEquals(1, LibraryViews.shelfPageColumns(40, 92));
 	}
+
+	@Test
+	void rightInTheLastColumnStaysPutInsteadOfSlidingDown() {
+		// red if Right in the shelf's last column moves to its last cover (the keyboard then never reaches the line after the shelf)
+		assertEquals(0, LibraryViews.shelfMove(0, 1, 0, 3, 2), "one column, two covers");
+		assertEquals(6, LibraryViews.shelfMove(6, 1, 0, 3, 8), "last column of 8 on 3 rows");
+		assertEquals(7, LibraryViews.shelfMove(4, 1, 0, 3, 8), "a short last column is still entered");
+	}
 }

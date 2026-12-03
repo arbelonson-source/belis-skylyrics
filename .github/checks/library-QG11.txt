@@ -1,0 +1,41 @@
+# Shelf: Right in the last column (fix/libviewsQG11), with the demo's made-up library (28 liked songs, 12 to a page).
+# At GUI scale 2 in a 1280x960 window (640x480) the shelf has several rows. End three times chooses the last song, in
+# the last column. Then Right must leave it alone. On the branch the same cover stays chosen ("Nether Portal Hum").
+# On main the last column's first cover moves down to the next one (or the choice slides down the column), so the
+# chosen cover is a different one, or the choice jumps from the top of that column to its last cover.
+# - libraryQG11-shelf-end: End three times, then Right twice: the last cover chosen, as after End. On main the same
+#   here (the last cover is at the bottom); compare with the next shot.
+# - libraryQG11-shelf-lastcol: Home, then Right until the last column, Up to its top cover, then Right once more: on
+#   the branch that top cover is still chosen. On main the choice drops to the column's last cover.
+# Run it: gh workflow run screenshots.yml --ref main -f version=1.21.11 -f mod_ref=fix/libviewsQG11 -f script=.github/checks/library-QG11.txt
+
+cmd weather clear
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+look 0 -20
+sleep 6
+resize 1280x960
+guiscale 2
+sleep 2
+
+set libraryView SHELF
+screen dev.beli.skylyrics.gui.LibraryScreen
+sleep 3
+key end
+sleep 1
+key end
+sleep 1
+key end
+sleep 1.5
+key right
+sleep 0.5
+key right
+sleep 1.5
+shot libraryQG11-shelf-end
+key up
+sleep 0.5
+key right
+sleep 1.5
+shot libraryQG11-shelf-lastcol
+close
