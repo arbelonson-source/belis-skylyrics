@@ -16,7 +16,15 @@ import dev.beli.skylyrics.config.SkyLyricsConfig.Layout;
 import dev.beli.skylyrics.config.SkyLyricsConfig.SkyEffect;
 
 public final class Themes {
-	public record Theme(String id, Supplier<String> name, Consumer<SkyLyricsConfig> look) {
+	/**
+	 * @param older  earlier looks of this theme (v0.8.0 and v0.9.0 wrote them), as changes on top of {@code look}: a player
+	 *               who picked the theme back then must still see its name, not Custom
+	 */
+	public record Theme(String id, Supplier<String> name, Consumer<SkyLyricsConfig> look, List<Consumer<SkyLyricsConfig>> older) {
+		public Theme(String id, Supplier<String> name, Consumer<SkyLyricsConfig> look) {
+			this(id, name, look, List.of());
+		}
+
 		public SkyLyricsConfig preview() {
 			SkyLyricsConfig cfg = new SkyLyricsConfig();
 			look.accept(cfg);
@@ -40,14 +48,15 @@ public final class Themes {
 				c.boldFont = false;
 				c.roundFont = false;
 				c.depth = false;
-				c.glow = 0;
 				c.pulse = false;
 				c.size = 0.75f;
 				c.animation = Animation.FADE;
 				c.sky = SkyEffect.OFF;
 				c.skyStrength = 0.7f;
 				c.opacity = 0.85f;
-			}),
+				// A faint glow, always on (there is no day-only glow): by day its halo is dark and lifts the sung word off the noon sky
+				c.glow = 0.3f;
+			}, List.of(c -> c.glow = 0)),
 			new Theme("karaoke", () -> Tr.t("Karaoke"), c -> {
 				c.layout = Layout.LINES;
 				c.colorMode = ColorMode.FIXED;
@@ -73,12 +82,12 @@ public final class Themes {
 				c.boldFont = false;
 				c.roundFont = false;
 				c.depth = false;
-				c.glow = 0;
+				c.glow = 0.3f; // A faint glow, for the same reason as Minimal's
 				c.pulse = false;
 				c.animation = Animation.TYPEWRITER;
 				c.sky = SkyEffect.OFF;
 				c.skyStrength = 0.7f;
-			}),
+			}, List.of(c -> c.glow = 0)),
 			new Theme("dreamy", () -> Tr.t("Dreamy"), c -> {
 				c.layout = Layout.ARC;
 				c.colorMode = ColorMode.FIXED;
@@ -248,6 +257,13 @@ public final class Themes {
 		for (Theme theme : ALL) {
 			if (sameLook(theme.preview(), cfg)) {
 				return theme;
+			}
+			for (Consumer<SkyLyricsConfig> older : theme.older()) {
+				SkyLyricsConfig look = theme.preview();
+				older.accept(look);
+				if (sameLook(look, cfg)) {
+					return theme;
+				}
 			}
 		}
 		return null;

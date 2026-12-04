@@ -4,6 +4,10 @@
 
 This is a fixes-only release. It makes the song library, the settings search and the title-screen lyrics behave better, and it makes lyrics and song names come out right in more cases. It also makes the updater safer in modpacks and on Quilt, and keeps private details out of the game log.
 
+### Changed
+
+- **Minimal and Retro are easier to read by day.** The word being sung in the Minimal and Retro looks was hard to read against the bright blue noon sky; both now have a faint glow (it is always on, hardly visible at night), so that word stands out. If you picked Minimal or Retro before, the settings still call it Minimal or Retro, with the old no-glow look or the new one. *(tested only)*
+
 ### Fixed
 
 - **Lyrics file saved as plain "Unicode".** A .lrc file beside a song that was saved as UTF-16 without the invisible marker some programs leave is now read, instead of being ignored in favour of the lyrics sites; and a song address written as `file:////server/share/...` is no longer treated as a file on this computer (on Windows it pointed at another machine's share). *(tested only)*
