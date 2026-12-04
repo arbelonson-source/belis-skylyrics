@@ -1,0 +1,71 @@
+# Are the lyrics as readable with a shader pack as without? (fix/shaderWorldQG43, 1280x720, HUD on)
+# The demo song is paused inside "Every word is written in the stars" (seek 27.6), so every shot sees the same line,
+# at midnight and at noon, in the three layouts. Pictures: shader-lyrics-{arc,lines,world}-{night,noon}.
+# The World shots look 45 degrees up, where its words float (at 20 degrees most of them were above the picture).
+# With Draw on top: Auto (the default) the World words go on the screen layer when a shader pack is on, so the two World
+# pictures per time of day are the new look (shader-lyrics-world-*) and the old one, the same words drawn in the world
+# with "Draw on top: Never" (shader-lyrics-world-inworld-*). Without a pack both look the same (Auto keeps them in the world).
+# Run it with a pack, and once without (the baseline); to compare before and after, run it on main and on this branch
+# with the same pack (mod_ref is the mod's commit or branch; --ref gives the workflow and this script):
+#   gh workflow run screenshots.yml --ref fix/shaderWorldQG43 -f version=1.21.11 -f script=.github/checks/shader-lyrics.txt -f mod_ref=main -f shaderpack=complementary-unbound
+#   gh workflow run screenshots.yml --ref fix/shaderWorldQG43 -f version=1.21.11 -f script=.github/checks/shader-lyrics.txt -f mod_ref=fix/shaderWorldQG43 -f shaderpack=complementary-unbound
+#   (the same two with -f shaderpack=bsl-shaders; and once with no shaderpack as the baseline)
+# How the words are drawn under Iris (1.10.5, read with javap; the check's summary says "shaders: Test hook: shaders on"):
+# - Arc and Lines: with a pack on, Draw on top: Auto puts them on the screen layer (ScreenLayer.wanted: shaders -> true),
+#   drawn over the finished picture with GuiGraphics, so no gbuffers/composite program of the pack touches them.
+# - World layout (the default), before this branch: vanilla text through submitText, which Iris maps to the pack's
+#   gbuffers_entities_translucent, then its composite/tonemap passes: fog, night tint and haze reached them.
+# - World layout on this branch: with a pack and Auto, each text run is recorded in the world pass and drawn on the HUD,
+#   placed by projecting its card's plane with the world's own matrices (ScreenWords). Look for: the same place, size and
+#   lean as the in-world picture; crisp colour; the words no longer hidden by hills or blocks.
+
+cmd weather clear
+cmd time set midnight
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+guiscale 3
+look 0 -20
+# A pack needs a while to compile its programs and the software renderer is slow
+sleep 25
+shaders
+music pause
+sleep 1
+seek 27.6
+sleep 3
+where
+
+set layout ARC
+sleep 6
+shot shader-lyrics-arc-night
+set layout LINES
+sleep 6
+shot shader-lyrics-lines-night
+set layout WORLD
+look 0 -45
+sleep 8
+shot shader-lyrics-world-night
+set layer WORLD
+sleep 2
+shot shader-lyrics-world-inworld-night
+set layer AUTO
+look 0 -20
+
+cmd time set noon
+look 0 -45
+sleep 8
+shot shader-lyrics-world-noon
+set layer WORLD
+sleep 2
+shot shader-lyrics-world-inworld-noon
+set layer AUTO
+look 0 -20
+set layout ARC
+sleep 6
+shot shader-lyrics-arc-noon
+set layout LINES
+sleep 6
+shot shader-lyrics-lines-noon
+
+# Leave the defaults again
+set layout WORLD
+music play

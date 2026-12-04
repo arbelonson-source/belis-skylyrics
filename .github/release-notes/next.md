@@ -4,6 +4,10 @@
 
 This is a fixes-only release. It makes the song library, the settings search and the title-screen lyrics behave better, and it makes lyrics and song names come out right in more cases. It also makes the updater safer in modpacks and on Quilt, and keeps private details out of the game log.
 
+### Changed
+
+- **World words with a shader pack.** With an Iris shader pack on and "Draw on top" left on Auto, the default World layout's words are now drawn over the finished picture, like Arc and Lines already were, so the pack's fog, night tint and haze no longer wash them out. The cost: they no longer hide behind hills and blocks. Without a shader pack, or with "Draw on top" set to anything but Auto, nothing changes. *(tested only)*
+
 ### Fixed
 
 - **Lyrics file saved as plain "Unicode".** A .lrc file beside a song that was saved as UTF-16 without the invisible marker some programs leave is now read, instead of being ignored in favour of the lyrics sites; and a song address written as `file:////server/share/...` is no longer treated as a file on this computer (on Windows it pointed at another machine's share). *(tested only)*
