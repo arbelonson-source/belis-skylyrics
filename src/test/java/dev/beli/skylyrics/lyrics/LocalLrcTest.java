@@ -352,6 +352,26 @@ class LocalLrcTest {
 		assertEquals(1, asked.size());
 	}
 
+	@Test
+	void utf16WithoutAByteOrderMarkIsReadToo() throws Exception {
+		// Catches: UTF-16 text with no mark decoded as UTF-8 (every other byte a NUL), so no line was timed and the file was ignored
+		Path audio = write(NAME + ".flac", "");
+		writeBytes(NAME + ".lrc", ACCENTED_LINES.getBytes(StandardCharsets.UTF_16LE));
+		assertEquals(ACCENTED_LINES, LocalLrc.read(address(audio)), "UTF-16 little endian, no mark");
+		Path other = write("Big Endian.flac", "");
+		writeBytes("Big Endian.lrc", ACCENTED_LINES.getBytes(StandardCharsets.UTF_16BE));
+		assertEquals(ACCENTED_LINES, LocalLrc.read(address(other)), "UTF-16 big endian, no mark");
+	}
+
+	@Test
+	void anAddressWithFourSlashesIsNotAnotherMachinesShare() {
+		// Catches: "file:////server/share/x.flac" kept as a path starting "//", which Windows opens as the network share \\server\share
+		for (String uri : List.of("file:////server/share/Song.flac", "file://///server/share/Song.flac", "file://localhost//server/share/Song.flac")) {
+			assertEquals(null, LocalLrc.songFile(uri), uri);
+			assertEquals(null, LocalLrc.read(uri), uri);
+		}
+	}
+
 	/** Blocks for good, even when interrupted: a read stuck in the kernel on a network drive that has stopped answering. */
 	private static void hangForever(java.util.concurrent.CountDownLatch release) {
 		while (true) {

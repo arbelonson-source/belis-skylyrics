@@ -356,7 +356,8 @@ class SpotifyWebSourceTest {
 	/** A network that answers the token call with a good token and every Web API call with the same status. */
 	private static final class FakeHttp extends HttpClient {
 		final int apiStatus;
-		final List<String> calls = new ArrayList<>();
+		/** Thread-safe: two requests can be sent at once (see twoRequestsNeedingANewTokenAtOnceShareOneRefresh). */
+		final List<String> calls = java.util.Collections.synchronizedList(new ArrayList<>());
 		/** Answers for the next Web API calls (a bare status such as "204" or "401" with no body, a status and its body such as "403 {...}", else a 200 body); empty means apiStatus with no body. */
 		final java.util.Deque<String> apiAnswers = new java.util.ArrayDeque<>();
 		/** Token endpoint: refresh tokens it accepts; any other one gets invalid_grant. Null accepts everything. */
@@ -383,7 +384,7 @@ class SpotifyWebSourceTest {
 		boolean numberedTokens;
 		private int tokenCount;
 		/** The Authorization header of every Web API call, in order. */
-		final List<String> bearers = new ArrayList<>();
+		final List<String> bearers = java.util.Collections.synchronizedList(new ArrayList<>());
 		/** A Retry-After header on the Web API answers, or null. */
 		String apiRetryAfter;
 
