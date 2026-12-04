@@ -1,0 +1,23 @@
+# Taking the last letter off the settings search goes back to the tab you were on (it stayed on a blank Search page).
+# Open the Music tab, search "lyrics" (the Search page shows results), then Backspace the six letters:
+#   settings-QG25-results: results on the Search page
+#   settings-QG25-back:    the Music tab again, its highlight in the sidebar, the search box still open and empty
+# Run it: gh workflow run screenshots.yml --ref main -f version=1.21.11 -f mod_ref=<branch> -f script=.github/checks/settings-QG25.txt
+
+cmd time set noon
+look 0 -20
+sleep 6
+gui 2
+sleep 3
+search lyrics
+sleep 2
+shot settings-QG25-results
+key backspace
+key backspace
+key backspace
+key backspace
+key backspace
+key backspace
+sleep 2
+shot settings-QG25-back
+close
