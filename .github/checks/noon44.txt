@@ -23,9 +23,12 @@ sleep 2
 look 0 -45
 sleep 4
 
-# 1. Minimal (looking almost straight up, so the Lines sit on the sky, not on a hill)
-look 0 -85
+# 1. Minimal: up in the air as a spectator, so the Lines (low in the sky) have only sky behind them
+cmd gamemode spectator
+cmd tp @p ~ ~90 ~
 sleep 3
+look 0 -25
+sleep 4
 set layout LINES
 set colorMode FIXED
 set color 16777215
