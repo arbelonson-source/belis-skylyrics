@@ -72,14 +72,16 @@ class ThemeSkyContrastTest {
 	@Test
 	void everyLookReadsAtNoonSunsetAndNight() {
 		List<String> bad = new ArrayList<>();
+		StringBuilder table = new StringBuilder();
 		for (Row r : rows()) {
 			String line = String.format("%-8s %-11s %-6s text/sky %.2f  text/edge %.2f  edge/sky %.2f %s", r.look, r.time, r.part,
 					r.plain, r.edgeRatio, r.edgeToSky, r.ok ? "ok" : "BELOW");
 			System.out.println(line);
+			table.append('\n').append(line);
 			if (!r.ok) {
 				bad.add(r.look + " " + r.time);
 			}
 		}
-		assertEquals(List.of(), bad, "looks whose sung word does not read at noon, sunset or night");
+		assertEquals(List.of(), bad, "looks whose sung word does not read at noon, sunset or night:" + table);
 	}
 }
