@@ -262,8 +262,13 @@ public final class LrclibClient implements LyricsSource {
 			return null;
 		}
 		JsonElement json = get("/search", query, wanted);
-		if (json == null || !json.isJsonArray()) {
-			return null;
+		if (json == null) {
+			return null; // a 404: nothing found
+		}
+		if (!json.isJsonArray()) {
+			// A list of hits is the only answer; an object (an error JSON, a proxy's page) is a failed try, not "no hits",
+			// which would be saved as "No lyrics found" for days
+			throw new IOException("LRCLIB sent a search reply that isn't a list");
 		}
 		JsonArray results = json.getAsJsonArray();
 		String wantArtist = mainArtist == null ? "" : TitleCleaner.key(mainArtist);
