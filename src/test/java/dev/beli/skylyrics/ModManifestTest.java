@@ -34,7 +34,7 @@ class ModManifestTest {
 	private static final String[] RELEASES = {"1.21", "1.21.1", "1.21.2", "1.21.3", "1.21.4", "1.21.5", "1.21.6", "1.21.7", "1.21.8",
 			"1.21.9", "1.21.10", "1.21.11", "1.22", "26.1", "26.1.1", "26.1.2", "26.2", "26.2.1", "26.3", "26.3.1", "26.4", "27.1"};
 	/** Releases a jar could wrongly claim by an open or too wide range, besides RELEASES (older ones and the first patch releases). */
-	private static final String[] ALSO_CHECKED = {"1.20.4", "1.20.6", "1.21.0", "26.1.0", "26.2.0", "26.3.0"};
+	private static final String[] ALSO_CHECKED = {"1.20.4", "1.20.6", "1.21.0", "26.1.0", "26.2.0", "26.3.0", "26.4.0"};
 
 	/**
 	 * The Minecraft releases each jar may claim, by the version in the jar's name (0.8.0+THIS). Each jar claims its own version;
@@ -63,7 +63,10 @@ class ModManifestTest {
 			// 26.3.1, ...) too. Those releases do not exist yet (checked 2026-12-02), so nothing was built or run on them:
 			// unverified, see report. Held as it is today.
 			"26.2", Set.of("26.2", "26.2.0", "26.2.1"),
-			"26.3", Set.of("26.3", "26.3.0", "26.3.1"));
+			"26.3", Set.of("26.3", "26.3.0", "26.3.1"),
+			// The 26.4 trial ("~26.4-": 26.4 and its pre-releases and release candidates; 26.4.0 is 26.4 to Fabric). Built and tested
+			// on 26.4-rc-1 only; trial branch, not landed.
+			"26.4-rc-1", Set.of("26.4", "26.4.0"));
 	private static final String[] EARLY = {"-alpha.1", "-alpha.25.31.a", "-beta.1", "-pre.1", "-rc.1"};
 
 	/** This mod's own fabric.mod.json on the test classpath (Fabric API's modules bring theirs too). */
