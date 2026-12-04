@@ -1,5 +1,6 @@
 package dev.beli.skylyrics.lyrics;
 
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -27,6 +28,8 @@ class LrclibClientTest {
 	private HttpServer server;
 	private LrclibClient client;
 	private final List<String> asked = new CopyOnWriteArrayList<>();
+	/** Every request as path and decoded query, in order. */
+	private final List<String> queries = new CopyOnWriteArrayList<>();
 	private volatile int getCode = 404;
 	private volatile int searchCode = 200;
 	private volatile String searchBody = "[]";
@@ -53,6 +56,7 @@ class LrclibClientTest {
 	private void answer(HttpExchange ex) throws IOException {
 		String path = ex.getRequestURI().getPath();
 		asked.add(path);
+		queries.add(path + "?" + (ex.getRequestURI().getRawQuery() == null ? "" : java.net.URLDecoder.decode(ex.getRequestURI().getRawQuery(), StandardCharsets.UTF_8)));
 		int code = path.endsWith("/get") ? getCode : searchCode;
 		String body = path.endsWith("/get") ? getBody : searchBody;
 		String rawQuery = ex.getRequestURI().getRawQuery();
@@ -664,5 +668,179 @@ class LrclibClientTest {
 		LrclibClient.Result r = findWith(song("Paper Lanterns - Instrumental", BAND, 200), hit("Paper Lanterns", BAND, 200, "[00:01.00]sung"), inst);
 		assertTrue(r.instrumental());
 		assertEquals(null, r.synced());
+	}
+
+
+	/** One search hit or exact answer as the site writes it; a null part is left out. */
+	private static String hit(String name, Object duration, String synced, String plain, boolean instrumental) {
+		return "{\"trackName\":\"" + name + "\",\"artistName\":\"Made Up Band\""
+				+ (duration == null ? "" : ",\"duration\":" + duration)
+				+ (synced == null ? "" : ",\"syncedLyrics\":\"" + synced + "\"")
+				+ (plain == null ? "" : ",\"plainLyrics\":\"" + plain + "\"")
+				+ ",\"instrumental\":" + instrumental + "}";
+	}
+
+	private static Track song(long lengthMs) {
+		return new Track("A Made-Up Song", "Made Up Band", "Made Up Album", lengthMs, "", "spotify");
+	}
+
+	@Test
+	void theExactLookupRoundsTheLengthAndSendsTheAlbum() throws Exception {
+		getCode = 200;
+		getBody = hit("A Made-Up Song", 201, "[00:01.00]line", null, false);
+		client.find(song(200_600));
+		String q = queries.get(0);
+		assertTrue(q.contains("duration=201"), q);
+		assertTrue(q.contains("album_name=Made Up Album"), q);
+	}
+
+	@Test
+	void aTitleInAnotherAlphabetReachesTheSiteIntact() throws Exception {
+		getCode = 200;
+		getBody = hit("夜に駆ける", 200, "[00:01.00]line", null, false);
+		client.find(new Track("夜に駆ける", "Made Up Band", "", 200_000, "", "spotify"));
+		assertTrue(queries.get(0).contains("track_name=夜に駆ける"), queries.get(0));
+	}
+
+	@Test
+	void anInstrumentalExactHitEndsTheLookup() throws Exception {
+		getCode = 200;
+		getBody = hit("A Made-Up Song", 200, null, null, true);
+		assertTrue(client.find(TRACK).instrumental());
+		assertEquals(List.of("/api/get"), asked, "nothing is searched once the site says it is instrumental");
+	}
+
+	@Test
+	void aWeakExactHitSavesTheSearchWithoutTheVersionTag() throws Exception {
+		getCode = 200;
+		getBody = hit("A Made-Up Song", 200, null, "just words", false);
+		LrclibClient.Result r = client.find(new Track("A Made-Up Song (2011 Remaster)", "Made Up Band", "Made Up Album", 200_000, "", "spotify"));
+		assertEquals("just words", r.plain());
+		assertEquals(2, asked.stream().filter(a -> a.endsWith("/search")).count(), "the two usual searches, no third one without the tag");
+	}
+
+	@Test
+	void aSearchHitWithTheSameAsAWeakExactHitDoesNotReplaceIt() throws Exception {
+		getCode = 200;
+		getBody = hit("A Made-Up Song", 200, null, "exact words", false);
+		searchBody = "[" + hit("A Made-Up Song", 200, null, "searched words", false) + "]";
+		assertEquals("exact words", client.find(TRACK).plain());
+	}
+
+	@Test
+	void aCopyExactlyAtTheLengthLimitBeatsOneWithNoLength() throws Exception {
+		searchBody = "[" + hit("A Made-Up Song", 204.0, "[00:01.00]at the limit", null, false) + ","
+				+ hit("A Made-Up Song", null, "[00:01.00]no length", null, false) + "]";
+		assertEquals("[00:01.00]at the limit", client.find(TRACK).synced());
+	}
+
+	@Test
+	void theCloserLengthWinsWhateverTheOrder() throws Exception {
+		searchBody = "[" + hit("A Made-Up Song", 203.0, "[00:01.00]three off", null, false) + ","
+				+ hit("A Made-Up Song", 201.0, "[00:01.00]one off", null, false) + "]";
+		assertEquals("[00:01.00]one off", client.find(TRACK).synced());
+	}
+
+	@Test
+	void anExactTitleNeverOutweighsACloserLength() throws Exception {
+		searchBody = "[" + hit("A Made-Up Song (2011 Remaster)", 200.0, "[00:01.00]closer", null, false) + ","
+				+ hit("A Made-Up Song", 199.2, "[00:01.00]exact title", null, false) + "]";
+		assertEquals("[00:01.00]closer", client.find(TRACK).synced());
+	}
+
+	@Test
+	void twoCopiesThatScoreAlikeKeepTheFirstOne() throws Exception {
+		searchBody = "[" + hit("A Made-Up Song", 200, "[00:01.00]first", null, false) + ","
+				+ hit("A Made-Up Song", 200, "[00:01.00]second", null, false) + "]";
+		assertEquals("[00:01.00]first", client.find(TRACK).synced());
+	}
+
+	@Test
+	void untimedWordsTenSecondsOffAreTakenWithoutMoreSearches() throws Exception {
+		searchBody = "[" + hit("A Made-Up Song", 210, null, "ten off", false) + "]";
+		assertEquals("ten off", client.find(TRACK).plain());
+		assertEquals(1, asked.stream().filter(a -> a.endsWith("/search")).count());
+	}
+
+	@Test
+	void theFirstUntimedCopyOverTenSecondsOffIsTheOneKept() throws Exception {
+		searchByQuery = q -> q.contains("feat.") ? "[" + hit("A Made-Up Song", 212, null, "first far copy", false) + "]"
+				: q.contains("artist_name=") ? "[" + hit("A Made-Up Song", 214, null, "second far copy", false) + "]" : "[]";
+		assertEquals("first far copy", client.find(new Track("A Made-Up Song", "Made Up Band feat. Someone", "", 200_000, "", "spotify")).plain());
+	}
+
+	@Test
+	void aCopyExactlyTwentySecondsOffIsStillTheSongsWords() throws Exception {
+		searchBody = "[" + hit("A Made-Up Song", 220, null, "twenty off", false) + "]";
+		assertEquals("twenty off", client.find(TRACK).plain());
+	}
+
+	@Test
+	void aCopyWithNoLengthAtAllIsStillUsed() throws Exception {
+		searchBody = "[{\"trackName\":\"A Made-Up Song\",\"artistName\":\"Made Up Band\",\"duration\":null,\"syncedLyrics\":\"[00:01.00]line\"}]";
+		assertTrue(client.find(TRACK).found());
+	}
+
+	@Test
+	void aSongWithNoArtistAndNoLengthTakesACopyWithNoLength() throws Exception {
+		searchBody = "[{\"trackName\":\"A Made-Up Song\",\"artistName\":\"Made Up Band\",\"syncedLyrics\":\"[00:01.00]line\"}]";
+		assertTrue(client.find(new Track("A Made-Up Song", "", "", 0, "", "spotify")).found());
+	}
+
+	@Test
+	void aSongWithNoArtistIsStillSearchedByTitle() throws Exception {
+		searchBody = "[" + hit("A Made-Up Song", 200, "[00:01.00]line", null, false) + "]";
+		assertTrue(client.find(new Track("A Made-Up Song", "", "", 200_000, "", "spotify")).found());
+		assertEquals(List.of("/api/search"), asked);
+	}
+
+	@Test
+	void anInstrumentalMarkFourAndAHalfSecondsOffIsAnotherRecording() throws Exception {
+		searchBody = "[" + hit("A Made-Up Song", 204.5, null, null, true) + "]";
+		assertFalse(client.find(TRACK).found());
+	}
+
+	@Test
+	void theLengthIsNotCutToWholeSecondsBeforeItIsCompared() throws Exception {
+		// 200.9 s against 204.5 s is 3.6 s apart; cut to 200 s it would look 4.5 s apart
+		searchBody = "[" + hit("A Made-Up Song", 204.5, null, null, true) + "]";
+		assertTrue(client.find(song(200_900)).instrumental());
+	}
+
+	@Test
+	void aShorterArtistNameStillMatchesInTheFreeTextSearch() throws Exception {
+		searchByQuery = q -> q.startsWith("q=") ? "[" + hit("A Made-Up Song", 200, "[00:01.00]line", null, false).replace("Made Up Band", "Made Up") + "]" : "[]";
+		assertTrue(client.find(TRACK).found());
+	}
+
+	@Test
+	void creditsAloneAreNotLyrics() throws Exception {
+		getCode = 200;
+		getBody = hit("A Made-Up Song", 200, null, "作词 : 某人\\n作曲 : 某人", false);
+		assertFalse(client.find(TRACK).found());
+	}
+
+	@Test
+	void blankRomajiIsNoRomaji() {
+		assertNull(new LrclibClient.Result("[00:01.00]x", null, false).withRomaji("  \n").romaji());
+		assertEquals("[00:01.00]y", new LrclibClient.Result("[00:01.00]x", null, false).withRomaji("[00:01.00]y").romaji());
+	}
+
+	@Test
+	void retryAfterAtTheEdges() {
+		java.time.Instant now = java.time.Instant.parse("2026-10-21T07:27:00Z");
+		assertEquals(86_400_000, LrclibClient.retryAfterMs("86400", now));
+		assertEquals(-1, LrclibClient.retryAfterMs("86401", now));
+		assertEquals(-1, LrclibClient.retryAfterMs("Wed, 21 Oct 2026 07:27:00 GMT", now), "a date that is now has nothing left to wait");
+		assertEquals(1000, LrclibClient.retryAfterMs("Wed, 21 Oct 2026 07:27:01 GMT", now));
+	}
+
+
+	@Test
+	void aTitleThatIsOnlyAVersionTagIsNotSearchedWithoutIt() throws Exception {
+		getCode = 404;
+		searchBody = "[]";
+		client.find(new Track("(2011 Remaster)", "Made Up Band", "Made Up Album", 200_000, "", "spotify"));
+		assertEquals(2, asked.stream().filter(a -> a.endsWith("/search")).count(), "the two usual searches only");
 	}
 }

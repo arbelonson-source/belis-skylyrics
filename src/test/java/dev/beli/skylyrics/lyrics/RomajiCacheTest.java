@@ -205,4 +205,48 @@ class RomajiCacheTest {
 		drain(s);
 		assertEquals(1, asks.get());
 	}
+
+
+	@Test
+	void anAgedNeteaseFileIsStillAskedAboutAfterAWeekWithRomajiOff() throws Exception {
+		// saved by a version before Romaji (no romajiAsked), a week and a day ago: the weekly re-check goes ahead although Romaji is off
+		Files.writeString(fileOf(SONG), "{\"synced\":\"" + MAIN.replace("\n", "\\n") + "\",\"instrumental\":false,\"savedAt\":"
+				+ (System.currentTimeMillis() - 8L * 24 * 60 * 60 * 1000) + ",\"v\":3,\"backup\":true}");
+		AtomicInteger asks = new AtomicInteger();
+		LyricsService s = play(t -> {
+			asks.incrementAndGet();
+			return new LrclibClient.Result("[00:12.50]a fresh line from the main site\n[00:16.00]and another", null, false);
+		}, false);
+		try {
+			waitFor(() -> s.lyrics().get(0).text().equals("a fresh line from the main site"));
+		} finally {
+			drain(s);
+		}
+		assertEquals(1, asks.get());
+	}
+
+	@Test
+	void netEasePlainWordsDoNotReplaceTheSyncedLyricsWhenRomajiIsLookedFor() throws Exception {
+		saveOld(true);
+		LyricsService s = play(t -> new LrclibClient.Result(null, "only plain words\nand more", false).asFromBackup(), true);
+		drain(s);
+		assertTrue(s.lyrics().synced(), "the saved timed lyrics stay");
+		assertEquals(3, s.lyrics().lines().size());
+		String file = Files.readString(fileOf(SONG));
+		assertTrue(file.contains("\"romajiAsked\":true"));
+		assertTrue(file.contains("synced"));
+		assertFalse(file.contains("only plain words"));
+	}
+
+	@Test
+	void otherPlainWordsFromTheMainSiteReplaceTheOnesSavedByAnOlderVersion() throws Exception {
+		Files.writeString(fileOf(SONG), "{\"plain\":\"old words\\nmore old words\",\"instrumental\":false,\"savedAt\":" + System.currentTimeMillis() + ",\"v\":2}");
+		LyricsService s = play(t -> new LrclibClient.Result(null, "new words\nmore new words", false), false);
+		try {
+			waitFor(() -> s.lyrics().get(0).text().equals("new words"));
+		} finally {
+			drain(s);
+		}
+		assertTrue(Files.readString(fileOf(SONG)).contains("new words"));
+	}
 }
