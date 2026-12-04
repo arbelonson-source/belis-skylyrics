@@ -239,4 +239,94 @@ class RenderEdgesTest {
 		assertFalse(TopBarLayout.fit(1000f, 0f, 50f).clock());
 		assertTrue(TopBarLayout.fit(1000f, 40f, 0f).clock());
 	}
+
+	@Test
+	void theTitleScreenLyricsFadeInFromNothingOnlyAfterHalfASecondAway() {
+		assertEquals(0f, LyricsRenderer.menuFade(1f, true, 0.1f, 600_000_000L));
+		assertEquals(0f, LyricsRenderer.menuFade(1f, true, 0.1f, -1L));
+		assertEquals(1f, LyricsRenderer.menuFade(1f, true, 0.1f, 500_000_000L));
+	}
+
+	@Test
+	void theWordsAnimationStaggersWordsSeventyMillisecondsAndPacksLongLinesIntoAThirdOfASecond() {
+		assertEquals(0.07f, LyricsRenderer.wordStagger(5), 1e-6f);
+		assertEquals(0.035f, LyricsRenderer.wordStagger(20), 1e-6f);
+		// 0.06 beat + two gaps of 0.07 + 0.25 fade
+		assertEquals(0.45f, LyricsRenderer.wordsReveal(3), 1e-6f);
+		assertEquals(0.06f + 0.035f * 19 + 0.25f, LyricsRenderer.wordsReveal(20), 1e-5f);
+	}
+
+	@Test
+	void aQuickLineIsPacedToHaveItsWordsInFiftyMillisecondsBeforeTheNextLine() {
+		// One second long, words need two: room is 0.95 s, so the clock runs 2 / 0.95 times as fast
+		assertEquals(2f / 0.95f, LyricsRenderer.paced(1f, 2f, 1f), 1e-4f);
+		// A line with room to spare runs at the normal speed
+		assertEquals(1f, LyricsRenderer.paced(1f, 0.1f, 1f), 1e-6f);
+		assertEquals(3f, LyricsRenderer.paced(3f, 5f, Float.POSITIVE_INFINITY), 1e-6f);
+	}
+
+	@Test
+	void arcWordsWithoutTimingTakeSeventyMillisecondsEachAndThreeHundredToFade() {
+		assertEquals(0.07f * 2 + 0.3f, LyricsRenderer.arcReveal(3), 1e-6f);
+		assertEquals(0.1f, LyricsRenderer.arcUntimedShown(0.1f, 1), 1e-4f);
+		assertEquals(0f, LyricsRenderer.arcUntimedShown(0.05f, 1), 1e-6f);
+		assertEquals(1f, LyricsRenderer.arcUntimedShown(0.5f, 1), 1e-6f);
+	}
+
+	@Test
+	void aLinesRomajiTakesRowsOfSixTenthsPlusAirAndNeverMoreThanItsFullRoom() {
+		assertEquals(7.5f, LyricsRenderer.romajiExtra(1, 1f, 1f), 1e-5f);
+		assertEquals(7.5f, LyricsRenderer.romajiExtra(1, 1f, 2f), 1e-5f);
+		assertEquals(3.75f, LyricsRenderer.romajiExtra(1, 1f, 0.5f), 1e-5f);
+		assertEquals(0f, LyricsRenderer.romajiExtra(1, 1f, 0f));
+		assertEquals(0f, LyricsRenderer.romajiExtra(0, 1f, 1f));
+	}
+
+	@Test
+	void theBarKeepsSingingEightSecondsPastTheLastLineAndNotForUnsyncedLyrics() {
+		dev.beli.skylyrics.lyrics.Lyrics synced = new dev.beli.skylyrics.lyrics.Lyrics(
+				List.of(new dev.beli.skylyrics.lyrics.LyricLine(1_000, "a"), new dev.beli.skylyrics.lyrics.LyricLine(5_000, "b")), true, false);
+		assertTrue(NowPlayingHud.singing(synced, 13_000));
+		assertFalse(NowPlayingHud.singing(synced, 13_001));
+		assertFalse(NowPlayingHud.singing(synced, 999));
+		dev.beli.skylyrics.lyrics.Lyrics plain = new dev.beli.skylyrics.lyrics.Lyrics(
+				List.of(new dev.beli.skylyrics.lyrics.LyricLine(0, "a")), false, false);
+		assertFalse(NowPlayingHud.singing(plain, 0));
+		assertFalse(NowPlayingHud.singing(plain, 1_000));
+	}
+
+	@Test
+	void hidingLyricsWhileTheSongMovesOnBacksTheLineClockUpSoTheyDoNotFlashOnReturn() {
+		LineClock clock = new LineClock();
+		long ms = 1_000_000L, settle = 450_000_000L;
+		clock.frame(true, false, 0, 1_000 * ms, settle);
+		clock.follow(1, 5_000 * ms, settle);
+		assertEquals(5_000 * ms - settle, clock.changedAt());
+		assertEquals(1, clock.last());
+		assertEquals(1, clock.previous());
+	}
+
+	@Test
+	void theCardGlidesTowardsItsPlaceAndOnlySnapsWhenWithinTwentiethOfAPoint() {
+		assertEquals(5f, RecordCard.ease(Float.NaN, 5f, 0.016f));
+		// 0.2 s of the spring leaves about 9% of the way to go: still gliding, not snapped
+		float gliding = RecordCard.ease(0f, 1f, 0.2f);
+		assertEquals(1f - (float) Math.exp(-2.4), gliding, 1e-4f);
+		assertTrue(gliding < 1f);
+		// 0.3 s leaves under 3%: the last bit is taken at once
+		assertEquals(1f, RecordCard.ease(0f, 1f, 0.3f));
+	}
+
+	@Test
+	void aCoverFadesInOverAQuarterSecondAndThenStaysAtFull() throws Exception {
+		Class<?> type = Class.forName("dev.beli.skylyrics.render.CoverCache$Cover");
+		java.lang.reflect.Constructor<?> make = type.getDeclaredConstructor(String.class);
+		make.setAccessible(true);
+		Object cover = make.newInstance("https://example.invalid/a");
+		java.lang.reflect.Method shown = type.getDeclaredMethod("shown", long.class);
+		shown.setAccessible(true);
+		assertEquals(0.5f, (float) shown.invoke(cover, 125_000_000L), 1e-6f);
+		assertEquals(1f, (float) shown.invoke(cover, 250_000_000L), 1e-6f);
+		assertEquals(1f, (float) shown.invoke(cover, 10_000_000_000L), 1e-6f);
+	}
 }
