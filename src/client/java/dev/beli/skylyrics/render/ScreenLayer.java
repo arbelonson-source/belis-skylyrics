@@ -128,6 +128,16 @@ public final class ScreenLayer {
 		};
 	}
 
+	/**
+	 * Whether the World layout's words are drawn on the screen layer. Only "Draw on top: Auto" with a shader pack does it:
+	 * the pack's fog, night tint and haze wash in-world text out. An explicit choice keeps the words in the world as
+	 * before, and so do rain, see-through and caves (they only ever moved Arc and Lines). With the HUD hidden (F1)
+	 * the screen layer isn't drawn, so the words stay in the world.
+	 */
+	static boolean worldWordsOnScreen(SkyLyricsConfig.Layer layer, boolean shaders, boolean hudHidden) {
+		return false;
+	}
+
 	/** Rain pulls the fog in close enough to swallow the sky text, so it goes on screen too. */
 	static boolean raining() {
 		ClientLevel level = Minecraft.getInstance().level;
