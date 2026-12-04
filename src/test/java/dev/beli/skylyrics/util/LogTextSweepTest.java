@@ -101,7 +101,8 @@ class LogTextSweepTest {
 		String home = "/home/zed";
 		String old = System.getProperty("user.home");
 		try {
-			System.setProperty("user.home", "/srv/odd/zed");
+			// Built as a Path, so on Windows it has the same backslashes as the path below, like a real Windows home.
+			System.setProperty("user.home", java.nio.file.Path.of("/srv/odd/zed").toString());
 			assertFalse(LogText.of(java.nio.file.Path.of("/srv/odd/zed/a.json")).contains("zed"));
 			assertFalse(LogText.of(new java.io.IOException(home + "/a token=abcdefgh12345")).contains("abcdefgh12345"));
 			assertEquals("null", LogText.of((java.nio.file.Path) null));
