@@ -23,4 +23,23 @@ class StepsTest {
 		assertEquals(List.of("lyrics", "cover"), ran);
 		assertEquals(List.of("heard:boom"), failed);
 	}
+
+	@Test
+	void anyRuntimeExceptionIsCaughtAndAnErrorIsNot() {
+		List<String> failed = new ArrayList<>();
+		java.util.function.BiConsumer<String, RuntimeException> onFailure = (name, e) -> failed.add(name + ":" + e.getClass().getSimpleName());
+		assertFalse(Steps.run("a", () -> {
+			throw new NullPointerException();
+		}, onFailure));
+		assertFalse(Steps.run("b", () -> {
+			throw new IllegalArgumentException();
+		}, onFailure));
+		assertFalse(Steps.run("c", () -> {
+			throw new UnsupportedOperationException();
+		}, onFailure));
+		assertEquals(List.of("a:NullPointerException", "b:IllegalArgumentException", "c:UnsupportedOperationException"), failed);
+		org.junit.jupiter.api.Assertions.assertThrows(AssertionError.class, () -> Steps.run("d", () -> {
+			throw new AssertionError("not ours to hide");
+		}, onFailure));
+	}
 }
