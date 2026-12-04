@@ -1536,7 +1536,15 @@ public final class SkyLyricsScreen extends Screen {
 
 	private void editSearch(String text) {
 		query = dev.beli.skylyrics.util.TextCut.limit(text, 60);
-		if (tab != SEARCH_TAB) {
+		if (query.isBlank()) {
+			// Nothing left to find: back to the tab the search started on, not a blank Search page
+			if (tab == SEARCH_TAB) {
+				tab = searchFrom;
+				tabAnim = 0;
+				layout();
+				validateFocus();
+			}
+		} else if (tab != SEARCH_TAB) {
 			searchFrom = tab;
 			tab = SEARCH_TAB;
 			tabAnim = 0;

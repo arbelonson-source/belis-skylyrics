@@ -2,6 +2,7 @@
 
 ### Fixed
 
+- **Settings search.** Taking the last letter off the search box now takes you back to the tab you were on, instead of leaving a blank Search page. *(tested only)*
 - **Switching apps between songs.** On Windows, when the app you listen to says "changing" or "opened" for a moment between two songs while another app (a browser tab, say) is also playing, SkyLyrics no longer jumps over to the other app and stays there. *(tested only)*
 - **Romaji on the wrong line.** When NetEase's romaji for a song was timed a fraction of a second off and two short lines sat close together, the earlier line could take the romaji that belonged to the next one; each romaji now goes to the closest line. *(tested only)*
 - **macOS permission question coming back.** When macOS asks whether your launcher may control Spotify or Music and the question is left unanswered, SkyLyrics no longer cancels it after a minute and asks again at once, so it does not pop up again and again; it waits two minutes before asking again. *(tested only)*
