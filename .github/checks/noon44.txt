@@ -1,0 +1,89 @@
+# Minimal and Retro at noon, before and after a faint glow (D23, fix/noonContrastQG44; Minecraft 1.21.11 and 1.21.1, 1280x720).
+# Run it on the branch: gh workflow run screenshots.yml --ref check/noon44 -f version=1.21.11 -f script=.github/checks/noon44.txt
+# The drawing code is the same on main and the branch; only the looks' glow value changes (0 before, 0.3 after), so each
+# look is shown with glow 0 and with glow 0.3 in the same game. The demo song is paused on a line with a word being sung.
+#
+# What to look for:
+# 1. noon44-minimal-before / -after: Minimal (white Lines) against the clear noon sky. Before: the sung word is faint
+#    white on pale blue. After: a thin dark halo around the letters; the word should read and the halo should not look dirty.
+# 2. noon44-retro-before / -after: Retro (green Arc), the same.
+# 3. noon44-*-night: the same looks with glow 0.3 at midnight: the glow should hardly show.
+# 4. noon44-pick-minimal / -pick-retro: the Look tab after setting the old no-glow values: the name next to
+#    "Pick a look" should say Minimal / Retro, not Custom.
+
+cmd weather clear
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+sleep 8
+music pause
+sleep 1
+seek 27.6
+sleep 2
+look 0 -45
+sleep 4
+
+# 1. Minimal
+set layout LINES
+set colorMode FIXED
+set color 16777215
+set smoothFont false
+set scriptFont false
+set boldFont false
+set roundFont false
+set depth false
+set pulse false
+set size 0.75
+set animation FADE
+set sky OFF
+set skyStrength 0.7
+set opacity 0.85
+set glow 0
+sleep 2
+shot noon44-minimal-before
+set glow 0.3
+sleep 2
+shot noon44-minimal-after
+
+# 2. Retro
+set layout ARC
+set color 7077774
+set size 1
+set opacity 1
+set animation TYPEWRITER
+set glow 0
+sleep 3
+shot noon44-retro-before
+set glow 0.3
+sleep 2
+shot noon44-retro-after
+
+# 3. Night, glow 0.3
+cmd time set midnight
+sleep 4
+shot noon44-retro-night
+set layout LINES
+set color 16777215
+set size 0.75
+set opacity 0.85
+set animation FADE
+sleep 3
+shot noon44-minimal-night
+
+# 4. The look name for the old no-glow values
+set glow 0
+sleep 1
+gui 1
+sleep 3
+shot noon44-pick-minimal
+gui 0
+sleep 2
+set layout ARC
+set color 7077774
+set size 1
+set opacity 1
+set animation TYPEWRITER
+sleep 1
+gui 1
+sleep 3
+shot noon44-pick-retro
