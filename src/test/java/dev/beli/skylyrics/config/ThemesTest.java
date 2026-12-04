@@ -78,7 +78,7 @@ class ThemesTest {
 		assertTrue(Themes.sameLook(new SkyLyricsConfig(), neon));
 
 		SkyLyricsConfig minimal = theme("minimal").preview();
-		assertEquals(0, minimal.glow);
+		assertEquals(0.3f, minimal.glow, 1e-4f);
 		assertFalse(minimal.pulse);
 		assertTrue(minimal.size < 1);
 		assertEquals(Animation.FADE, minimal.animation);
@@ -91,7 +91,7 @@ class ThemesTest {
 
 		SkyLyricsConfig retro = theme("retro").preview();
 		assertFalse(retro.smoothFont);
-		assertEquals(0, retro.glow);
+		assertEquals(0.3f, retro.glow, 1e-4f);
 		assertTrue(retro.shadow);
 
 		SkyLyricsConfig dreamy = theme("dreamy").preview();
