@@ -36,7 +36,9 @@ import dev.beli.skylyrics.media.DemoSource;
  * rate over that long), {@code frames <label> <seconds>} (times every rendered frame for that long, 1 to 600 s, and logs
  * one line, {@code FRAMES label=<label> frames=<n> avg_ms=<x> p95_ms=<y> max_ms=<z>}: milliseconds from one frame's start to the
  * next's, the average, the 95th percentile and the longest; run {@code uncap} first, or the frame limit is what is measured; a script can
- * {@code wait FRAMES label=<label>} for it), {@code key <NAME> [ctrl] [shift] [alt]} (a key press and release on the open screen, plus the
+ * {@code wait FRAMES label=<label>} for it), {@code memory <label>} (collects garbage, then logs
+ * {@code MEMORY label=<label> used_mb=<n> max_mb=<n> mod_threads=<n> threads=<n>}: the heap the game keeps, the threads named
+ * SkyLyrics and all threads; compare it at the start, middle and end of a long run), {@code key <NAME> [ctrl] [shift] [alt]} (a key press and release on the open screen, plus the
  * typed character for letters, digits and space; names: A-Z, 0-9, F1-F25, TAB, ENTER, SPACE, ESCAPE, UP, DOWN, LEFT,
  * RIGHT, PAGE_UP, PAGE_DOWN, HOME, END, BACKSPACE, INSERT, DELETE; before 1.21.9 Ctrl/Shift/Alt only reach code that
  * reads the real keyboard state, so they have no effect there), {@code keydown <NAME> [mods]} and {@code keyup <NAME> [mods]}
@@ -215,6 +217,26 @@ public final class DevTestHook {
 		framesEnd = System.nanoTime() + plan.seconds() * 1_000_000_000L;
 		framesPlan = plan;
 		SkyLyricsClient.LOG.info("Test hook: measuring frames {} for {} s", plan.label(), plan.seconds());
+	}
+
+	/**
+	 * "memory <label>": collects garbage, then logs {@code MEMORY label=<label> used_mb=.. max_mb=.. mod_threads=.. threads=..}
+	 * (the heap the game keeps, the threads named SkyLyrics, all threads), for a long run to compare at its start, middle and end.
+	 * A script can {@code wait MEMORY label=<label>}.
+	 */
+	private static void memory(String arg) {
+		String label = arg.strip();
+		System.gc();
+		System.gc();
+		Runtime rt = Runtime.getRuntime();
+		int mod = 0;
+		java.util.Set<Thread> all = Thread.getAllStackTraces().keySet();
+		for (Thread t : all) {
+			if (t.getName().startsWith("SkyLyrics")) {
+				mod++;
+			}
+		}
+		SkyLyricsClient.LOG.info("Test hook: {}", FrameStats.memoryLine(label, rt.totalMemory() - rt.freeMemory(), rt.maxMemory(), mod, all.size()));
 	}
 
 	/**
@@ -1219,6 +1241,7 @@ public final class DevTestHook {
 					//?}
 				}
 				case "frames" -> frames(arg);
+				case "memory" -> memory(arg);
 				case "fps" -> {
 					fpsSeen.clear();
 					fpsLeft = ((arg.isEmpty() ? 5 : Integer.parseInt(arg)) + 1) * 20;
