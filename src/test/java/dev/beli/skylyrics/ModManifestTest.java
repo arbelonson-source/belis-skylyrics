@@ -158,4 +158,43 @@ class ModManifestTest {
 		assertEquals(allowed, claimed, "the jar +" + named + " (" + manifest.getAsJsonObject("depends").get("minecraft")
 				+ ") claims a different set of Minecraft versions than ALLOWED lists");
 	}
+
+	@Test
+	void theLoaderIsToldToRefuseWithoutFabricApiAndEveryRequirementIsFilledIn() throws Exception {
+		// Catches: a build that leaves "${fabric_api}" in (or drops "fabric-api"), so the game starts without Fabric API and crashes in a SkyLyrics class
+		JsonObject depends = manifest().getAsJsonObject("depends");
+		for (String id : new String[] {"fabricloader", "minecraft", "java", "fabric-api"}) {
+			assertTrue(depends.has(id), "depends names no " + id + ": " + depends);
+			String text = depends.get(id).toString();
+			assertTrue(!text.contains("${"), "the build did not fill in " + id + ": " + text);
+			assertTrue(!text.contains("*") && text.length() > 4, id + " is not limited to a version: " + text);
+			VersionPredicate.parse(depends.get(id).isJsonArray() ? depends.get(id).getAsJsonArray().get(0).getAsString() : depends.get(id).getAsString());
+		}
+	}
+
+	@Test
+	void everyJarIsBuiltAgainstAFabricApiItsOwnMinimumAccepts() throws Exception {
+		// Catches: deps.fabric_api lowered under mod.fabric_api_min (or the minimum raised past it), a jar that refuses the Fabric API it was tested with
+		String toml = java.nio.file.Files.readString(java.nio.file.Path.of("stonecutter.properties.toml"), StandardCharsets.UTF_8);
+		java.util.regex.Matcher m = java.util.regex.Pattern.compile(
+				"\\[\"([0-9.]+)\"\\]((?:\\s*\\n[^\\[\\n][^\\n]*)*)").matcher(toml);
+		int seen = 0;
+		while (m.find()) {
+			seen++;
+			String min = value(m.group(2), "mod.fabric_api_min");
+			String built = value(m.group(2), "deps.fabric_api");
+			assertTrue(VersionPredicate.parse(min).test(Version.parse(built)),
+					"the " + m.group(1) + " jar needs Fabric API " + min + " but is built and tested with " + built);
+		}
+		int headers = 0;
+		for (java.util.regex.Matcher h = java.util.regex.Pattern.compile("(?m)^\\[\"").matcher(toml); h.find(); ) headers++;
+		assertTrue(seen > 0, "no version section was read from stonecutter.properties.toml");
+		assertEquals(headers, seen, "every version section in stonecutter.properties.toml was read");
+	}
+
+	private static String value(String section, String key) {
+		java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?m)^" + java.util.regex.Pattern.quote(key) + " = \"([^\"]+)\"").matcher(section);
+		assertTrue(m.find(), "no " + key + " in the section: " + section);
+		return m.group(1);
+	}
 }
