@@ -2851,7 +2851,25 @@ final class WorldWords {
 	 * @param scale the size setting
 	 * @param light fewer glow copies, of the same total strength, to save frames
 	 */
-	void render(PoseStack pose, SubmitNodeCollector out, Camera camera, Font.DisplayMode mode, Style style, int rgb, float alpha,
+	void render(PoseStack pose, SubmitNodeCollector collector, Camera camera, Font.DisplayMode mode, Style style, int rgb, float alpha,
+			float glow, float day, float scale, boolean light, long now) {
+		render(pose, (p, x, y, seq, argb, m) -> {
+			//? if >=26.1 {
+			/*collector.submitText(p, x, y, seq, false, m, LightCoordsUtil.FULL_BRIGHT, argb, 0, 0);
+			*///?} else {
+			collector.submitText(p, x, y, seq, false, m, LightTexture.FULL_BRIGHT, argb, 0, 0);
+			//?}
+		}, camera, mode, style, rgb, alpha, glow, day, scale, light, now);
+	}
+
+	/** Where the words' letters go: into the world pass, or (under a shader pack) into a {@link ScreenWords} to draw on the HUD. */
+	interface Out {
+		/** One run of letters at (x, y) in the text space of {@code pose} (y down), opaque white with {@code argb}'s alpha. */
+		void text(PoseStack pose, float x, float y, FormattedCharSequence seq, int argb, Font.DisplayMode mode);
+	}
+
+	/** {@link #render(PoseStack, SubmitNodeCollector, Camera, Font.DisplayMode, Style, int, float, float, float, float, boolean, long)} into any {@link Out}. */
+	void render(PoseStack pose, Out out, Camera camera, Font.DisplayMode mode, Style style, int rgb, float alpha,
 			float glow, float day, float scale, boolean light, long now) {
 		int copies = light ? GLOW_LIGHT : GLOW_COPIES;
 		if (shadowStyle == null || style != shadowBase) {
@@ -3075,7 +3093,7 @@ final class WorldWords {
 	 * Draws the first {@code shown} letters of card {@code c}; {@code melt} is how far it has dissolved and {@code typed} how long
 	 * ago it began typing in (below 0: neither).
 	 */
-	private static void draw(PoseStack pose, SubmitNodeCollector out, Card c, int shown, float melt, float typed, int kind, Style coloured,
+	private static void draw(PoseStack pose, Out out, Card c, int shown, float melt, float typed, int kind, Style coloured,
 			float alpha, float x0, float y0, float z, Font.DisplayMode mode) {
 		int alphaByte = Math.round(alpha * 255);
 		if (alphaByte < 4) { // text this faint would be drawn fully opaque
@@ -3097,11 +3115,7 @@ final class WorldWords {
 				to++;
 			}
 			FormattedCharSequence seq = c.run(kind, from, to, coloured);
-			//? if >=26.1 {
-			/*out.submitText(pose, x0 + c.at[from], y0, seq, false, mode, LightCoordsUtil.FULL_BRIGHT, each << 24 | 0xFFFFFF, 0, 0);
-			*///?} else {
-			out.submitText(pose, x0 + c.at[from], y0, seq, false, mode, LightTexture.FULL_BRIGHT, each << 24 | 0xFFFFFF, 0, 0);
-			//?}
+			out.text(pose, x0 + c.at[from], y0, seq, each << 24 | 0xFFFFFF, mode);
 			from = to;
 		}
 		pose.popPose();
