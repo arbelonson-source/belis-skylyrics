@@ -361,4 +361,92 @@ class FallbackSourceTest {
 		IOException e = assertThrows(IOException.class, () -> bothDown.find(TRACK));
 		assertEquals(1, e.getSuppressed().length);
 	}
+
+
+	@Test
+	void theMainSiteIsAskedAgainExactlyWhenTwoMinutesAreUp() throws Exception {
+		FallbackSource f = fallback(down(503), t -> BACKUP);
+		f.find(TRACK);
+		assertEquals(1, mainAsked.get());
+		now.addAndGet(119_999);
+		assertTrue(f.find(TRACK).stopgap());
+		assertEquals(1, mainAsked.get(), "still skipped one millisecond before the two minutes are up");
+		now.addAndGet(1);
+		f.find(TRACK);
+		assertEquals(2, mainAsked.get(), "asked again as the two minutes are up");
+	}
+
+	@Test
+	void aMainSiteThatIsStillDownIsSkippedForAnotherTwoMinutes() throws Exception {
+		java.util.concurrent.atomic.AtomicReference<LrclibClient.Result> backup = new java.util.concurrent.atomic.AtomicReference<>(LrclibClient.Result.NOT_FOUND);
+		FallbackSource f = fallback(down(503), t -> backup.get());
+		assertThrows(LrclibClient.StatusException.class, () -> f.find(TRACK));
+		now.addAndGet(100_000);
+		assertThrows(LrclibClient.StatusException.class, () -> f.find(TRACK)); // the backup lacks it: main is tried once more, still down
+		assertEquals(2, mainAsked.get());
+		backup.set(BACKUP);
+		now.addAndGet(50_000); // past the first two minutes, inside the new ones
+		assertTrue(f.find(TRACK).stopgap());
+		assertEquals(2, mainAsked.get());
+	}
+
+	@Test
+	void whileTheMainSiteIsSkippedABackupAnswerIsOnlyAStopgap() throws Exception {
+		FallbackSource f = fallback(down(503), t -> BACKUP);
+		f.find(TRACK);
+		LrclibClient.Result r = f.find(TRACK);
+		assertEquals(BACKUP.synced(), r.synced());
+		assertTrue(r.stopgap(), "not saved: the main site is asked again next play");
+	}
+
+	@Test
+	void aMainSiteThatAnswersEndsTheSkip() throws Exception {
+		java.util.concurrent.atomic.AtomicBoolean up = new java.util.concurrent.atomic.AtomicBoolean();
+		java.util.concurrent.atomic.AtomicReference<LrclibClient.Result> backup = new java.util.concurrent.atomic.AtomicReference<>(LrclibClient.Result.NOT_FOUND);
+		FallbackSource f = fallback(t -> {
+			if (!up.get()) {
+				throw new LrclibClient.StatusException(503);
+			}
+			return MAIN;
+		}, t -> backup.get());
+		assertThrows(LrclibClient.StatusException.class, () -> f.find(TRACK));
+		up.set(true);
+		assertSame(MAIN, f.find(TRACK)); // skipping: the backup lacks it, main is tried and answers
+		backup.set(BACKUP);
+		assertSame(MAIN, f.find(TRACK), "main is asked first again, not skipped for the rest of the two minutes");
+	}
+
+	@Test
+	void aBackupThatFailedAndAMainSiteWithNothingIsNotKeptAsNoLyrics() throws Exception {
+		java.util.concurrent.atomic.AtomicBoolean up = new java.util.concurrent.atomic.AtomicBoolean();
+		FallbackSource f = fallback(t -> {
+			if (!up.get()) {
+				throw new LrclibClient.StatusException(503);
+			}
+			return LrclibClient.Result.NOT_FOUND;
+		}, t -> {
+			if (up.get()) {
+				throw new IOException("backup down");
+			}
+			return LrclibClient.Result.NOT_FOUND;
+		});
+		assertThrows(LrclibClient.StatusException.class, () -> f.find(TRACK));
+		up.set(true);
+		assertTrue(f.find(TRACK).stopgap(), "neither site really answered about the song");
+	}
+
+	@Test
+	void nothingOnEitherSiteIsNotMarkedAsTheBackupsAnswer() throws Exception {
+		LrclibClient.Result r = fallback(t -> LrclibClient.Result.NOT_FOUND, t -> LrclibClient.Result.NOT_FOUND).find(TRACK);
+		assertFalse(r.found());
+		assertFalse(r.fromBackup());
+	}
+
+	@Test
+	void whichFailuresSayASiteIsDown() {
+		assertTrue(FallbackSource.saysSiteIsDown(new LrclibClient.StatusException(500)));
+		assertTrue(FallbackSource.saysSiteIsDown(new LrclibClient.StatusException(408)));
+		assertTrue(FallbackSource.saysSiteIsDown(new LrclibClient.StatusException(429)));
+		assertFalse(FallbackSource.saysSiteIsDown(new LrclibClient.StatusException(400)));
+	}
 }
