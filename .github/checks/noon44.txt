@@ -23,7 +23,9 @@ sleep 2
 look 0 -45
 sleep 4
 
-# 1. Minimal
+# 1. Minimal (looking almost straight up, so the Lines sit on the sky, not on a hill)
+look 0 -85
+sleep 3
 set layout LINES
 set colorMode FIXED
 set color 16777215
@@ -46,6 +48,8 @@ sleep 2
 shot noon44-minimal-after
 
 # 2. Retro
+look 0 -45
+sleep 3
 set layout ARC
 set color 7077774
 set size 1
