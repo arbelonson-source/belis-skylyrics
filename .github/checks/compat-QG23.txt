@@ -1,0 +1,32 @@
+# SkyLyrics next to Jade, WTHIT, Mod Menu, Iris and Sodium, in the versions of them the code was NOT built against, to see
+# that a changed or missing API fails soft: the game starts, no "Error in jade panel" / "wthit panel" line repeats,
+# no "Iris's shader question failed" line other than once. Run it once per set of mods (each a separate run):
+#   gh workflow run screenshots.yml --ref <branch> -f version=1.21.11 -f script=.github/checks/compat-QG23.txt -f extra_mods=jade
+#   ... -f extra_mods=wthit          (WTHIT alone: its plugin file is read, the Jade entry is never loaded)
+#   ... -f extra_mods=modmenu,jade,wthit   (all three entries at once; open the Mod Menu list and press SkyLyrics' config button)
+#   ... -f extra_mods=iris,sodium    (a shader pack is not installed here, so shadersOn() must answer "off" through Iris's API)
+# Also run once per version in the matrix with the NEWEST Jade/WTHIT from Modrinth (the extra mods are always the newest build):
+# a Jade whose box type or callback changed shows as "Error in jade panel" once in game.log, the bar then stays at the top.
+# Pictures to read: compat-block (Jade/WTHIT panel at the top middle, the bar below it), compat-menu-bar (no panel: bar at the top).
+# game.log must show each of those errors at most once (the 5 s retries are counted once a minute, never a line per frame).
+
+cmd weather clear
+cmd time set noon
+cmd gamerule doDaylightCycle false
+look 0 -20
+set layout LINES
+set barPosition TOP
+sleep 6
+shot compat-menu-bar
+
+# Looking at a block: the Jade or WTHIT panel names it at the top middle
+look 0 55
+sleep 3
+shot compat-block
+look 0 -20
+sleep 3
+
+gui 0
+sleep 4
+shot compat-settings
+close
