@@ -83,6 +83,7 @@ class MprisStandByTest {
 	void anAnswerThatCameInMeanwhileIsNotTakenForTheSongNow() throws Exception {
 		AtomicReference<String> title = new AtomicReference<>("The Song From Before");
 		CountDownLatch release = new CountDownLatch(1);
+		CountDownLatch firstReadStarted = new CountDownLatch(1);
 		CountDownLatch firstReadOver = new CountDownLatch(1);
 		AtomicBoolean first = new AtomicBoolean(true);
 		MprisSource source = new MprisSource(() -> "", new MprisSource.Reader() {
@@ -96,6 +97,7 @@ class MprisStandByTest {
 				if (!first.getAndSet(false)) {
 					return reading(title.get());
 				}
+				firstReadStarted.countDown();
 				try {
 					release.await(60, TimeUnit.SECONDS); // busy: answers only after the poll stopped waiting
 					return reading(title.get());
@@ -111,6 +113,9 @@ class MprisStandByTest {
 		source.answerWaitMs = 50;
 		try {
 			assertTrue(source.poll().track().isNone(), "no answer yet");
+			// The player is being asked (on a busy machine the reader thread can start after the poll stopped waiting;
+			// a stand-by before that drops the question unasked, and there is no answer from before to test)
+			assertTrue(firstReadStarted.await(20, TimeUnit.SECONDS), "the player was asked");
 			source.standBy(); // Spotify Web or the demo song is followed now
 			release.countDown(); // the slow answer comes in meanwhile: the song from before
 			assertTrue(firstReadOver.await(20, TimeUnit.SECONDS));
