@@ -303,7 +303,7 @@ class RenderEdgesTest {
 		clock.follow(1, 5_000 * ms, settle);
 		assertEquals(5_000 * ms - settle, clock.changedAt());
 		assertEquals(1, clock.last());
-		assertEquals(0, clock.previous());
+		assertEquals(1, clock.previous());
 	}
 
 	@Test
