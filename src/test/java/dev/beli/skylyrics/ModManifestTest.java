@@ -177,7 +177,7 @@ class ModManifestTest {
 		// Catches: deps.fabric_api lowered under mod.fabric_api_min (or the minimum raised past it), a jar that refuses the Fabric API it was tested with
 		String toml = java.nio.file.Files.readString(java.nio.file.Path.of("stonecutter.properties.toml"), StandardCharsets.UTF_8);
 		java.util.regex.Matcher m = java.util.regex.Pattern.compile(
-				"\\[\"([0-9.]+)\"\\]((?:\\s*\\n[^\\[\\n][^\\n]*)*)").matcher(toml);
+				"\\[\"([0-9a-z.-]+)\"\\]((?:\\s*\\n[^\\[\\n][^\\n]*)*)").matcher(toml);
 		int seen = 0;
 		while (m.find()) {
 			seen++;
