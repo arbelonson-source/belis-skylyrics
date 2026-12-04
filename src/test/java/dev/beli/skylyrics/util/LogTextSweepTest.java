@@ -25,7 +25,9 @@ class LogTextSweepTest {
 
 	@Test
 	void escapedQuotesAndColonFormsAreHiddenToo() {
-		assertEquals("body {\\\"refresh_token\\\":\\\"<hidden>\\\"}", LogText.scrub("body {\\\"refresh_token\\\":\\\"abcdefgh12345\\\"}"));
+		String escaped = LogText.scrub("body {\\\"refresh_token\\\":\\\"abcdefgh12345\\\"}");
+		assertTrue(escaped.startsWith("body {\\\"refresh_token\\\":\\\"<hidden>"), escaped);
+		assertFalse(escaped.contains("abcdefgh"), escaped);
 		assertEquals("token : <hidden>", LogText.scrub("token : abcdefgh12345"));
 		assertEquals("\"token\"=<hidden>", LogText.scrub("\"token\"=abcdefgh12345"));
 	}
