@@ -47,11 +47,12 @@ class MixinTargetsTest {
 	private static final String WRAP_OPERATION = "Lcom/llamalad7/mixinextras/injector/wrapoperation/WrapOperation;";
 	private static final String WRAP_METHOD = "Lcom/llamalad7/mixinextras/injector/wrapmethod/WrapMethod;";
 	private static final String MODIFY_EXPRESSION = "Lcom/llamalad7/mixinextras/injector/ModifyExpressionValue;";
+	private static final String MODIFY_RETURN = "Lcom/llamalad7/mixinextras/injector/ModifyReturnValue;";
 	private static final String ACCESSOR = "Lorg/spongepowered/asm/mixin/gen/Accessor;";
 	private static final String SHADOW = "Lorg/spongepowered/asm/mixin/Shadow;";
 	private static final String MIXIN = "Lorg/spongepowered/asm/mixin/Mixin;";
 	/** Kinds of hook this check knows; a mixin using another kind fails the test until the check learns it. */
-	private static final Set<String> HOOKS = Set.of(INJECT, MODIFY_ARG, MODIFY_CONSTANT, WRAP_OPERATION, WRAP_METHOD, MODIFY_EXPRESSION);
+	private static final Set<String> HOOKS = Set.of(INJECT, MODIFY_ARG, MODIFY_CONSTANT, WRAP_OPERATION, WRAP_METHOD, MODIFY_EXPRESSION, MODIFY_RETURN);
 	private static final Set<String> AT_ONLY_NEEDS_THE_METHOD = Set.of("HEAD", "TAIL", "RETURN", "CTOR_HEAD");
 
 	// ---- Reading classes ----------------------------------------------------------------------------------------
@@ -227,6 +228,22 @@ class MixinTargetsTest {
 				}
 				return null;
 			}
+			case MODIFY_RETURN -> {
+				for (AnnotationNode at : list(hook, "at").stream().map(AnnotationNode.class::cast).toList()) {
+					String where = at(methods, at);
+					if (where != null) {
+						return where;
+					}
+				}
+				// The handler takes the method's answer first and gives one of the same type back
+				for (MethodNode m : methods) {
+					Type returned = Type.getReturnType(m.desc);
+					if (handlerArgs.length < 1 || !handlerArgs[0].equals(returned) || !Type.getReturnType(handler.desc).equals(returned)) {
+						return "handler " + handler.desc + " does not take and give back what " + m.name + m.desc + " returns";
+					}
+				}
+				return null;
+			}
 			case MODIFY_CONSTANT -> {
 				List<AnnotationNode> wanted = list(hook, "constant");
 				for (AnnotationNode constant : wanted) {
@@ -280,6 +297,13 @@ class MixinTargetsTest {
 				return "a kind of hook this test doesn't check yet: " + hook.desc;
 			}
 		}
+	}
+
+	/** Any annotation that places a handler into the game's code, whether or not this test knows how to check it. */
+	private static boolean isInjector(String desc) {
+		return desc.startsWith("Lorg/spongepowered/asm/mixin/injection/") && !desc.equals("Lorg/spongepowered/asm/mixin/injection/At;")
+				&& !desc.equals("Lorg/spongepowered/asm/mixin/injection/Constant;")
+				|| desc.startsWith("Lcom/llamalad7/mixinextras/injector/");
 	}
 
 	private static boolean isCallbackInfo(Type t) {
@@ -337,7 +361,14 @@ class MixinTargetsTest {
 			}
 			String simple = name.substring(name.lastIndexOf('/') + 1);
 			if (!SkyLyricsMixinPlugin.existsOnThisVersion(simple)) {
-				continue; // the plugin leaves it out on this version: its target class is not there
+				// the plugin leaves it out on this version because its target class is not there: when it comes back, the
+				// plugin must stop leaving the mixin out (or the feature is lost without a word)
+				for (String targetName : targets(mixin)) {
+					if (read(targetName) != null) {
+						problems.add(simple + ": the plugin skips it on this version but " + targetName + " exists here");
+					}
+				}
+				continue;
 			}
 			for (String targetName : targets(mixin)) {
 				ClassNode target = read(targetName);
@@ -354,6 +385,8 @@ class MixinTargetsTest {
 							if (problem != null) {
 								problems.add(simple + "." + handler.name + ": " + problem);
 							}
+						} else if (isInjector(a.desc)) {
+							problems.add(simple + "." + handler.name + ": " + a.desc + " is a kind of hook this test doesn't check, so a miss would go unseen");
 						} else if (a.desc.equals(ACCESSOR)) {
 							fields++;
 							String field = (String) value(a, "value");
