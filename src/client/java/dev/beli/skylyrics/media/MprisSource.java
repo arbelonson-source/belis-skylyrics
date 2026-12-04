@@ -943,12 +943,17 @@ public final class MprisSource implements MediaSource {
 	public void seek(long positionMs) {
 		Player p = player();
 		if (p != null) {
-			long known = lastPositionMs;
-			if (lastPlaying) {
-				known += (long) ((nanos.getAsLong() - lastPositionAtNs) / 1_000_000 * lastRate);
-			}
-			seekIfTrack(p, currentTrackId, positionMs, known);
+			seekPlayer(p, positionMs);
 		}
+	}
+
+	/** Seeks {@code p} to {@code positionMs}, from where the last poll saw the song (split from {@link #seek} so a test can pass a stand-in player). */
+	void seekPlayer(Player p, long positionMs) {
+		long known = lastPositionMs;
+		if (lastPlaying) {
+			known += (long) ((nanos.getAsLong() - lastPositionAtNs) / 1_000_000 * lastRate);
+		}
+		seekIfTrack(p, currentTrackId, positionMs, known);
 	}
 
 	/** A player that sends no track id at all (null or empty) gets the relative Seek too. */

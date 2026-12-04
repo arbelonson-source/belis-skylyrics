@@ -1,6 +1,7 @@
 package dev.beli.skylyrics.media;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -265,5 +266,28 @@ class ChosenSourceTest {
 		ChosenSource source = chosen(local, web(), "");
 		assertThrows(IllegalStateException.class, source::close);
 		assertTrue(local.closed);
+	}
+
+	@Test
+	void theButtonsGoToSpotifyWebNotToTheLocalPlayerWhileItIsPicked() {
+		Local local = new Local();
+		ChosenSource source = chosen(local, web(), SpotifyWebSource.KEY);
+		source.playPause();
+		source.next();
+		source.previous();
+		source.seek(1234);
+		assertTrue(local.calls.isEmpty(), local.calls.toString());
+	}
+
+	@Test
+	void closingAlsoMakesSpotifyWebReadAtOnceEvenWhenTheLocalPlayerFailsToClose() {
+		Local local = new Local();
+		local.failOnClose = true;
+		SpotifyWebSource web = web();
+		web.settle(System.nanoTime());
+		assertFalse(web.pollDue(System.nanoTime() + 1, false), "just asked, so not due yet");
+		ChosenSource source = chosen(local, web, "");
+		assertThrows(IllegalStateException.class, source::close);
+		assertTrue(web.pollDue(System.nanoTime() + 1, false));
 	}
 }
