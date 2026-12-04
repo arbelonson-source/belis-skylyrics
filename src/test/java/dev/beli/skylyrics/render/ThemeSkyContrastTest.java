@@ -30,13 +30,6 @@ class ThemeSkyContrastTest {
 	private static final float[] DAYLIGHT = {LyricsRenderer.daylight(1f, 0f), LyricsRenderer.daylight(0f, 0f),
 			LyricsRenderer.daylight(-1f, 0f)};
 
-	/**
-	 * Looks known to fall below the rule at noon: their built-in values are frozen by the v0.8.0 look test (a player who
-	 * picked them then must still see them as that look), so they wait for a migration. A new look must not join them,
-	 * and a fixed one must leave.
-	 */
-	private static final java.util.Set<String> KNOWN_BELOW = java.util.Set.of("minimal noon", "retro noon");
-
 	record Row(String look, String time, String part, double plain, double edgeRatio, double edgeToSky, boolean ok) {
 	}
 
@@ -87,6 +80,6 @@ class ThemeSkyContrastTest {
 				bad.add(r.look + " " + r.time);
 			}
 		}
-		assertEquals(KNOWN_BELOW, new java.util.TreeSet<>(bad), "looks below the rule differ from the known ones");
+		assertEquals(List.of(), bad, "looks whose sung word does not read at noon, sunset or night");
 	}
 }

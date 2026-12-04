@@ -123,6 +123,30 @@ class ThemesTest {
 	}
 
 	@Test
+	void minimalAndRetroNowGiveAFaintGlow() {
+		// The sung word of both was hard to read against the noon sky; the faint glow (its dark halo by day) fixes it
+		for (String id : new String[] {"minimal", "retro"}) {
+			SkyLyricsConfig cfg = new SkyLyricsConfig();
+			Themes.apply(theme(id), cfg);
+			assertEquals(0.3f, cfg.glow, 1e-4f, id);
+			assertSame(theme(id), Themes.active(cfg), id);
+		}
+	}
+
+	@Test
+	void minimalAndRetroWithoutGlowAreStillTheirLook() {
+		// What 0.8.0 and 0.9.0 wrote for them (no glow): a player who picked them must not see Custom
+		for (String id : new String[] {"minimal", "retro"}) {
+			SkyLyricsConfig cfg = new SkyLyricsConfig();
+			Themes.apply(theme(id), cfg);
+			cfg.glow = 0;
+			assertSame(theme(id), Themes.active(cfg), id);
+			cfg.glow = 0.5f;
+			assertNull(Themes.active(cfg), id);
+		}
+	}
+
+	@Test
 	void flowingWordsOnlyComeWithTheThemeThatAsksForThem() {
 		SkyLyricsConfig cfg = new SkyLyricsConfig();
 		Themes.apply(theme("drift"), cfg);
