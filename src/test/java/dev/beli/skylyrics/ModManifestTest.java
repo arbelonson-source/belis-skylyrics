@@ -186,7 +186,10 @@ class ModManifestTest {
 			assertTrue(VersionPredicate.parse(min).test(Version.parse(built)),
 					"the " + m.group(1) + " jar needs Fabric API " + min + " but is built and tested with " + built);
 		}
-		assertEquals(9, seen, "the nine versions in stonecutter.properties.toml were all read");
+		int headers = 0;
+		for (java.util.regex.Matcher h = java.util.regex.Pattern.compile("(?m)^\\[\"").matcher(toml); h.find(); ) headers++;
+		assertTrue(seen > 0, "no version section was read from stonecutter.properties.toml");
+		assertEquals(headers, seen, "every version section in stonecutter.properties.toml was read");
 	}
 
 	private static String value(String section, String key) {
