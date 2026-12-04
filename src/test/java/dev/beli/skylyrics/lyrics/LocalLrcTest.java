@@ -160,6 +160,26 @@ class LocalLrcTest {
 	}
 
 	@Test
+	void anAddressToLocalhostThatDidNotEscapeItsSpacesStillFindsTheFile() throws Exception {
+		write(NAME + ".flac", "");
+		write(NAME + ".lrc", FILE_LINES);
+		String path = music.toUri().getPath(); // "/.../"
+		playAndWaitForLyrics("file://localhost" + path + NAME + ".flac");
+		assertEquals("A made-up line from the file", firstLine(service));
+		assertEquals(List.of(), asked);
+	}
+
+	@Test
+	void aSongNameWithoutAFileEndingHasNoLrcNameEvenWhenAWordBeforeADotHasOne() throws Exception {
+		// "Vol. 2 - Song" would read as "Vol" + ".lrc" if " 2 - Song" counted as an ending
+		write("Vol.lrc", FILE_LINES);
+		write("Vol. 2 - Song", "");
+		playAndWaitForLyrics(address(music.resolve("Vol. 2 - Song")));
+		assertEquals(1, asked.size(), "another song's lrc is not used; the site is asked");
+		assertEquals("A made-up line from a site", firstLine(service));
+	}
+
+	@Test
 	void anUpperCaseExtensionAndATimedTxtCount() throws Exception {
 		Path audio = write(NAME + ".flac", "");
 		Path upper = music.resolve(NAME + ".LRC");
