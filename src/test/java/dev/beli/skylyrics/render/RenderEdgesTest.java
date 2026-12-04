@@ -211,4 +211,32 @@ class RenderEdgesTest {
 		assertEquals(0f, AlbumArt.cornerAlpha(31, 31, 32, 8f));
 		assertEquals(1f, AlbumArt.cornerAlpha(16, 0, 32, 8f));
 	}
+
+	@Test
+	void aHundredAndFiftyBlocksInASecondIsATeleport() {
+		net.minecraft.world.phys.Vec3 from = new net.minecraft.world.phys.Vec3(0, 64, 0);
+		assertTrue(WorldWords.teleported(from, new net.minecraft.world.phys.Vec3(150, 64, 0), 1f));
+		assertFalse(WorldWords.teleported(from, new net.minecraft.world.phys.Vec3(90, 64, 0), 1f));
+	}
+
+	@Test
+	void aFlowingLinesLiftLimitIsTheLowerOfTheScreenTopAndItsRowReach() {
+		// Screen top 2 below the view (halfView 0: top = 0 - 0 + 2) vs 24 above the view: the lower one (larger pitch) wins
+		assertEquals(2f, WorldWords.liftLimit(true, 0f, 0f));
+		assertEquals(-24f, WorldWords.liftLimit(true, 0f, 90f));
+		assertEquals(-88f, WorldWords.liftLimit(false, 0f, 90f));
+	}
+
+	@Test
+	void aPingOfZeroIsFullBarsAndNoPingIsNone() {
+		assertEquals(4, TopBarLayout.signalBars(0));
+		assertEquals(0, TopBarLayout.signalBars(-1));
+	}
+
+	@Test
+	void aClockThatIsOffTakesNoRoomInTheTopBar() {
+		assertFalse(TopBarLayout.fit(1000f, 0f, 0f).clock());
+		assertFalse(TopBarLayout.fit(1000f, 0f, 50f).clock());
+		assertTrue(TopBarLayout.fit(1000f, 40f, 0f).clock());
+	}
 }
