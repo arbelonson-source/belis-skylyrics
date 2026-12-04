@@ -94,7 +94,13 @@ class MenuStackDrawnTest {
 
 	/** {@link #stack(boolean)}, with the room measured as if line {@code index} were being sung (-1: the intro before the first line). */
 	private static Stack stack(boolean romaji, int index) throws Throwable {
+		return stack(romaji, index, true, true);
+	}
+
+	private static Stack stack(boolean romaji, int index, boolean previous, boolean next) throws Throwable {
 		SkyLyricsConfig cfg = new SkyLyricsConfig();
+		cfg.showPrevious = previous;
+		cfg.showNext = next;
 		cfg.layout = SkyLyricsConfig.Layout.LINES;
 		cfg.showRomaji = romaji;
 		cfg.glow = 0;
@@ -196,5 +202,19 @@ class MenuStackDrawnTest {
 		// Red if the intro (index -1, before the first line) asks the missing line for its romaji: the title screen's lyrics stop with an error
 		float[] fit = stack(true, -1).fit();
 		assertTrue(fit[0] >= 0 && fit[1] > 0, "the intro's dots and the first line under them: " + fit[0] + ", " + fit[1]);
+	}
+
+	@Test
+	void theRoomCountsOnlyTheNeighboursThatAreShown() throws Throwable {
+		// Alone, the long line (two rows of 10) reaches half its height each way
+		float[] alone = stack(false, 1, false, false).fit();
+		assertEquals(10f, alone[0], 1e-3f);
+		assertEquals(10f, alone[1], 1e-3f);
+		float[] onlyNext = stack(false, 1, false, true).fit();
+		assertEquals(10f, onlyNext[0], 1e-3f);
+		assertTrue(onlyNext[1] > 10f);
+		float[] onlyPrevious = stack(false, 1, true, false).fit();
+		assertEquals(10f, onlyPrevious[1], 1e-3f);
+		assertTrue(onlyPrevious[0] > 10f);
 	}
 }
