@@ -4,7 +4,17 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.FilterMode;
 import dev.beli.skylyrics.render.SmoothPages;
 import net.minecraft.client.gui.font.FontTexture;
+//? if >=26.4-rc-1 {
+/*import net.minecraft.client.renderer.texture.ExternalTextureProvider;
+import net.minecraft.client.renderer.texture.TextureManager;
+import net.minecraft.client.renderer.texture.TextureResources;
+import net.minecraft.resources.Identifier;
+import org.spongepowered.asm.mixin.Final;
+import org.spongepowered.asm.mixin.Mutable;
+import org.spongepowered.asm.mixin.Shadow;
+*///?} else {
 import net.minecraft.client.renderer.texture.AbstractTexture;
+//?}
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -19,7 +29,21 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * Minecraft's font goes on a page that keeps the vanilla look, as every other font's pages do (see {@link SmoothPages}).
  */
 @Mixin(FontTexture.class)
+//? if >=26.4-rc-1 {
+/*abstract class FontTextureMixin {
+	@Shadow
+	@Final
+	@Mutable
+	private TextureResources texture;
+	@Shadow
+	@Final
+	private TextureManager textureManager;
+	@Shadow
+	@Final
+	private Identifier textureId;
+*///?} else {
 abstract class FontTextureMixin extends AbstractTexture {
+//?}
 	/** Whether this page is one of the smooth ones, for our own TrueType letters only. */
 	@Unique
 	private boolean skylyrics$smooth;
@@ -30,7 +54,16 @@ abstract class FontTextureMixin extends AbstractTexture {
 		if (SmoothPages.newPageSmooth()) {
 			skylyrics$smooth = true;
 			// Clamped so glyphs on the page border don't pick up the opposite edge
+			//? if >=26.4-rc-1 {
+			/*// 26.4 pages have their sampler in the texture's resources: the same picture on the GPU with the smooth one, put
+			// in the texture manager in place of the page's own
+			TextureResources smooth = new TextureResources(texture.texture(), texture.textureView(),
+					RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR), texture.dumpModifier());
+			texture = smooth;
+			textureManager.registerProvider(textureId, new ExternalTextureProvider(smooth));
+			*///?} else {
 			sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
+			//?}
 		}
 	}
 

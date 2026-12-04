@@ -122,9 +122,10 @@ class HatGeometryTest {
 
 	/*
 	 * The fingerprint was captured on 1.21.11 from the old varargs code. Older versions' Mth (lerp, constants) round a few
-	 * floats differently, so horns and the flower crown hash differently there: compare only where it was captured.
+	 * floats differently, so horns and the flower crown hash differently there: compare only where it was captured. 26.4's
+	 * Mth.sin and Mth.cos take a double (the same table, another rounding), which moves most hats' vertices by a hair.
 	 */
-	//? if >=1.21.11 {
+	//? if >=1.21.11 && <26.4-rc-1 {
 	private static final boolean CAPTURED_HERE = true;
 	//?} else {
 	/*private static final boolean CAPTURED_HERE = false;

@@ -6,7 +6,9 @@ import com.mojang.blaze3d.textures.FilterMode;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.RenderPipelines;
+//? if <26.4-rc-1 {
 import net.minecraft.client.renderer.texture.DynamicTexture;
+//?}
 import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.Nullable;
 
@@ -187,11 +189,15 @@ final class RoundRect {
 			}
 		}
 		id = Identifier.fromNamespaceAndPath("skylyrics", "dynamic/round_" + d);
+		//? if >=26.4-rc-1 {
+		/*new GpuImage(id, "SkyLyrics round corner").set(image);
+		*///?} else {
 		Minecraft.getInstance().getTextureManager().register(id, new DynamicTexture(() -> "SkyLyrics round corner", image) {
 			{
 				sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
 			}
 		});
+		//?}
 		IDS[i] = id;
 		return id;
 	}

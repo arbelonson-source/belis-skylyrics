@@ -824,11 +824,17 @@ public final class DevTestHook {
 	 */
 	private static void pinDebugLine(Minecraft client, String name, boolean always) {
 		//? if >=1.21.9 {
+		//? if >=26.4-rc-1 {
+		/*// 26.4 names F3's lines by keys of a registry, which holds no list to look a name up in: an unknown one just has no effect
+		var id = net.minecraft.resources.ResourceKey.create(net.minecraft.client.core.registries.ClientRegistries.DEBUG_SCREEN_ENTRY,
+				net.minecraft.resources.Identifier.withDefaultNamespace(name));
+		*///?} else {
 		net.minecraft.resources.Identifier id = net.minecraft.resources.Identifier.withDefaultNamespace(name);
 		if (net.minecraft.client.gui.components.debug.DebugScreenEntries.getEntry(id) == null) {
 			SkyLyricsClient.LOG.warn("Test hook: debug pin {} ignored (F3 has no such line)", name);
 			return;
 		}
+		//?}
 		net.minecraft.client.gui.components.debug.DebugScreenEntryStatus usual = net.minecraft.client.gui.components.debug.DebugScreenEntries.PROFILES
 				.get(net.minecraft.client.gui.components.debug.DebugScreenProfile.DEFAULT)
 				.getOrDefault(id, net.minecraft.client.gui.components.debug.DebugScreenEntryStatus.NEVER);

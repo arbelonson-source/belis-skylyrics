@@ -53,7 +53,29 @@ abstract class TrueTypeGlyphMixin implements RgbaGlyph {
 		return skylyrics$picture || colored;
 	}
 
-	//? if >=1.21.5 {
+	//? if >=26.4-rc-1 {
+	/*// 26.4's image writes itself to the page (the encoder is only handed to it), so the call is swapped, with the mask
+	// replaced by the picture; the game closes the mask, this closes the picture
+	@WrapOperation(method = "upload", at = @At(value = "INVOKE",
+			target = "Lcom/mojang/blaze3d/platform/NativeImage;writeToGpuTexture(Lcom/mojang/renderpearl/api/commands/CommandEncoder;Lcom/mojang/renderpearl/api/textures/GpuTexture;IIII)V"))
+	private void skylyrics$toPicture(NativeImage mask, com.mojang.renderpearl.api.commands.CommandEncoder encoder,
+			com.mojang.renderpearl.api.textures.GpuTexture texture, int a, int b, int c, int d, Operation<Void> original) {
+		if (!skylyrics$picture) {
+			original.call(mask, encoder, texture, a, b, c, d);
+			return;
+		}
+		int width = mask.getWidth();
+		int height = mask.getHeight();
+		try (NativeImage picture = new NativeImage(NativeImage.Format.RGBA, width, height, false)) {
+			for (int y = 0; y < height; y++) {
+				for (int x = 0; x < width; x++) {
+					picture.setPixel(x, y, (mask.getLuminanceOrAlpha(x, y) & 0xFF) * 0x01010101);
+				}
+			}
+			original.call(picture, encoder, texture, a, b, c, d);
+		}
+	}
+	*///?} else if >=1.21.5 {
 	@ModifyArg(method = "upload", at = @At(value = "INVOKE", target = WRITE), index = 1)
 	private NativeImage skylyrics$toPicture(NativeImage mask) {
 		// unguarded: has no fallback (the page is made for full-colour pictures, so the unconverted mask would be uploaded

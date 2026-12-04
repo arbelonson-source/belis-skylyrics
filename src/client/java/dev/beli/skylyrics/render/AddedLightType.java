@@ -25,14 +25,18 @@ final class AddedLightType {
 
 	/** The type to draw the added light with; {@code shaders} when a shader pack is on. */
 	static RenderType get(boolean shaders) {
-		//? if >=26.2 {
+		//? if >=26.4-rc-1 {
+		/*return RenderTypes.dragonRays(); // 26.4 builds its pipelines another way: not ported yet, so the vanilla type (with its depth) it is
+		*///?} else if >=26.2 {
 		/*return shaders ? RenderTypes.dragonRays() : TYPE;
 		*///?} else {
 		return RenderTypes.dragonRays();
 		//?}
 	}
 
-	//? if >=26.3 {
+	//? if >=26.4-rc-1 {
+	/*// (no pipeline of our own on 26.4)
+	*///?} else if >=26.3 {
 	/*static final com.mojang.renderpearl.api.pipeline.RenderPipeline PIPELINE = com.mojang.renderpearl.api.pipeline.RenderPipeline.builder(
 					net.minecraft.client.renderer.RenderPipelines.DRAGON_RAYS_SNIPPET)
 			.withLocation(dev.beli.skylyrics.SkyLyricsClient.id("pipeline/added_light"))
