@@ -42,6 +42,8 @@ class UpdateCheckPreReleaseTest {
 		assertEquals(0, UpdateCheck.compare("1.0.0-rc.1+1.21.11", "1.0.0-rc.1"), "what comes after the + doesn't count");
 		assertTrue(UpdateCheck.compare("1.0.0-rc.10", "1.0.0-rc.9+26.1-rc-1") > 0, "a dash in the Minecraft key is not part of the version");
 		assertTrue(UpdateCheck.compare("0.10.0", "0.9.9+1.21.11") > 0);
+		assertTrue(UpdateCheck.compare("v0.9.1", "0.9.0+1.21.11") > 0, "0.9.1 is offered to a player on 0.9.0");
+		assertTrue(UpdateCheck.compare("v0.9.0", "0.9.1+1.21.11") < 0, "0.9.0 is never offered to a player on 0.9.1");
 	}
 
 	/** Every pair of a sorted list compares the way round the list has them: no two versions each count as newer than the other. */
