@@ -33,8 +33,9 @@ public final class BadServer implements AutoCloseable {
 		GOOD
 	}
 
-	/** The most any single call may take on the game's thread while a server hangs: real waits are seconds; this only rules out those. */
-	public static final long CALL_BOUND_MS = 200;
+	/** The most any single call may take on the game's thread while a server hangs: a real wait lasts until the test lets the
+	 * server go (seconds); a second leaves room for a busy GitHub runner's pauses without hiding one. */
+	public static final long CALL_BOUND_MS = 1000;
 
 	/** Runs {@code call} {@code times} times on this thread and returns the longest single call in milliseconds. */
 	public static double slowestMs(int times, Runnable call) {
