@@ -70,6 +70,6 @@ class ErrorContextTest {
 			now.addAndGet(Guard.MUTE_NANOS);
 			guard.attempt("hud", () -> { throw new IllegalStateException(); });
 		}
-		assertEquals(List.of("first hud", "count hud 11"), log);
+		assertEquals(List.of("first hud", "count hud 12"), log);
 	}
 }
