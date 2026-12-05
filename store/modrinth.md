@@ -58,7 +58,7 @@ It's free and open source, and it always will be.
 - **Pinning and more**: **View lock** keeps the lyrics where you looked, **Show underground too** keeps them visible in caves, an optional **Record card** shows the song with the lines around the one being sung, and a **Recently heard** list in the song library works without Spotify.
 - **Settings with the keyboard** and the Narrator: Tab or the arrow keys, Enter or Space, Page Up and Page Down, Ctrl+Tab, Ctrl+F.
 - **English, Spanish (Spain and Latin America), Portuguese (Brazil and Portugal), German (Germany, Austria and Switzerland), French (France and Canada), Russian, Ukrainian and Hebrew** settings, song library, top bar and Record card, following your Minecraft language.
-- **Romaji** under Japanese and Korean lyrics: an optional small line of Latin letters under the line being sung
+- **Romaji / pinyin** under Japanese, Korean and Chinese lyrics: an optional small line of Latin letters under the line being sung
 - **Your own .lrc files** (Linux): a "Song.lrc" next to your music file is used before any lyrics site
 - **Spotify Web** follows your Spotify account, even when the song plays on your phone. It needs Spotify Premium and a free developer app, set up once on the **Music** tab. The song library (press **N**) shows your liked songs and playlists.
 - **Demo song** with made-up lyrics, for trying the settings without music.

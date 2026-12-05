@@ -4,6 +4,10 @@
 
 This is a fixes-only release. It makes the song library, the settings search and the title-screen lyrics behave better, and it makes lyrics and song names come out right in more cases. It also makes the updater safer in modpacks and on Quilt, and keeps private details out of the game log.
 
+### Changed
+
+- **"Romaji" is now called "Romaji / pinyin".** The setting always showed the small Latin-letter line under Chinese songs too (pinyin, when NetEase has it), so its name and description now say Japanese, Korean and Chinese. Nothing changes for your saved settings: if Romaji was on, it stays on. *(tested only)*
+
 ### Fixed
 
 - **Lyrics file saved as plain "Unicode".** A .lrc file beside a song that was saved as UTF-16 without the invisible marker some programs leave is now read, instead of being ignored in favour of the lyrics sites; and a song address written as `file:////server/share/...` is no longer treated as a file on this computer (on Windows it pointed at another machine's share). *(tested only)*
