@@ -472,4 +472,12 @@ class RenderGapsTest {
 	void aTwoLetterWordTooWideForARowIsCutBetweenItsLetters() {
 		assertEquals(java.util.List.of("a", "b", "c", "d"), LyricsRenderer.wrap(t -> 10.0 * t.length(), "ab cd", 5f));
 	}
+
+	@Test
+	void aPinnedDebugLineOverTheTopRightCardsColumnPushesItDownAndOneOverTheLeftOnesDoesNot() {
+		float[][] lines = {{200, 0, 310, 50}};
+		assertEquals(53f, RecordCard.pinnedClear(CardCorner.TOP_RIGHT, 320, lines));
+		assertEquals(0f, RecordCard.pinnedClear(CardCorner.TOP_LEFT, 320, lines));
+		assertEquals(0f, RecordCard.pinnedClear(CardCorner.BOTTOM_RIGHT, 320, lines));
+	}
 }
