@@ -61,6 +61,15 @@ public final class LyricsService {
 		IDLE, LOADING, READY, NOT_FOUND, ERROR
 	}
 
+	/** Why the lyrics on show stayed after a "Look again" that found nothing new. */
+	public enum Note {
+		NONE,
+		/** The sites were asked and had nothing (or nothing usable): the saved lyrics stay. */
+		NOTHING_NEWER,
+		/** The sites couldn't be reached: the saved lyrics stay. */
+		UNREACHABLE
+	}
+
 	/**
 	 * @param v which version wrote the file; 0 (missing) for 0.7.8 and older, which also saved the backup site's
 	 *          stand-ins, so those can't be told apart from a real answer
@@ -134,7 +143,11 @@ public final class LyricsService {
 	private final AtomicLong generation = new AtomicLong();
 
 	/** What the song, its lyrics and the state are right now. One object, so a reader never sees the new song with the old lyrics. */
-	public record Snapshot(Track track, Lyrics lyrics, State state) {
+	public record Snapshot(Track track, Lyrics lyrics, State state, Note note) {
+		public Snapshot(Track track, Lyrics lyrics, State state) {
+			this(track, lyrics, state, Note.NONE);
+		}
+
 		/**
 		 * What to show while {@code playing} is the song the player hears. The tracker moves to a new song a moment before
 		 * the lyrics are asked for: until then the old song's lyrics and state must not be drawn with the new title. The
@@ -227,7 +240,7 @@ public final class LyricsService {
 	/** Dev test hook only: swaps the shown lyrics for the current song, keeping track and state. */
 	public void swapLyricsForTest(Lyrics l) {
 		synchronized (fetchLock) {
-			current = new Snapshot(current.track, l, current.state);
+			current = new Snapshot(current.track, l, current.state, current.note);
 		}
 	}
 
@@ -249,7 +262,7 @@ public final class LyricsService {
 			Snapshot now = current;
 			Track old = now.track;
 			if (!newTrack.isNone() && newTrack.sameSong(old) && newTrack.lengthMs() == old.lengthMs() && !otherFile(old, newTrack)) {
-				current = new Snapshot(newTrack, now.lyrics, now.state); // only the cover changed; keep the lyrics (or the lookup) going
+				current = new Snapshot(newTrack, now.lyrics, now.state, now.note); // only the cover changed; keep the lyrics (or the lookup) going
 				return;
 			}
 			long gen = generation.incrementAndGet();
