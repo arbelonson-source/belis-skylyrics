@@ -83,4 +83,17 @@ final class FrameStats {
 		return String.format(Locale.ROOT, "FRAMES label=%s frames=%d avg_ms=%.2f p95_ms=%.2f max_ms=%.2f",
 				label, count, averageMs(), percentile95Ms(), maxMs());
 	}
+
+	/**
+	 * The test hook's {@code memory <label>} line, for a long game that compares its start, middle and end:
+	 * {@code MEMORY label=x used_mb=412 max_mb=4096 mod_threads=7 threads=61}. {@code usedBytes} is read after a garbage
+	 * collection, so it is what the game keeps, not what it has not cleaned up yet.
+	 */
+	static String memoryLine(String label, long usedBytes, long maxBytes, int modThreads, int threads) {
+		if (!label.matches("[A-Za-z0-9_.-]+")) {
+			throw new IllegalArgumentException("bad label " + label);
+		}
+		return String.format(Locale.ROOT, "MEMORY label=%s used_mb=%d max_mb=%d mod_threads=%d threads=%d",
+				label, usedBytes / (1024 * 1024), maxBytes / (1024 * 1024), modThreads, threads);
+	}
 }
