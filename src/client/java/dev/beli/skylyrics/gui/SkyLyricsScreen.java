@@ -596,12 +596,17 @@ public final class SkyLyricsScreen extends Screen {
 
 	/** Whether the Lyrics row offers its button: Retry when nothing was found, Look again when something was. */
 	static boolean retryOffered(LyricsService.Snapshot snap) {
-		return snap.state() == LyricsService.State.NOT_FOUND || snap.state() == LyricsService.State.ERROR;
+		return switch (snap.state()) {
+			case NOT_FOUND, ERROR -> true;
+			// Lyrics that were found can be looked for again (the demo song has nothing to ask)
+			case READY -> (!snap.lyrics().isEmpty() || snap.lyrics().instrumental()) && !dev.beli.skylyrics.media.DemoSource.PLAYER.equals(snap.track().player());
+			default -> false;
+		};
 	}
 
 	/** The button's words: "Look again" over lyrics that were found, "Retry" when nothing was. */
 	static String retryLabel(LyricsService.Snapshot snap) {
-		return Tr.t("Retry");
+		return snap.state() == LyricsService.State.READY ? Tr.t("Look again") : Tr.t("Retry");
 	}
 
 	private List<Card> musicTab() {
@@ -908,6 +913,10 @@ public final class SkyLyricsScreen extends Screen {
 			return net.minecraft.network.chat.Component.translatable("skylyrics.lyrics.off").getString();
 		}
 		Lyrics lyrics = snap.lyrics();
+		if (snap.state() == LyricsService.State.READY && snap.note() != LyricsService.Note.NONE) {
+			return snap.note() == LyricsService.Note.UNREACHABLE ? Tr.t("Couldn't reach the lyrics sites. Keeping these lyrics.")
+					: Tr.t("Nothing newer found. Keeping these lyrics.");
+		}
 		return switch (snap.state()) {
 			case IDLE -> Tr.t("Waiting for a song");
 			case LOADING -> Tr.t("Looking for lyrics…");

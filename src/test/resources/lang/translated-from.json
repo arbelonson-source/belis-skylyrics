@@ -85,5 +85,6 @@
   "skylyrics.ui.the_windows_music_reader_is_missing_from_the_mod": "The Windows music reader is missing from the mod. Download SkyLyrics again",
   "skylyrics.ui.spotify_needs_premium_on_the_account_that_create": "Spotify needs Premium on the account that created your Spotify app",
   "skylyrics.ui.if_spotify_shows_invalid_client_check_the_client": "If Spotify shows INVALID_CLIENT, check the Client ID and that your app has the Redirect URI above, exactly as shown",
-  "skylyrics.ui.latin_letters_under_japanese_and_korean_lines_if": "Latin letters under Japanese and Korean lines, if any"
+  "skylyrics.ui.latin_letters_under_japanese_and_korean_lines_if": "Latin letters under Japanese and Korean lines, if any",
+  "skylyrics.ui.couldn_t_reach_the_lyrics_sites_keeping_these_ly": "Couldn't reach the lyrics sites. Keeping these lyrics."
 }

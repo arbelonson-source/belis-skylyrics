@@ -463,6 +463,8 @@ public final class LyricsService {
 			return;
 		}
 		Path file = cacheFile(t);
+		// A Retry over lyrics that were found ("Look again"): a miss or a failure keeps those lyrics and the saved copy
+		boolean lookAgain = skipCache && shownLyricsFound(gen);
 		try {
 			// The song's own .lrc beside its file wins over the saved answer and the sites (the player chose it), and is
 			// not saved: it is on disk already. Read again on every Retry
@@ -495,6 +497,12 @@ public final class LyricsService {
 					return;
 				}
 				result = ask(t, gen);
+				if (lookAgain && (result.stopgap() || !found(parse(result, t.lengthMs())))) {
+					// Nothing newer (or only the backup's stand-in, the main site being down): the saved copy and the shown
+					// lyrics are better than that
+					keepShownLyrics(gen, result.stopgap() ? Note.UNREACHABLE : Note.NOTHING_NEWER);
+					return;
+				}
 				// A stand-in from the backup (main site was down) isn't saved, so the next play asks the main site again
 				if (!result.stopgap()) {
 					writeCache(file, CacheEntry.of(result));
@@ -529,6 +537,12 @@ public final class LyricsService {
 			if (generation.get() != gen) {
 				return;
 			}
+			if (lookAgain) {
+				LOG.info("Couldn't look again for lyrics: {}", e.toString());
+				LOG.debug("That was for {}", t.key());
+				keepShownLyrics(gen, temporary(e) ? Note.UNREACHABLE : Note.NOTHING_NEWER); // no retry loop behind lyrics that are fine
+				return;
+			}
 			if (!temporary(e)) {
 				// The site answered (an odd status) or something broke here: not the internet's fault, so it isn't blamed
 				LOG.warn("Couldn't get lyrics: {}", e.toString());
@@ -556,6 +570,23 @@ public final class LyricsService {
 				} catch (RejectedExecutionException ignored) {
 					// shutting down
 				}
+			}
+		}
+	}
+
+	/** Whether the lyrics on show for generation {@code gen}'s song were found (a Retry over them is a "Look again"). */
+	private boolean shownLyricsFound(long gen) {
+		synchronized (fetchLock) {
+			return generation.get() == gen && found(current.lyrics);
+		}
+	}
+
+	/** A look again that found nothing new: the lyrics on show stay, with the reason, unless the song changed meanwhile. */
+	private void keepShownLyrics(long gen, Note note) {
+		beforePublish.run();
+		synchronized (fetchLock) {
+			if (generation.get() == gen) {
+				current = new Snapshot(current.track, current.lyrics, State.READY, note);
 			}
 		}
 	}
