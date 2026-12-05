@@ -43,6 +43,9 @@ public final class BadServer implements AutoCloseable {
 			long start = System.nanoTime();
 			call.run();
 			worst = Math.max(worst, System.nanoTime() - start);
+			if (worst > CALL_BOUND_MS * 1_000_000L) {
+				break; // already too slow: no need to wait through the rest
+			}
 		}
 		return worst / 1e6;
 	}
