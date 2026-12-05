@@ -4,6 +4,10 @@
 
 This is a fixes-only release. It makes the song library, the settings search and the title-screen lyrics behave better, and it makes lyrics and song names come out right in more cases. It also makes the updater safer in modpacks and on Quilt, and keeps private details out of the game log.
 
+### Changed
+
+- **Easier to help from a pasted log.** Error lines in the game log now say which SkyLyrics version, layout, lyrics site and music reader were in use, so a pasted log is easier to help with; nothing personal is added. *(tested only)*
+
 ### Fixed
 
 - **Lyrics file saved as plain "Unicode".** A .lrc file beside a song that was saved as UTF-16 without the invisible marker some programs leave is now read, instead of being ignored in favour of the lyrics sites; and a song address written as `file:////server/share/...` is no longer treated as a file on this computer (on Windows it pointed at another machine's share). *(tested only)*

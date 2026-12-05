@@ -180,7 +180,11 @@ public final class SkyLyricsClient implements ClientModInitializer {
 		library = windows() || mac() ? new SpotifyLibrary(spotify) : new SpotifyLibrary(spotify, MprisSource::openInSpotify);
 		heard = new HeardLibrary(cache.resolve("heard.json"), () -> SkyLyricsConfig.get().recentSongs,
 				windows() || mac() ? HeardLibrary.NO_OPENER : HeardLibrary.MPRIS);
-		MediaSource music = new ChosenSource(musicSource(cache), spotify, () -> SkyLyricsConfig.get().preferredPlayer);
+		MediaSource reader = musicSource(cache);
+		String readerName = reader.getClass().getSimpleName();
+		// Lyrics come from LRCLIB first, then NetEase (the FallbackSource below)
+		Guard.setContext(() -> dev.beli.skylyrics.util.ErrorContext.tag(version, SkyLyricsConfig.get().layout, "LRCLIB+NetEase", readerName));
+		MediaSource music = new ChosenSource(reader, spotify, () -> SkyLyricsConfig.get().preferredPlayer);
 		tracker = new MediaTracker(music, () -> SkyLyricsConfig.get().demoMode);
 		// With Lyrics off nothing shows them or a cover, so no song goes to the lyrics sites or a cover server meanwhile
 		lyrics = new LyricsService(new FallbackSource(new LrclibClient(version), new NeteaseClient(version)), cache,
@@ -305,7 +309,7 @@ public final class SkyLyricsClient implements ClientModInitializer {
 		if (FabricLoader.getInstance().isModLoaded("exordium")) {
 			LOG.info("Exordium is installed: it redraws the HUD less often, so the lyrics may trail behind when you turn. Turn off Exordium's HUD buffering if they do.");
 		}
-		LOG.info("Beli's SkyLyrics {} ready (placement {}, demo {})", version, cfg.placement, cfg.demoMode);
+		LOG.info("Beli's SkyLyrics {} ready (placement {}, demo {}) {}", version, cfg.placement, cfg.demoMode, Guard.contextTag());
 	}
 
 	/** Lyrics on the main menu, in the gap under its lowest button (the copyright line at the very bottom is a button too). */
