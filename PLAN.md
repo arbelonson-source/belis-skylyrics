@@ -130,6 +130,29 @@ Q-numbers refer to the night shift's work queue; folded in daily, last on 2026-1
 - [x] Q26 Pin Loom (loomx.loom_version) to the newest release that builds all 9 versions: 1.19.7, landed batch 189 (9d441527).
 - [ ] Newer Minecraft (the guide's second Q26): 26.4-pre-3 as a 10th version, not on main. Branch feat/mc264port (8af7b1e0, 2026-12-02) builds and passes all tests on 10 versions and has the F3 lines and own sky light done; it lands only on the owner's wish or at the 26.4 release. Sodium/Iris have no 26.4 build yet, so the test game runs without them; lyrics still draw only at COLLECT_SUBMITS (water/ice may cover them)
 
+## Mutation sweeps (Dec 2026)
+
+How well the tests catch mistakes, per package, before and after the sweeps of 2026-12-03..05. Score = caught / mistakes run. "Before" is what the tests that existed caught, "after" adds the new gap tests. All run on 1.21.11 (spot checks on 26.3).
+
+| package | hand-made mistakes tried | caught before | caught after | score before % | score after % | left (short reasons) | batches / PRs |
+|---|---|---|---|---|---|---|---|
+| update/ | 146 | 85 | 123 | 58.2 | 84.2 | 23: equivalent | 223 / #26 |
+| media/ | 385 | 268 | 346 | 69.6 | 89.9 | 39: 22 equivalent, Mac 10, SpotifyWeb 5, Heard 2 (real-time or racy) | 224 / #27 |
+| lyrics/ | 251 | 156 | 241 | 62.2 | 96.0 | 10: equivalent (caps off by one, races, unreachable inputs) | 226 / #29 |
+| config/ | 305 | 237 | 278 | 77.7 | 91.1 | 27: unreachable or race-only (the queue line says 28, the arithmetic 305-278 says 27) | 226 / #29 |
+| util/ | 214 | 142 | 197 | 66.4 | 92.1 | 17: waits, fsync, NTFS-only, equivalent | 227 / #30 |
+| render/ pass 1: layout | 172 | 130 | 160 | 75.6 | 93.0 | 12: 8 equivalent, 1 needs native image code, 3 needed a built long line (AL19, AL23, AL32; closed in pass 3) | 228 / #31 |
+| render/ pass 2: fade, colour, timing | 83 (1 patch did not apply) | 61 (derived: 82 run - 21 survivors) | 74 (derived: 61 + 13) | 74.4 | 90.2 | 8: 4 equivalent, 4 need a live game, a world or native image code | 229 / #32 |
+| render/ pass 3: the rest | 79 (24 not reached, not claimed; score is of the 55 run) | 35 | 53 (35 + 18; AL19, AL23, AL32 of pass 1 also caught here) | 63.6 | 96.4 | 2: equivalent (RC20, LR108) | 232 / #35 |
+| gui/ | 125 (of 314 made) | 84 | 112 | 67.2 | 89.6 | 13: 8 equivalent, 1 needs GuiGraphics, 3 in other versions' code, 1 Mac only | 231 / #34 |
+| root package + compat/ | 132 (3 patches did not apply, 3 not run first; score is of all 132) | 85 | 122 (126 after Q-O5) | 64.4 | 92.4 (95.5 after Q-O5) | 6 after Q-O5: TR03 equivalent, TR24 equivalent, TR16 unreachable, SC23-25 need a live screen | 230 / #33, Q-O5 233 / #36 |
+
+Numbers come from the batch commit bodies and the night-shift queue's done lines (batches 223-233). Nothing is "?" except that the per-pass render pass 2 "before" and "after" are worked out from its survivors count, because its commit gives no "caught first" figure. Mistakes run in the three render passes overlap in files but not in mistakes.
+
+How a sweep was done: a helper makes mistakes by hand (a flipped check, an off-by-one, a dropped reset), each as one small patch; the patches run as one remote job against the existing tests; each survivor then gets one test that names the mistake, and its patch is rerun to see the test turn red.
+
+What "left" usually means: an equivalent mistake (the code behaves the same either way, e.g. `max(52, 46 + 2)`), something only a live game, a world, a screen or native image code can show, or a path that only a Mac or another Minecraft version builds.
+
 ## Log
 - Older entries (2026-10-25 to 2026-11-23, batches up to 165) are in PLAN-log-archive.md, unchanged and in the same order.
 - 2026-11-29 11:25: night shift: batch 166 landed on main (fix/sky205 merged straight onto main, which hadn't moved since its base, so the tree equals the green branch; GitHub build green on Linux/Windows/macOS x 9 versions, run 46242918051; GitHub test games on 1.21.11 with the branch and with main, sky205.txt, shots in night-shift/skylyrics-shots/gh-sky205): fresh bug hunt in the sky effects and hats: (1) Shooting stars switched off: a star already in flight vanished in one frame (meteorAge set to its life); now it finishes its flight and fades, and only new ones need the setting (seen: the branch's streak flies on across the burst, main shows none; with the setting on both show it); (2) Sky colours Classic/Album/Lyrics switched in one frame, and back to Album slid over from an old song's cover colour; SkyEffects.skyColours now fades the album share and the follow amount over FADE_SECONDS and starts Album from the cover playing now (seen: the branch's aurora turns orange to green over the 12-frame burst, main is green in the first frame). SkyColoursSwitchTest and ShootingStarsOffTest: 5 of 7 red on main. Checked and sound: water/lava/snow/Nether/End/Blindness/Darkness, world join/leave, /time, long sessions, extreme FOV, 1.21.x vs 26.x, hats after respawn/helmets/elytra/spectator/invisible. Left: painted skies pop in at 10% (text background shader alpha cutoff; painted207 working on it).
