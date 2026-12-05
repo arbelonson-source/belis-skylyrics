@@ -76,7 +76,10 @@ class BadNetworkLyricsTest {
 		LrclibClient site = new LrclibClient("test", server.url("/api"));
 		service = new LyricsService(site, cache, attempt -> 600_000);
 		service.load(SONG);
-		assertEquals(LyricsService.State.LOADING, service.state(), "the song starts looking at once");
+		// A hung site keeps it "looking"; a site that answers junk at once may already have ended it calmly on a fast machine
+		LyricsService.State first = service.state();
+		assertTrue(first == LyricsService.State.LOADING || mode != Mode.HANG
+				&& (first == LyricsService.State.ERROR || first == LyricsService.State.NOT_FOUND), "the song starts looking at once, not " + first);
 		assertTrue(server.awaitRequests(1, 20_000), "the lookup reached the server");
 
 		if (mode == Mode.HANG) {
@@ -112,7 +115,9 @@ class BadNetworkLyricsTest {
 		server.mode(mode);
 		service = new LyricsService(new NeteaseClient("test", server.url("/api")), cache, attempt -> 600_000);
 		service.load(SONG);
-		assertEquals(LyricsService.State.LOADING, service.state());
+		LyricsService.State first = service.state();
+		assertTrue(first == LyricsService.State.LOADING || mode != Mode.HANG
+				&& (first == LyricsService.State.ERROR || first == LyricsService.State.NOT_FOUND), "the song starts looking at once, not " + first);
 		assertTrue(server.awaitRequests(1, 20_000), "the lookup reached the server");
 		if (mode == Mode.HANG) {
 			double worst = BadServer.slowestMs(5_000, this::gameFrame);
