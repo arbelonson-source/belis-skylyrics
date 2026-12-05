@@ -362,4 +362,78 @@ class RootGapsTest {
 		states.setAccessible(true);
 		((Map<?, ?>) states.get(guard)).clear();
 	}
+
+	// Mutants FM01, FM02, KP09, SC22 (TR24 is equal to the real code: see the commit message)
+
+	/** Runs with Minecraft.getInstance() a game whose language manager has this language picked, then puts the old game back. */
+	private static String gameLanguageWhenPicked(String picked) throws Exception {
+		Field instance = net.minecraft.client.Minecraft.class.getDeclaredField("instance");
+		instance.setAccessible(true);
+		Object was = instance.get(null);
+		try {
+			net.minecraft.client.Minecraft game = make(net.minecraft.client.Minecraft.class);
+			net.minecraft.client.resources.language.LanguageManager manager =
+					make(net.minecraft.client.resources.language.LanguageManager.class);
+			for (Field f : manager.getClass().getDeclaredFields()) {
+				if (f.getType() == String.class && !java.lang.reflect.Modifier.isStatic(f.getModifiers())) {
+					f.setAccessible(true);
+					f.set(manager, picked);
+				}
+			}
+			for (Field f : net.minecraft.client.Minecraft.class.getDeclaredFields()) {
+				if (f.getType() == net.minecraft.client.resources.language.LanguageManager.class
+						&& !java.lang.reflect.Modifier.isStatic(f.getModifiers())) {
+					f.setAccessible(true);
+					f.set(game, manager);
+				}
+			}
+			assertEquals(picked, manager.getSelected(), "the stand-in game answers with the picked language");
+			Formats.testLanguage = null;
+			instance.set(null, game);
+			return Formats.gameLanguage();
+		} finally {
+			instance.set(null, was);
+		}
+	}
+
+	private static <T> T make(Class<T> type) throws Exception {
+		Class<?> unsafe = Class.forName("sun.misc.Unsafe");
+		Field f = unsafe.getDeclaredField("theUnsafe");
+		f.setAccessible(true);
+		return type.cast(unsafe.getMethod("allocateInstance", Class.class).invoke(f.get(null), type));
+	}
+
+	@Test
+	void aBlankGameLanguageIsEnglishNotTheBlankCodeNorAnotherLanguage() throws Exception {
+		assertEquals("en_us", gameLanguageWhenPicked(""));
+		assertEquals("en_us", gameLanguageWhenPicked("  "));
+		assertEquals("de_de", gameLanguageWhenPicked("de_de"));
+	}
+
+	@Test
+	void aHeldSteppingKeyIsDownForTheNextLook() {
+		KeyPresses k = KeyPresses.of("lyrics_late");
+		assertEquals(2, k.acts(2, true));
+		// The key is still down at the next look: a repeat click is no fresh press
+		assertFalse(k.fires(1, true));
+	}
+
+	@Test
+	void lyricsOnMeansSomeoneIsLooking() throws Exception {
+		Field instance = dev.beli.skylyrics.config.SkyLyricsConfig.class.getDeclaredField("instance");
+		instance.setAccessible(true);
+		Object was = instance.get(null);
+		java.lang.reflect.Method looking = SkyLyricsClient.class.getDeclaredMethod("anyoneLooking");
+		looking.setAccessible(true);
+		try {
+			dev.beli.skylyrics.config.SkyLyricsConfig cfg = new dev.beli.skylyrics.config.SkyLyricsConfig();
+			instance.set(null, cfg);
+			cfg.enabled = true;
+			assertTrue((boolean) looking.invoke(null), "Lyrics on");
+			cfg.enabled = false;
+			assertFalse((boolean) looking.invoke(null), "Lyrics off, no screen of ours open");
+		} finally {
+			instance.set(null, was);
+		}
+	}
 }
