@@ -14,6 +14,10 @@ import dev.beli.skylyrics.config.SkyLyricsConfig.WorldLeave;
 /**
  * The last gaps a mutation sweep found in the render maths: each exact number written out as a plain number, so a
  * changed edge is a failing test and not a quietly different game.
+ *
+ * <p>Two mutants of the sweep cannot be told apart from the real code, so nothing here tries: a held-item name lift
+ * for a player who can't be hurt ({@code max(52, 46 + 2)} is 52 whatever the second number is) and a line exactly as wide
+ * as its row ({@code <} for {@code <=} in the first check of {@code wrap}: the balanced cut then comes to the same one row).
  */
 class RenderGapsTest {
 	// ---- Record card
