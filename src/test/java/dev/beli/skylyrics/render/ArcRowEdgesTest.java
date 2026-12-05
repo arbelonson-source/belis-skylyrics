@@ -137,8 +137,11 @@ class ArcRowEdgesTest {
 		for (int round = 0; round < 40; round++) {
 			int n = 1650 + rnd.nextInt(200);
 			float[] widths = new float[n];
+			// Every other line is packed almost exactly to the row width, where a slightly narrower cut moves words on
+			// without making another row
+			float low = round % 2 == 0 ? 9.8f : 4f, spread = round % 2 == 0 ? 0.8f : 26f;
 			for (int i = 0; i < n; i++) {
-				widths[i] = 4 + rnd.nextInt(26);
+				widths[i] = low + rnd.nextFloat() * spread;
 			}
 			boolean[] pause = new boolean[n];
 			long seed = rnd.nextLong();
@@ -146,7 +149,7 @@ class ArcRowEdgesTest {
 			int[] first = ArcLayout.rows(widths, pause, null);
 			List<ArcLayout.Group> groups = ArcLayout.place(widths, first, SPACE, seed, null, rank);
 			// A room just under what the first cut reaches, so only one more row asked for; and some roomier and tighter
-			float[] shares = {0.9999f, 0.9f, 0.6f, 0.3f};
+			float[] shares = {0.9999f, 0.999f, 0.99f, 0.97f, 0.9f, 0.6f};
 			for (float share : shares) {
 				float room = reach(groups, widths, 1e9f) * share;
 				int[] hits = new int[2];
