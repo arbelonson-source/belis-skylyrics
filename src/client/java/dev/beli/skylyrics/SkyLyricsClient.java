@@ -51,6 +51,7 @@ import org.slf4j.LoggerFactory;
 import dev.beli.skylyrics.config.KeyMigration;
 import dev.beli.skylyrics.config.SkyLyricsConfig;
 import dev.beli.skylyrics.dev.DevTestHook;
+import dev.beli.skylyrics.dev.StartupTimes;
 import dev.beli.skylyrics.gui.IntroScreen;
 import dev.beli.skylyrics.gui.LibraryScreen;
 import dev.beli.skylyrics.gui.Narration;
@@ -169,11 +170,13 @@ public final class SkyLyricsClient implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
 		instance = this;
+		StartupTimes timing = StartupTimes.begin(); // dev only: does nothing in a player's game
 		SkyLyricsConfig cfg = SkyLyricsConfig.get();
 		String version = FabricLoader.getInstance().getModContainer(MOD_ID)
 				.map(c -> c.getMetadata().getVersion().getFriendlyString())
 				.orElse("dev");
 		Path cache = FabricLoader.getInstance().getGameDir().resolve(".cache").resolve(MOD_ID);
+		timing.step("settings-file");
 
 		spotify = new SpotifyWebSource(() -> SkyLyricsConfig.get().spotifyClientId, cache.resolve("spotify-login.json"),
 				SkyLyricsClient::anyoneLooking);
@@ -181,6 +184,7 @@ public final class SkyLyricsClient implements ClientModInitializer {
 		heard = new HeardLibrary(cache.resolve("heard.json"), () -> SkyLyricsConfig.get().recentSongs,
 				windows() || mac() ? HeardLibrary.NO_OPENER : HeardLibrary.MPRIS);
 		MediaSource music = new ChosenSource(musicSource(cache), spotify, () -> SkyLyricsConfig.get().preferredPlayer);
+		timing.step("music-sources");
 		tracker = new MediaTracker(music, () -> SkyLyricsConfig.get().demoMode);
 		// With Lyrics off nothing shows them or a cover, so no song goes to the lyrics sites or a cover server meanwhile
 		lyrics = new LyricsService(new FallbackSource(new LrclibClient(version), new NeteaseClient(version)), cache,
@@ -191,14 +195,18 @@ public final class SkyLyricsClient implements ClientModInitializer {
 		leaving = new WorldLeave(renderer::onLeaveWorld);
 		hud = new NowPlayingHud(tracker, lyrics, art);
 		card = new RecordCard(tracker, art, hud);
+		timing.step("services");
 
 		// The player's name as the Now playing line gives it ("Brave"; to the Linux reader every Chromium-based browser is "chromium"),
 		// set by the tracker before it tells of the song
 		listen(tracker, art::load, track -> heard.record(track, tracker.sourceName()), lyrics::load, hud::flash);
 		tracker.start(500);
+		timing.step("music-reader-start");
 
 		registerKeys();
+		timing.step("keys");
 		sky = new SkyEffects(renderer, lyrics, art, tracker);
+		timing.step("sky-effects");
 		//? if >=26.1 {
 		/*LevelRenderEvents.COLLECT_SUBMITS.register(sky::render);
 		LevelRenderEvents.COLLECT_SUBMITS.register(renderer::renderEarly);
@@ -280,6 +288,7 @@ public final class SkyLyricsClient implements ClientModInitializer {
 			}
 		}));
 		ClientTickEvents.END_CLIENT_TICK.register(this::tick);
+		timing.step("render-and-menu-hooks");
 		// The attack key's clicks as the game is about to attack with them, before it uses them up; never cancels the attack
 		ClientPreAttackCallback.EVENT.register((client, player, clicks) -> {
 			Guard.run("attack key clicks", () -> attackPress.clicked(clicks));
@@ -301,11 +310,14 @@ public final class SkyLyricsClient implements ClientModInitializer {
 			ClientTickEvents.END_CLIENT_TICK.register(client -> Guard.run("test hook tick", () -> testHook.tick(client)));
 		}
 		ClientLifecycleEvents.CLIENT_STOPPING.register(client -> shutdown());
+		timing.step("join-hooks-and-test-hook");
 		Updater.start(cfg.updatesAtStart(), version); // not the defaults of a settings file that could not be read
+		timing.step("updater");
 		if (FabricLoader.getInstance().isModLoaded("exordium")) {
 			LOG.info("Exordium is installed: it redraws the HUD less often, so the lyrics may trail behind when you turn. Turn off Exordium's HUD buffering if they do.");
 		}
 		LOG.info("Beli's SkyLyrics {} ready (placement {}, demo {})", version, cfg.placement, cfg.demoMode);
+		timing.report(LOG);
 	}
 
 	/** Lyrics on the main menu, in the gap under its lowest button (the copyright line at the very bottom is a button too). */

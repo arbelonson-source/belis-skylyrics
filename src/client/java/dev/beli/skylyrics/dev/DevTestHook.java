@@ -163,7 +163,17 @@ public final class DevTestHook {
 
 	public DevTestHook() {
 		active = this;
+		// The game's first frames, timed from the mod's start: the one "frames start" line, and below the first ones one by one
+		framesPlan = new FrameStats.Plan("start", START_FRAMES_SECONDS);
+		framesStats = new FrameStats();
+		framesEnd = System.nanoTime() + START_FRAMES_SECONDS * 1_000_000_000L;
 	}
+
+	/** How long the first frames are timed as one "frames start" measurement. */
+	private static final int START_FRAMES_SECONDS = 20;
+	/** The first frames are logged one by one ("Test hook: startup frame N ms"): the first few, and any of the first 300 over 50 ms. */
+	private static final int START_FRAMES_FIRST = 10, START_FRAMES_WATCHED = 300, START_FRAME_SLOW_MS = 50;
+	private int startFrames;
 
 	/** Whether {@code hold use on} has the Use key held down. */
 	private boolean holdingUse;
@@ -194,6 +204,13 @@ public final class DevTestHook {
 		long now = System.nanoTime();
 		long before = lastFrameStart;
 		lastFrameStart = now;
+		if (before != 0 && startFrames < START_FRAMES_WATCHED) {
+			startFrames++;
+			long ms = (now - before) / 1_000_000;
+			if (startFrames <= START_FRAMES_FIRST || ms > START_FRAME_SLOW_MS) {
+				SkyLyricsClient.LOG.info("Test hook: startup frame {} {} ms", startFrames, ms);
+			}
+		}
 		if (framesPlan == null || before == 0) {
 			return;
 		}

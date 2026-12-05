@@ -1,0 +1,26 @@
+# Q-G54: what SkyLyrics costs at game start. Run it (on 1.21.11):
+#   gh workflow run screenshots.yml --ref check/startQG54 -f version=1.21.11 -f script=.github/checks/startup.txt
+# then download the run's artifact and read it with:  python3 -I .github/scripts/startup-table.py <folder>/latest.log
+#
+# The game itself writes these lines as it starts (this branch's test hook, never in a player's game):
+#   "Test hook: startup <step> <ms>"   each of SkyLyrics' own start steps in onInitializeClient, and "startup total"
+#   "Test hook: startup frame N <ms>"  the first 10 frames one by one, and any of the first 300 over 50 ms
+#   "FRAMES label=start ..."           the first 20 s of frames from the mod's start (loading screen included)
+# This script adds, once the world is open: the first frames in the world (5 s right away), the same again after 30 s
+# as the settled baseline, one picture, then leaves the world.
+
+cmd weather clear
+cmd time set midnight
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+look 0 -20
+uncap
+# the game's own 20 s "start" measurement must be finished before another one can start
+wait FRAMES label=start
+frames world-first 5
+wait FRAMES label=world-first
+sleep 30
+frames settled 10
+wait FRAMES label=settled
+shot startup
+quit
