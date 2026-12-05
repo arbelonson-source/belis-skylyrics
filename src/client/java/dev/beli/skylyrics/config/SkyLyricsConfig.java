@@ -508,7 +508,7 @@ public final class SkyLyricsConfig {
 			return blocked;
 		}
 		if (text.strip().isEmpty() || text.equals("\uFEFF")) {
-			return new SkyLyricsConfig(); // nothing in it yet: not damaged, no copy
+			return damagedStart(); // nothing in it (usually a save cut short): no copy to keep, but never an install without a clear yes
 		}
 		try {
 			Parsed parsed = parse(text);
@@ -670,6 +670,9 @@ public final class SkyLyricsConfig {
 			}
 			var value = json.get(field.getName());
 			if (value == null || value.isJsonNull()) {
+				if (value != null && field.getName().equals("updates")) {
+					config.updates = Updates.NOTIFY; // "updates": null is no clear yes either
+				}
 				continue; // missing or null: keep the default (fix() fills any enum or list)
 			}
 			try {
