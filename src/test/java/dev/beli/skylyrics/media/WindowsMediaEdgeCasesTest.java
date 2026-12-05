@@ -484,10 +484,34 @@ class WindowsMediaEdgeCasesTest {
 			waitUntil(() -> tracker.connected() && "Made Up Song".equals(tracker.track().title()), "the song never came back");
 			Thread.sleep(300);
 		} finally {
-			tracker.shutdown();
+			stopAndWait(tracker, source);
 		}
 		assertEquals(List.of("Made Up Song"), changes, "track changes while the helper started again; status lines seen: " + errors);
 		assertTrue(errors.contains("Starting Windows PowerShell…"), "the Status line said the reader is starting: " + errors);
+	}
+
+	/**
+	 * Stops the tracker and waits until nothing it started can write into the test's folder any more: its poll thread (a poll
+	 * cut short by the shutdown can still start a helper, which writes the script, the covers and the log), the helper
+	 * itself and the threads that start and read it. Without this JUnit can find a file appearing while it deletes the folder.
+	 */
+	private static void stopAndWait(MediaTracker tracker, WindowsMediaSource source) throws Exception {
+		tracker.shutdown();
+		var executor = MediaTracker.class.getDeclaredField("executor");
+		executor.setAccessible(true);
+		var pool = (java.util.concurrent.ExecutorService) executor.get(tracker);
+		assertTrue(pool.awaitTermination(10, java.util.concurrent.TimeUnit.SECONDS), "the tracker's poll thread did not end");
+		source.close(); // a poll that was already running when the tracker stopped may have started a helper after the first close
+		long until = System.nanoTime() + 10_000_000_000L;
+		while (System.nanoTime() < until && helperThreads() > 0) {
+			Thread.sleep(10);
+		}
+		assertEquals(0, helperThreads(), "the helper's start or reader threads did not end");
+	}
+
+	private static long helperThreads() {
+		return Thread.getAllStackTraces().keySet().stream()
+				.filter(t -> t.isAlive() && t.getName().startsWith("SkyLyrics Windows media")).count();
 	}
 
 	/**
@@ -517,7 +541,7 @@ class WindowsMediaEdgeCasesTest {
 			waitUntil(() -> "Made Up Song".equals(tracker.track().title()), "the song never showed");
 			Thread.sleep(500);
 		} finally {
-			tracker.shutdown();
+			stopAndWait(tracker, source);
 		}
 		assertEquals(List.of(), Files.exists(commands) ? Files.readAllLines(commands) : List.of(),
 				"controls pressed during the start, carried out once it was over");
