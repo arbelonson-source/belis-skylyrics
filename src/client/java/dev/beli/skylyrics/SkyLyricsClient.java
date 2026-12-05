@@ -358,8 +358,8 @@ public final class SkyLyricsClient implements ClientModInitializer {
 		//?} else {
 		/*String category = "key.category.skylyrics.main";
 		*///?}
-		openSettings = key("open_settings", InputConstants.KEY_J, category);
-		openLibrary = key("library", InputConstants.KEY_N, category);
+		openSettings = key("open_settings", InputConstants.KEY_F6, category);
+		openLibrary = key("library", InputConstants.KEY_V, category);
 		toggleLyrics = key("toggle", InputConstants.UNKNOWN.getValue(), category);
 		showNowPlaying = key("now_playing", InputConstants.UNKNOWN.getValue(), category);
 		playPause = key("play_pause", InputConstants.UNKNOWN.getValue(), category);
@@ -494,7 +494,7 @@ public final class SkyLyricsClient implements ClientModInitializer {
 		if (tracker.takeReadFailure()) {
 			KeyMapping settingsKey = openSettingsKey();
 			Component title = Component.literal(tracker.networkDown() ? Tr.t("SkyLyrics can't reach the internet or Spotify") : Tr.t("SkyLyrics can't read your music player"));
-			Component body = Component.literal(Tr.t("Open the settings (%s) → Music to see why", settingsKey == null ? "J" : settingsKey.getTranslatedKeyMessage().getString()));
+			Component body = Component.literal(Tr.t("Open the settings (%s) → Music to see why", settingsKey == null ? "F6" : settingsKey.getTranslatedKeyMessage().getString()));
 			toast(client, Pop.PLAYER, title, body);
 		}
 	}

@@ -2,7 +2,7 @@
 
 Something not working? Start with the problem that matches yours. For general questions, see [FAQ.md](FAQ.md).
 
-The **Music** tab in the settings (press **J**) is the best place to start. It shows which player the mod is following and whether lyrics were found.
+The **Music** tab in the settings (press **F6**) is the best place to start. It shows which player the mod is following and whether lyrics were found.
 
 ## No lyrics in the sky
 
@@ -276,13 +276,13 @@ Both can update SkyLyrics too. When both install the same update, both say it is
 
 ## Opening the settings
 
-- Press **J** while playing (not while another menu is open).
-- If J does nothing, another mod may use the same key. Check **Options → Controls → Key Binds → Beli's SkyLyrics → Open settings** and pick a free key.
+- Press **F6** while playing (not while another menu is open).
+- If F6 does nothing, another mod may use the same key. Check **Options → Controls → Key Binds → Beli's SkyLyrics → Open settings** and pick a free key.
 - With [Mod Menu](https://modrinth.com/mod/modmenu) installed you can also open them from the **Mods** list: select Beli's SkyLyrics and click its settings button.
 
 ## A pop-up says "Something went wrong, try again"
 
-The mod hit an error in the settings, the song library or the welcome tour. Instead of closing Minecraft with a crash report, that screen closes, back to the game or the screen you came from, and this pop-up shows, with "Beli's SkyLyrics" or "Song library" above it. Settings you changed before the error are saved as usual. You can open the screen again (**J** or **N**); the tour doesn't open again until you restart the game. If a screen it opened was in front (Minecraft's **Key Binds**, say), that one stays open, and the settings or the library work as usual when you go back to them.
+The mod hit an error in the settings, the song library or the welcome tour. Instead of closing Minecraft with a crash report, that screen closes, back to the game or the screen you came from, and this pop-up shows, with "Beli's SkyLyrics" or "Song library" above it. Settings you changed before the error are saved as usual. You can open the screen again (**F6** or **V**); the tour doesn't open again until you restart the game. If a screen it opened was in front (Minecraft's **Key Binds**, say), that one stays open, and the settings or the library work as usual when you go back to them.
 
 Errors while drawing don't end the game either: if one comes while the mod draws the lyrics, the top bar, the **Record card**, the night sky or your hat, that part pauses for about 5 seconds and then tries again. This holds on every Minecraft version, for the night sky and the hat on 1.21.9 and newer too.
 

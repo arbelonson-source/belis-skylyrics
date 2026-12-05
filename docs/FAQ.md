@@ -48,13 +48,13 @@ If you're not sure, see "Check that your player can be seen" in [TROUBLESHOOTING
 
 ## Can I choose which player it follows?
 
-Yes. Open the settings with **J**, go to the **Music** tab and change **Player**. On Linux the choices are Auto, Spotify, Firefox, Chrome, mpv, VLC and Spotify Web. On Windows they are Auto, Spotify, Chrome, Edge, Firefox, Media Player and Spotify Web. On macOS they are Auto, Spotify, Music and Spotify Web. On Linux, **Chrome** follows any browser built on Chrome (Brave, Edge, Vivaldi, Opera, Chromium) and **Firefox** any built on Firefox (LibreWolf, Floorp, Waterfox, Zen), while the **Music** tab shows the browser's own name ("Following Brave"). **Spotify Web** follows your Spotify account, even when the song plays on another device (it needs the one-time Spotify set-up on the **Music** tab; see "Can it follow Spotify on my phone or another computer?"). **Auto** follows whatever is playing, and sticks with the same player while it keeps playing, so two browser tabs don't fight over it.
+Yes. Open the settings with **F6**, go to the **Music** tab and change **Player**. On Linux the choices are Auto, Spotify, Firefox, Chrome, mpv, VLC and Spotify Web. On Windows they are Auto, Spotify, Chrome, Edge, Firefox, Media Player and Spotify Web. On macOS they are Auto, Spotify, Music and Spotify Web. On Linux, **Chrome** follows any browser built on Chrome (Brave, Edge, Vivaldi, Opera, Chromium) and **Firefox** any built on Firefox (LibreWolf, Floorp, Waterfox, Zen), while the **Music** tab shows the browser's own name ("Following Brave"). **Spotify Web** follows your Spotify account, even when the song plays on another device (it needs the one-time Spotify set-up on the **Music** tab; see "Can it follow Spotify on my phone or another computer?"). **Auto** follows whatever is playing, and sticks with the same player while it keeps playing, so two browser tabs don't fight over it.
 
 ## Can it follow Spotify on my phone or another computer?
 
 Yes, with **Spotify Web**. The mod then follows your Spotify account instead of a player on this computer, so it works when the song plays on your phone or another computer. Spotify makes you set up a small free app of your own once:
 
-1. Open the settings with **J**, go to the **Music** tab and set **Player** to **Spotify Web**. A **Spotify account** section appears.
+1. Open the settings with **F6**, go to the **Music** tab and set **Player** to **Spotify Web**. A **Spotify account** section appears.
 2. Next to **Spotify dashboard**, press **Open** and confirm the link. It needs a Spotify Premium account. Log in and create an app. Any name works.
 3. In the app's form, paste the **Redirect URI** and add it. Press **Copy** next to **Redirect URI** in the settings to get it. Tick **Web API**, then save.
 4. On the dashboard, copy only your app's Client ID (32 letters and numbers). In the settings, press **Paste** next to **Client ID**. **Sign in** stays greyed out until it looks right.
@@ -76,7 +76,7 @@ If neither has a song, the mod can't show lyrics for it.
 
 No. To show lyrics you don't need Spotify at all, and no Premium: the mod follows whatever player you already use (see "Which music players work?" above).
 
-Spotify only matters for the **song library** (press **N**; inside it, a plain **N** starts a search, and **Esc**, or **Ctrl** (**Cmd** on a Mac) with **N**, closes it; **Alt** or AltGr with **N** types a letter instead). If you have signed in to Spotify on the **Music** tab, it shows your liked songs and playlists. Starting a song from there needs Spotify Premium (on Linux, a single song can also open in the Spotify app without it). If you haven't signed in, the library shows a **Recently heard** list instead: the songs you have played lately. It is kept on your computer only, and you can switch it off or empty it on the **Music** tab (**Recently heard**, and the **Forget recently heard** row with its **Clear** button that empties the list). Clicking a song in that list asks the player that played it to play it again. That works on Linux, when that player is open and can do it (if it isn't open, the library names it: "Brave isn't open, so it can't play this"); on Windows and macOS the list is there to look at, and the mod says so when a player can't start the song.
+Spotify only matters for the **song library** (press **V**; inside it, a plain **V** starts a search, and **Esc**, or **Ctrl** (**Cmd** on a Mac) with **V**, closes it; **Alt** or AltGr with **V** types a letter instead). If you have signed in to Spotify on the **Music** tab, it shows your liked songs and playlists. Starting a song from there needs Spotify Premium (on Linux, a single song can also open in the Spotify app without it). If you haven't signed in, the library shows a **Recently heard** list instead: the songs you have played lately. It is kept on your computer only, and you can switch it off or empty it on the **Music** tab (**Recently heard**, and the **Forget recently heard** row with its **Clear** button that empties the list). Clicking a song in that list asks the player that played it to play it again. That works on Linux, when that player is open and can do it (if it isn't open, the library names it: "Brave isn't open, so it can't play this"); on Windows and macOS the list is there to look at, and the mod says so when a player can't start the song.
 
 ## Does it need internet?
 
@@ -144,7 +144,7 @@ Yes. Turn on **View lock** under **Lyrics → Position**. The lyrics are pinned 
 
 ## How do I open the settings?
 
-Press **J** in game. If you have [Mod Menu](https://modrinth.com/mod/modmenu), you can also open them from the mod list: find Beli's SkyLyrics and click the settings button. Changes show right away on the lyrics behind the screen. The **Preview** button hides the settings for a moment so you can see the whole sky (click or press any key to come back). The **Music** tab also has previous, play/pause and next buttons, and you can click the progress bar to jump in the song.
+Press **F6** in game. If you have [Mod Menu](https://modrinth.com/mod/modmenu), you can also open them from the mod list: find Beli's SkyLyrics and click the settings button. Changes show right away on the lyrics behind the screen. The **Preview** button hides the settings for a moment so you can see the whole sky (click or press any key to come back). The **Music** tab also has previous, play/pause and next buttons, and you can click the progress bar to jump in the song.
 
 ## Can I use the settings with the keyboard?
 
@@ -158,7 +158,7 @@ It also reads what the mod writes above the hotbar when you press one of its key
 
 ## Can I change the keys?
 
-Yes. In Minecraft go to **Options → Controls → Key Binds** and scroll to **Beli's SkyLyrics**. Only **Open settings** (J) and **Open song library** (N) have a key at first. These have no key until you pick one:
+Yes. In Minecraft go to **Options → Controls → Key Binds** and scroll to **Beli's SkyLyrics**. Only **Open settings** (F6) and **Open song library** (V) have a key at first. These have no key until you pick one:
 
 - Show or hide lyrics
 - Show now-playing card
@@ -170,7 +170,7 @@ Yes. In Minecraft go to **Options → Controls → Key Binds** and scroll to **B
 - Lyrics are early (this song)
 - Read out the current line (for the Narrator, see "Does it work with the Narrator?")
 
-Each key acts once per press, except the two timing keys, which keep stepping while you hold them. If your song library key was on the same key as Iris's shader toggle (K), 0.9.0 moved it back to its own key (N) once, the first time you started after the update; if you had taken it off every key, it stays off.
+Each key acts once per press, except the two timing keys, which keep stepping while you hold them. If your song library key was on the same key as Iris's shader toggle (K), 0.9.0 moved it back to its own default key (N in 0.9.0, V after that) once, the first time you started after the update; if you had taken it off every key, it stays off.
 
 **Open settings** and **Open song library** can also go on a mouse button (like the side button, "Button 4"). Pressing that button again closes the settings or the song library. On the left button, which every click uses, clicks stay clicks and only **Esc** closes them.
 

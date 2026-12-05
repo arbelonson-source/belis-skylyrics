@@ -68,7 +68,7 @@ The mod finds the song your music player is playing, looks up synced lyrics, and
 - **English, Spanish (Spain and Latin America), Portuguese (Brazil and Portugal), German (Germany, Austria and Switzerland), French (France and Canada), Russian, Ukrainian and Hebrew** settings, song library, top bar and Record card, following your Minecraft language
 - **Romaji** under Japanese and Korean lyrics: an optional small line of Latin letters under the line being sung
 - **Your own .lrc files** (Linux): a "Song.lrc" next to your music file is used before any lyrics site
-- **Spotify Web** follows your Spotify account, even when the song plays on your phone. It needs Spotify Premium and a free developer app, set up once on the **Music** tab. The song library (press **N**) shows your liked songs and playlists
+- **Spotify Web** follows your Spotify account, even when the song plays on your phone. It needs Spotify Premium and a free developer app, set up once on the **Music** tab. The song library (press **V**) shows your liked songs and playlists
 - **Demo song** with made-up lyrics, for trying the settings without music
 - Works with Sodium, Iris and shader packs, and was played next to Jade, WTHIT, Xaero's Minimap and World Map, AppleSkin, ImmediatelyFast, Entity Culling, Distant Horizons, Zoomify, Dynamic FPS, Continuity and BetterF3
 - Client side only: works in single player and on any server
@@ -88,7 +88,7 @@ The mod finds the song your music player is playing, looks up synced lyrics, and
 1. Install Fabric for your Minecraft version. The CurseForge app or Prism Launcher can set this up when you make a new profile.
 2. Add a recent **Fabric API** and **Beli's SkyLyrics** to the profile.
 3. Start the game and play a song in Spotify, a browser tab or any other music app.
-4. Press **J** in game to open the settings.
+4. Press **F6** in game to open the settings.
 
 ![Floating lyrics close to the player](https://raw.githubusercontent.com/arbelonson-source/belis-skylyrics/main/docs/floating.jpg)
 

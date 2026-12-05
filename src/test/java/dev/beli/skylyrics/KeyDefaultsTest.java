@@ -26,6 +26,15 @@ class KeyDefaultsTest {
 			"KEY_G", "KEY_C", "KEY_X", "KEY_F1", "KEY_F2", "KEY_F3", "KEY_F4", "KEY_F5", "KEY_F11", "KEY_1", "KEY_2",
 			"KEY_3", "KEY_4", "KEY_5", "KEY_6", "KEY_7", "KEY_8", "KEY_9", "KEY_ESCAPE", "KEY_ENTER");
 
+	/**
+	 * Plain keys other popular mods use by default, from the jars of 60 mods for 1.21.11 (Q84, 2026-12-02): J and N
+	 * (JourneyMap, Replay Mod, Simple Voice Chat, VoxelMap), B U Z Y ] (Xaero's Minimap and World Map, Emotecraft), M
+	 * (Xaero, Litematica, VoxelMap), K O R (Iris), H (VoxelMap, MiniHUD), C (Ok Zoomer, MiniHUD, Item Scroller), I
+	 * (Item Scroller), P (Inventory Sorting).
+	 */
+	private static final Set<String> OTHER_MODS = Set.of("KEY_J", "KEY_N", "KEY_B", "KEY_U", "KEY_Z", "KEY_Y", "KEY_M",
+			"KEY_K", "KEY_O", "KEY_R", "KEY_H", "KEY_C", "KEY_I", "KEY_P", "KEY_X", "KEY_RIGHTBRACKET");
+
 	private static final Pattern KEY_LINE = Pattern.compile("(\\w+) = key\\(\"(\\w+)\", ([\\w.()]+), category\\);");
 
 	private static List<String[]> defaults() throws IOException {
@@ -52,11 +61,20 @@ class KeyDefaultsTest {
 	}
 
 	@Test
-	void defaultsAreEitherUnboundOrAPlainLetterKey() throws IOException {
+	void noDefaultKeyIsAPlainKeyOfAPopularMod() throws IOException {
+		for (String[] d : defaults()) {
+			String constant = d[1].substring(d[1].lastIndexOf('.') + 1);
+			assertFalse(OTHER_MODS.contains(constant), "default of key '" + d[0] + "' is " + constant + ", a key popular mods use");
+		}
+	}
+
+	@Test
+	void defaultsAreEitherUnboundOrALetterOrAFreeFunctionKey() throws IOException {
 		for (String[] d : defaults()) {
 			boolean unbound = d[1].equals("InputConstants.UNKNOWN.getValue()");
 			boolean letter = d[1].matches("InputConstants\\.KEY_[A-Z]");
-			assertTrue(unbound || letter, "default of key '" + d[0] + "' is " + d[1] + ": not unbound and not a letter key");
+			boolean functionKey = d[1].matches("InputConstants\\.KEY_F(6|7|8|9|10|12)");
+			assertTrue(unbound || letter || functionKey, "default of key '" + d[0] + "' is " + d[1] + ": not unbound, not a letter and not a free function key");
 		}
 	}
 }

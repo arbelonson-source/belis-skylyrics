@@ -4,6 +4,10 @@
 
 This is a fixes-only release. It makes the song library, the settings search and the title-screen lyrics behave better, and it makes lyrics and song names come out right in more cases. It also makes the updater safer in modpacks and on Quilt, and keeps private details out of the game log.
 
+### Changed
+
+- **New keys for new players.** The settings now start on **F6** and the song library on **V**, because J and N were already taken by popular mods (JourneyMap, Replay Mod, Simple Voice Chat, VoxelMap), so one press did two things. If you have played SkyLyrics before, you keep the keys you have (J and N unless you changed them); you can change them any time under Options → Controls → Key Binds. *(tested only)*
+
 ### Fixed
 
 - **Lyrics file saved as plain "Unicode".** A .lrc file beside a song that was saved as UTF-16 without the invisible marker some programs leave is now read, instead of being ignored in favour of the lyrics sites; and a song address written as `file:////server/share/...` is no longer treated as a file on this computer (on Windows it pointed at another machine's share). *(tested only)*

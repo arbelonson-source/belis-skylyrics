@@ -14,7 +14,7 @@ It's free and open source, and it always will be.
 - **Pick a look**: ready-made themes (Neon, Minimal, Karaoke, Retro, Dreamy, Rainbow and more) that change only what a theme sets, so your other settings stay as you made them. Five letter styles (Bold, Smooth, Round, Handwritten, Minecraft), glow, shadow, opacity and an optional **Depth** edge.
 - **Night skies**: Aurora, Nebula, Synthwave, Eclipse, Moonlight, Galaxy or Comet behind the lyrics at night, plus **Constellations** and **Shooting stars**.
 - **Works with shaders**: **Draw on top** keeps the lyrics bright with shader packs, clouds, rain and fog.
-- **Song library** (press **N**): your Spotify liked songs and playlists, or a **Recently heard** list that works without Spotify.
+- **Song library** (press **V**): your Spotify liked songs and playlists, or a **Recently heard** list that works without Spotify.
 - **Timing** you can fix per song: if a song's lyrics run early or late, nudge them with the **This song** slider or with keys, and the fix is remembered.
 - **Spotify Web** follows your Spotify account, even when the song plays on your phone. It needs Spotify Premium and a free developer app, set up once on the **Music** tab.
 - **Romaji** under Japanese and Korean lyrics: an optional small line of Latin letters under the line being sung, so you can sing along without reading kana or hangul.
@@ -56,7 +56,7 @@ Your settings, saved lyrics, Spotify sign-in, key bindings and per-song timings 
 1. Install Fabric for your Minecraft version (Prism Launcher can do this when you make a new instance).
 2. Put a recent **Fabric API** and **Beli's SkyLyrics** in your `mods` folder.
 3. Start the game and play a song in Spotify, a browser tab or any other music app.
-4. Press **J** in game to open the settings.
+4. Press **F6** in game to open the settings.
 
 ### FAQ
 
