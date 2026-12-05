@@ -1,0 +1,77 @@
+# The renamed "Romaji / pinyin" row (D30, fix/romajiPinyinQG48; Minecraft 1.21.11, 1280x720) on the Lyrics tab, Lines card,
+# in English, German (longest description), Russian, Ukrainian and Hebrew (right to left), at GUI scale 2 and 3.
+# Run it on the branch: gh workflow run screenshots.yml --ref check/pinyin48 -f version=1.21.11 -f script=.github/checks/pinyin48.txt
+# What to look for: the row's label "Romaji / pinyin" (and its translations) fits next to its switch, nothing cut or
+# overlapping; its grey description line ends in "…" if it is too long (the full text shows on hover).
+
+cmd time set noon
+look 0 -20
+sleep 6
+set layout LINES
+set showRomaji true
+sleep 1
+
+lang en_us
+sleep 15
+guiscale 2
+gui 0
+sleep 3
+shot pinyin48-en_us-g2
+guiscale 3
+gui 0
+sleep 3
+shot pinyin48-en_us-g3
+close
+sleep 2
+
+lang de_de
+sleep 15
+guiscale 2
+gui 0
+sleep 3
+shot pinyin48-de_de-g2
+guiscale 3
+gui 0
+sleep 3
+shot pinyin48-de_de-g3
+close
+sleep 2
+
+lang ru_ru
+sleep 15
+guiscale 2
+gui 0
+sleep 3
+shot pinyin48-ru_ru-g2
+guiscale 3
+gui 0
+sleep 3
+shot pinyin48-ru_ru-g3
+close
+sleep 2
+
+lang uk_ua
+sleep 15
+guiscale 2
+gui 0
+sleep 3
+shot pinyin48-uk_ua-g2
+guiscale 3
+gui 0
+sleep 3
+shot pinyin48-uk_ua-g3
+close
+sleep 2
+
+lang he_il
+sleep 15
+guiscale 2
+gui 0
+sleep 3
+shot pinyin48-he_il-g2
+guiscale 3
+gui 0
+sleep 3
+shot pinyin48-he_il-g3
+close
+sleep 2
