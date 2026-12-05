@@ -18,11 +18,24 @@ It's free and open source, and it always will be.
 - **Timing** you can fix per song: if a song's lyrics run early or late, nudge them with the **This song** slider or with keys, and the fix is remembered.
 - **Spotify Web** follows your Spotify account, even when the song plays on your phone. It needs Spotify Premium and a free developer app, set up once on the **Music** tab.
 - **Romaji** under Japanese and Korean lyrics: an optional small line of Latin letters under the line being sung, so you can sing along without reading kana or hangul.
+- **Lyrics on the title screen**: under the buttons of the main menu (on at first; **Display → Main menu** turns it off).
 - **A demo song** with made-up lyrics, for trying the settings without any music.
 - **Your own .lrc files** (Linux): a "Song.lrc" next to your music file is used before any lyrics site.
 - Client side only: it works in single player and on any server, with Sodium, Iris and Mod Menu. Also played next to Jade, WTHIT, Xaero's Minimap and World Map, AppleSkin, ImmediatelyFast, Entity Culling, Distant Horizons, Zoomify, Dynamic FPS, Continuity and BetterF3.
 
-### New since 0.8.0
+### New in 0.9.1
+
+A fixes-only release.
+
+- **Lyrics and song names.** A "Remix" is looked up as the remix, a title with a full-width bar "｜" between artist and song is split like one with a dash, a .lrc file saved as plain "Unicode" is read, a line after an `[offset:]` tag is no longer lost, and a broken answer from the lyrics site is no longer remembered as "No lyrics found" for three days.
+- **Title screen.** A long or two-row lyric line, or one with romaji under it, now fits under the buttons instead of covering them or the version text.
+- **Record card.** On Minecraft 1.21.8 and later, a Record card in the top left corner moves below Minecraft's "Now Playing" music pop-up while it shows.
+- **Song library and settings search.** pressing Right in the shelf's last column no longer moves the choice down, deleting the last letter of a search takes you back to your tab, and long Arabic names are no longer cut too early.
+- **Windows and Mac.** On Windows, SkyLyrics no longer jumps to a browser tab between two songs of the app you listen to. On a Mac, an unanswered "may control Spotify" question is not asked again every minute.
+- **Updates.** In a modpack kept by packwiz, the CurseForge app or Prism, or with a mods folder that is a link, SkyLyrics only tells you a new version is out. On Quilt it finds its jar in the mods folder you gave it.
+- **Private details.** Your home folder, a Spotify token or a sign-in code no longer reach the game log, and a huge broken settings file no longer runs the game out of memory.
+
+### New in 0.9.0
 
 - **Quilt.** SkyLyrics also runs on Quilt Loader (tested with Quilt Loader 0.30.2 on Minecraft 1.21.11 and 26.3, with Fabric API).
 - **Romaji.** A new **Romaji** setting shows a small, dimmer line of Latin letters under the line being sung in Japanese and Korean songs (off at first; in the Lines and Arc layouts).
@@ -36,11 +49,11 @@ It's free and open source, and it always will be.
 - **Better lyrics matching.** Browser video titles ("Artist - Song (Official Video)" and many more), sped-up, slowed, nightcore, karaoke and instrumental versions, and songs with no artist tag are told apart from the original song, so you get fewer wrong or missing lyrics.
 - **Smoother timing** on Linux, Windows, macOS and Spotify: fewer jumps after pausing, sleeping or a slow player.
 - **Faster and lighter.** Settings are saved in the background so the game doesn't hitch, album covers are saved small, and the skies and lyrics do less work per frame.
-- **More players recognised**, such as Brave, Vivaldi, Opera, LibreWolf and Zen on Linux, and MPC-HC, PotPlayer, foobar2000 and mpv on Windows. If SkyLyrics can't read your player, it now tells you with a pop-up and says where to look.
+- **More players recognised**, such as Brave, Vivaldi, Opera, LibreWolf and Zen on Linux, and MPC-HC, PotPlayer and foobar2000 on Windows. If SkyLyrics can't read your player, it now tells you with a pop-up and says where to look.
 - **Safer updates and files.** Updates are only installed when they really are SkyLyrics for your Minecraft, and your settings files survive a crash or a power cut.
 - **With Lyrics off, nothing is sent** to the lyrics sites and no cover is downloaded.
 
-Your settings, saved lyrics, Spotify sign-in, key bindings and per-song timings carry over from 0.8.0.
+Your settings, saved lyrics, Spotify sign-in, key bindings and per-song timings carry over from older versions.
 
 ### Requirements
 
