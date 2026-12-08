@@ -6,6 +6,7 @@ This is a fixes-only release. It makes the song library, the settings search and
 
 ### Changed
 
+- **World words with a shader pack.** With an Iris shader pack on and "Draw on top" left on Auto, the default World layout's words are now drawn over the finished picture, like Arc and Lines already were, so the pack's fog, night tint and haze no longer wash them out. The cost: they no longer hide behind hills and blocks. Without a shader pack, or with "Draw on top" set to anything but Auto, nothing changes. *(seen in a test game)*
 - **Easier to help from a pasted log.** Error lines in the game log now say which SkyLyrics version, layout, lyrics site and music reader were in use, so a pasted log is easier to help with; nothing personal is added. *(tested only)*
 
 ### Fixed

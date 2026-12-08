@@ -85,13 +85,23 @@ public final class ScreenLayer {
 		return captured;
 	}
 
+	/** F1: the HUD, and with it the screen layer, isn't drawn. */
+	static boolean hudHidden() {
+		//? if >=26.2 {
+		/*return Minecraft.getInstance().gui.hud.isHidden();
+		*///?} else {
+		return Minecraft.getInstance().options.hideGui;
+		//?}
+	}
+
+	/** Whether the World layout's words go on the screen layer this frame ({@link #worldWordsOnScreen}). */
+	static boolean worldWordsOnScreen(SkyLyricsConfig cfg) {
+		return captured && cfg.layer == SkyLyricsConfig.Layer.AUTO && worldWordsOnScreen(cfg.layer, shadersOn(), hudHidden());
+	}
+
 	public static boolean active(SkyLyricsConfig cfg) {
 		// The HUD isn't drawn while F1 hides it, so lyrics that should stay visible go back to the world.
-		//? if >=26.2 {
-		/*if (Minecraft.getInstance().gui.hud.isHidden()) {
-		*///?} else {
-		if (Minecraft.getInstance().options.hideGui) {
-		//?}
+		if (hudHidden()) {
 			return false;
 		}
 		// Hide in caves wins over Show underground: they'd contradict, and hidden lyrics aren't drawn anyway.
@@ -126,6 +136,16 @@ public final class ScreenLayer {
 			// Under rock the sky is behind it, so the screen is the only place to see it
 			case AUTO -> seeThrough || shaders || rain && !underground || underground && showUnderground;
 		};
+	}
+
+	/**
+	 * Whether the World layout's words are drawn on the screen layer. Only "Draw on top: Auto" with a shader pack does it:
+	 * the pack's fog, night tint and haze wash in-world text out. An explicit choice keeps the words in the world as
+	 * before, and so do rain, see-through and caves (they only ever moved Arc and Lines). With the HUD hidden (F1)
+	 * the screen layer isn't drawn, so the words stay in the world.
+	 */
+	static boolean worldWordsOnScreen(SkyLyricsConfig.Layer layer, boolean shaders, boolean hudHidden) {
+		return layer == SkyLyricsConfig.Layer.AUTO && shaders && !hudHidden;
 	}
 
 	/** Rain pulls the fog in close enough to swallow the sky text, so it goes on screen too. */
