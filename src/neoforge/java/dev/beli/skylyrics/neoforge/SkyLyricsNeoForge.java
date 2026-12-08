@@ -1,5 +1,6 @@
 package dev.beli.skylyrics.neoforge;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import dev.beli.skylyrics.SkyLyricsClient;
 import dev.beli.skylyrics.gui.SkyLyricsScreen;
 import dev.beli.skylyrics.render.HatLayer;
@@ -53,11 +54,15 @@ public final class SkyLyricsNeoForge {
 			}
 		});
 
-		NeoForge.EVENT_BUS.addListener(SubmitCustomGeometryEvent.class, event -> {
-			WorldRenderContext context = new WorldRenderContext(event.getPoseStack(), event.getSubmitNodeCollector());
+		// Where Fabric's BEFORE_ENTITIES is: what is submitted here is drawn with the entities
+		NeoForge.EVENT_BUS.addListener(RenderLevelStageEvent.AfterOpaqueBlocks.class, event -> {
+			WorldRenderContext context = worldContext();
 			mod.sky().render(context);
 			mod.renderer().renderEarly(context);
 		});
+		// Fabric's END_MAIN: after water and glass; the particle pass draws what is submitted here
+		NeoForge.EVENT_BUS.addListener(RenderLevelStageEvent.AfterTripwireBlocks.class,
+				event -> mod.renderer().renderLate(worldContext()));
 		NeoForge.EVENT_BUS.addListener(ClientTickEvent.Post.class, event -> mod.clientTick(Minecraft.getInstance()));
 		NeoForge.EVENT_BUS.addListener(InputEvent.InteractionKeyMappingTriggered.class, event -> {
 			if (event.isAttack()) {
@@ -77,5 +82,10 @@ public final class SkyLyricsNeoForge {
 			}
 		});
 		NeoForge.EVENT_BUS.addListener(GameShuttingDownEvent.class, event -> mod.stopping());
+	}
+
+	/** The level is drawn with a fresh camera-relative pose stack and the game's own submit storage. */
+	private static WorldRenderContext worldContext() {
+		return new WorldRenderContext(new PoseStack(), Minecraft.getInstance().gameRenderer.getSubmitNodeStorage());
 	}
 }

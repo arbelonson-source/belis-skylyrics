@@ -50,6 +50,9 @@ neoForge {
 dependencies {
 	"clientCompileOnly"("org.jspecify:jspecify:1.0.0")
 
+	testImplementation("org.junit.jupiter:junit-jupiter:5.13.4")
+	testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+
 	val dbus = property("deps.dbus_java")
 	for (lib in listOf("com.github.hypfvieh:dbus-java-core:$dbus", "com.github.hypfvieh:dbus-java-transport-native-unixsocket:$dbus")) {
 		"clientImplementation"(lib)
@@ -59,6 +62,10 @@ dependencies {
 }
 
 sourceSets {
+	named("test") {
+		compileClasspath += sourceSets["client"].output + sourceSets["client"].compileClasspath
+		runtimeClasspath += sourceSets["client"].output + sourceSets["client"].runtimeClasspath
+	}
 	named("client") {
 		java.srcDir(rootProject.file("src/neoforge/java"))
 		compileClasspath += sourceSets["main"].output
@@ -72,7 +79,20 @@ sourceSets {
 // Jade, WTHIT and Mod Menu are Fabric builds here; their NeoForge hookups are not written yet
 tasks.withType<JavaCompile>().configureEach {
 	options.release = 21
-	exclude("dev/beli/skylyrics/compat/**", "dev/beli/skylyrics/gui/ModMenuIntegration.java")
+	exclude("dev/beli/skylyrics/compat/JadeCompat.java", "dev/beli/skylyrics/compat/WthitCompat.java",
+		"dev/beli/skylyrics/gui/ModMenuIntegration.java")
+}
+
+// The shared tests, for the common code on NeoForge. Left out: tests of Fabric's own pieces (the manifest, the Jade and
+// WTHIT entries) and of the updater, which is off on NeoForge
+tasks.named<JavaCompile>("compileTestJava") {
+	exclude("dev/beli/skylyrics/update/**", "dev/beli/skylyrics/ModManifestTest.java", "dev/beli/skylyrics/compat/**")
+}
+
+tasks.test {
+	useJUnitPlatform()
+	workingDir = rootProject.projectDir
+	systemProperty("org.lwjgl.system.SharedLibraryExtractPath", layout.buildDirectory.dir("lwjgl-natives").get().asFile.absolutePath)
 }
 
 java {

@@ -13,7 +13,8 @@ stonecutter parameters {
 	// Names Minecraft changed: written the 1.21.11 way in src/, swapped when building newer versions
 	replacements {
 		// Only forwards: run backwards for older versions it would also turn lyric lines' text() into drawString()
-		if (current.parsed >= "1.21.11") string(current.parsed >= "26.1") {
+		// Not on the NeoForge 1.21.11 node: it is generated from src/ too, and the swap would run backwards there
+		if (current.parsed >= "26.1" || (current.parsed >= "1.21.11" && loader == "fabric")) string(current.parsed >= "26.1") {
 			replace("GuiGraphics", "GuiGraphicsExtractor")
 			replace(".drawString(", ".text(")
 			replace(".drawCenteredString(", ".centeredText(")
