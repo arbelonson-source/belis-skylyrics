@@ -6,6 +6,7 @@ This is a fixes-only release. It makes the song library, the settings search and
 
 ### Changed
 
+- **Minimal and Retro are easier to read at noon.** Against the bright midday sky the word being sung in the Minimal and Retro looks was hard to make out. Under a high, clear sun Minimal now draws it near black and Retro draws its words, the next one included, in a deep green; at sunset, at night, in rain and on the title screen they look as before. *(tested only)*
 - **Easier to help from a pasted log.** Error lines in the game log now say which SkyLyrics version, layout, lyrics site and music reader were in use, so a pasted log is easier to help with; nothing personal is added. *(tested only)*
 
 ### Fixed
