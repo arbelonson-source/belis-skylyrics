@@ -846,7 +846,7 @@ public final class DevTestHook {
 	 */
 	private static void pinDebugLine(Minecraft client, String name, boolean always) {
 		//? if >=1.21.9 {
-		//? if >=26.4-rc-1 {
+		//? if >=26.4-rc-2 {
 		/*// 26.4 names F3's lines by keys of a registry, which holds no list to look a name up in: an unknown one just has no effect
 		var id = net.minecraft.resources.ResourceKey.create(net.minecraft.client.core.registries.ClientRegistries.DEBUG_SCREEN_ENTRY,
 				net.minecraft.resources.Identifier.withDefaultNamespace(name));

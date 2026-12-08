@@ -19,7 +19,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  */
 @Mixin(DebugScreenOverlay.class)
 abstract class DebugScreenOverlayMixin {
-	//? if >=26.4-rc-1 {
+	//? if >=26.4-rc-2 {
 	/*// 26.4 draws F3 in groups with their own titles and facts, no longer in plain lines: not ported yet, so the bar keeps
 	// to its estimate of where F3's text is (DebugText)
 	*///?} else if >=26.3 {
@@ -32,7 +32,7 @@ abstract class DebugScreenOverlayMixin {
 	@Inject(method = "renderLines", at = @At("HEAD"), require = 0)
 	private void skylyrics$lines(GuiGraphics g, List<String> lines, boolean left, CallbackInfo ci) {
 	//?}
-	//? if <26.4-rc-1 {
+	//? if <26.4-rc-2 {
 		int width = g.guiWidth();
 		Guard.run("debug screen text", () -> DebugText.drawn(lines, left, width, Minecraft.getInstance().font::width));
 	}

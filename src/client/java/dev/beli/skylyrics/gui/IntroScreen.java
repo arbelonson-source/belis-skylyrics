@@ -471,7 +471,7 @@ public final class IntroScreen extends Screen {
 	}
 
 	@Override
-	//? if >=26.4-rc-1 {
+	//? if >=26.4-rc-2 {
 	/*public void extractBackground(GuiGraphics g) {
 	*///?} else if >=26.1 {
 	/*public void extractBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
@@ -489,7 +489,7 @@ public final class IntroScreen extends Screen {
 	}
 
 	private void drawBackdrop(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-		//? if >=26.4-rc-1 {
+		//? if >=26.4-rc-2 {
 		/*super.extractBackground(g);
 		*///?} else if >=26.1 {
 		/*super.extractBackground(g, mouseX, mouseY, partialTick);
@@ -501,7 +501,7 @@ public final class IntroScreen extends Screen {
 	}
 
 	@Override
-	//? if >=26.4-rc-1 {
+	//? if >=26.4-rc-2 {
 	/*public void extractRenderState(GuiGraphics g) {
 	*///?} else if >=26.1 {
 	/*public void extractRenderState(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
@@ -519,7 +519,7 @@ public final class IntroScreen extends Screen {
 	}
 
 	private void drawScreen(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-		//? if >=26.4-rc-1 {
+		//? if >=26.4-rc-2 {
 		/*super.extractRenderState(g);
 		*///?} else if >=26.1 {
 		/*super.extractRenderState(g, mouseX, mouseY, partialTick);

@@ -29,7 +29,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.FilterMode;
 
 import net.minecraft.client.Minecraft;
-//? if <26.4-rc-1 {
+//? if <26.4-rc-2 {
 import net.minecraft.client.renderer.texture.DynamicTexture;
 //?}
 import net.minecraft.resources.Identifier;
@@ -241,7 +241,7 @@ public final class CoverCache {
 
 	/** The game's texture manager. */
 	private static final class GameTextures implements Textures {
-		//? if >=26.4-rc-1 {
+		//? if >=26.4-rc-2 {
 		/*private final java.util.Map<Identifier, GpuImage> images = new java.util.HashMap<>();
 
 		@Override

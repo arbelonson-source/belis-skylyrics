@@ -44,7 +44,7 @@ class PaintedSkyCloudsTest {
 
 	/** Whether drawing with {@code type} marks the depth buffer. */
 	static boolean leavesDepth(RenderType type) throws Exception {
-		//? if >=26.4-rc-1 {
+		//? if >=26.4-rc-2 {
 		/*// 26.4 hides the pipeline of a render type: the one it draws with outside order independent transparency
 		var state = ((com.mojang.blaze3d.pipeline.RenderPipeline) field(type, "nonOitPipeline")).getDepthStencilState();
 		return state != null && state.writeDepth();

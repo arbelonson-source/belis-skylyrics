@@ -4,7 +4,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.FilterMode;
 import dev.beli.skylyrics.render.SmoothPages;
 import net.minecraft.client.gui.font.FontTexture;
-//? if >=26.4-rc-1 {
+//? if >=26.4-rc-2 {
 /*import net.minecraft.client.renderer.texture.ExternalTextureProvider;
 import net.minecraft.client.renderer.texture.TextureManager;
 import net.minecraft.client.renderer.texture.TextureResources;
@@ -29,7 +29,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * Minecraft's font goes on a page that keeps the vanilla look, as every other font's pages do (see {@link SmoothPages}).
  */
 @Mixin(FontTexture.class)
-//? if >=26.4-rc-1 {
+//? if >=26.4-rc-2 {
 /*abstract class FontTextureMixin {
 	@Shadow
 	@Final
@@ -54,7 +54,7 @@ abstract class FontTextureMixin extends AbstractTexture {
 		if (SmoothPages.newPageSmooth()) {
 			skylyrics$smooth = true;
 			// Clamped so glyphs on the page border don't pick up the opposite edge
-			//? if >=26.4-rc-1 {
+			//? if >=26.4-rc-2 {
 			/*// 26.4 pages have their sampler in the texture's resources: the same picture on the GPU with the smooth one, put
 			// in the texture manager in place of the page's own
 			TextureResources smooth = new TextureResources(texture.texture(), texture.textureView(),

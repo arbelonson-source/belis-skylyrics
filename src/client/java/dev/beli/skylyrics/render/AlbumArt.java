@@ -20,7 +20,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.FilterMode;
 
 import net.minecraft.client.Minecraft;
-//? if <26.4-rc-1 {
+//? if <26.4-rc-2 {
 import net.minecraft.client.renderer.texture.DynamicTexture;
 //?}
 import net.minecraft.resources.Identifier;
@@ -145,7 +145,7 @@ public final class AlbumArt {
 	private volatile long uploadedGen = -1;
 	/** The generation at which the current song (or its cover being dropped) began; covers uploaded before it are another song's. */
 	private volatile long songStartGen = 0;
-	//? if >=26.4-rc-1 {
+	//? if >=26.4-rc-2 {
 	/*private @Nullable GpuImage texture;
 	*///?} else {
 	private @Nullable DynamicTexture texture;
@@ -445,7 +445,7 @@ public final class AlbumArt {
 		}
 		NativeImage image = taken.image();
 		Minecraft mc = Minecraft.getInstance();
-		//? if >=26.4-rc-1 {
+		//? if >=26.4-rc-2 {
 		/*if (texture == null) {
 			texture = new GpuImage(TEXTURE, "SkyLyrics album art");
 		}

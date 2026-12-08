@@ -77,7 +77,8 @@ val productionMods: Configuration by configurations.creating { isTransitive = fa
 dependencies {
 	productionMods("net.fabricmc.fabric-api:fabric-api:${property("deps.fabric_api")}")
 	productionMods("maven.modrinth:sodium:${property("deps.sodium")}")
-	productionMods("maven.modrinth:iris:${property("deps.iris")}")
+	// No Iris build exists for the 26.4 release candidate yet: its test game plays without it
+	if (!mc.startsWith("26.4")) productionMods("maven.modrinth:iris:${property("deps.iris")}")
 	productionMods("com.terraformersmc:modmenu:${property("deps.modmenu")}")
 }
 

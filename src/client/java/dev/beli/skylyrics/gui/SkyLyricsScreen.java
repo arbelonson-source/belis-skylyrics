@@ -1307,7 +1307,7 @@ public final class SkyLyricsScreen extends Screen {
 	// ---- Drawing ----------------------------------------------------------------------------------
 
 	@Override
-	//? if >=26.4-rc-1 {
+	//? if >=26.4-rc-2 {
 	/*public void extractBackground(GuiGraphics g) {
 	*///?} else if >=26.1 {
 	/*public void extractBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
@@ -1327,7 +1327,7 @@ public final class SkyLyricsScreen extends Screen {
 	private void drawBackdrop(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
 		// In a world, leave it fully visible so changes can be seen on the real lyrics.
 		if (minecraft.level == null) {
-			//? if >=26.4-rc-1 {
+			//? if >=26.4-rc-2 {
 			/*super.extractBackground(g);
 			*///?} else if >=26.1 {
 			/*super.extractBackground(g, mouseX, mouseY, partialTick);
@@ -1338,7 +1338,7 @@ public final class SkyLyricsScreen extends Screen {
 	}
 
 	@Override
-	//? if >=26.4-rc-1 {
+	//? if >=26.4-rc-2 {
 	/*public void extractRenderState(GuiGraphics g) {
 	*///?} else if >=26.1 {
 	/*public void extractRenderState(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
