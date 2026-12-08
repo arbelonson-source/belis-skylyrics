@@ -45,6 +45,7 @@ import org.jspecify.annotations.Nullable;
 
 import dev.beli.skylyrics.Tr;
 import dev.beli.skylyrics.config.SkyLyricsConfig;
+import dev.beli.skylyrics.config.Themes;
 import dev.beli.skylyrics.config.SkyLyricsConfig.Animation;
 import dev.beli.skylyrics.config.SkyLyricsConfig.Layout;
 import dev.beli.skylyrics.config.SkyLyricsConfig.Placement;
@@ -166,6 +167,18 @@ public final class LyricsRenderer {
 	private static final float DEPTH_SATURATION = 1.55f;
 	/** The next word shows faintly and smaller before it's sung, brightening as its turn comes (reference pictures). */
 	private static final float NEXT_ALPHA_MIN = 0.3f, NEXT_ALPHA_MAX = 0.6f, NEXT_SCALE = 0.75f;
+	/**
+	 * The pale words of Minimal and Retro don't read against the bright noon sky, so near full daylight they are drawn
+	 * darker (the saved look is unchanged): not at all up to {@link #NOON_FROM} of daylight, which sunset, night, rain and
+	 * painted skies never pass, fully from {@link #NOON_FULL}, blended between so nothing flips.
+	 */
+	static final float NOON_FROM = 0.85f, NOON_FULL = 0.95f;
+	/** How far toward black each look's words go at noon: Minimal's white to near black, Retro's green to a deep green. */
+	private static final float MINIMAL_INK = 0.87f, RETRO_INK = 0.77f;
+	/** How opaque Retro's next word is at noon: faint letters can't read against that sky, so only its size sets it apart. */
+	static final float NEXT_ALPHA_NOON = 0.95f;
+	/** From this far into the blend the darkened words go without the drop shadow, which would smear dark letters. */
+	private static final float NOON_BARE = 0.75f;
 	/** The light copy is this much brighter than the face. */
 	private static final float DEPTH_LIGHT = 1.035f;
 	/** How far apart the layers behind the text sit in the world, in text units. */
@@ -184,6 +197,10 @@ public final class LyricsRenderer {
 	private boolean light;
 	private float visibility;
 	private float daylight;
+	/** The noon darkening of the look in use, and the settings and time it was worked out for. */
+	private float lookInk;
+	private @Nullable SkyLyricsConfig lookInkCfg;
+	private long lookInkAt;
 	/** 0 at night, 1 in the day, from the stars alone (rain and painted skies ignored); for the Time of day colour. */
 	private float sunlight;
 	/** How strongly a bright painted sky (synthwave, moonlight) shows behind the lyrics, 0 to 1. */
@@ -824,6 +841,7 @@ public final class LyricsRenderer {
 		wrapAt(mc, cfg, MENU_WRAP);
 		// The title screen's lines are sized to fit the room under the buttons: none scrolls
 		Draw draw = new Draw(new ScreenCanvas(g, mc.font), mc.font, cfg, rgb(), MENU_WRAP, Float.POSITIVE_INFINITY);
+		draw.noInk(); // no noon sky behind the title screen's lines
 		// A line that wraps to two rows, or has romaji, makes the stack taller: smaller to fit it whole, and centred in the room
 		float scale = menuScale(bottom - top, maxWidth, cfg.size);
 		float shift = 0;
@@ -1305,6 +1323,7 @@ public final class LyricsRenderer {
 
 	private void drawContent(Draw draw, SkyLyricsConfig cfg, long time, long now) {
 		if (shown.instrumental()) {
+			draw.noInk(); // drawn part dim, part sung: halfway to dark it would be the sky's own tone
 			draw.line(instrumentalText.get(), 0, 1, visibility, 0.6f, 1, -1, Float.NaN, Float.NaN);
 		} else {
 			drawLines(draw, cfg, time, now);
@@ -1987,6 +2006,19 @@ public final class LyricsRenderer {
 			this.wrapWidth = wrapWidth;
 			this.view = view;
 			this.base = LyricsFont.sky(cfg);
+			float blend = noonBlend(daylight);
+			float dark = blend > 0 ? lookInk(cfg) : 0;
+			this.noon = dark > 0 ? blend : 0;
+			this.ink = blend * dark;
+		}
+
+		/** How far into the noon darkening this frame is (0 for looks without it), and how far toward black the words go. */
+		private float noon, ink;
+
+		/** Draw the words in their own colours whatever the time of day. */
+		void noInk() {
+			noon = 0;
+			ink = 0;
 		}
 
 		// Looked up with get and put, not computeIfAbsent: its lambda captures, so it would be built on every hit too
@@ -2200,6 +2232,7 @@ public final class LyricsRenderer {
 						long before = w > 0 ? wordAt(arc, w - 1, start, end) : start;
 						long at = wordAt(arc, w, start, end);
 						ahead = Mth.lerp(Mth.clamp((sungAt - before) / (float) Math.max(1, at - before), 0, 1), NEXT_ALPHA_MIN, NEXT_ALPHA_MAX);
+						ahead = Mth.lerp(noon, ahead, NEXT_ALPHA_NOON);
 					}
 					e = easeOutCubic(e);
 					if (e <= 0.004f && ahead <= 0) {
@@ -2277,7 +2310,7 @@ public final class LyricsRenderer {
 				canvas.letters(x + sin * DEPTH_DOWN, y + cos * DEPTH_DOWN, colored(d, dark), false, argb, 2);
 				canvas.letters(x - sin * DEPTH_UP, y - cos * DEPTH_UP, colored(d, light), false, argb, 1);
 			}
-			canvas.letters(x, y, colored(d, face), cfg.shadow && !cfg.depth, argb, 0);
+			canvas.letters(x, y, colored(d, mix(face, 0x000000, ink)), cfg.shadow && !cfg.depth && noon < NOON_BARE, argb, 0);
 		}
 
 		/** When a word of the line starts being sung, spreading the line's time over its letters. */
@@ -2327,19 +2360,21 @@ public final class LyricsRenderer {
 			float stagger = wordStagger(words);
 
 			float day = daylight;
-			int bright = mix(color, 0xFFFFFF, 0.55f - 0.08f * day);
+			int bright = mix(mix(color, 0xFFFFFF, 0.55f - 0.08f * day), 0x000000, ink);
 			int dim = mix(color, 0x000000, 0.45f - 0.4f * day); // dark words would sink into the dark halo
 			int secondary = mix(color, 0xFFFFFF, 0.25f - 0.25f * day);
 			int halo = mix(glowOf(color), 0x000000, 0.75f * day);
 			// Two-tone: the same shades of the second colour, blended in letter by letter along the line
 			int tone = cfg.twoTone ? cfg.toneColor : -1;
-			int brightTo = tone < 0 ? bright : mix(tone, 0xFFFFFF, 0.55f - 0.08f * day);
+			int brightTo = tone < 0 ? bright : mix(mix(tone, 0xFFFFFF, 0.55f - 0.08f * day), 0x000000, ink);
 			int dimTo = tone < 0 ? dim : mix(tone, 0x000000, 0.45f - 0.4f * day);
 			int secondaryTo = tone < 0 ? secondary : mix(tone, 0xFFFFFF, 0.25f - 0.25f * day);
 			int haloTo = tone < 0 ? halo : mix(glowOf(tone), 0x000000, 0.75f * day);
 			int letters = total;
 			float haloWeight = 1 + 0.9f * day;
 			boolean byWord = !Float.isNaN(wordsT);
+			// The darkened sung letters go without the drop shadow; the pale ones still to come keep it
+			boolean bare = noon >= NOON_BARE && highlight > 0.5f;
 
 			boolean growing = cfg.growWord && cfg.karaoke && shown.synced() && highlight > 0.01f && sung > 0;
 
@@ -2394,7 +2429,9 @@ public final class LyricsRenderer {
 				// Draw runs of characters that share the same visibility and size; normally that's the whole row
 				for (int from = 0; from < n; ) {
 					int to = from + 1;
+					boolean sungRun = bare && fillOf(sungChars, charIndex, d.group[from]) >= 0.5f;
 					while (to < n && (reveal[to] == reveal[from] && flare[to] == flare[from] && (grow == null || grow[to] == grow[from])
+							&& (!bare || fillOf(sungChars, charIndex, d.group[to]) >= 0.5f == sungRun)
 							|| d.cps[to] == ' ')) {
 						to++;
 					}
@@ -2477,7 +2514,7 @@ public final class LyricsRenderer {
 								}
 							}
 						}
-						canvas.letters(sx, sy, seq, cfg.shadow, Math.max(4, Math.round(alpha * f * 255)) << 24 | 0xFFFFFF, 0);
+						canvas.letters(sx, sy, seq, cfg.shadow && !sungRun, Math.max(4, Math.round(alpha * f * 255)) << 24 | 0xFFFFFF, 0);
 						if (size != 1) {
 							canvas.pop();
 						}
@@ -3103,6 +3140,34 @@ public final class LyricsRenderer {
 	 */
 	static float daylight(float sunHeight, float rainLevel) {
 		return sunUp(sunHeight) * (1 - 0.5f * Mth.clamp(rainLevel, 0, 1));
+	}
+
+	/** How far into the noon darkening a {@code day} of daylight is, 0 to 1. */
+	static float noonBlend(float day) {
+		return Mth.clamp((day - NOON_FROM) / (NOON_FULL - NOON_FROM), 0, 1);
+	}
+
+	/** How far toward black the words of {@code look} go at noon; 0 for the looks that read as they are, and for Custom. */
+	static float noonInk(Themes.@Nullable Theme look) {
+		if (look == null) {
+			return 0;
+		}
+		return switch (look.id()) {
+			case "minimal" -> MINIMAL_INK;
+			case "retro" -> RETRO_INK;
+			default -> 0;
+		};
+	}
+
+	/** {@link #noonInk} of the look the settings show, looked up a few times a second: matching the looks isn't free. */
+	private float lookInk(SkyLyricsConfig cfg) {
+		long now = System.nanoTime();
+		if (cfg != lookInkCfg || now - lookInkAt > 250_000_000L) {
+			lookInk = noonInk(Themes.active(cfg));
+			lookInkCfg = cfg;
+			lookInkAt = now;
+		}
+		return lookInk;
 	}
 
 	/** How long the Rainbow colour takes to go round all the colours once. */

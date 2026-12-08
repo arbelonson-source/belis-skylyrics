@@ -117,3 +117,11 @@ stonecutter parameters {
 		}
 	}
 }
+
+// -Pshard=2/3 builds and tests the second third of the versions: GitHub's build splits them over several machines.
+// Every project lands in exactly one part, so a new version is picked up without touching the workflow.
+tasks.register("buildShard") {
+	val (part, parts) = (findProperty("shard") as String? ?: "1/1").split("/").map { it.toInt() }
+	require(part in 1..parts) { "-Pshard must be like 2/3" }
+	dependsOn(subprojects.map { it.path }.sorted().filterIndexed { index, _ -> index % parts == part - 1 }.map { "$it:build" })
+}

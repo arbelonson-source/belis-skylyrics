@@ -30,13 +30,6 @@ class ThemeSkyContrastTest {
 	private static final float[] DAYLIGHT = {LyricsRenderer.daylight(1f, 0f), LyricsRenderer.daylight(0f, 0f),
 			LyricsRenderer.daylight(-1f, 0f)};
 
-	/**
-	 * Looks known to fall below the rule at noon: their built-in values are frozen by the v0.8.0 look test (a player who
-	 * picked them then must still see them as that look), so they wait for a migration. A new look must not join them,
-	 * and a fixed one must leave.
-	 */
-	private static final java.util.Set<String> KNOWN_BELOW = java.util.Set.of("minimal noon", "retro noon");
-
 	record Row(String look, String time, String part, double plain, double edgeRatio, double edgeToSky, boolean ok) {
 	}
 
@@ -55,6 +48,8 @@ class ThemeSkyContrastTest {
 			for (int i = 0; i < SKIES.length; i++) {
 				float day = DAYLIGHT[i];
 				int sung = LyricsRenderer.mix(cfg.color, 0xFFFFFF, 0.55f - 0.08f * day);
+				// Minimal and Retro draw it darker near noon
+				sung = LyricsRenderer.mix(sung, 0x000000, LyricsRenderer.noonBlend(day) * LyricsRenderer.noonInk(t));
 				int edge = -1;
 				if (cfg.glow > 0.01f) {
 					int glow = cfg.glowPick ? cfg.glowColor : WorldWords.neon(cfg.color);
@@ -87,6 +82,6 @@ class ThemeSkyContrastTest {
 				bad.add(r.look + " " + r.time);
 			}
 		}
-		assertEquals(KNOWN_BELOW, new java.util.TreeSet<>(bad), "looks below the rule differ from the known ones");
+		assertEquals(List.of(), bad, "looks whose sung word does not read");
 	}
 }
