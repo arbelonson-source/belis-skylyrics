@@ -122,6 +122,7 @@ class EntryPointGuardTest {
 				"(new HatLayer(", // the call inside the hat layer's own Guard.run
 				"((type, entityRenderer, layers, context) -> {", // its body is the hat layer's Guard.run (checked below)
 				"((s, g, mouseX, mouseY, delta) -> renderTitle(s, g))", // renderTitle is one Guard.run (checked below)
+				"((s, g) -> renderTitle(s, g))", // the same on 26.4, whose screen event hands over only the context
 				"(id(\"main\"))" // the key category, at start-up
 		);
 		List<String> bare = new ArrayList<>();

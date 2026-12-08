@@ -1094,7 +1094,7 @@ final class Controls {
 				linesRtl = rtl;
 				// split logically, then order every line in the direction of the whole paragraph
 				lines = font.getSplitter().splitLines(t, Math.max(1, width - 20), net.minecraft.network.chat.Style.EMPTY).stream()
-						.map(l -> Ui.visual(l.getString(), rtl)).toList();
+						.map(l -> Ui.visual(Ui.plain(l), rtl)).toList();
 				linesWidth = width;
 				linesText = t;
 			}

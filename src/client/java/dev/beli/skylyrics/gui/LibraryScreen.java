@@ -470,10 +470,10 @@ public final class LibraryScreen extends Screen {
 			boolean rtl = Ui.paragraphRtl(text);
 			lines = new net.minecraft.util.FormattedCharSequence[Math.min(2, split.size())];
 			for (int i = 0; i < lines.length; i++) {
-				String line = split.get(i).getString();
+				String line = Ui.plain(split.get(i));
 				// a third line cannot fit: the second keeps its end clipped rather than losing the words silently
 				if (i == 1 && split.size() > 2) {
-					line = Ui.clip(font, line + " " + split.get(2).getString(), room);
+					line = Ui.clip(font, line + " " + Ui.plain(split.get(2)), room);
 				}
 				lines[i] = Ui.visual(line, rtl);
 			}
@@ -576,7 +576,9 @@ public final class LibraryScreen extends Screen {
 	}
 
 	@Override
-	//? if >=26.1 {
+	//? if >=26.4 {
+	/*public void extractBackground(GuiGraphics g) {
+	*///?} else if >=26.1 {
 	/*public void extractBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
 	*///?} else {
 	public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
@@ -593,7 +595,9 @@ public final class LibraryScreen extends Screen {
 
 	private void drawBackdrop(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
 		if (minecraft.level == null) {
-			//? if >=26.1 {
+			//? if >=26.4 {
+			/*super.extractBackground(g);
+			*///?} else if >=26.1 {
 			/*super.extractBackground(g, mouseX, mouseY, partialTick);
 			*///?} else {
 			super.renderBackground(g, mouseX, mouseY, partialTick);
@@ -602,7 +606,9 @@ public final class LibraryScreen extends Screen {
 	}
 
 	@Override
-	//? if >=26.1 {
+	//? if >=26.4 {
+	/*public void extractRenderState(GuiGraphics g) {
+	*///?} else if >=26.1 {
 	/*public void extractRenderState(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
 	*///?} else {
 	public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
@@ -1486,7 +1492,7 @@ public final class LibraryScreen extends Screen {
 		List<net.minecraft.network.chat.FormattedText> lines = font.getSplitter().splitLines(text, w - 24, net.minecraft.network.chat.Style.EMPTY);
 		boolean rtl = Ui.paragraphRtl(text);
 		for (int i = 0; i < Math.min(2, lines.size()); i++) {
-			g.drawCenteredString(font, Ui.visual(lines.get(i).getString(), rtl), x + w / 2, y + 14 + i * 11, Ui.TEXT);
+			g.drawCenteredString(font, Ui.visual(Ui.plain(lines.get(i)), rtl), x + w / 2, y + 14 + i * 11, Ui.TEXT);
 		}
 		Controls.drawButton(f, b[0], b[1], b[2], 18, Tr.t("Open Music tab"), Ui.inside(f.mx(), f.my(), b[0], b[1], b[2], 18), true, true);
 		Controls.drawButton(f, b[3], b[4], b[5], 18, Tr.t("Try made-up songs"), Ui.inside(f.mx(), f.my(), b[3], b[4], b[5], 18), false, true);
@@ -1530,7 +1536,7 @@ public final class LibraryScreen extends Screen {
 	/** Words in lines that fit {@code room}, as many as they need up to {@code most}; only past that the last line's end is cut with "…". */
 	static List<String> wrapped(net.minecraft.client.StringSplitter splitter, String text, int room, int most) {
 		List<String> lines = splitter.splitLines(text, room, net.minecraft.network.chat.Style.EMPTY).stream()
-				.map(line -> line.getString().strip()).toList();
+				.map(line -> Ui.plain(line).strip()).toList();
 		if (lines.isEmpty()) {
 			return List.of(text);
 		}

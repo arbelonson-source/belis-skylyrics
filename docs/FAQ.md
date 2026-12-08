@@ -8,7 +8,7 @@ While you play Minecraft and listen to music on the same computer, it shows the 
 
 ## Which Minecraft versions does it work on?
 
-Minecraft 1.21.1, 1.21.4, 1.21.5, 1.21.6 to 1.21.8, 1.21.10, 1.21.11, 26.1, 26.2 and 26.3, with Fabric and a recent Fabric API (each jar needs a minimum one; if yours is too old, Minecraft tells you which version to install). It also runs on Quilt Loader, with Fabric API; that was tested with Quilt Loader 0.30.2 on Minecraft 1.21.11 and 26.3. The jar for 1.21.10 works on 1.21.10 only, not 1.21.9. Each release has one jar per version, so pick the one whose name ends in your version (see "Install" in the [README](../README.md#install)).
+Minecraft 1.21.1, 1.21.4, 1.21.5, 1.21.6 to 1.21.8, 1.21.10, 1.21.11, 26.1, 26.2, 26.3 and 26.4, with Fabric and a recent Fabric API (each jar needs a minimum one; if yours is too old, Minecraft tells you which version to install). It also runs on Quilt Loader, with Fabric API; that was tested with Quilt Loader 0.30.2 on Minecraft 1.21.11 and 26.3. The jar for 1.21.10 works on 1.21.10 only, not 1.21.9. Each release has one jar per version, so pick the one whose name ends in your version (see "Install" in the [README](../README.md#install)).
 
 ## Does it work on Windows or macOS?
 
