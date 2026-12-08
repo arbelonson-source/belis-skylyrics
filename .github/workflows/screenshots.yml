@@ -75,7 +75,7 @@ on:
         description: Shader pack for Iris (a Modrinth project name like complementary-reimagined, or a https link to its .zip; empty = none)
         default: ''
       loader:
-        description: Mod loader to play on (quilt = Quilt Loader with the same Fabric API, Sodium and Iris; neoforge = 1.21.11 only: the built jar in a real NeoForge install, no other mods)
+        description: 'Mod loader to play on (quilt = Quilt Loader with the same Fabric API, Sodium and Iris; neoforge = 1.21.11 only, the built jar in a real NeoForge install, no other mods)'
         type: choice
         default: fabric
         options: [fabric, quilt, neoforge]
