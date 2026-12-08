@@ -9,6 +9,10 @@ version = "${property("mod.version")}+$mc-neoforge"
 base.archivesName = property("mod.archives") as String
 
 repositories {
+	maven("https://api.modrinth.com/maven") {
+		name = "Modrinth"
+		content { includeGroup("maven.modrinth") }
+	}
 	mavenCentral()
 }
 
@@ -37,6 +41,9 @@ neoForge {
 
 dependencies {
 	"clientCompileOnly"("org.jspecify:jspecify:1.0.0")
+	// Optional: the top bar steps aside for Jade's or WTHIT's block-info panel. Compiled against only, never bundled
+	"clientCompileOnly"("maven.modrinth:jade:${property("deps.jade_neoforge")}")
+	"clientCompileOnly"("maven.modrinth:wthit:${property("deps.wthit_neoforge")}")
 
 	testImplementation("org.junit.jupiter:junit-jupiter:5.13.4")
 	testRuntimeOnly("org.junit.platform:junit-platform-launcher")
@@ -64,15 +71,14 @@ sourceSets {
 	}
 }
 
-// Jade, WTHIT and Mod Menu are Fabric builds here; their NeoForge hookups are not written yet
+// Mod Menu is Fabric's; NeoForge's Mods list has its own Config button (SkyLyricsNeoForge)
 tasks.withType<JavaCompile>().configureEach {
 	options.release = 21
-	exclude("dev/beli/skylyrics/compat/JadeCompat.java", "dev/beli/skylyrics/compat/WthitCompat.java",
-		"dev/beli/skylyrics/gui/ModMenuIntegration.java")
+	exclude("dev/beli/skylyrics/gui/ModMenuIntegration.java")
 }
 
-// The shared tests, for the common code on NeoForge. Left out: tests of Fabric's own pieces (the manifest, the Jade and
-// WTHIT entries) and of the updater, which is off on NeoForge
+// The shared tests, for the common code on NeoForge. Left out: tests of Fabric's own pieces (the manifest, the entry
+// points) and of the updater, which is off on NeoForge
 tasks.named<JavaCompile>("compileTestJava") {
 	exclude("dev/beli/skylyrics/update/**", "dev/beli/skylyrics/ModManifestTest.java", "dev/beli/skylyrics/compat/**")
 }
@@ -120,7 +126,7 @@ tasks.withType<ProcessResources>().configureEach {
 	inputs.properties(props)
 	filesMatching("META-INF/neoforge.mods.toml") { expand(props) }
 	filesMatching("*.mixins.json") { expand(props) }
-	exclude("fabric.mod.json", "waila_plugins.json")
+	exclude("fabric.mod.json")
 	filesMatching("assets/skylyrics/shaders/**") { if (name != "painted_sky_1_21_9.fsh") exclude() }
 }
 

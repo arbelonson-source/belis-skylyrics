@@ -7,6 +7,9 @@ deps.fabric_loader = "0.20.1"
 deps.dbus_java = "5.2.2"
 # Only the 1.21.11-neoforge node: NeoForge for 1.21.11, from https://maven.neoforged.net
 deps.neoforge = "21.11.48"
+# The NeoForge builds of Jade and WTHIT (compiled against only), by their Modrinth version names
+deps.jade_neoforge = "21.1.7+neoforge"
+deps.wthit_neoforge = "neo-18.3.0"
 # Fabric Loom, a released version and not the daily "1.19-SNAPSHOT": on 2026-12-01 a new snapshot asked for 1.19.7, which
 # GitHub's Windows machine couldn't resolve yet, and CI went red before any test. Raise it by hand and check all 9 versions.
 loomx.loom_version = "1.19.7"
