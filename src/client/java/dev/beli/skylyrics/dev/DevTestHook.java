@@ -94,7 +94,7 @@ import dev.beli.skylyrics.media.DemoSource;
  * <p>
  * NeoForge only: {@code mods <mod id>} opens the Mods list with that mod selected, as a click on it does, and logs whether
  * its Config button is on ({@code press Config} then presses it). {@code controls} opens Options > Controls > Key Binds
- * ({@code scroll -100} then shows the mods' keys at the bottom). {@code dbus} connects to the Linux session bus the way the
+ * ({@code controls skylyrics} scrolls it to this mod's keys). {@code dbus} connects to the Linux session bus the way the
  * music reader does and logs "Test hook: Linux music reader (dbus) works: ..." or "Test hook: could not load the Linux music
  * reader (dbus)" with the cause.
  * <p>
@@ -891,6 +891,40 @@ public final class DevTestHook {
 		SkyLyricsClient.LOG.warn("Test hook: mods {} ignored (the Mods list has no such mod)", id);
 	}
 
+	// "controls [name]": Key Binds; with a name, scrolled so the heading above the first key with that name is at the top
+	private static void keyBinds(Minecraft client, String name) {
+		var screen = new net.minecraft.client.gui.screens.options.controls.KeyBindsScreen(client.screen, client.options);
+		client.setScreen(screen);
+		if (name.isEmpty()) {
+			return;
+		}
+		// The list's rows are in the keys' sorted order, with a heading row wherever the category changes
+		var keys = client.options.keyMappings.clone();
+		java.util.Arrays.sort(keys);
+		int row = -1;
+		Object category = null;
+		for (var key : keys) {
+			if (key.getCategory() != category) {
+				category = key.getCategory();
+				row++;
+			}
+			row++;
+			if (!key.getName().contains(name)) {
+				continue;
+			}
+			int heading = row - 1; // the first match is the first of its category in our own names
+			for (var child : screen.children()) {
+				if (child instanceof net.minecraft.client.gui.screens.options.controls.KeyBindsList list && heading < list.children().size()) {
+					list.setScrollAmount(list.scrollAmount() + list.children().get(heading).getY() - list.getY());
+					SkyLyricsClient.LOG.info("Test hook: Key Binds scrolled to {} (row {})", key.getName(), row);
+					return;
+				}
+			}
+			break;
+		}
+		SkyLyricsClient.LOG.warn("Test hook: controls {} ignored (no such key in the list)", name);
+	}
+
 	// "dbus": the demo song never asks a music player, so this is the only thing in a test game that loads dbus-java
 	private static void checkMusicReader() {
 		Thread check = new Thread(() -> {
@@ -957,7 +991,7 @@ public final class DevTestHook {
 				}
 				//? if neoforge {
 				/*case "mods" -> modsList(client, arg);
-				case "controls" -> client.setScreen(new net.minecraft.client.gui.screens.options.controls.KeyBindsScreen(client.screen, client.options));
+				case "controls" -> keyBinds(client, arg);
 				case "dbus" -> checkMusicReader();
 				*///?}
 				case "title" -> {

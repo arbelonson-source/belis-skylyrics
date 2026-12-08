@@ -12,10 +12,11 @@
 # per line (the list is in DevTestHook.java), "sleep <seconds>", "wait <log text>" and "# comments"; see
 # .github/checks/example.txt. The run's summary page shows the graphics, the frame rate and any command the hook
 # couldn't run. The demo song is always on; a script that turns it off is refused.
-# With -f extra_mods=jade,appleskin (Modrinth project names) the game also plays those Fabric mods, each newest build
+# With -f extra_mods=jade,appleskin (Modrinth project names) the game also plays those mods (Fabric builds, or NeoForge
+# ones with -f loader=neoforge, which has no Sodium or Iris unless named here), each newest build
 # for the version plus its required dependencies; the summary lists what was found (a name with no build is skipped).
 # With -f shaderpack=complementary-reimagined (or a https link to a pack's .zip, which pins the version) Iris starts with
-# that pack on; the summary says whether the mod sees shaders on.
+# that pack on (on NeoForge add -f extra_mods=sodium,iris); the summary says whether the mod sees shaders on.
 # With -f release_jar=v0.8.0 the game plays that RELEASE's jar (downloaded from the public release address into the game's
 # mods folder, no build) with the in-game updater on, and the check fails unless the updater replaces it with the newest
 # release's jar for the same Minecraft version (update_to = that release, default the latest) and the restarted game runs it
@@ -75,12 +76,12 @@ on:
         description: Shader pack for Iris (a Modrinth project name like complementary-reimagined, or a https link to its .zip; empty = none)
         default: ''
       loader:
-        description: 'Mod loader to play on (quilt = Quilt Loader with the same Fabric API, Sodium and Iris; neoforge = 1.21.11 only, the built jar in a real NeoForge install, no other mods)'
+        description: 'Mod loader to play on (quilt = Quilt Loader with the same Fabric API, Sodium and Iris; neoforge = 1.21.11 only, the built jar in a real NeoForge install, other mods only from extra_mods)'
         type: choice
         default: fabric
         options: [fabric, quilt, neoforge]
       extra_mods:
-        description: 'Other Fabric mods to play next to the mod: Modrinth project names separated by commas (jade,appleskin; empty = none)'
+        description: 'Other mods to play next to the mod, built for the chosen loader: Modrinth project names separated by commas (jade,appleskin; empty = none)'
         default: ''
       release_jar:
         description: 'Updater check: play this release tag (v0.8.0) jar, not a build, with updates on, and require the update to the newest release (empty = a normal check)'

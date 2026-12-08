@@ -5,11 +5,14 @@
 # - neo-mods-list: the Mods list with Beli's SkyLyrics selected: icon, name, version 0.9.0+1.21.11-neoforge, authors,
 #   description, license, links; the Config button is on.
 # - neo-mods-config: the settings, opened by that Config button. neo-mods-back: Esc goes back to the Mods list.
-# - neo-controls: Key Binds scrolled to the end: the heading "Beli's SkyLyrics", Open settings on J, Open song library on N.
+# - neo-controls: Key Binds scrolled to this mod's keys: the heading "Beli's SkyLyrics", Open settings on J, Open song library on N.
 # - neo-key-j, neo-key-n: the J and N keys' own bindings open the settings and the library in the world.
 # - neo-arc, neo-lines, neo-world: lyrics in the sky in each layout (top bar included), by night and by day.
 # - neo-boss-bar: the top bar and card stay below a boss bar.
 # - neo-settings-*, neo-library: the settings tabs and the library.
+# - neo-about, neo-about-updates: the About tab; its Updates card is one plain line ("Your launcher or the mod page
+#   tells you about new versions.") with no Install / Tell me / Off choice.
+# With other mods (-f extra_mods=sodium,iris and the like) the same shots should look the same.
 # - the log: "Beli's SkyLyrics 0.9.0+1.21.11-neoforge ready", "Linux music reader (dbus) works", no mixin errors.
 
 dbus
@@ -32,10 +35,8 @@ sleep 3
 shot neo-mods-back
 close
 
-controls
+controls skylyrics
 sleep 3
-scroll -100
-sleep 2
 shot neo-controls
 close
 sleep 2
@@ -90,6 +91,12 @@ shot neo-settings-music
 gui 3
 sleep 3
 shot neo-settings-display
+gui 4
+sleep 3
+shot neo-about
+scroll -100
+sleep 2
+shot neo-about-updates
 close
 set libraryView GRID
 screen dev.beli.skylyrics.gui.LibraryScreen

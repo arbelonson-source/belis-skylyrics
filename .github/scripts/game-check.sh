@@ -9,7 +9,8 @@
 # graphics backend 26.x asks for (opengl, the default; vulkan; or default, the game's own pick), SHADERPACK a shader pack
 # for Iris (see below; empty = none), LOADER quilt to play on Quilt Loader instead of Fabric Loader (empty = Fabric), or
 # neoforge for the 1.21.11-neoforge node: a real NeoForge client (official installer, neoforge-client.py) with the built
-# jar in its mods folder, as a player has it, and no other mods. A session bus is started for the Linux music reader.
+# jar in its mods folder, as a player has it; other mods only from EXTRA_MODS_DIR (fetch-extra-mods.sh), and a SHADERPACK
+# needs Iris among them. A session bus is started for the Linux music reader.
 #
 # RELEASE_JAR (a release tag like v0.8.0; empty = the normal check) plays a RELEASED jar instead of a fresh build, with the
 # in-game updater on (updates INSTALL), and checks that the updater takes it to the newest release (UPDATE_TO, default what
@@ -129,15 +130,21 @@ done
 
 if [ "${LOADER:-}" = neoforge ]; then
 	[ "$VER" = 1.21.11 ] || fail "NeoForge is only set up for 1.21.11"
-	[ -z "${SHADERPACK:-}${EXTRA_MODS_DIR:-}$RELEASE_JAR" ] || fail "NeoForge plays with no shader pack, extra mods or release jar"
+	[ -z "$RELEASE_JAR" ] || fail "NeoForge plays no release jar"
 	# NeoForge's own loading window needs more of a graphics card than the virtual screen has
 	echo 'earlyWindowControl = false' > "$RUN/config/fml.toml"
 	# The built jar alone in the mods folder, as a player installs it
 	mapfile -t jars < <(find "versions/$PROJECT/build/libs" -maxdepth 1 -name 'belis-skylyrics-*-neoforge.jar' 2>/dev/null)
 	[ "${#jars[@]}" = 1 ] || fail "expected one NeoForge jar in versions/$PROJECT/build/libs, found: ${jars[*]:-none} (./gradlew :$PROJECT:assemble)"
 	mkdir -p "$RUN/mods"
-	find "$RUN/mods" -maxdepth 1 -name 'belis-skylyrics-*.jar' -delete
+	find "$RUN/mods" -maxdepth 1 -name '*.jar' -delete
 	cp "${jars[0]}" "$RUN/mods/"
+	if [ -n "${EXTRA_MODS_DIR:-}" ]; then
+		find "$EXTRA_MODS_DIR" -maxdepth 1 -name '*.jar' -exec cp {} "$RUN/mods/" \;
+	fi
+	if [ -n "${SHADERPACK:-}" ] && [ -z "$(find "$RUN/mods" -maxdepth 1 -iname 'iris*.jar' -print -quit)" ]; then
+		fail "a shader pack on NeoForge needs Iris: add iris to extra_mods"
+	fi
 	JAR_NAME=$(basename "${jars[0]}")
 	NEO_VERSION=$(sed -n 's/^deps\.neoforge *= *"\(.*\)"/\1/p' stonecutter.properties.toml)
 	[ -n "$NEO_VERSION" ] || fail "stonecutter.properties.toml names no deps.neoforge"
@@ -499,6 +506,7 @@ demo_after=$(grep -o '"demoMode"[^,}]*' "$RUN/config/skylyrics.json" || true)
 	if [ "${LOADER:-}" = neoforge ]; then
 		echo "- NeoForge $NEO_VERSION, real client, \`$JAR_NAME\` in mods ($(stat -c %s "$RUN/mods/$JAR_NAME") bytes)"
 		echo "- $(grep -m1 -o 'Linux music reader (dbus).*\|could not load the Linux music reader.*' "$LOG" || echo 'music reader: not checked (no dbus command in the script)')"
+		echo "- mods folder: $(find "$RUN/mods" -maxdepth 1 -name '*.jar' -printf '%f ' )"
 		echo "- lines about mixins failing: $(grep -c -i 'mixin.*\(error\|fail\|exception\)\|InvalidInjectionException\|MixinApplyError' "$LOG" || true)"
 	fi
 	if [ -s "$OUT/hook-warnings.txt" ]; then
