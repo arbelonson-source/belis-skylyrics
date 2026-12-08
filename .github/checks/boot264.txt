@@ -1,0 +1,55 @@
+# The first real game on Minecraft 26.4 (Sodium, no Iris): the sky lyrics at night and at noon in the Arc, Lines
+# and World layouts, then the settings and the song library, then quit.
+# Run it: gh workflow run screenshots.yml --ref feat/mc264rc2 -f version=26.4 -f script=.github/checks/boot264.txt
+
+set growWord true
+cmd weather clear
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+cmd time set midnight
+set layout ARC
+set layer AUTO
+look 0 -12
+sleep 12
+where
+shot arc-night
+sleep 3
+shot arc-night-2
+cmd time set noon
+look 0 -12
+sleep 8
+shot arc-noon
+
+set layout LINES
+cmd time set midnight
+look 0 -28
+sleep 8
+shot lines-night
+cmd time set noon
+sleep 6
+shot lines-noon
+
+set layout WORLD
+cmd time set midnight
+look 0 8
+sleep 8
+shot world-night
+cmd time set noon
+sleep 8
+shot world-noon
+
+set layout ARC
+cmd time set midnight
+look 0 -12
+sleep 6
+gui 0
+sleep 4
+shot settings
+close
+set libraryView GRID
+screen dev.beli.skylyrics.gui.LibraryScreen
+sleep 4
+shot library
+close
+sleep 2
+quit

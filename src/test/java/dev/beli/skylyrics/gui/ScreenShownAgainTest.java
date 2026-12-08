@@ -35,7 +35,9 @@ class ScreenShownAgainTest {
 	/** The screen's own drawing method, by its name on this Minecraft version. */
 	private static Method drawing(Class<?> type) {
 		for (Method m : type.getDeclaredMethods()) {
-			if ((m.getName().equals("render") || m.getName().equals("extractRenderState")) && m.getParameterCount() == 4 && !m.isBridge()) {
+			// 26.4 draws a screen with the context alone (it knows the mouse and the time)
+			if ((m.getName().equals("render") || m.getName().equals("extractRenderState")) && (m.getParameterCount() == 4
+					|| m.getName().equals("extractRenderState") && m.getParameterCount() == 1) && !m.isBridge()) {
 				return m;
 			}
 		}
@@ -63,7 +65,11 @@ class ScreenShownAgainTest {
 				assertFalse(fault.hasFailed(), type.getSimpleName() + ": shown again, it must be drawn and read out again");
 				// Its drawing runs again: made without a game, it throws at once, and that error takes it back
 				try {
-					draw.invoke(screen, null, 0, 0, 0f);
+					if (draw.getParameterCount() == 1) {
+						draw.invoke(screen, (Object) null);
+					} else {
+						draw.invoke(screen, null, 0, 0, 0f);
+					}
 				} catch (InvocationTargetException e) {
 					throw new AssertionError(type.getSimpleName() + " let its drawing error out", e.getCause());
 				}
