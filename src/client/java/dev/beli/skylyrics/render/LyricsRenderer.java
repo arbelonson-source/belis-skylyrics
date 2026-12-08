@@ -355,7 +355,8 @@ public final class LyricsRenderer {
 	 * so anything submitted there is never drawn. There the words must be submitted at COLLECT_SUBMITS (26.2+ and
 	 * the 1.21.x line still draw what END_MAIN submits).
 	 */
-	//? if >=26.1 && <26.2 {
+	// NeoForge too, for now: only its submit event is hooked, not a later stage
+	//? if neoforge || (>=26.1 && <26.2) {
 	/*private static final boolean LATE_SUBMITS_LOST = true;
 	*///?} else {
 	private static final boolean LATE_SUBMITS_LOST = false;

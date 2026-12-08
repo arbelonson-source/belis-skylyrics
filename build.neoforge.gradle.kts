@@ -14,7 +14,7 @@ repositories {
 
 // The same split as Loom's on the Fabric side, so Stonecutter generates the same source sets. The loader's own code and
 // metadata are in src/neoforge, added to this node only (that folder is not run through Stonecutter: one version).
-val client: SourceSet by sourceSets.creating
+val client: SourceSet = sourceSets.create("client")
 
 neoForge {
 	version = property("deps.neoforge") as String
@@ -27,6 +27,24 @@ neoForge {
 	}
 
 	addModdingDependenciesTo(client)
+
+	// The test game, under the name and options of the Fabric side's, so the screenshots workflow can play it. It is a
+	// development run (our classes, not the jar in a mods folder).
+	runs {
+		create("productionClient") {
+			client()
+			sourceSet = client
+			systemProperty("skylyrics.testHook", "true")
+			gameDirectory = rootProject.file("run-prod-$mc-neoforge")
+			if (project.hasProperty("windowSize")) {
+				val (w, h) = project.property("windowSize").toString().split("x")
+				programArguments.addAll("--width", w, "--height", h)
+			}
+			if (project.hasProperty("quickPlay")) {
+				programArguments.addAll("--quickPlaySingleplayer", project.property("quickPlay").toString())
+			}
+		}
+	}
 }
 
 dependencies {
@@ -37,7 +55,6 @@ dependencies {
 		"clientImplementation"(lib)
 		// Bundled inside the mod jar, NeoForge's way (Fabric's include)
 		jarJar(lib)
-		"additionalRuntimeClasspath"(lib)
 	}
 }
 
