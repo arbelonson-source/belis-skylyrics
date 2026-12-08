@@ -26,7 +26,7 @@ Booting it (orchestrator): `gh workflow run screenshots.yml --ref feat/neoforgeQ
 mod_ref=feat/neoforgeQG66 -f loader=neoforge` (the `--ref` must be this branch: it holds the changed game-check.sh).
 Since Q-O16 (2026-12-08) it plays the **built jar in a real NeoForge client**: `.github/scripts/neoforge-client.py` runs
 NeoForge's official installer (`--install-client`), fetches Mojang's libraries and assets, and starts the client on
-Java 21 as a launcher does, with our jar alone in `mods`. It runs `.github/checks/neoforge-beta.txt` by default; that
+Java 21 as a launcher does, with our jar in `mods` (alone unless `extra_mods` names others). It runs `.github/checks/neoforge-beta.txt` by default; that
 file's top lines say what to look at in the pictures and the log. A private session bus is started, and the test hook's
 `dbus` command connects to it, so the nested dbus-java is loaded and used. The old development run is gone.
 Install and start line were tried on a builder up to (not including) starting the game.
@@ -51,11 +51,18 @@ a failing NeoForge test would turn the whole `build` run red.
    GitHub's latest release, which holds no NeoForge jar and release.yml attaches none. Once releases carry
    `belis-skylyrics-<version>+1.21.11-neoforge.jar`, "Tell me" alone is a small change (`UpdateCheck.pick` already
    matches that name); Install needs its own reading of neoforge.mods.toml and a swap proven on Windows.
-4. Jade and WTHIT hookups are not written for NeoForge, so the top bar will not step aside for their panels.
+4. Jade and WTHIT (Q-O18): hooked as on Fabric, so the top bar steps aside for their panels. NeoForge's Jade finds
+   `JadeCompat` by its `@WailaPlugin` annotation, WTHIT reads the same `waila_plugins.json`. Compiled against Jade
+   21.1.7 and WTHIT neo-18.3.0; not yet seen in a game. Mod Menu has no part here (the Mods list's Config button).
 5. Attack key: NeoForge has no event with the click count; `InteractionKeyMappingTriggered` also fires while mining.
 6. dbus-java inside NeoForge's jar-in-jar (module loading, its ServiceLoader transport) is not proven until the test
    game's "Linux music reader (dbus) works" line.
-7. Sodium and Iris on NeoForge are untested.
+7. Sodium (0.8.15) and Iris (1.10.8) have NeoForge builds for 1.21.11; not yet seen in a game next to our jar. The
+   mod calls neither: Iris is asked "is a shader pack in use" by reflection under the same mod id and class as on
+   Fabric. Embeddium and Oculus have no 1.21.11 build on Modrinth. ImmediatelyFast and Exordium keep the same mod ids,
+   so their rules apply as on Fabric. Test games: `-f loader=neoforge -f extra_mods=sodium,iris -f
+   shaderpack=complementary-unbound -f script=.github/checks/shader-lyrics.txt`, and `-f extra_mods=jade` / `wthit` with
+   `-f script=.github/checks/popular-mods.txt`.
 8. src/neoforge is not run through Stonecutter. For more versions its code must move to where `//?` comments work.
 9. Stonecutter trap found: the `.drawString(` to `.text(` swap runs backwards on any second 1.21.11 node and broke
    `LyricLine.text()`. Guarded by loader now; every other "only forwards" swap needs the same care per new node.
@@ -71,7 +78,7 @@ NeoForge has builds for all 9 versions (newest: 21.1.268, 21.4.161, 21.5.101, 21
 | 1.21.1 to 1.21.10 (older HUD and world-render events; 1.21.1 draws differently) | 3.5 |
 | 26.1.2, 26.2, 26.3 | 2 |
 | Updater for NeoForge jars | 1.5 |
-| Jade, WTHIT, Sodium, Iris | 1 |
+| Jade, WTHIT, Sodium, Iris (hooked on 1.21.11; other versions) | 1 |
 | CI matrix and test games (install NeoForge for real, 9 versions, look at pictures) | 2 |
 | Release packaging (jar names, release.yml jar count, notes, README, store pages) | 1 |
 | **Total** | **about 13 (10 to 17)** |
