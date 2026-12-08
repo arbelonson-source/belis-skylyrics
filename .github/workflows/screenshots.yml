@@ -61,7 +61,7 @@ on:
         description: Minecraft version to play
         type: choice
         default: '1.21.11'
-        options: ['1.21.11', '1.21.1', '1.21.4', '1.21.5', '1.21.8', '1.21.10', '26.1.2', '26.2', '26.3', '26.4-rc-2']
+        options: ['1.21.11', '1.21.1', '1.21.4', '1.21.5', '1.21.8', '1.21.10', '26.1.2', '26.2', '26.3', '26.4']
       mod_ref:
         description: Branch, tag or commit of the mod to build and play (empty = the branch this runs from)
         default: ''

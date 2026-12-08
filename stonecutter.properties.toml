@@ -109,17 +109,15 @@ deps.iris = "1.11.7+26.3-fabric"
 deps.jade = "26.3.5+fabric"
 deps.wthit = "fabric-21.0.0"
 
-# A release candidate, for testing only: land it only when the owner wants pre-release support, or when 26.4 is out (then rename to 26.4).
-# Fabric's "~26.4-" also takes the pre-releases and release candidates; "~26.4" would not. Iris has no 26.4 build yet:
-# the 26.3 one only resolves here, and the test game leaves it out. Sodium, Mod Menu and Jade have 26.4 builds; WTHIT's is the
-# one made for rc-1 (compiled against only).
-["26.4-rc-2"]
-mod.mc_compat = "~26.4-"
+# Minecraft 26.4 (released 2026-12-08). Iris has no 26.4 build yet: the 26.3 one only resolves here, and the test game leaves
+# it out. Mod Menu has no 26.4 build yet either: its rc build is compiled against only.
+["26.4"]
+mod.mc_compat = "~26.4"
 # Not checked class by class like the others: the Fabric API this was built and tested with
 mod.fabric_api_min = ">=0.169.2"
 deps.fabric_api = "0.169.2+26.4"
 deps.modmenu = "22.0.0-beta.2"
-deps.sodium = "mc26.4r2-0.9.4-beta.2-fabric"
+deps.sodium = "mc26.4-0.9.4-fabric"
 deps.iris = "1.11.7+26.3-fabric"
-deps.jade = "26.4.0+fabric"
+deps.jade = "26.4.1+fabric"
 deps.wthit = "fabric-22.1.0"

@@ -229,7 +229,7 @@ public final class SkyLyricsClient implements ClientModInitializer {
 				Guard.run("hat layer", () -> layers.register(new HatLayer(avatar, renderer)));
 			}
 		});
-		//? if >=26.4-rc-2 {
+		//? if >=26.4 {
 		/*// 26.4 hands the HUD pass only the drawing context: the frame's time comes from it
 		HudElementRegistry.addFirst(id("lyrics"), g -> renderer.renderHud(g, g.deltaTracker()));
 		// Under the sleep fade (it comes right after the boss bars) and so under the action bar text and the chat, which
@@ -283,7 +283,7 @@ public final class SkyLyricsClient implements ClientModInitializer {
 						//?}
 					}));
 				}
-				//? if >=26.4-rc-2 {
+				//? if >=26.4 {
 				/*ScreenEvents.afterExtract(screen).register((s, g) -> renderTitle(s, g));
 				*///?} else if >=26.1 {
 				/*ScreenEvents.afterExtract(screen).register((s, g, mouseX, mouseY, delta) -> renderTitle(s, g));

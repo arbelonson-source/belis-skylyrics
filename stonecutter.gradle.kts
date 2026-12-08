@@ -106,20 +106,20 @@ stonecutter parameters {
 			replace("com.mojang.blaze3d.textures.", "com.mojang.renderpearl.api.textures.")
 			replace("com.mojang.blaze3d.buffers.GpuBufferSlice", "com.mojang.renderpearl.api.buffers.GpuBufferSlice")
 			// 26.4 has the render pipeline class back in com.mojang.blaze3d.pipeline (see below)
-			if (current.parsed < "26.4-rc-2") {
+			if (current.parsed < "26.4") {
 				replace("com.mojang.blaze3d.pipeline.RenderPipeline", "com.mojang.renderpearl.api.pipeline.RenderPipeline")
 				replace("Lcom/mojang/blaze3d/pipeline/RenderPipeline;", "Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;")
 			}
 			replace("pose.mulPose(", "pose.rotate(")
 			replace("RenderTypes.textBackground()", "RenderTypes.debugQuads()")
 		}
-		// 26.4-rc-2: Mth.clamp is gone, the GUI draws with a GuiPipeline, the render pipelines moved into their own package
+		// 26.4: Mth.clamp is gone, the GUI draws with a GuiPipeline, the render pipelines moved into their own package
 		// and the level render event hands over a LevelSubmitContext
 		// A key event takes whether it is a repeat as a fourth value
-		if (current.parsed >= "26.4-rc-2") regex(true) {
+		if (current.parsed >= "26.4") regex(true) {
 			replace("new ((?:net\\.minecraft\\.client\\.input\\.)?KeyEvent)\\(((?:[^()]|\\([^()]*\\))*)\\)", "new $1($2, false)", "(?!)", "")
 		}
-		if (current.parsed >= "26.4-rc-2") string(true) {
+		if (current.parsed >= "26.4") string(true) {
 			replace("Mth.clamp(", "dev.beli.skylyrics.util.MthCompat.clamp(")
 			replace("import net.minecraft.client.renderer.RenderPipelines;", "import net.minecraft.client.gui.GuiPipeline;")
 			replace("RenderPipelines.GUI_TEXTURED", "GuiPipeline.TEXTURED")

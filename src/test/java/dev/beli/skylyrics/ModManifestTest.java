@@ -65,8 +65,8 @@ class ModManifestTest {
 			"26.2", Set.of("26.2", "26.2.0", "26.2.1"),
 			"26.3", Set.of("26.3", "26.3.0", "26.3.1"),
 			// The 26.4 trial ("~26.4-": 26.4 and its pre-releases and release candidates; 26.4.0 is 26.4 to Fabric). Built and tested
-			// on 26.4-rc-2 only; trial branch, not landed.
-			"26.4-rc-2", Set.of("26.4", "26.4.0"));
+			// on 26.4 only; trial branch, not landed.
+			"26.4", Set.of("26.4", "26.4.0"));
 	private static final String[] EARLY = {"-alpha.1", "-alpha.25.31.a", "-beta.1", "-pre.1", "-rc.1"};
 
 	/** This mod's own fabric.mod.json on the test classpath (Fabric API's modules bring theirs too). */

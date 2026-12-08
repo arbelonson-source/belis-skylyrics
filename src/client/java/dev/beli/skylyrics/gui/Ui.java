@@ -133,7 +133,7 @@ final class Ui {
 
 	/** A split line's plain text. 26.4 dropped FormattedText's no-argument getString: it asks for a most, which no line comes near. */
 	static String plain(net.minecraft.network.chat.FormattedText text) {
-		//? if >=26.4-rc-2 {
+		//? if >=26.4 {
 		/*return text.getString(Integer.MAX_VALUE);
 		*///?} else {
 		return text.getString();

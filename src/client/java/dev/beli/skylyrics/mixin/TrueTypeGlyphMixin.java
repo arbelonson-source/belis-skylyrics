@@ -53,7 +53,7 @@ abstract class TrueTypeGlyphMixin implements RgbaGlyph {
 		return skylyrics$picture || colored;
 	}
 
-	//? if >=26.4-rc-2 {
+	//? if >=26.4 {
 	/*// 26.4's image writes itself to the page (the encoder is only handed to it), so the call is swapped, with the mask
 	// replaced by the picture; the game closes the mask, this closes the picture
 	@WrapOperation(method = "upload", at = @At(value = "INVOKE",

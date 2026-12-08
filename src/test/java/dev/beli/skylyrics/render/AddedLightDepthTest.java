@@ -2,7 +2,7 @@ package dev.beli.skylyrics.render;
 
 import static dev.beli.skylyrics.render.PaintedSkyCloudsTest.leavesDepth;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-//? if >=26.3 && <26.4-rc-2 {
+//? if >=26.3 && <26.4 {
 /*import static org.junit.jupiter.api.Assertions.assertNotNull;
 *///?}
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -43,8 +43,8 @@ class AddedLightDepthTest {
 
 	@Test
 	void theLyricsBehindTheAuroraAreNotHiddenByIt() throws Exception {
-		//? if >=26.4-rc-2 {
-		/*assumeTrue(false, "26.4-rc-2's added light is vanilla's own dragon rays type, which marks depth: a type of our own is not ported yet");
+		//? if >=26.4 {
+		/*assumeTrue(false, "26.4's added light is vanilla's own dragon rays type, which marks depth: a type of our own is not ported yet");
 		*///?}
 		boolean behind = false;
 		for (int rd : RENDER_DISTANCES) {
@@ -66,8 +66,8 @@ class AddedLightDepthTest {
 
 	@Test
 	void theAddedLightLeavesNoDepthForTheCloudsToHideBehind() throws Exception {
-		//? if >=26.4-rc-2 {
-		/*assumeTrue(false, "26.4-rc-2's added light is vanilla's own dragon rays type, which marks depth: a type of our own is not ported yet");
+		//? if >=26.4 {
+		/*assumeTrue(false, "26.4's added light is vanilla's own dragon rays type, which marks depth: a type of our own is not ported yet");
 		*///?}
 		// The clouds are drawn after the sky and lie behind it: 128 blocks above you, the aurora at most 110 away
 		assertFalse(leavesDepth(SkyEffects.lightType(false)), "the added light marks its depth, hiding every cloud behind it");
@@ -80,7 +80,7 @@ class AddedLightDepthTest {
 	}
 
 	// (26.4 has no pipelines of our own for it to check)
-	//? if >=26.3 && <26.4-rc-2 {
+	//? if >=26.3 && <26.4 {
 	/*@Test
 	void improvedTransparencyHasPipelinesForIt() throws Exception {
 		// With Improved Transparency on, 26.3 draws every blended type through its order independent pipelines, and

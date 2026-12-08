@@ -1,6 +1,6 @@
 package dev.beli.skylyrics.render;
 
-//? if >=26.4-rc-2 {
+//? if >=26.4 {
 /*import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.textures.FilterMode;

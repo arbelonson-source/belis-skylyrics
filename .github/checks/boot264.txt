@@ -1,6 +1,6 @@
-# The first real game on Minecraft 26.4-rc-2 (Sodium, no Iris): the sky lyrics at night and at noon in the Arc, Lines
+# The first real game on Minecraft 26.4 (Sodium, no Iris): the sky lyrics at night and at noon in the Arc, Lines
 # and World layouts, then the settings and the song library, then quit.
-# Run it: gh workflow run screenshots.yml --ref feat/mc264rc2 -f version=26.4-rc-2 -f script=.github/checks/boot264.txt
+# Run it: gh workflow run screenshots.yml --ref feat/mc264rc2 -f version=26.4 -f script=.github/checks/boot264.txt
 
 set growWord true
 cmd weather clear
