@@ -3,7 +3,8 @@
 ## Summary (2026-12-08, queue item Q-G66)
 
 **Verdict: a NeoForge port is much cheaper than "weeks".** The shared code compiles for NeoForge with only small, local
-changes, and a 1.21.11 jar builds. **It has never been started in a game**, so nothing below says it works when played.
+changes, and a 1.21.11 jar builds. The built jar has **never been run in a real install** (for the development test game see
+open point 1).
 
 How far the goals got:
 
@@ -12,18 +13,18 @@ How far the goals got:
   4,580 run, 25 skipped, none failing (how, under "Tests on the NeoForge node"). The updater's tests and the
   Fabric-only ones are left out there. The mixin test classes pass against NeoForge's patched Minecraft classes, so
   every mixin target exists.
-- (c) entry point, sky and HUD drawing, key bindings through NeoForge events: **written and compiling, not played**.
-- (d) the settings screen from the Mods list's Config button: **written and compiling, not played**.
-- (e) Fabric build of all 9 versions: **green**. `./gradlew --continue build` through remote.sh on builder-48gb (commit 0cad99bf, 21 min):
-  all 9 Fabric jars built, 4,747 to 4,750 tests per version, no failures. The job as a whole ended red only because of
-  `:1.21.11-neoforge:test`. Fabric behaviour was not checked in a test game.
+- (c) entry point, sky and HUD drawing, key bindings through NeoForge events: **written and compiling** (see open point 1 for what was seen in a game).
+- (d) the settings screen from the Mods list's Config button: **written and compiling** (see open point 1 for what was seen in a game).
+- (e) Fabric build of all 9 versions: **green**, with main up to batch 240 merged in. `./gradlew build --continue`
+  through remote.sh on builder-48gb (commit cbc90950, 2026-12-08 10:15, 12 min): all 9 Fabric versions (4,753 to 4,756
+  tests each) and the NeoForge node, no failures. Fabric behaviour was not checked in a test game.
 
 Build structure: a second Stonecutter node `1.21.11-neoforge` with its own build script (details below). It was set up
 within the first hour, so no fallback was needed.
 
 Booting it (orchestrator): `gh workflow run screenshots.yml --ref feat/neoforgeQG66 -f version=1.21.11 -f
 mod_ref=feat/neoforgeQG66 -f loader=neoforge` (the `--ref` must be this branch: it holds the changed game-check.sh).
-Never run yet. It is a NeoForge **development** run, not the jar in a mods folder, so it does not prove the nested
+It is a NeoForge **development** run, not the jar in a mods folder, so it does not prove the nested
 dbus-java loads. Things to look at: it boots with the mixins applied; lyrics in the sky, also behind water and glass;
 top bar and record card above the boss bars; hat layer; title screen lyrics; J and N keys and the Controls list; the
 Mods list's Config button; leaving and rejoining a world.
@@ -34,8 +35,9 @@ a failing NeoForge test would turn the whole `build` run red.
 
 ### Blockers and open points
 
-1. Not booted: mixin injections, event order (the mod starts inside `RegisterKeyMappingsEvent`), the level render
-   stages used for drawing and the HUD layers are all untested.
+1. A NeoForge development test game starts and draws all three layouts (reported by the orchestrator; not re-run
+   since the merge of main). Not checked as far as this file knows: the rest of the list under "Booting it" above, and
+   the built jar in a real install.
 2. Tests that start Minecraft's registries are picked for the loader by the words `Bootstrap.bootStrap()` in their
    source. A test that needs the loader some other way fails in `plainTest` with "There is no current FML Loader".
 3. The updater is switched off on NeoForge (`Platform.UPDATES`): it only knows fabric.mod.json, Fabric's version rules
