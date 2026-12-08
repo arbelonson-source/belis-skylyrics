@@ -71,16 +71,35 @@ class UpdatesFallbackTest {
 	}
 
 	@Test
-	void anEmptyFileCountsAsNoFileAndKeepsInstall() throws Exception {
-		for (String text : new String[] {"", "  \n", "﻿"}) {
-			assertEquals(Updates.INSTALL, load(text).updates, "chars: " + text.length());
+	void anEmptyOrBlankFileFallsBackToNotifyLikeADamagedOne() throws Exception {
+		for (String text : new String[] {"", "  \n", "\uFEFF", " \t\r\n\t "}) {
+			SkyLyricsConfig c = load(text);
+			assertEquals(Updates.NOTIFY, c.updates, "chars: " + text.length());
+			assertEquals(Updates.NOTIFY, c.updatesAtStart(), "chars: " + text.length());
 		}
+	}
+
+	@Test
+	void anEmptyFileKeepsNotifyAfterTheFirstSave() throws Exception {
+		SkyLyricsConfig c = load("");
+		c.syncOffsetMs = 250;
+		c.save(file());
+		var disk = JsonParser.parseString(Files.readString(file())).getAsJsonObject();
+		assertEquals("NOTIFY", disk.get("updates").getAsString());
+		assertEquals(Updates.NOTIFY, SkyLyricsConfig.load(file(), SafeFile::readText).updates);
 	}
 
 	@Test
 	void aReadableFileWithoutUpdatesKeepsTheDefaultInstall() throws Exception {
 		assertEquals(Updates.INSTALL, load("{\"glow\":0.4}").updates);
-		assertEquals(Updates.INSTALL, load("{\"glow\":0.4,\"updates\":null}").updates);
+	}
+
+	@Test
+	void updatesNullFallsBackToNotify() throws Exception {
+		SkyLyricsConfig c = load("{\"glow\":0.4,\"updates\":null}");
+		assertEquals(Updates.NOTIFY, c.updates);
+		assertEquals(Updates.NOTIFY, c.updatesAtStart());
+		assertEquals(0.4f, c.glow, 1e-6f);
 	}
 
 	@Test
