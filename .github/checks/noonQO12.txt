@@ -1,0 +1,94 @@
+# Minimal and Retro at noon, before and after the by-day darker words (D23 option c, fix/noonContrastQO12; 1.21.11, 1280x720).
+# Run it twice with the same script, once on main (before) and once on the branch (after):
+#   gh workflow run screenshots.yml --ref check/noonQO12 -f version=1.21.11 -f script=.github/checks/noonQO12.txt -f mod_ref=main
+#   gh workflow run screenshots.yml --ref check/noonQO12 -f version=1.21.11 -f script=.github/checks/noonQO12.txt -f mod_ref=fix/noonContrastQO12
+# The looks are set field by field to Minimal's and Retro's saved values (glow 0), so the darkening finds them by name.
+# The demo song is paused on a line with a word being sung.
+#
+# What to look for (after vs before):
+# 1. qo12-minimal-noon-sky / qo12-retro-noon-sky: the sung word against the clear noon sky: dark and easy to read after.
+# 2. qo12-minimal-noon-ground / qo12-retro-noon-ground: the same words over terrain: dark letters should still read.
+# 3. qo12-*-t850: early morning, halfway through the blend: the words pass the sky's own tone here; how bad is it?
+# 4. qo12-*-t12000 and qo12-*-night: sunset and midnight: after must look the same as before.
+# 5. qo12-pick-minimal / qo12-pick-retro: the Look tab still names the look Minimal / Retro, not Custom.
+
+cmd weather clear
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+sleep 8
+music pause
+sleep 1
+seek 27.6
+sleep 2
+cmd gamemode spectator
+cmd tp @p ~ ~90 ~
+sleep 3
+
+# Minimal (white Lines)
+look 0 -25
+sleep 4
+set layout LINES
+set colorMode FIXED
+set color 16777215
+set smoothFont false
+set scriptFont false
+set boldFont false
+set roundFont false
+set depth false
+set pulse false
+set size 0.75
+set animation FADE
+set sky OFF
+set skyStrength 0.7
+set opacity 0.85
+set glow 0
+sleep 3
+shot qo12-minimal-noon-sky
+look 0 30
+sleep 4
+shot qo12-minimal-noon-ground
+look 0 -25
+cmd time set 850
+sleep 4
+shot qo12-minimal-t850
+cmd time set 12000
+sleep 4
+shot qo12-minimal-t12000
+cmd time set midnight
+sleep 4
+shot qo12-minimal-night
+gui 1
+sleep 3
+shot qo12-pick-minimal
+gui 0
+sleep 2
+
+# Retro (green Arc, typewriter)
+cmd time set noon
+look 0 -45
+sleep 3
+set layout ARC
+set color 7077774
+set size 1
+set opacity 1
+set animation TYPEWRITER
+set glow 0
+sleep 4
+shot qo12-retro-noon-sky
+look 0 15
+sleep 4
+shot qo12-retro-noon-ground
+look 0 -45
+cmd time set 850
+sleep 4
+shot qo12-retro-t850
+cmd time set 12000
+sleep 4
+shot qo12-retro-t12000
+cmd time set midnight
+sleep 4
+shot qo12-retro-night
+gui 1
+sleep 3
+shot qo12-pick-retro
