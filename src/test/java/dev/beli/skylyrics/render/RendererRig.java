@@ -75,6 +75,8 @@ final class RendererRig implements AutoCloseable {
 	long now = NOW;
 	/** The colour the lyrics are drawn in; change it between frames to drive the colour styles. */
 	int rgb = 0xFF88CC;
+	/** Where the frames are drawn: nowhere, unless a test wants to look. */
+	LyricsRenderer.Canvas canvas = SCREEN;
 
 	RendererRig(SkyLyricsConfig cfg, Path cacheDir) throws Exception {
 		this.cfg = cfg;
@@ -142,7 +144,7 @@ final class RendererRig implements AutoCloseable {
 	@SuppressWarnings("unchecked")
 	void frame(long time) throws Exception {
 		now += FRAME_NS;
-		Object d = draw.newInstance(lyrics, SCREEN, FONT, cfg, rgb, 190f, 200f);
+		Object d = draw.newInstance(lyrics, canvas, FONT, cfg, rgb, 190f, 200f);
 		if (cfg.layout == SkyLyricsConfig.Layout.ARC) {
 			for (Object shot : (List<Object>) shots.invoke(lyrics, cfg, CAMERA, time, now)) {
 				arcLine.invoke(d, shot, time, now);
@@ -150,6 +152,11 @@ final class RendererRig implements AutoCloseable {
 		} else {
 			content.invoke(lyrics, d, cfg, time, now);
 		}
+	}
+
+	/** How much daylight the lyrics are drawn in (the game eases this toward the sky's). */
+	void daylight(float day) throws Exception {
+		field("daylight").set(lyrics, day);
 	}
 
 	/** A field of the renderer, by name. */
