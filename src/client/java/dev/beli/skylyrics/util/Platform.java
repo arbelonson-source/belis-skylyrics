@@ -46,7 +46,7 @@ public final class Platform {
 		*///?}
 	}
 
-	public static boolean isDevelopment() {
+	public static boolean isDevelopmentEnvironment() {
 		//? if fabric {
 		return FabricLoader.getInstance().isDevelopmentEnvironment();
 		//?} else {

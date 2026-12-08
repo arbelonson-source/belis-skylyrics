@@ -314,11 +314,7 @@ public final class SkyLyricsClient implements ClientModInitializer {
 			ClientTickEvents.END_CLIENT_TICK.register(client -> Guard.run("test hook tick", () -> testHook.tick(client)));
 		}
 		ClientLifecycleEvents.CLIENT_STOPPING.register(client -> shutdown());
-		//?} else {
-		/*if (DevTestHook.enabled()) {
-			testHook = new DevTestHook();
-		}
-		*///?}
+		//?}
 		Updater.start(cfg.updatesAtStart(), version); // not the defaults of a settings file that could not be read
 		if (Platform.isModLoaded("exordium")) {
 			LOG.info("Exordium is installed: it redraws the HUD less often, so the lyrics may trail behind when you turn. Turn off Exordium's HUD buffering if they do.");
@@ -331,9 +327,6 @@ public final class SkyLyricsClient implements ClientModInitializer {
 
 	public void clientTick(Minecraft client) {
 		tick(client);
-		if (testHook != null) {
-			Guard.run("test hook tick", () -> testHook.tick(client));
-		}
 	}
 
 	public void attackClicked() {

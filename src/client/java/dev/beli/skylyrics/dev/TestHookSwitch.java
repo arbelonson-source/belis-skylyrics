@@ -9,6 +9,6 @@ public final class TestHookSwitch {
 
 	/** On in the dev game, and in runProductionClient, which sets -Dskylyrics.testHook=true. */
 	public static boolean enabled() {
-		return Platform.isDevelopment() || Boolean.getBoolean("skylyrics.testHook");
+		return Platform.isDevelopmentEnvironment() || Boolean.getBoolean("skylyrics.testHook");
 	}
 }

@@ -2,6 +2,7 @@ package dev.beli.skylyrics.neoforge;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.beli.skylyrics.SkyLyricsClient;
+import dev.beli.skylyrics.dev.DevTestHook;
 import dev.beli.skylyrics.gui.SkyLyricsScreen;
 import dev.beli.skylyrics.render.HatLayer;
 import dev.beli.skylyrics.util.Guard;
@@ -39,6 +40,11 @@ public final class SkyLyricsNeoForge {
 		modBus.addListener(RegisterKeyMappingsEvent.class, event -> {
 			mod.onInitializeClient();
 			mod.keyMappings().forEach(event::register);
+			if (DevTestHook.enabled()) {
+				DevTestHook hook = new DevTestHook();
+				NeoForge.EVENT_BUS.addListener(ClientTickEvent.Post.class,
+						tick -> Guard.run("test hook tick", () -> hook.tick(Minecraft.getInstance())));
+			}
 		});
 		modBus.addListener(RegisterGuiLayersEvent.class, event -> {
 			event.registerBelowAll(SkyLyricsClient.id("lyrics"), (g, delta) -> mod.renderer().renderHud(g, delta));
