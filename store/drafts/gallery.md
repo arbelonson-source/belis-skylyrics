@@ -15,7 +15,7 @@ Checked on 2026-12-08 against the 0.9.1 release notes and newer test-game pictur
 
 New shots wanted (most important first):
 
-1. **World with a shader pack** (D27). World layout, Neon look, **Draw on top** on Auto, an Iris pack on (Complementary Unbound, as in `docs/sunset-shaders.jpg`), night, clear weather, demo song, looking at the sky with some terrain below. HUD on: with F1 the words go back into the world and the shot shows the old behaviour. Caption: "World layout with a shader pack: the words stay crisp."
+1. **World with a shader pack** (D27). World layout, Neon look, **Draw on top** on Auto, an Iris pack on (Complementary Unbound, as in the `d27-unbound` test shots), night, clear weather, demo song, looking at the sky with some terrain below. HUD on: with F1 the words go back into the world and the shot shows the old behaviour. Caption: "World layout with a shader pack: the words stay crisp."
 2. **Minimal at noon** (D23). Pick **Minimal** on the Look tab (it sets Lines) and change nothing after, or the look becomes Custom and is not darkened. No shaders, clear weather, `/time set noon`, demo song, no settings screen open. The sung line should be near black against blue sky.
 3. **Retro at noon** (D23). Same, with **Retro** (it sets Arc): words and the next word in deep green. Compare `d23c-retro-noon.png`.
 4. **Music tab with Look again** (D29). Press J, **Music** tab, with lyrics found: the **Lyrics** row and its **Look again** button both in view. The demo song never shows the button, so play a made-up test song with its own made-up .lrc (or other made-up lyrics). No real song name or lyrics.
