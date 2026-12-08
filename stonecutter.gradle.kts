@@ -72,6 +72,7 @@ stonecutter parameters {
 			replace("g.pose().translate(", "dev.beli.skylyrics.gui.Gui2D.translate(g, ")
 			replace("g.pose().scale(", "dev.beli.skylyrics.gui.Gui2D.scale(g, ")
 			replace("g.pose().rotate(", "dev.beli.skylyrics.gui.Gui2D.rotate(g, ")
+			replace("g.pose().mul(", "dev.beli.skylyrics.gui.Gui2D.mul(g, ")
 			replace("g.nextStratum()", "dev.beli.skylyrics.gui.Gui2D.nextLayer(g)")
 			replace("camera.position()", "camera.getPosition()")
 		}
@@ -139,4 +140,12 @@ stonecutter parameters {
 			replace("LevelRenderEvents.END_MAIN.register(renderer::renderLate);", "// END_MAIN has no way to submit in 26.4: renderEarly submits at COLLECT_SUBMITS for every setup")
 		}
 	}
+}
+
+// -Pshard=2/3 builds and tests the second third of the versions: GitHub's build splits them over several machines.
+// Every project lands in exactly one part, so a new version is picked up without touching the workflow.
+tasks.register("buildShard") {
+	val (part, parts) = (findProperty("shard") as String? ?: "1/1").split("/").map { it.toInt() }
+	require(part in 1..parts) { "-Pshard must be like 2/3" }
+	dependsOn(subprojects.map { it.path }.sorted().filterIndexed { index, _ -> index % parts == part - 1 }.map { "$it:build" })
 }

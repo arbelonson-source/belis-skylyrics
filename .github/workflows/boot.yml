@@ -20,6 +20,11 @@ on:
 permissions:
   contents: read
 
+# A newer push to a pull request stops the test games of the older commit
+concurrency:
+  group: boot-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   boot:
     strategy:

@@ -25,6 +25,12 @@ public final class Gui2D {
 		pose.mulPose(Axis.ZP.rotation(radians));
 	}
 
+	// Lays a 2D affine map (what the newer 2D pose multiplies by) onto the 3D stack.
+	public static void mul(GuiGraphics g, org.joml.Matrix3x2f m) {
+		PoseStack pose = g.pose();
+		pose.mulPose(new org.joml.Matrix4f(m.m00, m.m01, 0, 0, m.m10, m.m11, 0, 0, 0, 0, 1, 0, m.m20, m.m21, 0, 1));
+	}
+
 	// Older versions have no layers: whatever is drawn later is already on top.
 	public static void nextLayer(GuiGraphics g) {
 	}

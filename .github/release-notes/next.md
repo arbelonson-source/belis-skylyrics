@@ -2,14 +2,23 @@
 
 ### In short
 
-This is a fixes-only release. It makes the song library, the settings search and the title-screen lyrics behave better, and it makes lyrics and song names come out right in more cases. It also makes the updater safer in modpacks and on Quilt, and keeps private details out of the game log.
+This release makes the World lyrics readable with a shader pack and adds a "Look again" button for wrong lyrics. It also makes the song library, the settings search and the title-screen lyrics behave better, makes lyrics and song names come out right in more cases, makes the updater safer in modpacks and on Quilt, and keeps private details out of the game log.
+
+### New
+
+- **Look again for lyrics.** The Lyrics row on the Music tab now has a "Look again" button when lyrics were found, not only when none were: if the lyrics shown are for the wrong song, or a lyrics site has since fixed them, it asks the sites once more for this song, and the saved copy is replaced only when the new search finds something. If it finds nothing or can't reach the sites, you keep the lyrics you had and the row says so. Nothing is asked in the background, only when you click. *(tested only)*
 
 ### Changed
 
+- **World words with a shader pack.** With an Iris shader pack on and "Draw on top" left on Auto, the default World layout's words are now drawn over the finished picture, like Arc and Lines already were, so the pack's fog, night tint and haze no longer wash them out. The cost: they no longer hide behind hills and blocks. Without a shader pack, or with "Draw on top" set to anything but Auto, nothing changes. *(seen in a test game)*
+- **Minimal and Retro are easier to read at noon.** Against the bright midday sky the word being sung in the Minimal and Retro looks was hard to make out. Under a high, clear sun Minimal now draws it near black and Retro draws its words, the next one included, in a deep green; at sunset, at night, in rain and on the title screen they look as before. *(seen in a test game)*
 - **Easier to help from a pasted log.** Error lines in the game log now say which SkyLyrics version, layout, lyrics site and music reader were in use, so a pasted log is easier to help with; nothing personal is added. *(tested only)*
+- **Empty settings file now means "tell me", not "install".** If your SkyLyrics settings file is empty (a save cut short, say) or says `"updates": null`, SkyLyrics now only tells you when a new version is out, like it already does for a damaged file, instead of installing it by itself. A player with no settings file at all (a first start) still gets automatic installing. *(tested only)*
+- **"Romaji" is now called "Romaji / pinyin".** The setting always showed the small Latin-letter line under Chinese songs too (pinyin, when NetEase has it), so its name and description now say Japanese, Korean and Chinese. Nothing changes for your saved settings: if Romaji was on, it stays on. *(seen in a test game)*
 
 ### Fixed
 
+- **Two Hebrew settings words.** The Opacity slider was labelled "transparency", the opposite of what it does, and the "Auto" choice read like the word for a car. They now say "אטימות" and "אוטומטי". *(tested only)*
 - **Lyrics file saved as plain "Unicode".** A .lrc file beside a song that was saved as UTF-16 without the invisible marker some programs leave is now read, instead of being ignored in favour of the lyrics sites; and a song address written as `file:////server/share/...` is no longer treated as a file on this computer (on Windows it pointed at another machine's share). *(tested only)*
 - **Updates on Quilt Loader.** SkyLyrics now finds its jar in the mods folder you gave Quilt with `-Dloader.modsDir` (it only knew Fabric's setting), and a jar Quilt gives no single path for no longer hides the "update available" notice. *(tested only)*
 - **Iris answering oddly.** If a version of Iris answers the "is a shader pack on?" question with an error or an unexpected kind of answer, SkyLyrics now takes it as no shaders and says so once in the log, instead of the error reaching the game's frame. *(tested only)*
