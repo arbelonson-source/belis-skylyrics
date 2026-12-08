@@ -28,6 +28,12 @@ neoForge {
 
 	addModdingDependenciesTo(client)
 
+	// Starts NeoForge's loader inside the `test` task (only for the tests picked below)
+	unitTest {
+		enable()
+		testedMod = mods["skylyrics"]
+	}
+
 	// The test game, under the name and options of the Fabric side's, so the screenshots workflow can play it. It is a
 	// development run (our classes, not the jar in a mods folder).
 	runs {
@@ -89,9 +95,37 @@ tasks.named<JavaCompile>("compileTestJava") {
 	exclude("dev/beli/skylyrics/update/**", "dev/beli/skylyrics/ModManifestTest.java", "dev/beli/skylyrics/compat/**")
 }
 
-tasks.test {
-	useJUnitPlatform()
+// NeoForge's Minecraft asks the loader questions while its own classes load, so a test that starts up the game's
+// registries needs the loader running: those run in `test`. Inside the loader every class and resource comes through the
+// game's class loader, which most tests are not written for, so all the others run in `plainTest`, a plain JVM like
+// Fabric's. `test` always runs `plainTest` after it, and both are part of `check`.
+val testSources = rootProject.file("src/test/java")
+val gameTests = fileTree(testSources) { include("**/*Test.java") }.files
+	.filter { "Bootstrap.bootStrap()" in it.readText() }
+	.map { it.relativeTo(testSources).invariantSeparatorsPath.removeSuffix(".java") }
+	.flatMap { listOf("$it.class", "$it\$*.class") }
+
+val plainTest = tasks.register<Test>("plainTest") {
+	group = "verification"
+	description = "The tests that need no NeoForge loader."
+	testClassesDirs = sourceSets["test"].output.classesDirs
+	// junit-fml starts the loader just by being on the classpath
+	classpath = sourceSets["test"].runtimeClasspath.filter { !it.name.startsWith("junit-fml") }
 	workingDir = rootProject.projectDir
+	exclude(gameTests)
+}
+
+tasks.test {
+	include(gameTests)
+	finalizedBy(plainTest)
+}
+
+tasks.check {
+	dependsOn(plainTest)
+}
+
+tasks.withType<Test>().configureEach {
+	useJUnitPlatform()
 	systemProperty("org.lwjgl.system.SharedLibraryExtractPath", layout.buildDirectory.dir("lwjgl-natives").get().asFile.absolutePath)
 }
 

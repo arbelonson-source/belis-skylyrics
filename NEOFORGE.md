@@ -8,10 +8,10 @@ changes, and a 1.21.11 jar builds. **It has never been started in a game**, so n
 How far the goals got:
 
 - (a) the NeoForge jar compiles: **yes** (`belis-skylyrics-0.9.0+1.21.11-neoforge.jar`, dbus-java nested inside).
-- (b) the common code compiles for both loaders: **yes**. 4,549 shared tests ran on the NeoForge node: 11 fail (in 10
-  classes), all believed to need NeoForge's loader started inside the test run, and 25 are skipped. The updater's tests
-  and the Fabric-only ones are left out there. The three mixin test classes pass against NeoForge's
-  patched Minecraft classes, so every mixin target exists.
+- (b) the common code compiles for both loaders: **yes**. The shared tests pass on the NeoForge node (Q-O15, 2026-12-08):
+  4,580 run, 25 skipped, none failing (how, under "Tests on the NeoForge node"). The updater's tests and the
+  Fabric-only ones are left out there. The mixin test classes pass against NeoForge's patched Minecraft classes, so
+  every mixin target exists.
 - (c) entry point, sky and HUD drawing, key bindings through NeoForge events: **written and compiling, not played**.
 - (d) the settings screen from the Mods list's Config button: **written and compiling, not played**.
 - (e) Fabric build of all 9 versions: **green**. `./gradlew --continue build` through remote.sh on builder-48gb (commit 0cad99bf, 21 min):
@@ -28,14 +28,16 @@ dbus-java loads. Things to look at: it boots with the mixins applied; lyrics in 
 top bar and record card above the boss bars; hat layer; title screen lyrics; J and N keys and the Controls list; the
 Mods list's Config button; leaving and rejoining a world.
 
-GitHub's `build` workflow will be **red** on this branch: its `./gradlew build` also builds the NeoForge node, whose
-tests that need the loader fail.
+GitHub's `build` workflow builds the NeoForge node too (`buildShard` takes every project, this one included). Its
+tests passed on Linux on the builder; Windows and macOS have only GitHub's run to show. Should this branch ever land,
+a failing NeoForge test would turn the whole `build` run red.
 
 ### Blockers and open points
 
 1. Not booted: mixin injections, event order (the mod starts inside `RegisterKeyMappingsEvent`), the level render
    stages used for drawing and the HUD layers are all untested.
-2. Tests that bootstrap Minecraft need NeoForge's JUnit support (ModDevGradle `unitTest`), not set up.
+2. Tests that start Minecraft's registries are picked for the loader by the words `Bootstrap.bootStrap()` in their
+   source. A test that needs the loader some other way fails in `plainTest` with "There is no current FML Loader".
 3. The updater is switched off on NeoForge (`Platform.UPDATES`): it only knows fabric.mod.json, Fabric's version rules
    and the Fabric jar names. Its settings rows and texts still show.
 4. Jade and WTHIT hookups are not written for NeoForge, so the top bar will not step aside for their panels.
@@ -106,3 +108,17 @@ comments. Loader code and `neoforge.mods.toml` are in src/neoforge, which only t
 every question the mod asks its loader. build.gradle.kts (Fabric) is untouched; settings.gradle.kts,
 stonecutter.gradle.kts and stonecutter.properties.toml gained the node. The neoforge jar is not copied to build/libs, so
 release.yml would not pick it up.
+
+## Tests on the NeoForge node
+
+`:1.21.11-neoforge:check` (or `:test`) runs two tasks:
+
+- `test`: the classes that call `Bootstrap.bootStrap()` (8 classes, 33 tests), with NeoForge's loader started by
+  ModDevGradle's `unitTest`. NeoForge's own `SharedConstants` asks the loader a question as it loads, so they cannot run
+  without it.
+- `plainTest`: everything else (4,547 tests, 25 skipped), in a plain JVM like Fabric's. Putting all tests inside the
+  loader broke 116 of them (its working folder, class loader and network settings are the game's).
+
+`test` runs `plainTest` after it, so `--tests` on `test` finds only loader tests (add `-x :1.21.11-neoforge:plainTest`),
+and on `plainTest` only the others. Results are in `build/test-results/test` and `build/test-results/plainTest`;
+build.yml's report checks read both.

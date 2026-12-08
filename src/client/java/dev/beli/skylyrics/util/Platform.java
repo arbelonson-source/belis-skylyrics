@@ -59,7 +59,9 @@ public final class Platform {
 		//? if fabric {
 		return FabricLoader.getInstance().getModContainer(id).map(c -> c.getMetadata().getVersion().getFriendlyString()).orElse(null);
 		//?} else {
-		/*var file = FMLLoader.getCurrent().getLoadingModList().getModFileById(id);
+		/*// No loader running (the plain tests): no mod is there, as Fabric answers then
+		var loader = FMLLoader.getCurrentOrNull();
+		var file = loader == null ? null : loader.getLoadingModList().getModFileById(id);
 		return file == null ? null : file.versionString();
 		*///?}
 	}

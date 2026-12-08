@@ -66,7 +66,7 @@ jobs:
           py=$(command -v python3 || command -v python)
           must="talksToTheHelper coversThatHangNeverMakeAPollLate aCoverIsReadAgainAfterAFewSeconds controlsNeverReachAnotherApp"
           if [ "$RUNNER_OS" = "Windows" ]; then must="$must readsTheRealWindowsMediaControls startsInAGameFolderWithALongPath savesCoversInAGameFolderWithALongPath startsInAGameFolderWithANonEnglishName savesCoversInAGameFolderWithANonEnglishName"; fi
-          for report in versions/*/build/test-results/test/TEST-dev.beli.skylyrics.media.WindowsMediaSourceTest.xml; do
+          for report in versions/*/build/test-results/*/TEST-dev.beli.skylyrics.media.WindowsMediaSourceTest.xml; do
             grep -o '<testsuite [^>]*>' "$report"
             "$py" - "$report" $must <<'PY'
           import sys, xml.etree.ElementTree as ET
@@ -86,7 +86,7 @@ jobs:
         run: |
           for pair in "MacMediaSourceTest:runsTheRealAppleScript musicPartLeavesAClosedMusicClosed limitedPartRunsOnAMac" \
               "MacAppleScriptTest:mainWithNoAppsPrintsNothing mainLeavesAClosedMusicClosed aRealPollWhileMusicIsClosedShowsNothing mainCleansTheFieldsAPartReturns aPartThatFailsComesBackAsAnErrorLine theTimeLimitCutsAnAppThatIsSlowToAnswer theButtonScriptsCompileAndLeaveAClosedMusicClosed"; do
-            for report in versions/*/build/test-results/test/TEST-dev.beli.skylyrics.media.${pair%%:*}.xml; do
+            for report in versions/*/build/test-results/*/TEST-dev.beli.skylyrics.media.${pair%%:*}.xml; do
               grep -o '<testsuite [^>]*>' "$report"
               python3 - "$report" ${pair#*:} <<'PY'
           import sys, xml.etree.ElementTree as ET
@@ -104,7 +104,7 @@ jobs:
         if: failure()
         run: |
           py=$(command -v python3 || command -v python)
-          for f in versions/*/build/test-results/test/*.xml; do
+          for f in versions/*/build/test-results/*/*.xml; do
             [ -f "$f" ] || continue
             "$py" - "$f" <<'PY'
           import sys, xml.etree.ElementTree as ET
