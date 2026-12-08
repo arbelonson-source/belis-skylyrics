@@ -20,7 +20,9 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.FilterMode;
 
 import net.minecraft.client.Minecraft;
+//? if <26.4 {
 import net.minecraft.client.renderer.texture.DynamicTexture;
+//?}
 import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -143,7 +145,11 @@ public final class AlbumArt {
 	private volatile long uploadedGen = -1;
 	/** The generation at which the current song (or its cover being dropped) began; covers uploaded before it are another song's. */
 	private volatile long songStartGen = 0;
+	//? if >=26.4 {
+	/*private @Nullable GpuImage texture;
+	*///?} else {
 	private @Nullable DynamicTexture texture;
+	//?}
 	private String loadedUrl = "";
 	/** A {@link #loadedUrl} no cover address is, not even a song's missing one (""): whatever comes next is loaded. */
 	private static final String RELOAD = "\0";
@@ -439,6 +445,12 @@ public final class AlbumArt {
 		}
 		NativeImage image = taken.image();
 		Minecraft mc = Minecraft.getInstance();
+		//? if >=26.4 {
+		/*if (texture == null) {
+			texture = new GpuImage(TEXTURE, "SkyLyrics album art");
+		}
+		texture.set(image);
+		*///?} else {
 		if (texture == null) {
 			texture = new DynamicTexture(() -> "SkyLyrics album art", image) {
 				{
@@ -451,6 +463,7 @@ public final class AlbumArt {
 			texture.setPixels(image);
 			texture.upload();
 		}
+		//?}
 		// Stamped with the image's own change, not the current one: a load() during the upload leaves this cover marked as the old song's
 		markUploaded(taken.gen());
 	}
