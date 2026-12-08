@@ -1,6 +1,66 @@
 # NeoForge feasibility (Minecraft 1.21.11 only, this branch never lands)
 
-<!-- SUMMARY -->
+## Summary (2026-12-08, queue item Q-G66)
+
+**Verdict: a NeoForge port is much cheaper than "weeks".** The shared code compiles for NeoForge with only small, local
+changes, and a 1.21.11 jar builds. **It has never been started in a game**, so nothing below says it works when played.
+
+How far the goals got:
+
+- (a) the NeoForge jar compiles: **yes** (`belis-skylyrics-0.9.0+1.21.11-neoforge.jar`, dbus-java nested inside).
+- (b) the common code compiles for both loaders: **yes**. 4,549 shared tests ran on the NeoForge node: 13 failed in the
+  first run (2 were mine and are fixed; the rest need NeoForge's loader started inside the test run), 25 skipped. The
+  updater's tests and the Fabric-only ones are left out there. The three mixin test classes pass against NeoForge's
+  patched Minecraft classes, so every mixin target exists.
+- (c) entry point, sky and HUD drawing, key bindings through NeoForge events: **written and compiling, not played**.
+- (d) the settings screen from the Mods list's Config button: **written and compiling, not played**.
+- (e) Fabric build of all 9 versions: FABRIC_RESULT
+
+Build structure: a second Stonecutter node `1.21.11-neoforge` with its own build script (details below). It was set up
+within the first hour, so no fallback was needed.
+
+Booting it (orchestrator): `gh workflow run screenshots.yml --ref feat/neoforgeQG66 -f version=1.21.11 -f
+mod_ref=feat/neoforgeQG66 -f loader=neoforge` (the `--ref` must be this branch: it holds the changed game-check.sh).
+Never run yet. It is a NeoForge **development** run, not the jar in a mods folder, so it does not prove the nested
+dbus-java loads. Things to look at: it boots with the mixins applied; lyrics in the sky, also behind water and glass;
+top bar and record card above the boss bars; hat layer; title screen lyrics; J and N keys and the Controls list; the
+Mods list's Config button; leaving and rejoining a world.
+
+GitHub's `build` workflow will be **red** on this branch: its `./gradlew build` also builds the NeoForge node, whose
+tests that need the loader fail.
+
+### Blockers and open points
+
+1. Not booted: mixin injections, event order (the mod starts inside `RegisterKeyMappingsEvent`), the level render
+   stages used for drawing and the HUD layers are all untested.
+2. Tests that bootstrap Minecraft need NeoForge's JUnit support (ModDevGradle `unitTest`), not set up.
+3. The updater is switched off on NeoForge (`Platform.UPDATES`): it only knows fabric.mod.json, Fabric's version rules
+   and the Fabric jar names. Its settings rows and texts still show.
+4. Jade and WTHIT hookups are not written for NeoForge, so the top bar will not step aside for their panels.
+5. Attack key: NeoForge has no event with the click count; `InteractionKeyMappingTriggered` also fires while mining.
+6. dbus-java inside NeoForge's jar-in-jar (module loading, its ServiceLoader transport) is untested.
+7. Sodium and Iris on NeoForge are untested.
+8. src/neoforge is not run through Stonecutter. For more versions its code must move to where `//?` comments work.
+9. Stonecutter trap found: the `.drawString(` to `.text(` swap runs backwards on any second 1.21.11 node and broke
+   `LyricLine.text()`. Guarded by loader now; every other "only forwards" swap needs the same care per new node.
+
+### Cost of a full port (estimate, helper-days; a judgement from this day, not a measurement)
+
+NeoForge has builds for all 9 versions (newest: 21.1.268, 21.4.161, 21.5.101, 21.8.57, 21.10.64, 21.11.48, 26.1.2.130,
+26.2.0.95, 26.3.0.119, checked on maven.neoforged.net).
+
+| Area | Helper-days |
+|---|---|
+| Finish 1.21.11 (boot fixes, attack key, tests under the loader, jar in a real install) | 2 |
+| 1.21.1 to 1.21.10 (older HUD and world-render events; 1.21.1 draws differently) | 3.5 |
+| 26.1.2, 26.2, 26.3 | 2 |
+| Updater for NeoForge jars | 1.5 |
+| Jade, WTHIT, Sodium, Iris | 1 |
+| CI matrix and test games (install NeoForge for real, 9 versions, look at pictures) | 2 |
+| Release packaging (jar names, release.yml jar count, notes, README, store pages) | 1 |
+| **Total** | **about 13 (10 to 17)** |
+
+The ongoing cost is separate: every change would then have to hold on 18 jars instead of 9.
 
 ## Survey: every Fabric touch point (main at f8a07a38)
 
@@ -41,4 +101,6 @@ patched jar, per version.
 One Stonecutter tree, a second node `1.21.11-neoforge` (settings.gradle.kts) with its own build script
 (build.neoforge.gradle.kts, ModDevGradle 2.0.149, NeoForge 21.11.48). Constants `fabric` / `neoforge` for `//?`
 comments. Loader code and `neoforge.mods.toml` are in src/neoforge, which only that node reads. `util/Platform` holds
-every question the mod asks its loader. The Fabric build scripts are untouched.
+every question the mod asks its loader. build.gradle.kts (Fabric) is untouched; settings.gradle.kts,
+stonecutter.gradle.kts and stonecutter.properties.toml gained the node. The neoforge jar is not copied to build/libs, so
+release.yml would not pick it up.
