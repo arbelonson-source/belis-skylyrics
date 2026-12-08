@@ -482,4 +482,85 @@ class NeteaseClientTest {
 		songs(song(80, "A Made-Up Song", "名前", 201_200));
 		assertFalse(client.find(track("A Made-Up Song", "Made Up Band", 200_000)).found());
 	}
+
+
+	private long firstLyricIdAsked() {
+		return asked.stream().filter(a -> a.contains("/song/lyric")).map(a -> Long.parseLong(a.replaceAll(".*id=(\\d+).*", "$1"))).findFirst().orElse(-1L);
+	}
+
+	@Test
+	void theCopyWithTheExactTitleIsAskedBeforeAnEditOfIt() throws Exception {
+		songs(song(1, "A Made-Up Song (2011 Remaster)", "Made Up Band", 200_000), song(2, "A Made-Up Song", "Made Up Band", 200_000));
+		lyric(1, LYRIC);
+		lyric(2, LYRIC);
+		assertTrue(client.find(track("A Made-Up Song", "Made Up Band", 200_000)).found());
+		assertEquals(2, firstLyricIdAsked());
+	}
+
+	@Test
+	void aSameArtistCopyExactlyFourSecondsOffIsTheSong() throws Exception {
+		songs(song(1, "A Made-Up Song", "Made Up Band", 204_000));
+		lyric(1, LYRIC);
+		assertTrue(client.find(track("A Made-Up Song", "Made Up Band", 200_000)).found());
+	}
+
+	@Test
+	void aCopyUnderAnotherAlphabetsArtistNameExactlyOneSecondOffIsTheSong() throws Exception {
+		songs(song(1, "A Made-Up Song", "某人", 201_000));
+		lyric(1, LYRIC);
+		assertTrue(client.find(track("A Made-Up Song", "Made Up Band", 200_000)).found());
+	}
+
+	@Test
+	void theSameArtistsCopyIsAskedBeforeAnotherAlphabetsCloserOne() throws Exception {
+		songs(song(1, "A Made-Up Song", "某人", 200_000), song(2, "A Made-Up Song", "Made Up Band", 203_000));
+		lyric(1, LYRIC);
+		lyric(2, LYRIC);
+		assertTrue(client.find(track("A Made-Up Song", "Made Up Band", 200_000)).found());
+		assertEquals(2, firstLyricIdAsked());
+	}
+
+	@Test
+	void aSecondCopyByTheBandWithGuestsIsNotTwoDifferentArtists() throws Exception {
+		songs(song(1, "A Made-Up Song", "Made Up Band", 200_000), song(2, "A Made-Up Song", "Made Up Band & Friends", 200_000));
+		lyric(1, LYRIC);
+		assertTrue(client.find(track("A Made-Up Song", "Made Up Band", 200_000)).found());
+	}
+
+	@Test
+	void aBlankTitleAsksNothing() throws Exception {
+		assertFalse(client.find(track("", "Made Up Band", 200_000)).found());
+		assertTrue(asked.isEmpty());
+	}
+
+	@Test
+	void aSongWithNoArtistIsSearchedOnce() throws Exception {
+		songs();
+		assertFalse(client.find(track("A Made-Up Song", "", 200_000)).found());
+		assertEquals(1, asked.size());
+	}
+
+	@Test
+	void romajiWithNoTimedLineIsNotKept() throws Exception {
+		songs(song(1, "A Made-Up Song", "Made Up Band", 200_000));
+		lyricWithRomaji(1, LYRIC, "{\"version\":1,\"lyric\":\"just some words\"}");
+		LrclibClient.Result r = client.find(track("A Made-Up Song", "Made Up Band", 200_000));
+		assertTrue(r.found());
+		assertNull(r.romaji());
+	}
+
+	@Test
+	void onlyACodeOf200IsAnAnswer() {
+		assertTrue(NeteaseClient.codeOk(com.google.gson.JsonParser.parseString("{\"code\":200}").getAsJsonObject()));
+		assertTrue(NeteaseClient.codeOk(new com.google.gson.JsonObject()), "no code at all is no refusal");
+		assertFalse(NeteaseClient.codeOk(com.google.gson.JsonParser.parseString("{\"code\":404}").getAsJsonObject()));
+		assertFalse(NeteaseClient.codeOk(com.google.gson.JsonParser.parseString("{\"code\":201}").getAsJsonObject()));
+	}
+
+	@Test
+	void aFirstSungLineWithAnEnglishLabelIsNotACredit() {
+		String lyric = "[00:00.00]lyrics: la la la\n[00:05.00]second line";
+		assertEquals(lyric, NeteaseClient.withoutLeadingCredits(lyric));
+		assertEquals("[00:05.00]second line", NeteaseClient.withoutLeadingCredits("[00:00.00] 作词 : 某人\n[00:05.00]second line"));
+	}
 }

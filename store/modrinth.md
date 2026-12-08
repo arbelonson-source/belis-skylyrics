@@ -49,6 +49,7 @@ It's free and open source, and it always will be.
 - **Lyrics in the sky**, in time with the song. Pick a layout: **Arc** puts the line being sung on a gentle curve, **Lines** shows the previous and next lines too, and **World** places each word in the world around you as it's sung.
 - **Word-by-word animation**: words appear as they are sung. Or pick Fade, Rise, Pop, Type or Slide, plus a karaoke fill and a small pulse on each new line.
 - **A top bar** with the album cover, the song name and the line being sung, a clock on its left and your frames per second and ping on its right.
+- **Themes**: ready-made looks (Neon, Minimal, Karaoke, Retro, Dreamy, Rainbow and more) in one click; a theme changes only what it sets, so your other settings stay as you made them.
 - **Five letter styles**: Bold, Smooth, Round, Handwritten or the Minecraft font, with an optional **Depth** edge that makes the letters look 3D.
 - **Colours**: a soft periwinkle to start with, other colours you pick, the album cover's colour, or rainbow. Glow, shadow and opacity are all adjustable.
 - **Stays bright with shaders**: the lyrics can be drawn on top of the finished picture, so shader packs, clouds, rain and fog don't dim them.
@@ -61,6 +62,7 @@ It's free and open source, and it always will be.
 - **Romaji** under Japanese and Korean lyrics: an optional small line of Latin letters under the line being sung
 - **Your own .lrc files** (Linux): a "Song.lrc" next to your music file is used before any lyrics site
 - **Spotify Web** follows your Spotify account, even when the song plays on your phone. It needs Spotify Premium and a free developer app, set up once on the **Music** tab. The song library (press **N**) shows your liked songs and playlists.
+- **Lyrics on the title screen**: under the buttons of the main menu (on at first; **Display → Main menu** turns it off).
 - **Demo song** with made-up lyrics, for trying the settings without music.
 - Works with Sodium, Iris and shader packs, and was played next to Jade, WTHIT, Xaero's Minimap and World Map, AppleSkin, ImmediatelyFast, Entity Culling, Distant Horizons, Zoomify, Dynamic FPS, Continuity and BetterF3. Client side only, so it works in single player and on any server.
 

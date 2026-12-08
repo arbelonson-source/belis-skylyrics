@@ -90,4 +90,11 @@ class FrameStatsTest {
 		assertThrows(IllegalArgumentException.class, () -> FrameStats.parse("a=b 5"));
 		assertThrows(IllegalArgumentException.class, () -> FrameStats.parse("a/b 5"));
 	}
+
+	@Test
+	void theMemoryLineIsOneLineAScriptCanWaitFor() {
+		assertEquals("MEMORY label=start used_mb=412 max_mb=4096 mod_threads=7 threads=61",
+				FrameStats.memoryLine("start", 412L * 1024 * 1024 + 5, 4096L * 1024 * 1024, 7, 61));
+		assertThrows(IllegalArgumentException.class, () -> FrameStats.memoryLine("two words", 1, 1, 0, 0));
+	}
 }

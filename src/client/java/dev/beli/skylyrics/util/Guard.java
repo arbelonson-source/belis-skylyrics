@@ -41,7 +41,7 @@ public final class Guard {
 	private static final Guard SHARED = new Guard(System::nanoTime, new Sink() {
 		@Override
 		public void first(String what, Throwable error) {
-			LOG.error("Error in {}; its drawing pauses for a few seconds (later ones are only counted)\n{}", what, scrubbedTrace(error));
+			LOG.error(firstMessage(what, error));
 		}
 
 		@Override
@@ -49,6 +49,30 @@ public final class Guard {
 			LOG.error("{} more error(s) in {} in the last minute", errors, what);
 		}
 	});
+
+	private static volatile java.util.function.Supplier<String> context = () -> "";
+
+	/** Sets where the tag on the first error line comes from (see {@link ErrorContext}); read when the error happens, so a changed layout shows. */
+	public static void setContext(java.util.function.Supplier<String> tag) {
+		context = tag == null ? () -> "" : tag;
+	}
+
+	/** The tag as it reads now, "" if none is set or it fails. */
+	public static String contextTag() {
+		try {
+			String tag = context.get();
+			return tag == null ? "" : tag;
+		} catch (Throwable t) {
+			return "";
+		}
+	}
+
+	/** The first error of a feature as logged in full: its tag, what failed, and the scrubbed stack trace. */
+	public static String firstMessage(String what, Throwable error) {
+		String tag = contextTag(); // never throws: the tag must not be what fails
+		return (tag.isEmpty() ? "" : tag + " ") + "Error in " + what
+				+ "; its drawing pauses for a few seconds (later ones are only counted)\n" + scrubbedTrace(error);
+	}
 
 	/** The error with its stack trace and causes as text for the log, minus the player's home folder, tokens and sign-in codes. */
 	public static String scrubbedTrace(Throwable error) {

@@ -1,0 +1,158 @@
+# Q-G31 soak: about 45 minutes of the demo song on repeat, the settings screen and the song library opened over and
+# over, and F3 shots plus a memory and frame-time reading at the start, in the middle (about 20 minutes) and at the end.
+# Run it (on 1.21.11; the job's limit is 60 minutes, this takes about 45 of play):
+#   gh workflow run screenshots.yml --ref <branch> -f version=1.21.11 -f script=.github/checks/soak-QG31.txt
+# The demo song is 78 s long and loops by itself, so the list changes about 35 times without any seek.
+#
+# What to read, in the run's log (grep MEMORY and FRAMES) and the three pictures:
+#  - "Test hook: MEMORY label=soak-start|soak-mid|soak-end used_mb=.. mod_threads=.. threads=..": the heap the game keeps
+#    after a garbage collection. Steady is what we want: the middle and the end within a few MB of each other (the
+#    start is lower, nothing has been drawn or opened yet). A heap that climbs from the middle to the end by tens of
+#    MB, or mod_threads (the threads named SkyLyrics) that differ between the three readings, is something growing.
+#  - "FRAMES label=soak-start|soak-mid|soak-end frames=.. avg_ms=.. p95_ms=.. max_ms=..": the frame time over 30 s with
+#    the frame limit off (uncap). The three should be alike; an avg_ms at the end well above the start's (say 30 % more
+#    on a quiet machine) is work that gets slower as songs play. These test games run slowly, so compare the three
+#    numbers with each other, not with a real PC.
+#  - shots soak-start-f3, soak-mid-f3, soak-end-f3: the game with F3 open at those three moments (its memory and fps lines
+#    are in the picture too, the allocated figure there includes garbage not collected yet, so the MEMORY lines are
+#    the ones to compare). The lyrics, the top bar and the Record card should look the same in all three.
+#  - a command that fails shows in the summary's list of commands the hook couldn't run: there should be none.
+
+cmd weather clear
+cmd time set midnight
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+look 0 -20
+uncap
+sleep 10
+
+# Start
+memory soak-start
+debug on
+sleep 3
+shot soak-start-f3
+debug off
+frames soak-start 30
+wait FRAMES label=soak-start
+
+# Round 1: settings (tab 0), the library, and the song playing on
+sleep 120
+gui 0
+sleep 4
+close
+sleep 90
+screen dev.beli.skylyrics.gui.LibraryScreen
+sleep 4
+key down
+sleep 1
+close
+sleep 80
+
+# Round 2: settings (tab 1), the library, and the song playing on
+sleep 120
+gui 1
+sleep 4
+close
+sleep 90
+screen dev.beli.skylyrics.gui.LibraryScreen
+sleep 4
+key down
+sleep 1
+close
+sleep 80
+
+# Round 3: settings (tab 2), the library, and the song playing on
+sleep 120
+gui 2
+sleep 4
+close
+sleep 90
+screen dev.beli.skylyrics.gui.LibraryScreen
+sleep 4
+key down
+sleep 1
+close
+sleep 80
+
+# Round 4: settings (tab 3), the library, and the song playing on
+sleep 120
+gui 3
+sleep 4
+close
+sleep 90
+screen dev.beli.skylyrics.gui.LibraryScreen
+sleep 4
+key down
+sleep 1
+close
+sleep 80
+
+# Middle (about 20 minutes in)
+memory soak-mid
+debug on
+sleep 3
+shot soak-mid-f3
+debug off
+frames soak-mid 30
+wait FRAMES label=soak-mid
+
+# Round 5: settings (tab 4), the library, and the song playing on
+sleep 120
+gui 4
+sleep 4
+close
+sleep 90
+screen dev.beli.skylyrics.gui.LibraryScreen
+sleep 4
+key down
+sleep 1
+close
+sleep 80
+
+# Round 6: settings (tab 0), the library, and the song playing on
+sleep 120
+gui 0
+sleep 4
+close
+sleep 90
+screen dev.beli.skylyrics.gui.LibraryScreen
+sleep 4
+key down
+sleep 1
+close
+sleep 80
+
+# Round 7: settings (tab 1), the library, and the song playing on
+sleep 120
+gui 1
+sleep 4
+close
+sleep 90
+screen dev.beli.skylyrics.gui.LibraryScreen
+sleep 4
+key down
+sleep 1
+close
+sleep 80
+
+# Round 8: settings (tab 2), the library, and the song playing on
+sleep 120
+gui 2
+sleep 4
+close
+sleep 90
+screen dev.beli.skylyrics.gui.LibraryScreen
+sleep 4
+key down
+sleep 1
+close
+sleep 80
+
+# End (about 45 minutes in)
+memory soak-end
+debug on
+sleep 3
+shot soak-end-f3
+debug off
+frames soak-end 30
+wait FRAMES label=soak-end
