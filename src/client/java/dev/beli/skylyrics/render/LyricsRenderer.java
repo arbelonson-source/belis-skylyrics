@@ -231,6 +231,8 @@ public final class LyricsRenderer {
 	private long wrapCacheEpoch;
 	private @Nullable Pending pending;
 	private final WorldWords worldWords = new WorldWords();
+	/** The World words of this frame when they go on the HUD (see {@link ScreenLayer#worldWordsOnScreen}). */
+	private final ScreenWords screenWords = new ScreenWords();
 	/** Notices a jump back of the song time (a seek or a restart) between frames of the World words. */
 	private final SeekWatch worldSeek = new SeekWatch();
 
@@ -452,6 +454,7 @@ public final class LyricsRenderer {
 		if (cfg.layout != Layout.ARC) {
 			arcAnchors.clear();
 		}
+		screenWords.clear(); // never draw a frame's words twice, or after the layout changed
 		if (cfg.layout == Layout.WORLD && !shown.instrumental()) {
 			renderWorldWords(context, mc, cfg, camera, time, now);
 			return;
@@ -940,6 +943,16 @@ public final class LyricsRenderer {
 		}
 		Font.DisplayMode mode = cfg.seeThroughBlocks ? Font.DisplayMode.SEE_THROUGH : Font.DisplayMode.NORMAL;
 		int wordsRgb = cfg.worldTint ? SkyTint.tint(rgb(), SkyTint.sky(), SkyTint.AMOUNT) : rgb();
+		if (ScreenLayer.worldWordsOnScreen(cfg)) {
+			// With a shader pack the pack's fog and haze would wash the words out in the world: the same cards go to the HUD
+			screenWords.clear();
+			//? if >=26.1 {
+			/*worldWords.render(context.poseStack(), screenWords, camera, mode, style, wordsRgb, alpha, cfg.glow, daylight, cfg.size, light, now);
+			*///?} else {
+			worldWords.render(context.matrices(), screenWords, camera, mode, style, wordsRgb, alpha, cfg.glow, daylight, cfg.size, light, now);
+			//?}
+			return;
+		}
 		//? if >=26.1 {
 		/*worldWords.render(context.poseStack(), context.submitNodeCollector(), camera, mode, style, wordsRgb, alpha, cfg.glow, daylight, cfg.size, light, now);
 		*///?} else {
@@ -1256,6 +1269,9 @@ public final class LyricsRenderer {
 	}
 
 	private void drawHud(GuiGraphics g, DeltaTracker delta) {
+		if (!screenWords.isEmpty()) {
+			screenWords.draw(g, Minecraft.getInstance().font);
+		}
 		Pending frame = pending;
 		pending = null;
 		if (frame == null) {

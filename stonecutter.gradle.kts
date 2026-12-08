@@ -72,6 +72,7 @@ stonecutter parameters {
 			replace("g.pose().translate(", "dev.beli.skylyrics.gui.Gui2D.translate(g, ")
 			replace("g.pose().scale(", "dev.beli.skylyrics.gui.Gui2D.scale(g, ")
 			replace("g.pose().rotate(", "dev.beli.skylyrics.gui.Gui2D.rotate(g, ")
+			replace("g.pose().mul(", "dev.beli.skylyrics.gui.Gui2D.mul(g, ")
 			replace("g.nextStratum()", "dev.beli.skylyrics.gui.Gui2D.nextLayer(g)")
 			replace("camera.position()", "camera.getPosition()")
 		}
