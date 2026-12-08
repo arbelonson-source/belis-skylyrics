@@ -8,13 +8,15 @@ changes, and a 1.21.11 jar builds. **It has never been started in a game**, so n
 How far the goals got:
 
 - (a) the NeoForge jar compiles: **yes** (`belis-skylyrics-0.9.0+1.21.11-neoforge.jar`, dbus-java nested inside).
-- (b) the common code compiles for both loaders: **yes**. 4,549 shared tests ran on the NeoForge node: 13 failed in the
-  first run (2 were mine and are fixed; the rest need NeoForge's loader started inside the test run), 25 skipped. The
-  updater's tests and the Fabric-only ones are left out there. The three mixin test classes pass against NeoForge's
+- (b) the common code compiles for both loaders: **yes**. 4,549 shared tests ran on the NeoForge node: 11 fail (in 10
+  classes), all believed to need NeoForge's loader started inside the test run, and 25 are skipped. The updater's tests
+  and the Fabric-only ones are left out there. The three mixin test classes pass against NeoForge's
   patched Minecraft classes, so every mixin target exists.
 - (c) entry point, sky and HUD drawing, key bindings through NeoForge events: **written and compiling, not played**.
 - (d) the settings screen from the Mods list's Config button: **written and compiling, not played**.
-- (e) Fabric build of all 9 versions: FABRIC_RESULT
+- (e) Fabric build of all 9 versions: **green**. `./gradlew --continue build` through remote.sh on builder-48gb (commit 0cad99bf, 21 min):
+  all 9 Fabric jars built, 4,747 to 4,750 tests per version, no failures. The job as a whole ended red only because of
+  `:1.21.11-neoforge:test`. Fabric behaviour was not checked in a test game.
 
 Build structure: a second Stonecutter node `1.21.11-neoforge` with its own build script (details below). It was set up
 within the first hour, so no fallback was needed.
