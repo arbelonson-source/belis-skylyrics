@@ -75,10 +75,10 @@ on:
         description: Shader pack for Iris (a Modrinth project name like complementary-reimagined, or a https link to its .zip; empty = none)
         default: ''
       loader:
-        description: Mod loader to play on (quilt = Quilt Loader with the same Fabric API, Sodium and Iris)
+        description: Mod loader to play on (quilt = Quilt Loader with the same Fabric API, Sodium and Iris; neoforge = 1.21.11 only, no other mods)
         type: choice
         default: fabric
-        options: [fabric, quilt]
+        options: [fabric, quilt, neoforge]
       extra_mods:
         description: 'Other Fabric mods to play next to the mod: Modrinth project names separated by commas (jade,appleskin; empty = none)'
         default: ''
@@ -101,7 +101,7 @@ jobs:
       SCRIPT: ${{ inputs.script }}
       SIZE: ${{ inputs.size }}
       SHADERPACK: ${{ inputs.shaderpack }}
-      LOADER: ${{ inputs.loader == 'quilt' && 'quilt' || '' }}
+      LOADER: ${{ (inputs.loader == 'quilt' || inputs.loader == 'neoforge') && inputs.loader || '' }}
       EXTRA_MODS: ${{ inputs.extra_mods }}
       RELEASE_JAR: ${{ inputs.release_jar }}
       UPDATE_TO: ${{ inputs.update_to }}
@@ -147,7 +147,7 @@ jobs:
         # A released jar is played as it is; nothing to build
         if: env.RELEASE_JAR == ''
         working-directory: mod
-        run: chmod +x ./gradlew && ./gradlew ":$VERSION:assemble"
+        run: chmod +x ./gradlew && ./gradlew ":$VERSION${{ inputs.loader == 'neoforge' && '-neoforge' || '' }}:assemble"
       - name: play the check
         working-directory: mod
         run: |

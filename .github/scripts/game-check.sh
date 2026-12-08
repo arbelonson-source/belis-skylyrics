@@ -7,7 +7,8 @@
 #   OUT=out bash .github/scripts/game-check.sh 26.3 .github/checks/example.txt
 # OUT is where the pictures and logs go (default check-out), SIZE the window (default 1280x720), GRAPHICS the
 # graphics backend 26.x asks for (opengl, the default; vulkan; or default, the game's own pick), SHADERPACK a shader pack
-# for Iris (see below; empty = none), LOADER quilt to play on Quilt Loader instead of Fabric Loader (empty = Fabric).
+# for Iris (see below; empty = none), LOADER quilt to play on Quilt Loader instead of Fabric Loader (empty = Fabric), or
+# neoforge for the 1.21.11-neoforge node: a NeoForge development run, with no other mods.
 #
 # RELEASE_JAR (a release tag like v0.8.0; empty = the normal check) plays a RELEASED jar instead of a fresh build, with the
 # in-game updater on (updates INSTALL), and checks that the updater takes it to the newest release (UPDATE_TO, default what
@@ -33,6 +34,9 @@ SUMMARY=${GITHUB_STEP_SUMMARY:-/dev/null}
 WORK=$(realpath -m .check)
 # build.gradle.kts: runProductionClient plays 1.21.11 in run-prod and every other version in run-prod-<version>
 if [ "$VER" = 1.21.11 ]; then RUN=$(realpath -m run-prod); else RUN=$(realpath -m "run-prod-$VER"); fi
+# build.neoforge.gradle.kts: the NeoForge node has its own game folder
+PROJECT=$VER
+if [ "${LOADER:-}" = neoforge ]; then PROJECT=$VER-neoforge; RUN=$(realpath -m "run-prod-$PROJECT"); fi
 LOG=$RUN/logs/latest.log
 GAME=""
 RELEASE_JAR=${RELEASE_JAR:-}
@@ -50,7 +54,8 @@ game_java() {
 	local p
 	for p in /proc/[0-9]*; do
 		[ "$(cat "$p/comm" 2>/dev/null)" = java ] || continue
-		tr '\0' ' ' < "$p/cmdline" 2>/dev/null | grep -q 'skylyrics.testHook' || continue
+		# NeoForge's run passes its Java settings in an argument file: there the game folder alone tells the game apart
+		[ "${LOADER:-}" = neoforge ] || tr '\0' ' ' < "$p/cmdline" 2>/dev/null | grep -q 'skylyrics.testHook' || continue
 		[ "$(readlink "$p/cwd" 2>/dev/null)" = "$RUN" ] || continue
 		echo "${p#/proc/}"
 		return 0
@@ -118,6 +123,13 @@ for raw in "${LINES[@]}"; do
 		fail "bad sleep line in the script: \"$line\" (seconds, like sleep 2.5)"
 	fi
 done
+
+if [ "${LOADER:-}" = neoforge ]; then
+	[ "$VER" = 1.21.11 ] || fail "NeoForge is only set up for 1.21.11"
+	[ -z "${SHADERPACK:-}${EXTRA_MODS_DIR:-}$RELEASE_JAR" ] || fail "NeoForge plays with no shader pack, extra mods or release jar"
+	# NeoForge's own loading window needs more of a graphics card than the virtual screen has
+	echo 'earlyWindowControl = false' > "$RUN/config/fml.toml"
+fi
 
 # A world to stand in, made by the same version's dedicated server (its worlds open fine in single player).
 # Peaceful, so nothing attacks the player at night; creative, like the SkyTest world of the local test games.
@@ -245,7 +257,7 @@ export SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER=skip
 export ALSOFT_DRIVERS=null
 start_game() { # the game in the background, its console in $1
 	LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 ${SCREEN_W}x${SCREEN_H}x24" \
-		./gradlew --no-configuration-cache ":$VER:runProductionClient" -PquickPlay=SkyTest -PwindowSize="$SIZE" ${LOADER:+-Ploader="$LOADER"} ${EXTRA_MODS_DIR:+-Pextra_mods_dir="$EXTRA_MODS_DIR"} ${RELEASE_JAR:+-Pjar_from_mods=true} \
+		./gradlew --no-configuration-cache ":$PROJECT:runProductionClient" -PquickPlay=SkyTest -PwindowSize="$SIZE" ${LOADER:+-Ploader="$LOADER"} ${EXTRA_MODS_DIR:+-Pextra_mods_dir="$EXTRA_MODS_DIR"} ${RELEASE_JAR:+-Pjar_from_mods=true} \
 		> "$1" 2>&1 &
 	GAME=$!
 	CONSOLE=$1
