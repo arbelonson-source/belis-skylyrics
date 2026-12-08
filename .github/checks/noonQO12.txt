@@ -58,10 +58,10 @@ shot qo12-minimal-t12000
 cmd time set midnight
 sleep 4
 shot qo12-minimal-night
-gui 1
+gui 2
 sleep 3
 shot qo12-pick-minimal
-gui 0
+close
 sleep 2
 
 # Retro (green Arc, typewriter)
@@ -89,6 +89,6 @@ shot qo12-retro-t12000
 cmd time set midnight
 sleep 4
 shot qo12-retro-night
-gui 1
+gui 2
 sleep 3
 shot qo12-pick-retro
