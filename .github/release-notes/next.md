@@ -19,7 +19,6 @@ This release makes the World lyrics readable with a shader pack and adds a "Look
 ### Fixed
 
 - **Two Hebrew settings words.** The Opacity slider was labelled "transparency", the opposite of what it does, and the "Auto" choice read like the word for a car. They now say "אטימות" and "אוטומטי". *(tested only)*
-
 - **Lyrics file saved as plain "Unicode".** A .lrc file beside a song that was saved as UTF-16 without the invisible marker some programs leave is now read, instead of being ignored in favour of the lyrics sites; and a song address written as `file:////server/share/...` is no longer treated as a file on this computer (on Windows it pointed at another machine's share). *(tested only)*
 - **Updates on Quilt Loader.** SkyLyrics now finds its jar in the mods folder you gave Quilt with `-Dloader.modsDir` (it only knew Fabric's setting), and a jar Quilt gives no single path for no longer hides the "update available" notice. *(tested only)*
 - **Iris answering oddly.** If a version of Iris answers the "is a shader pack on?" question with an error or an unexpected kind of answer, SkyLyrics now takes it as no shaders and says so once in the log, instead of the error reaching the game's frame. *(tested only)*
