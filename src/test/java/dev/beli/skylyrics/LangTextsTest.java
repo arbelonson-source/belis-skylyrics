@@ -348,6 +348,14 @@ class LangTextsTest {
 	}
 
 	@Test
+	void hebrewCallsOpacityAndAutomaticByTheirNames() throws IOException {
+		// The slider goes up to fully solid, so "transparency" says the opposite; and "אוטו" alone is a car
+		Map<String, String> he = read(LANG.resolve("he_il.json"));
+		assertEquals("אטימות", he.get(Tr.key("Opacity")));
+		assertEquals("אוטומטי", he.get(Tr.key("Auto")));
+	}
+
+	@Test
 	void theSpanishEveryCountryGetsHasNoWordsOnlySpainSays() throws IOException {
 		// es_es.json is also the Spanish of Mexico, Argentina, Chile ... (see TrTest.regionalCopiesMatchTheirBaseLanguage)
 		List<String> spainOnly = List.of("ordenador", "ordenadores", "móvil", "coger", "coge", "cogido", "vosotros", "vosotras",

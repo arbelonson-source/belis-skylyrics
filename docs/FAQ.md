@@ -102,7 +102,7 @@ On Windows it works with any user name, accents, Hebrew or spaces included, and 
 
 ## Does it work with shaders, Sodium and Iris?
 
-Yes. Shader packs can make the sky darker and paint clouds over things, so the mod can draw the lyrics on top of the finished picture to keep them bright. This is the **Draw on top** setting under **Look**. On **Auto** it does this whenever a shader pack is on, when **See through blocks** is on, when it rains and you are out in the open, or, with **Show underground too** on, when you are in a cave or under a roof (see "Why don't I see lyrics in caves?"). Under a roof or in a cave, rain alone doesn't do it: there the blocks hide the lyrics as they do in dry weather. If the lyrics still look dim, set it to **Always**.
+Yes. Shader packs can make the sky darker and paint clouds over things, so the mod can draw the lyrics on top of the finished picture to keep them bright. This is the **Draw on top** setting under **Look**. On **Auto** it does this whenever a shader pack is on, when **See through blocks** is on, when it rains and you are out in the open, or, with **Show underground too** on, when you are in a cave or under a roof (see "Why don't I see lyrics in caves?"). Under a roof or in a cave, rain alone doesn't do it: there the blocks hide the lyrics as they do in dry weather. If the lyrics still look dim in Arc or Lines, set it to **Always**. The **World** layout (where this setting is hidden) draws its words on top only with a shader pack on and the setting on **Auto**; then hills and blocks no longer hide them.
 
 ## Does it work with Replay Mod or Flashback?
 
@@ -132,7 +132,7 @@ With the **Arc** and **Lines** layouts, the lyrics stay visible underground at f
 - **Hide in caves** (Display tab) is off. It hides the lyrics on purpose when there is no open sky above you, and it wins over Show underground too.
 - **Draw on top** is not on **Never**, which keeps the lyrics inside the world, where rock can hide them.
 
-The **World** layout puts its words in the world around you, so with **See through blocks** off, blocks can hide them. It is on at first; keep it on (Look tab) to see them through walls.
+The **World** layout puts its words in the world around you, so with **See through blocks** off, blocks can hide them (except with a shader pack on and **Draw on top** on **Auto**, which draws the words on top). It is on at first; keep it on (Look tab) to see them through walls.
 
 ## In the World layout, a long line keeps starting over at the top. Is that a bug?
 
