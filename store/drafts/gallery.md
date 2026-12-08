@@ -11,11 +11,23 @@ Upload in this order. All six were taken in the real game on Minecraft 1.21.11 (
 
 ## To refresh for 0.9.1
 
-Checked on 2026-12-05 against newer test-game pictures in `/home/shrek/.claude/night-shift/skylyrics-shots/` (boot264, noon44*, pinyin48). Nothing here shows an old setting name, but some pictures no longer look like the game:
+Checked on 2026-12-08 against the 0.9.1 release notes and newer test-game pictures in `/home/shrek/.claude/night-shift/skylyrics-shots/` (boot264, d23c, d27-*, pinyin48). No picture shows an old setting name. Full frames, not edited, Minecraft 1.21.11, English.
 
-- `01-lines.png` (and `06-hebrew-lyrics.png`, from the same rtl282 run): taken with a long test line plus Arabic and Hebrew rows, so the rows run under the top bar, and the bar's clock touches the bar. The top bar has more room around its clock since 0.9.0 (compare `boot264/check-26.4-rc-1/lines-night.png`). Retake with the demo song's own lines. 06 only needs a retake if you want the cleaner bar.
-- `02-arc.png`: same rtl282 run and the same top bar; retake with 01. Compare `boot264/.../arc-night.png`.
-- `05-song-library.png`: shows the end of the list, with no top bar. Still correct, but the top of the list (`boot264/.../library.png`, taken on 26.4, so retake on 1.21.11) looks better as the first picture.
-- `04-settings-looks.png`: still matches the Look tab's Themes card (Neon to Corona, same names as `noon44-pick-minimal.png`). Fine as it is.
-- `03-record-card-world.png`: still correct. It is the Record card in the bottom-left; the 0.9.1 change (card below Minecraft's "Now Playing" pop-up in the top left, 1.21.8 and later) is not shown and needs no new picture.
-- No picture shows the Romaji setting or the title-screen lyrics; add one if you want them on the page (Lyrics tab, Lines card for Romaji; Display tab, Main menu card for the title screen).
+New shots wanted (most important first):
+
+1. **World with a shader pack** (D27). World layout, Neon look, **Draw on top** on Auto, an Iris pack on (Complementary Unbound, as in `docs/sunset-shaders.jpg`), night, clear weather, demo song, looking at the sky with some terrain below. HUD on: with F1 the words go back into the world and the shot shows the old behaviour. Caption: "World layout with a shader pack: the words stay crisp."
+2. **Minimal at noon** (D23). Pick **Minimal** on the Look tab (it sets Lines) and change nothing after, or the look becomes Custom and is not darkened. No shaders, clear weather, `/time set noon`, demo song, no settings screen open. The sung line should be near black against blue sky.
+3. **Retro at noon** (D23). Same, with **Retro** (it sets Arc): words and the next word in deep green. Compare `d23c-retro-noon.png`.
+4. **Music tab with Look again** (D29). Press J, **Music** tab, with lyrics found: the **Lyrics** row and its **Look again** button both in view. The demo song never shows the button, so play a made-up test song with its own made-up .lrc (or other made-up lyrics). No real song name or lyrics.
+5. **Romaji / pinyin** (D30). Lines layout, J, **Lyrics** tab, **Lines** card, the **Romaji / pinyin** switch on and its description readable. If possible a second shot of the sky with a made-up Korean line and its small Latin-letter line under it (night, no shaders, settings closed).
+
+Existing pictures:
+
+- `01-lines.png` and `02-arc.png`: replace. They come from a run with long test lines plus Arabic and Hebrew rows that run under the top bar, and the bar's clock has less room than it has now. Retake with the demo song: Lines and Arc, Neon look, night, no shaders, top bar on.
+- `03-record-card-world.png`: still correct without a shader pack. Keep.
+- `04-settings-looks.png`: still matches the Look tab's Themes card. Keep.
+- `05-song-library.png`: still correct, but the top of the list looks better; retake on 1.21.11 if there is time (press N, grid view, demo library).
+- `06-hebrew-lyrics.png`: from the same old run as 01; retake only for the cleaner top bar.
+- Optional: the title screen with lyrics under the buttons (**Display** tab, **Main menu** on, demo song).
+
+The older pictures listed in `store/modrinth.md` and `store/curseforge.md` (`docs/*.jpg`) were not rechecked here.
