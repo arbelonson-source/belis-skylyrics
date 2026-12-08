@@ -6,6 +6,11 @@
 name: build
 on: [pull_request, push]
 
+# A newer push to a branch stops the older run of that branch, which nobody waits for any more. Every run on main is kept.
+concurrency:
+  group: build-${{ github.event_name }}-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     # A pull request from a branch of this repository was already built by its push (same commit, whose result shows
@@ -16,6 +21,10 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-24.04, windows-2025, macos-15]
+        # The test tasks take most of the time, and nine of them on one machine run only three or four at once. So a
+        # branch splits the versions over three machines per system (buildShard in stonecutter.gradle.kts picks them).
+        # main builds everything on one: it is the run that saves the Gradle cache, which then holds all versions
+        shard: ${{ fromJSON(github.ref == 'refs/heads/main' && '["all"]' || '["1","2","3"]') }}
     runs-on: ${{ matrix.os }}
     # A stuck runner would otherwise hang for hours. In December 2026 a build took 18 (Linux), 20 (Windows) and 21-24
     # (macOS) minutes, and a slow macOS runner went over the old 30 twice on one pull request
@@ -39,9 +48,14 @@ jobs:
       - name: make gradle wrapper executable
         run: chmod +x ./gradlew
       - name: build
-        run: ./gradlew build
+        run: |
+          if [ "${{ matrix.shard }}" = "all" ]; then
+            ./gradlew build
+          else
+            ./gradlew buildShard -Pshard=${{ matrix.shard }}/3
+          fi
       - name: test the release latest-mark script
-        if: matrix.os == 'ubuntu-24.04'
+        if: matrix.os == 'ubuntu-24.04' && (matrix.shard == 'all' || matrix.shard == '1')
         run: bash .github/scripts/test-may-be-latest.sh
       - name: check the music helper tests really ran
         if: matrix.os != 'macos-15'
@@ -105,5 +119,17 @@ jobs:
         if: matrix.os == 'ubuntu-24.04'
         uses: actions/upload-artifact@v7
         with:
-          name: Artifacts
+          name: Artifacts-${{ matrix.shard }}
           path: build/libs/
+
+  # One "Artifacts" download with every version's jar, as before the versions were split over machines
+  artifacts:
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - name: put the jars in one download
+        uses: actions/upload-artifact/merge@v7
+        with:
+          name: Artifacts
+          pattern: Artifacts-*
+          delete-merged: true
