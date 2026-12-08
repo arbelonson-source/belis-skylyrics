@@ -19,6 +19,8 @@ stonecutter {
 	create(rootProject) {
 		// Each one becomes its own jar. The code in git is written for vcsVersion.
 		versions("1.21.1", "1.21.4", "1.21.5", "1.21.8", "1.21.10", "1.21.11", "26.1.2", "26.2", "26.3")
+		// The NeoForge feasibility node: same Minecraft 1.21.11, its own build script (ModDevGradle instead of Loom)
+		version("1.21.11-neoforge", "1.21.11").buildscript("build.neoforge.gradle.kts")
 		vcsVersion = "1.21.11"
 	}
 }

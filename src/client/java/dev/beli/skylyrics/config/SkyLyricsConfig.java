@@ -15,7 +15,7 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
-import net.fabricmc.loader.api.FabricLoader;
+import dev.beli.skylyrics.util.Platform;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -908,7 +908,7 @@ public final class SkyLyricsConfig {
 	}
 
 	private static Path file() {
-		return FabricLoader.getInstance().getConfigDir().resolve("skylyrics.json");
+		return Platform.configDir().resolve("skylyrics.json");
 	}
 
 	private static final int MAX_SONG_OFFSET = 5000;

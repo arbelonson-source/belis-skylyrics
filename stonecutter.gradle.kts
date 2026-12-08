@@ -6,6 +6,10 @@ plugins {
 stonecutter active "1.21.11"
 
 stonecutter parameters {
+	// The loader, for //? if fabric { and //? if neoforge {
+	val loader = if (current.project.endsWith("-neoforge")) "neoforge" else "fabric"
+	constants["fabric"] = loader == "fabric"
+	constants["neoforge"] = loader == "neoforge"
 	// Names Minecraft changed: written the 1.21.11 way in src/, swapped when building newer versions
 	replacements {
 		// Only forwards: run backwards for older versions it would also turn lyric lines' text() into drawString()

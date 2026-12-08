@@ -4,6 +4,7 @@ import java.nio.file.Path;
 import java.util.Locale;
 
 import com.mojang.blaze3d.platform.InputConstants;
+//? if fabric {
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -34,6 +35,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
 import net.fabricmc.loader.api.FabricLoader;
+//?}
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -83,8 +85,13 @@ import dev.beli.skylyrics.render.RecordCard;
 import dev.beli.skylyrics.render.SkyEffects;
 import dev.beli.skylyrics.update.Updater;
 import dev.beli.skylyrics.util.Guard;
+import dev.beli.skylyrics.util.Platform;
 
+//? if fabric {
 public final class SkyLyricsClient implements ClientModInitializer {
+//?} else {
+/*public final class SkyLyricsClient {
+*///?}
 	public static final String MOD_ID = "skylyrics";
 	public static final Logger LOG = LoggerFactory.getLogger("SkyLyrics");
 
@@ -166,14 +173,14 @@ public final class SkyLyricsClient implements ClientModInitializer {
 		});
 	}
 
+	//? if fabric {
 	@Override
+	//?}
 	public void onInitializeClient() {
 		instance = this;
 		SkyLyricsConfig cfg = SkyLyricsConfig.get();
-		String version = FabricLoader.getInstance().getModContainer(MOD_ID)
-				.map(c -> c.getMetadata().getVersion().getFriendlyString())
-				.orElse("dev");
-		Path cache = FabricLoader.getInstance().getGameDir().resolve(".cache").resolve(MOD_ID);
+		String version = java.util.Objects.requireNonNullElse(Platform.modVersion(MOD_ID), "dev");
+		Path cache = Platform.gameDir().resolve(".cache").resolve(MOD_ID);
 
 		spotify = new SpotifyWebSource(() -> SkyLyricsConfig.get().spotifyClientId, cache.resolve("spotify-login.json"),
 				SkyLyricsClient::anyoneLooking);
@@ -203,6 +210,8 @@ public final class SkyLyricsClient implements ClientModInitializer {
 
 		registerKeys();
 		sky = new SkyEffects(renderer, lyrics, art, tracker);
+		// NeoForge: the same hookups are made by neoforge/SkyLyricsNeoForge from its events, through the methods below
+		//? if fabric {
 		//? if >=26.1 {
 		/*LevelRenderEvents.COLLECT_SUBMITS.register(sky::render);
 		LevelRenderEvents.COLLECT_SUBMITS.register(renderer::renderEarly);
@@ -305,12 +314,70 @@ public final class SkyLyricsClient implements ClientModInitializer {
 			ClientTickEvents.END_CLIENT_TICK.register(client -> Guard.run("test hook tick", () -> testHook.tick(client)));
 		}
 		ClientLifecycleEvents.CLIENT_STOPPING.register(client -> shutdown());
+		//?} else {
+		/*if (DevTestHook.enabled()) {
+			testHook = new DevTestHook();
+		}
+		*///?}
 		Updater.start(cfg.updatesAtStart(), version); // not the defaults of a settings file that could not be read
-		if (FabricLoader.getInstance().isModLoaded("exordium")) {
+		if (Platform.isModLoaded("exordium")) {
 			LOG.info("Exordium is installed: it redraws the HUD less often, so the lyrics may trail behind when you turn. Turn off Exordium's HUD buffering if they do.");
 		}
 		LOG.info("Beli's SkyLyrics {} ready (placement {}, demo {}) {}", version, cfg.placement, cfg.demoMode, Guard.contextTag());
 	}
+
+	//? if neoforge {
+	/*// What NeoForge's events call, in the places Fabric's registrations above point at
+
+	public void clientTick(Minecraft client) {
+		tick(client);
+		if (testHook != null) {
+			Guard.run("test hook tick", () -> testHook.tick(client));
+		}
+	}
+
+	public void attackClicked() {
+		Guard.run("attack key clicks", () -> attackPress.clicked(1));
+	}
+
+	public void joinedWorld() {
+		leaving.joined(() -> {
+			Guard.run("view lock on join", ViewLock::joined);
+			Guard.run("lyrics on join", renderer::onJoinWorld);
+			Guard.run("sky on join", sky::onJoinWorld);
+		});
+	}
+
+	public void leftWorld() {
+		leaving.left();
+	}
+
+	public void stopping() {
+		shutdown();
+	}
+
+	public void titleScreenOpened(Minecraft client, Screen screen) {
+		if (!SkyLyricsConfig.get().introSeen) {
+			client.execute(() -> Guard.run("intro screen", () -> {
+				if (IntroScreen.shouldOpen(client.screen, screen)) {
+					client.setScreen(new IntroScreen(screen));
+				}
+			}));
+		}
+	}
+
+	public void titleScreenDrawn(Screen screen, GuiGraphics g) {
+		renderTitle(screen, g);
+	}
+
+	public java.util.Collection<KeyMapping> keyMappings() {
+		return presses.keySet();
+	}
+
+	public RecordCard card() {
+		return card;
+	}
+	*///?}
 
 	/** Lyrics on the main menu, in the gap under its lowest button (the copyright line at the very bottom is a button too). */
 	private void renderTitle(Screen screen, GuiGraphics g) {
@@ -320,7 +387,9 @@ public final class SkyLyricsClient implements ClientModInitializer {
 	private void drawTitle(Screen screen, GuiGraphics g) {
 		int bottom = screen.height - TITLE_FOOTER;
 		java.util.List<int[]> buttons = new java.util.ArrayList<>();
-		//? if >=26.1 {
+		//? if neoforge {
+		/*for (AbstractWidget widget : screen.children().stream().filter(AbstractWidget.class::isInstance).map(AbstractWidget.class::cast).toList()) {
+		*///?} else if >=26.1 {
 		/*for (AbstractWidget widget : Screens.getWidgets(screen)) {
 		*///?} else {
 		for (AbstractWidget widget : Screens.getButtons(screen)) {
@@ -406,7 +475,10 @@ public final class SkyLyricsClient implements ClientModInitializer {
 	//?} else {
 	/*private KeyMapping key(String name, int code, String category) {
 	*///?}
-		//? if >=26.1 {
+		//? if neoforge {
+		/*// Registered by SkyLyricsNeoForge in the same RegisterKeyMappingsEvent that runs this
+		KeyMapping mapping = (
+		*///?} else if >=26.1 {
 		/*KeyMapping mapping = KeyMappingHelper.registerKeyMapping(
 		*///?} else {
 		KeyMapping mapping = KeyBindingHelper.registerKeyBinding(
@@ -754,7 +826,9 @@ public final class SkyLyricsClient implements ClientModInitializer {
 
 	/** Whether the key the mapping is bound to is down on the keyboard right now (never for a mouse button or an unbound key). */
 	private static boolean heldNow(Minecraft client, KeyMapping mapping) {
-		//? if >=26.1 {
+		//? if neoforge {
+		/*InputConstants.Key key = mapping.getKey();
+		*///?} else if >=26.1 {
 		/*InputConstants.Key key = KeyMappingHelper.getBoundKeyOf(mapping);
 		*///?} else {
 		InputConstants.Key key = KeyBindingHelper.getBoundKeyOf(mapping);

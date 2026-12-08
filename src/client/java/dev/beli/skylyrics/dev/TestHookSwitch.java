@@ -1,6 +1,6 @@
 package dev.beli.skylyrics.dev;
 
-import net.fabricmc.loader.api.FabricLoader;
+import dev.beli.skylyrics.util.Platform;
 
 /** Whether the dev test hook is on. Touches no Minecraft class, so the mixin plugin can ask this early. */
 public final class TestHookSwitch {
@@ -9,6 +9,6 @@ public final class TestHookSwitch {
 
 	/** On in the dev game, and in runProductionClient, which sets -Dskylyrics.testHook=true. */
 	public static boolean enabled() {
-		return FabricLoader.getInstance().isDevelopmentEnvironment() || Boolean.getBoolean("skylyrics.testHook");
+		return Platform.isDevelopment() || Boolean.getBoolean("skylyrics.testHook");
 	}
 }

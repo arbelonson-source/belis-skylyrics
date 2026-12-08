@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import com.mojang.blaze3d.platform.NativeImage;
-import net.fabricmc.loader.api.FabricLoader;
+import dev.beli.skylyrics.util.Platform;
 import net.minecraft.client.CameraType;
 //? if >=1.21.2 {
 import net.minecraft.client.InactivityFpsLimit;
@@ -135,7 +135,7 @@ import dev.beli.skylyrics.media.DemoSource;
  * "Test hook: the music is already paused" (or playing).
  */
 public final class DevTestHook {
-	private final Path file = FabricLoader.getInstance().getGameDir().resolve("skylyrics-test.txt");
+	private final Path file = Platform.gameDir().resolve("skylyrics-test.txt");
 	private int countdown;
 	/** Whether the resource loading screen was up last tick, so the end of a reload is logged once. */
 	private boolean wasLoading;

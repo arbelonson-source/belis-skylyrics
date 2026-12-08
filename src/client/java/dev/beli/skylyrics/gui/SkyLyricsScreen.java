@@ -9,7 +9,7 @@ import java.util.Locale;
 import java.util.stream.Stream;
 import java.util.function.BooleanSupplier;
 
-import net.fabricmc.loader.api.FabricLoader;
+import dev.beli.skylyrics.util.Platform;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -872,8 +872,7 @@ public final class SkyLyricsScreen extends Screen {
 	}
 
 	private List<Card> aboutTab() {
-		String version = FabricLoader.getInstance().getModContainer(SkyLyricsClient.MOD_ID)
-				.map(c -> c.getMetadata().getVersion().getFriendlyString()).orElse("dev");
+		String version = java.util.Objects.requireNonNullElse(Platform.modVersion(SkyLyricsClient.MOD_ID), "dev");
 		Row intro = new Paragraph(() -> Tr.t("Beli's SkyLyrics shows the words of whatever song you are playing, floating in the Minecraft sky. It is free and open source (AGPL licence)."));
 		Row versionRow = new Info(Tr.t("Version"), null, () -> version);
 		Row how = new Paragraph(() -> SkyLyricsClient.windows()

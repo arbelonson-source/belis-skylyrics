@@ -3,7 +3,7 @@ package dev.beli.skylyrics.mixin;
 import java.util.List;
 import java.util.Set;
 import dev.beli.skylyrics.dev.TestHookSwitch;
-import net.fabricmc.loader.api.FabricLoader;
+import dev.beli.skylyrics.util.Platform;
 import org.objectweb.asm.tree.ClassNode;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
 import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
@@ -29,7 +29,7 @@ public final class SkyLyricsMixinPlugin implements IMixinConfigPlugin {
 			return TestHookSwitch.enabled();
 		}
 		// ImmediatelyFast changes the very same page-size numbers for every font
-		return !mixinClassName.endsWith(".FontPageMixin") || !FabricLoader.getInstance().isModLoaded("immediatelyfast");
+		return !mixinClassName.endsWith(".FontPageMixin") || !Platform.isModLoaded("immediatelyfast");
 	}
 
 	@Override

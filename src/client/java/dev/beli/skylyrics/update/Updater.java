@@ -26,8 +26,7 @@ import com.google.gson.JsonParser;
 
 import dev.beli.skylyrics.SkyLyricsClient;
 import dev.beli.skylyrics.config.SkyLyricsConfig.Updates;
-import net.fabricmc.loader.api.FabricLoader;
-import net.fabricmc.loader.api.ModContainer;
+import dev.beli.skylyrics.util.Platform;
 import net.minecraft.locale.Language;
 
 /** Looks for a newer release once at start and, if asked to, swaps the mod's jar for it. Never blocks the game. */
@@ -99,7 +98,7 @@ public final class Updater {
 	public static void start(Updates mode, String runningVersion) {
 		Language now = Language.getInstance();
 		startLanguage = now instanceof net.minecraft.client.resources.language.ClientLanguage ? null : now;
-		if (mode == Updates.OFF) {
+		if (mode == Updates.OFF || !Platform.UPDATES) {
 			return;
 		}
 		Thread thread = new Thread(() -> {
@@ -124,7 +123,7 @@ public final class Updater {
 
 	private static void check(Updates mode, String runningVersion) throws Exception {
 		String mcKey = UpdateCheck.mcKey(runningVersion);
-		Path mods = real(modsFolder(FabricLoader.getInstance().getGameDir(), modsSetting(System::getProperty, onQuilt())));
+		Path mods = real(modsFolder(Platform.gameDir(), modsSetting(System::getProperty, onQuilt())));
 		Path jar = ownJar(mods);
 		// A dev run has no Minecraft key; there is nothing to update. A jar that is not a plain file in mods (linked
 		// from elsewhere) still gets the notice, it just can't be swapped
@@ -139,11 +138,11 @@ public final class Updater {
 		// Neither client follows redirects by itself: both follow them by hand after checking each one
 		HttpClient api = HttpClient.newBuilder().connectTimeout(TIMEOUT).followRedirects(HttpClient.Redirect.NEVER).build();
 		HttpClient http = HttpClient.newBuilder().connectTimeout(TIMEOUT).followRedirects(HttpClient.Redirect.NEVER).build();
-		Path memory = FabricLoader.getInstance().getGameDir().resolve(".cache").resolve(SkyLyricsClient.MOD_ID)
+		Path memory = Platform.gameDir().resolve(".cache").resolve(SkyLyricsClient.MOD_ID)
 				.resolve("update-refused.json");
 		notice = look(mode, () -> {
 			return fetchReply(api, LATEST, Updater::allowedApiRedirect);
-		}, http, jar, mods, FabricLoader.getInstance().getGameDir(), runningVersion, mcKey, memory, Updater::running);
+		}, http, jar, mods, Platform.gameDir(), runningVersion, mcKey, memory, Updater::running);
 	}
 
 	/**
@@ -318,11 +317,10 @@ public final class Updater {
 
 	/** The jar this mod was loaded from, when it is a real .jar file inside the mods folder. */
 	private static Path ownJar(Path mods) {
-		ModContainer container = FabricLoader.getInstance().getModContainer(SkyLyricsClient.MOD_ID).orElse(null);
-		if (container == null) {
+		if (!Platform.isModLoaded(SkyLyricsClient.MOD_ID)) {
 			return null;
 		}
-		return ownJarFrom(mods, () -> container.getOrigin().getPaths());
+		return ownJarFrom(mods, () -> Platform.modPaths(SkyLyricsClient.MOD_ID));
 	}
 
 	/**
@@ -933,12 +931,11 @@ public final class Updater {
 		if (id.equals("java")) {
 			return String.valueOf(Runtime.version().feature());
 		}
-		FabricLoader loader = FabricLoader.getInstance();
-		var container = loader.getModContainer(id);
-		if (container.isEmpty() && id.equals("fabric-api")) {
-			container = loader.getModContainer("fabric"); // Fabric API's id on old setups
+		String version = Platform.modVersion(id);
+		if (version == null && id.equals("fabric-api")) {
+			version = Platform.modVersion("fabric"); // Fabric API's id on old setups
 		}
-		return container.map(c -> c.getMetadata().getVersion().getFriendlyString()).orElse(null);
+		return version;
 	}
 
 	private static String string(JsonObject o, String key) {

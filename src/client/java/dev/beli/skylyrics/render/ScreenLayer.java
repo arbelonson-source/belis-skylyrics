@@ -3,7 +3,7 @@ package dev.beli.skylyrics.render;
 import dev.beli.skylyrics.SkyLyricsClient;
 import dev.beli.skylyrics.config.SkyLyricsConfig;
 import java.lang.reflect.Method;
-import net.fabricmc.loader.api.FabricLoader;
+import dev.beli.skylyrics.util.Platform;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import org.joml.FrustumIntersection;
@@ -232,7 +232,7 @@ public final class ScreenLayer {
 	private static boolean askIris() {
 		if (!irisLookedUp) {
 			irisLookedUp = true;
-			if (FabricLoader.getInstance().isModLoaded("iris")) {
+			if (Platform.isModLoaded("iris")) {
 				try {
 					Class<?> api = Class.forName("net.irisshaders.iris.api.v0.IrisApi");
 					irisInstance = api.getMethod("getInstance");
