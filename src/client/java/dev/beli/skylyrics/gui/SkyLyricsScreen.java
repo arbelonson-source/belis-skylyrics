@@ -594,13 +594,26 @@ public final class SkyLyricsScreen extends Screen {
 				new Card(Tr.t("Crosshair"), crosshair, crosshairPulse));
 	}
 
+	/** Whether the Lyrics row offers its button: Retry when nothing was found, Look again when something was. */
+	static boolean retryOffered(LyricsService.Snapshot snap) {
+		return switch (snap.state()) {
+			case NOT_FOUND, ERROR -> true;
+			// Lyrics that were found can be looked for again (the demo song has nothing to ask)
+			case READY -> (!snap.lyrics().isEmpty() || snap.lyrics().instrumental()) && !dev.beli.skylyrics.media.DemoSource.PLAYER.equals(snap.track().player());
+			default -> false;
+		};
+	}
+
+	/** The button's words: "Look again" over lyrics that were found, "Retry" when nothing was. */
+	static String retryLabel(LyricsService.Snapshot snap) {
+		return snap.state() == LyricsService.State.READY ? Tr.t("Look again") : Tr.t("Retry");
+	}
+
 	private List<Card> musicTab() {
 		MediaTracker tracker = mod.tracker();
 		LyricsService service = mod.lyrics();
 		Row status = new Buttons(Tr.t("Lyrics"), "",
-				new Button(() -> Tr.t("Retry"), service::retry,
-						() -> service.state() == LyricsService.State.NOT_FOUND || service.state() == LyricsService.State.ERROR,
-						false))
+				new Button(() -> retryLabel(service.snapshot()), service::retry, () -> retryOffered(service.snapshot()), false))
 				.describe(this::lyricsStatus);
 
 		String savedPlayer = cfg.preferredPlayer;
@@ -900,6 +913,10 @@ public final class SkyLyricsScreen extends Screen {
 			return net.minecraft.network.chat.Component.translatable("skylyrics.lyrics.off").getString();
 		}
 		Lyrics lyrics = snap.lyrics();
+		if (snap.state() == LyricsService.State.READY && snap.note() != LyricsService.Note.NONE) {
+			return snap.note() == LyricsService.Note.UNREACHABLE ? Tr.t("Couldn't reach the lyrics sites. Keeping these lyrics.")
+					: Tr.t("Nothing newer found. Keeping these lyrics.");
+		}
 		return switch (snap.state()) {
 			case IDLE -> Tr.t("Waiting for a song");
 			case LOADING -> Tr.t("Looking for lyrics…");

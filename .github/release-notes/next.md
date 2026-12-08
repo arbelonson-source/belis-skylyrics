@@ -4,6 +4,10 @@
 
 This is a fixes-only release. It makes the song library, the settings search and the title-screen lyrics behave better, and it makes lyrics and song names come out right in more cases. It also makes the updater safer in modpacks and on Quilt, and keeps private details out of the game log.
 
+### New
+
+- **Look again for lyrics.** The Lyrics row on the Music tab now has a "Look again" button when lyrics were found, not only when none were: if the lyrics shown are for the wrong song, or a lyrics site has since fixed them, it asks the sites once more for this song, and the saved copy is replaced only when the new search finds something. If it finds nothing or can't reach the sites, you keep the lyrics you had and the row says so. Nothing is asked in the background, only when you click. *(tested only)*
+
 ### Changed
 
 - **World words with a shader pack.** With an Iris shader pack on and "Draw on top" left on Auto, the default World layout's words are now drawn over the finished picture, like Arc and Lines already were, so the pack's fog, night tint and haze no longer wash them out. The cost: they no longer hide behind hills and blocks. Without a shader pack, or with "Draw on top" set to anything but Auto, nothing changes. *(seen in a test game)*
