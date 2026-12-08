@@ -45,8 +45,12 @@ a failing NeoForge test would turn the whole `build` run red.
    of main). The built jar in a real install has not been played yet: that is the run above.
 2. Tests that start Minecraft's registries are picked for the loader by the words `Bootstrap.bootStrap()` in their
    source. A test that needs the loader some other way fails in `plainTest` with "There is no current FML Loader".
-3. The updater is switched off on NeoForge (`Platform.UPDATES`): it only knows fabric.mod.json, Fabric's version rules
-   and the Fabric jar names. Its settings rows and texts still show.
+3. The updater is off on NeoForge (`Platform.UPDATES`), decided in Q-O17: the About tab's Updates card shows one line
+   ("Your launcher or the mod page tells you about new versions.") instead of the Install / Tell me / Off choice, no
+   check is started, and neoforge.mods.toml has no `updateJSONURL`, so NeoForge asks nothing either. The mod asks
+   GitHub's latest release, which holds no NeoForge jar and release.yml attaches none. Once releases carry
+   `belis-skylyrics-<version>+1.21.11-neoforge.jar`, "Tell me" alone is a small change (`UpdateCheck.pick` already
+   matches that name); Install needs its own reading of neoforge.mods.toml and a swap proven on Windows.
 4. Jade and WTHIT hookups are not written for NeoForge, so the top bar will not step aside for their panels.
 5. Attack key: NeoForge has no event with the click count; `InteractionKeyMappingTriggered` also fires while mining.
 6. dbus-java inside NeoForge's jar-in-jar (module loading, its ServiceLoader transport) is not proven until the test

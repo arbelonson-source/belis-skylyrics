@@ -443,6 +443,7 @@
   "skylyrics.ui.download_new_versions_by_itself": "Lädt neue Versionen selbst herunter",
   "skylyrics.ui.only_say_when_a_new_version_is_out": "Sagt nur Bescheid, wenn eine neue Version da ist",
   "skylyrics.ui.never_look_for_updates": "Nie nach Updates suchen",
+  "skylyrics.ui.your_launcher_or_the_mod_page_tells_you_about_ne": "Dein Launcher oder die Seite der Mod sagt dir, wenn es eine neue Version gibt.",
   "skylyrics.ui.skylyrics_s_is_downloaded_restart_minecraft_to_u": "SkyLyrics %s ist heruntergeladen – starte Minecraft neu, um es zu nutzen",
   "skylyrics.ui.skylyrics_s_is_out": "SkyLyrics %s ist da",
   "skylyrics.ui.grid": "Raster",

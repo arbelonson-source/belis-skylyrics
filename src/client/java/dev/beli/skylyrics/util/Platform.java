@@ -14,7 +14,10 @@ public final class Platform {
 	private Platform() {
 	}
 
-	/** Whether the in-game updater may run: it only knows the Fabric jars, so never on NeoForge. */
+	/**
+	 * Whether the in-game updater may run: it only knows the Fabric jars, so never on NeoForge, where the settings show
+	 * one line instead of the update choices.
+	 */
 	//? if fabric {
 	public static final boolean UPDATES = true;
 	//?} else {

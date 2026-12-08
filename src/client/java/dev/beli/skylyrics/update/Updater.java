@@ -95,17 +95,19 @@ public final class Updater {
 		return n;
 	}
 
-	public static void start(Updates mode, String runningVersion) {
+	/** Starts the check on its own thread and returns it, or null when nothing is to be asked. */
+	public static Thread start(Updates mode, String runningVersion) {
 		Language now = Language.getInstance();
 		startLanguage = now instanceof net.minecraft.client.resources.language.ClientLanguage ? null : now;
 		if (mode == Updates.OFF || !Platform.UPDATES) {
-			return;
+			return null;
 		}
 		Thread thread = new Thread(() -> {
 			quietly(() -> check(mode, runningVersion));
 		}, "SkyLyrics-update");
 		thread.setDaemon(true);
 		thread.start();
+		return thread;
 	}
 
 	interface Attempt {

@@ -895,7 +895,8 @@ public final class SkyLyricsScreen extends Screen {
 		return List.of(
 				new Card("Beli's SkyLyrics", intro, versionRow),
 				new Card(Tr.t("How it works"), how, compat, links),
-				new Card(Tr.t("Updates"), updates));
+				new Card(Tr.t("Updates"), Platform.UPDATES ? updates
+						: new Paragraph(() -> Tr.t("Your launcher or the mod page tells you about new versions."))));
 	}
 
 	private String lyricsStatus() {
