@@ -1,0 +1,109 @@
+# The NeoForge beta check: the built jar in a real NeoForge 1.21.11 client (1280x720). The workflow picks this script
+# by itself for loader neoforge:
+#   gh workflow run screenshots.yml --ref feat/neoforgeQG66 -f version=1.21.11 -f mod_ref=feat/neoforgeQG66 -f loader=neoforge
+# Look at:
+# - neo-mods-list: the Mods list with Beli's SkyLyrics selected: icon, name, version 0.9.0+1.21.11-neoforge, authors,
+#   description, license, links; the Config button is on.
+# - neo-mods-config: the settings, opened by that Config button. neo-mods-back: Esc goes back to the Mods list.
+# - neo-controls: Key Binds scrolled to the end: the heading "Beli's SkyLyrics", Open settings on J, Open song library on N.
+# - neo-key-j, neo-key-n: the J and N keys' own bindings open the settings and the library in the world.
+# - neo-arc, neo-lines, neo-world: lyrics in the sky in each layout (top bar included), by night and by day.
+# - neo-boss-bar: the top bar and card stay below a boss bar.
+# - neo-settings-*, neo-library: the settings tabs and the library.
+# - the log: "Beli's SkyLyrics 0.9.0+1.21.11-neoforge ready", "Linux music reader (dbus) works", no mixin errors.
+
+dbus
+wait Linux music reader (dbus)
+
+cmd weather clear
+cmd time set midnight
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+guiscale 2
+
+mods skylyrics
+sleep 4
+shot neo-mods-list
+press Config
+sleep 4
+shot neo-mods-config
+key escape
+sleep 3
+shot neo-mods-back
+close
+
+controls
+sleep 3
+scroll -100
+sleep 2
+shot neo-controls
+close
+sleep 2
+
+# The keys themselves, as a press in the world does
+hold skylyrics.open_settings 100
+sleep 4
+shot neo-key-j
+close
+sleep 2
+hold skylyrics.library 100
+sleep 5
+shot neo-key-n
+close
+sleep 2
+
+set layout ARC
+set barClock true
+look 0 -12
+sleep 10
+shot neo-arc-night
+cmd time set noon
+look 0 -12
+sleep 8
+shot neo-arc-day
+cmd bossbar add skylyrics:test "Made Up Boss"
+cmd bossbar set skylyrics:test players @a
+sleep 4
+shot neo-boss-bar
+cmd bossbar remove skylyrics:test
+set layout WORLD
+look 0 8
+sleep 8
+shot neo-world-day
+cmd time set midnight
+set layout LINES
+look 0 -28
+sleep 8
+shot neo-lines-night
+set layout ARC
+sleep 2
+
+gui 0
+sleep 4
+shot neo-settings-lyrics
+gui 1
+sleep 3
+shot neo-settings-look
+gui 2
+sleep 3
+shot neo-settings-music
+gui 3
+sleep 3
+shot neo-settings-display
+close
+set libraryView GRID
+screen dev.beli.skylyrics.gui.LibraryScreen
+sleep 5
+shot neo-library
+close
+
+# Leaving the world and coming back, and the title screen's lyrics
+quit
+sleep 10
+shot neo-title
+join SkyTest
+wait joined the game
+sleep 15
+look 0 -28
+sleep 6
+shot neo-rejoined

@@ -3,7 +3,7 @@
 ## Summary (2026-12-08, queue item Q-G66)
 
 **Verdict: a NeoForge port is much cheaper than "weeks".** The shared code compiles for NeoForge with only small, local
-changes, and a 1.21.11 jar builds. The built jar has **never been run in a real install** (for the development test game see
+changes, and a 1.21.11 jar builds. The built jar has **never been run in a real install** (for the test games see
 open point 1).
 
 How far the goals got:
@@ -24,10 +24,16 @@ within the first hour, so no fallback was needed.
 
 Booting it (orchestrator): `gh workflow run screenshots.yml --ref feat/neoforgeQG66 -f version=1.21.11 -f
 mod_ref=feat/neoforgeQG66 -f loader=neoforge` (the `--ref` must be this branch: it holds the changed game-check.sh).
-It is a NeoForge **development** run, not the jar in a mods folder, so it does not prove the nested
-dbus-java loads. Things to look at: it boots with the mixins applied; lyrics in the sky, also behind water and glass;
-top bar and record card above the boss bars; hat layer; title screen lyrics; J and N keys and the Controls list; the
-Mods list's Config button; leaving and rejoining a world.
+Since Q-O16 (2026-12-08) it plays the **built jar in a real NeoForge client**: `.github/scripts/neoforge-client.py` runs
+NeoForge's official installer (`--install-client`), fetches Mojang's libraries and assets, and starts the client on
+Java 21 as a launcher does, with our jar alone in `mods`. It runs `.github/checks/neoforge-beta.txt` by default; that
+file's top lines say what to look at in the pictures and the log. A private session bus is started, and the test hook's
+`dbus` command connects to it, so the nested dbus-java is loaded and used. The old development run is gone.
+Install and start line were tried on a builder up to (not including) starting the game.
+
+What the jar holds for players: dbus-java-core and dbus-java-transport-native-unixsocket 5.2.2 under
+`META-INF/jarjar/` (the same two libraries as the Fabric jar), `META-INF/neoforge.mods.toml`, the mixin config (no
+refmap: 1.21.11 NeoForge runs under Mojang's names, which the code already uses), the licence. No access transformers.
 
 GitHub's `build` workflow builds the NeoForge node too (`buildShard` takes every project, this one included). Its
 tests passed on Linux on the builder; Windows and macOS have only GitHub's run to show. Should this branch ever land,
@@ -35,16 +41,16 @@ a failing NeoForge test would turn the whole `build` run red.
 
 ### Blockers and open points
 
-1. A NeoForge development test game starts and draws all three layouts (reported by the orchestrator; not re-run
-   since the merge of main). Not checked as far as this file knows: the rest of the list under "Booting it" above, and
-   the built jar in a real install.
+1. A NeoForge development test game started and drew all three layouts (reported by the orchestrator, before the merge
+   of main). The built jar in a real install has not been played yet: that is the run above.
 2. Tests that start Minecraft's registries are picked for the loader by the words `Bootstrap.bootStrap()` in their
    source. A test that needs the loader some other way fails in `plainTest` with "There is no current FML Loader".
 3. The updater is switched off on NeoForge (`Platform.UPDATES`): it only knows fabric.mod.json, Fabric's version rules
    and the Fabric jar names. Its settings rows and texts still show.
 4. Jade and WTHIT hookups are not written for NeoForge, so the top bar will not step aside for their panels.
 5. Attack key: NeoForge has no event with the click count; `InteractionKeyMappingTriggered` also fires while mining.
-6. dbus-java inside NeoForge's jar-in-jar (module loading, its ServiceLoader transport) is untested.
+6. dbus-java inside NeoForge's jar-in-jar (module loading, its ServiceLoader transport) is not proven until the test
+   game's "Linux music reader (dbus) works" line.
 7. Sodium and Iris on NeoForge are untested.
 8. src/neoforge is not run through Stonecutter. For more versions its code must move to where `//?` comments work.
 9. Stonecutter trap found: the `.drawString(` to `.text(` swap runs backwards on any second 1.21.11 node and broke

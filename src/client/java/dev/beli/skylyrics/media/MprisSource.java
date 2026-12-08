@@ -115,6 +115,19 @@ public final class MprisSource implements MediaSource {
 		};
 	}
 
+	//? if neoforge {
+	/*// For the test hook's "dbus": loads the bundled library, opens the session bus as the music reader does and asks it once
+	public static String selfCheck() throws Exception {
+		MprisSource source = new MprisSource(() -> "");
+		try {
+			int names = source.reader.names().size();
+			return names + " names on the session bus, library " + DBusConnection.class.getModule().getName();
+		} finally {
+			source.close();
+		}
+	}
+
+	*///?}
 	MprisSource(Supplier<String> preferredPlayer, Reader reader) {
 		this(preferredPlayer, reader, () -> false);
 	}

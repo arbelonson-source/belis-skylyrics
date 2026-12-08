@@ -33,24 +33,6 @@ neoForge {
 		enable()
 		testedMod = mods["skylyrics"]
 	}
-
-	// The test game, under the name and options of the Fabric side's, so the screenshots workflow can play it. It is a
-	// development run (our classes, not the jar in a mods folder).
-	runs {
-		create("productionClient") {
-			client()
-			sourceSet = client
-			systemProperty("skylyrics.testHook", "true")
-			gameDirectory = rootProject.file("run-prod-$mc-neoforge")
-			if (project.hasProperty("windowSize")) {
-				val (w, h) = project.property("windowSize").toString().split("x")
-				programArguments.addAll("--width", w, "--height", h)
-			}
-			if (project.hasProperty("quickPlay")) {
-				programArguments.addAll("--quickPlaySingleplayer", project.property("quickPlay").toString())
-			}
-		}
-	}
 }
 
 dependencies {

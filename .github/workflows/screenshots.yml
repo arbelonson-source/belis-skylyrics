@@ -75,7 +75,7 @@ on:
         description: Shader pack for Iris (a Modrinth project name like complementary-reimagined, or a https link to its .zip; empty = none)
         default: ''
       loader:
-        description: Mod loader to play on (quilt = Quilt Loader with the same Fabric API, Sodium and Iris; neoforge = 1.21.11 only, no other mods)
+        description: Mod loader to play on (quilt = Quilt Loader with the same Fabric API, Sodium and Iris; neoforge = 1.21.11 only: the built jar in a real NeoForge install, no other mods)
         type: choice
         default: fabric
         options: [fabric, quilt, neoforge]
@@ -139,7 +139,7 @@ jobs:
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q xvfb libgl1-mesa-dri libegl1 mesa-utils mesa-vulkan-drivers jq unzip \
-            libxcursor1 libxi6 libxrandr2 libxinerama1 libxss1 libxkbcommon-x11-0 libxtst6
+            libxcursor1 libxi6 libxrandr2 libxinerama1 libxss1 libxkbcommon-x11-0 libxtst6 dbus
       - name: fetch the extra mods
         if: env.EXTRA_MODS != ''
         run: bash tools/.github/scripts/fetch-extra-mods.sh "$EXTRA_MODS" "$VERSION" "$RUNNER_TEMP/extra-mods"
@@ -153,6 +153,7 @@ jobs:
         run: |
           script=$SCRIPT
           if [ -n "$RELEASE_JAR" ] && [ "$script" = .github/checks/pictures.txt ]; then script=.github/checks/updater.txt; fi
+          if [ "$LOADER" = neoforge ] && [ "$script" = .github/checks/pictures.txt ]; then script=.github/checks/neoforge-beta.txt; fi
           if [ ! -f "$script" ] && [ -f "../tools/$script" ]; then script=../tools/$script; fi
           if [ -n "$EXTRA_MODS" ]; then export EXTRA_MODS_DIR=$RUNNER_TEMP/extra-mods; fi
           OUT=../out bash ../tools/.github/scripts/game-check.sh "$VERSION" "$script"
