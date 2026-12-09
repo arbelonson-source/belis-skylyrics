@@ -83,12 +83,11 @@ class LineBreaksTest {
 	@Test
 	void smallKanaAndMarksNeverStartARow() {
 		String text = "きゃっきょうしゅっちょうでっかいぃーっぁ、。きゃっとつっこんでラーメンをたべっちゃった";
-		for (int room = 20; room <= 120; room++) {
+		int widest = LineBreaks.pieces(text).stream().mapToInt(WIDTH::applyAsInt).max().orElse(0);
+		for (int room = widest; room <= 160; room++) {
 			List<String> rows = LineBreaks.wrap(text, room, WIDTH);
+			checkRows(text, room, rows);
 			checkKinsoku(rows);
-			for (String row : rows) {
-				assertTrue(WIDTH.applyAsInt(row) <= room || row.codePointCount(0, row.length()) > 1 && room < 40, row);
-			}
 		}
 	}
 

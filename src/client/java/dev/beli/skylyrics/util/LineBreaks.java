@@ -62,7 +62,7 @@ public final class LineBreaks {
 		List<String> out = new ArrayList<>();
 		StringBuilder line = new StringBuilder();
 		for (String word : text.split(" ")) {
-			List<String> pieces = width.applyAsInt(word) <= maxW ? List.of(word) : fit(pieces(word), maxW, width);
+			List<String> pieces = width.applyAsInt(word) <= maxW ? List.of(word) : fit(word, maxW, width);
 			for (int i = 0; i < pieces.size(); i++) {
 				String piece = pieces.get(i);
 				String next = line.isEmpty() ? piece : line + (i == 0 ? " " : "") + piece;
@@ -80,9 +80,14 @@ public final class LineBreaks {
 		return out;
 	}
 
-	/** The pieces, any piece of a CJK word that is wider than a row cut between whole characters. */
-	private static List<String> fit(List<String> pieces, int maxW, ToIntFunction<String> width) {
-		if (pieces.size() == 1) {
+	/** Marks that may not start a row, and the ones that may not end one: used only when a piece is wider than a whole row and has to be cut. */
+	private static final String NOT_AT_START = "、。，．」』）］｝〕】〉》！？：；ー・…ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮヵヶ,.!?)]}";
+	private static final String NOT_AT_END = "「『（［｛〔【〈《([{";
+
+	/** The word's pieces; any piece of a CJK word that is wider than a row is cut between whole characters, keeping the marks above where they belong when it can. */
+	private static List<String> fit(String word, int maxW, ToIntFunction<String> width) {
+		List<String> pieces = pieces(word);
+		if (!hasCjk(word)) {
 			return pieces; // a long word with no CJK: left whole, as spaced languages always were
 		}
 		List<String> out = new ArrayList<>();
@@ -93,6 +98,17 @@ public final class LineBreaks {
 				if (head.isEmpty()) {
 					head = TextCut.head(rest);
 				}
+				// move the cut back past a mark that may not start the next row or end this one
+				BreakIterator chars = BreakIterator.getCharacterInstance();
+				chars.setText(rest);
+				int cut = head.length();
+				for (int at = cut; at > 0 && at < rest.length(); at = chars.preceding(at)) {
+					if (NOT_AT_START.indexOf(rest.charAt(at)) < 0 && NOT_AT_END.indexOf(rest.charAt(at - 1)) < 0) {
+						cut = at;
+						break;
+					}
+				}
+				head = rest.substring(0, cut);
 				out.add(head);
 				rest = rest.substring(head.length());
 			}
