@@ -362,4 +362,62 @@ class LangTextsTest {
 				"vuestro", "vuestra", "vuestros", "vuestras", "os");
 		assertEquals(List.of(), wordsFound(read(LANG.resolve("es_es.json")), spainOnly), "words Latin America says otherwise");
 	}
+
+	/** UI texts a shipped language may keep as the English has them (names, units, words the language itself uses): by key. */
+	private static final Map<String, Set<String>> KEPT_AS_ENGLISH = Map.of(
+			"de_de.json", Set.of("n", "s", "w", "animation", "pop", "position", "neon", "minimal", "karaoke", "retro", "album", "orange",
+					"minecraft", "auto", "player", "status", "timing", "version", "links", "demo", "instrumental", "layout", "synthwave",
+					"ping", "fps", "normal", "drift", "playlists", "note", "updates", "zoom"),
+			"he_il.json", Set.of("fps", "redirect_uri", "client_id", "ctrl_f"));
+
+	/**
+	 * A player in German or Hebrew sees no English the mod could have translated: the first-run tour's every text and every
+	 * other UI text is translated, and the few that are the same as the English are the listed ones, so a new text left
+	 * in English fails here (TrTest only checks that the key is there, which an English copy also satisfies).
+	 */
+	@Test
+	void germanAndHebrewHaveNoUiTextLeftInEnglish() throws IOException {
+		Map<String, String> en = english();
+		List<String> left = new ArrayList<>();
+		KEPT_AS_ENGLISH.forEach((file, kept) -> {
+			try {
+				Map<String, String> texts = read(LANG.resolve(file));
+				en.forEach((key, english) -> {
+					if (key.startsWith("skylyrics.ui.") && english.equals(texts.get(key))
+							&& !kept.contains(key.substring("skylyrics.ui.".length()))) {
+						left.add(file + " " + key + ": \"" + english + "\"");
+					}
+				});
+			} catch (IOException e) {
+				throw new java.io.UncheckedIOException(e);
+			}
+		});
+		assertEquals(List.of(), left, "still English in a language we ship: translate it, or list it in KEPT_AS_ENGLISH if it is a name");
+	}
+
+	@Test
+	void everyTextOfTheFirstRunTourIsTranslatedInGermanAndHebrew() throws IOException {
+		Map<String, String> en = english();
+		String tour = Files.readString(Path.of("src/client/java/dev/beli/skylyrics/gui/IntroScreen.java"), StandardCharsets.UTF_8);
+		Matcher m = Pattern.compile("\\bt\\(\\s*\"((?:[^\"\\\\]|\\\\.)*)\"").matcher(tour);
+		List<String> problems = new ArrayList<>();
+		int found = 0;
+		while (m.find()) {
+			found++;
+			String english = new Gson().fromJson("\"" + m.group(1) + "\"", String.class);
+			String key = Tr.key(english);
+			if (!english.equals(en.get(key))) {
+				problems.add("en_us.json has no \"" + english + "\"");
+				continue;
+			}
+			for (String file : List.of("de_de.json", "he_il.json")) {
+				String text = read(LANG.resolve(file)).get(key);
+				if (text == null || text.isBlank() || text.equals(english)) {
+					problems.add(file + " does not translate \"" + english + "\"");
+				}
+			}
+		}
+		assertTrue(found >= 30, "the tour's texts weren't found: " + found);
+		assertEquals(List.of(), problems);
+	}
 }
