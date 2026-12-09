@@ -473,7 +473,7 @@ public final class DevTestHook {
 			MemoryCheck.play(client, cycleIndex % cycleSongs);
 			SkyLyricsClient.get().tracker().seek(0);
 			SkyLyricsClient.LOG.info("Test hook: CYCLE song={} round={}", cycleIndex % cycleSongs, cycleIndex / cycleSongs);
-		} catch (java.io.IOException | RuntimeException e) {
+		} catch (RuntimeException e) {
 			SkyLyricsClient.LOG.warn("Test hook: cycle could not play song {}", cycleIndex, e);
 		}
 	}

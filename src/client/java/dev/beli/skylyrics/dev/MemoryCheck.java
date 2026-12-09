@@ -94,8 +94,12 @@ final class MemoryCheck {
 	}
 
 	/** Puts made-up song {@code i} on in the demo. */
-	static void play(Minecraft client, int i) throws java.io.IOException {
-		DemoSource.songForTest(title(i), artist(i), cover(client.gameDirectory.toPath(), i), lyrics(i));
+	static void play(Minecraft client, int i) {
+		try {
+			DemoSource.songForTest(title(i), artist(i), cover(client.gameDirectory.toPath(), i), lyrics(i));
+		} catch (java.io.IOException e) {
+			throw new java.io.UncheckedIOException(e);
+		}
 	}
 
 	/** Collects garbage, then returns one HEAP line (heap used/committed/max, native pools) and one COUNTS line. */
