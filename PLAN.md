@@ -233,3 +233,4 @@ What "left" usually means: an equivalent mistake (the code behaves the same eith
 - 2026-12-08 09:37: night shift: batch 241 landed on main through PR #44 (he_il: the Opacity slider said "transparency" and "Auto" read like "car"; a read-through of 30 strings per language found no other clear errors).
 - 2026-12-08 14:05: night shift: batch 242 landed on main through PR #45 (next.md: the Hebrew bullet joins the Fixed list again).
 - 2026-12-09 01:06: night shift: batch 243 landed on main through PR #46 (Minecraft 26.4 as the tenth version: Fabric API 0.169.2, Sodium and Jade 26.4 builds, Iris and Mod Menu none yet; the 26.4 code paths are version-gated).
+- 2026-12-09 13:02: night shift: batch 244 landed on main through PR #47 (test games can start as a brand-new player in any game language: lang and new_player inputs, .github/checks/firstminute.txt; LangTextsTest: German and Hebrew have no UI text left in English, the tour is translated in both).

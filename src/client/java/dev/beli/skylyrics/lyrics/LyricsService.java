@@ -282,7 +282,7 @@ public final class LyricsService {
 				askAfterNanos = lookupWaitMs > 0 ? System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(lookupWaitMs) : NO_WAIT;
 			}
 			if (DemoSource.PLAYER.equals(newTrack.player())) {
-				Lyrics demo = LrcParser.parseSynced(DemoSource.LYRICS);
+				Lyrics demo = LrcParser.parseSynced(DemoSource.lyrics());
 				current = new Snapshot(newTrack, filledIn && demo.sameAs(now.lyrics) ? now.lyrics : demo, State.READY);
 				return;
 			}
