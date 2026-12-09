@@ -71,7 +71,7 @@ class LineBreaksTest {
 
 	@Test
 	void latinWordsInsideCjkStayWhole() {
-		for (int room = 60; room <= 400; room += 5) {
+		for (int room = 80; room <= 400; room += 5) { // narrower than "（Premium…）" and even a Latin word has to be cut
 			List<String> rows = LineBreaks.wrap(MIXED, room, WIDTH);
 			checkRows(MIXED, room, rows);
 			checkKinsoku(rows);
