@@ -297,6 +297,7 @@ class LangTextsTest {
 			"fr", new String[] {"Contrôles", "Terminé"},
 			"he", new String[] {"מקשים", "סיום"},
 			"ja", new String[] {"操作設定", "完了"},
+			"zh", new String[] {"按键控制", "完成"},
 			"pt_br", new String[] {"Controles", "Concluído"},
 			"pt_pt", new String[] {"Controlos", "Concluído"},
 			"ru", new String[] {"Управление", "Готово"},
@@ -370,7 +371,8 @@ class LangTextsTest {
 					"minecraft", "auto", "player", "status", "timing", "version", "links", "demo", "instrumental", "layout", "synthwave",
 					"ping", "fps", "normal", "drift", "playlists", "note", "updates", "zoom"),
 			"he_il.json", Set.of("fps", "redirect_uri", "client_id", "ctrl_f"),
-			"ja_jp.json", Set.of("minecraft", "ping", "fps", "redirect_uri", "client_id", "ctrl_f"));
+			"ja_jp.json", Set.of("minecraft", "ping", "fps", "redirect_uri", "client_id", "ctrl_f"),
+			"zh_cn.json", Set.of("minecraft", "fps", "redirect_uri", "client_id", "ctrl_f"));
 
 	/**
 	 * A player in German or Hebrew sees no English the mod could have translated: the first-run tour's every text and every
@@ -412,7 +414,7 @@ class LangTextsTest {
 				problems.add("en_us.json has no \"" + english + "\"");
 				continue;
 			}
-			for (String file : List.of("de_de.json", "he_il.json", "ja_jp.json")) {
+			for (String file : List.of("de_de.json", "he_il.json", "ja_jp.json", "zh_cn.json")) {
 				String text = read(LANG.resolve(file)).get(key);
 				if (text == null || text.isBlank() || text.equals(english)) {
 					problems.add(file + " does not translate \"" + english + "\"");

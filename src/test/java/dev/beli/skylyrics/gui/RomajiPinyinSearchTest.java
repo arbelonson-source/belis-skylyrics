@@ -37,7 +37,7 @@ class RomajiPinyinSearchTest {
 
 	@Test
 	void aTranslatedRowIsFoundByPinyinToo() throws IOException {
-		for (String file : new String[] {"de_de.json", "es_es.json", "fr_fr.json", "pt_br.json", "pt_pt.json", "ru_ru.json", "uk_ua.json", "he_il.json", "ja_jp.json"}) {
+		for (String file : new String[] {"de_de.json", "es_es.json", "fr_fr.json", "pt_br.json", "pt_pt.json", "ru_ru.json", "uk_ua.json", "he_il.json", "ja_jp.json", "zh_cn.json"}) {
 			JsonObject lang = read(file);
 			String shown = lang.get(Tr.key(LABEL)).getAsString() + " " + lang.get(Tr.key(HINT)).getAsString();
 			// the screen adds the English source of the label and the hint to what it searches (Tr.english)
