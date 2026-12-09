@@ -32,7 +32,7 @@ class DecimalMarkTest {
 	@Test
 	void everyLanguageWritesItsOwnDecimalMark() throws IOException {
 		List<String> codes = languages();
-		assertEquals(19, codes.size(), codes.toString());
+		assertEquals(20, codes.size(), codes.toString());
 		assertTrue(codes.containsAll(COMMA), codes.toString());
 		for (String code : codes) {
 			// German, French, Russian and the rest read "1.25×" and "+0.25 s", with an English point, among their own words
