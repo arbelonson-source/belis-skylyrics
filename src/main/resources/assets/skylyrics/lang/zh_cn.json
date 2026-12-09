@@ -13,7 +13,7 @@
   "key.skylyrics.say_line": "朗读当前这一行",
   "skylyrics.timing.song": "这首歌的时间偏移：%s",
   "skylyrics.timing.none": "没有正在播放的歌曲",
-  "skylyrics.format.seconds": "%s 秒",
+  "skylyrics.format.seconds": "%s s",
   "skylyrics.format.percent": "%s%%",
   "skylyrics.format.label": "%s：%s",
   "skylyrics.lock.on": "歌词已固定在此处",
