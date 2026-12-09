@@ -54,7 +54,7 @@ class BarClockTest {
 		try (Stream<Path> files = Files.list(Path.of("src/main/resources/assets/skylyrics/lang"))) {
 			codes = files.map(f -> f.getFileName().toString().replace(".json", "")).sorted().toList();
 		}
-		assertEquals(18, codes.size(), codes.toString());
+		assertEquals(19, codes.size(), codes.toString());
 		for (String code : codes) {
 			String shown = clock(code, Locale.US, EVENING);
 			assertTrue(shown.startsWith("21:07") || shown.startsWith("9:07") || shown.startsWith("21 h 07"), code + ": " + shown);
