@@ -83,6 +83,9 @@ where
 shot fm-13-sky-line2
 
 # Made-up lines in other scripts (not the game's text): Japanese, then Hebrew, then a long German compound word
+# In the Lines layout, so the whole line stands still in front of the camera (World words drift in and were out of view)
+set layout LINES
+sleep 2
 lines 夜空に光る小さな星 | 風に乗って歌が聞こえる | 朝までずっとここにいる
 sleep 4
 shot fm-14-lines-ja
