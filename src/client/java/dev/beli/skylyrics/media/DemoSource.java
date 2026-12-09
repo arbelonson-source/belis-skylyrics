@@ -68,6 +68,25 @@ public final class DemoSource implements MediaSource {
 		playing = new Track(p.title(), p.artist(), p.album(), p.lengthMs(), artUrl, PLAYER);
 	}
 
+	/** The lyrics the demo plays: {@link #LYRICS}, or the ones a test check gave (see {@link #songForTest}). */
+	private static volatile String lyrics = LYRICS;
+
+	/** The timed lyrics the demo song has now. */
+	public static String lyrics() {
+		return lyrics;
+	}
+
+	/**
+	 * Test checks only (the memory check's {@code cycle} command): the demo plays this made-up song, with its own timed
+	 * lyrics and cover address, in one step so the tracker never sees the half-changed song. A null {@code lrc} goes back
+	 * to {@link #LYRICS}.
+	 */
+	public static void songForTest(String title, String artist, String artUrl, String lrc) {
+		lyrics = lrc == null ? LYRICS : lrc;
+		playing = title.isBlank() && artist.isBlank() ? TRACK
+				: new Track(title, artist, TRACK.album(), playing.lengthMs(), artUrl, PLAYER);
+	}
+
 	private long startNanos = System.nanoTime();
 	private long pausedAtMs = -1;
 

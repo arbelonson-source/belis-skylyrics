@@ -95,7 +95,8 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    # the memory check plays about 66 minutes after the set-up and the build
+    timeout-minutes: ${{ contains(inputs.script, 'checks/memory') && 110 || 60 }}
     env:
       VERSION: ${{ inputs.version }}
       SCRIPT: ${{ inputs.script }}
