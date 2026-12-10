@@ -241,3 +241,4 @@ What "left" usually means: an equivalent mistake (the code behaves the same eith
 - 2026-12-10 06:10: night shift: batch 249 landed on main through PR #52 (Chinese and Japanese text fills the rest of a row; a Korean word that fits a row moves there whole).
 - 2026-12-10 12:32: night shift: batch 250 landed on main through PR #53 (FAQ, Modrinth text and the 0.9.1 store draft list the 21 languages).
 - 2026-12-10 13:31: night shift: batch 251 landed on main through PR #54 (a dev-only check of 192 popular songs through the real lookup: 188 right for players; NetEase now matches Traditional Chinese titles in Simplified form).
+- 2026-12-10 14:32: night shift: batch 252 landed on main through PR #55 (on the Arc layout, a long Japanese or Chinese line reads as one piece of text along each row).
