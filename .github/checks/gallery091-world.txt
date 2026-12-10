@@ -7,8 +7,11 @@ cmd weather clear
 cmd time set midnight
 cmd gamerule doDaylightCycle false
 cmd gamerule advance_time false
-guiscale 3
-look 0 -20
+resize 1920x1080
+set barStats false
+cmd gamemode spectator
+cmd tp @p ~ 150 ~
+look 0 -15
 sleep 25
 shaders
 music pause
@@ -17,12 +20,12 @@ seek 27.6
 sleep 3
 set layout WORLD
 set layer AUTO
-look 0 -30
+look 0 -15
 sleep 8
-shot g091-world-shader-30
-look 0 -45
+shot g091-world-shader-15
+look 0 -25
 sleep 6
-shot g091-world-shader-45
-look 90 -35
+shot g091-world-shader-25
+look 90 -20
 sleep 6
 shot g091-world-shader-side

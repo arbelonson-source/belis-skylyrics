@@ -6,26 +6,29 @@
 # 1. g091-lines-night / g091-arc-night: Neon look, demo song, night sky, top bar on; nothing runs under the bar.
 # 2. g091-minimal-noon: Minimal at noon (Lines): the sung line near black against the blue sky.
 # 3. g091-retro-noon: Retro at noon (Arc): words in deep green.
-# 4. g091-romaji-row-g2 / -g3: settings searched for "pinyin": the Romaji / pinyin switch on, its description readable.
+# 4. g091-romaji-row-g3 / -g4: settings searched for "pinyin": the Romaji / pinyin switch on, its description readable.
 # 5. g091-korean-romaji: a made-up Korean line with its small Latin-letter line under it, night sky, settings closed.
 # 6. g091-library-grid: the song library (N) in grid view, top of the list.
-# 7. g091-ja-*: the settings screen in Japanese (Lyrics, Look and Display tabs).
+# 7. g091-ja-*: the settings screen in Japanese (Lyrics, Look, Music and Display tabs).
+# All at 1920x1080, high above the spawn, with the top bar's frame counter off (a test machine's 8 fps is no advert).
 
 cmd weather clear
 cmd time set midnight
 cmd gamerule doDaylightCycle false
 cmd gamerule advance_time false
+resize 1920x1080
+set barStats false
 sleep 8
 music pause
 sleep 1
 seek 27.6
 sleep 2
 cmd gamemode spectator
-cmd tp @p ~ ~60 ~
-sleep 3
+cmd tp @p ~ 170 ~
+sleep 4
 
-# 1. Neon, night: Lines and Arc
-look 0 -20
+# 1. Neon, night: Lines and Arc (high up, the horizon low in the picture)
+look 0 -12
 set layout LINES
 sleep 5
 shot g091-lines-night
@@ -35,14 +38,6 @@ shot g091-arc-night
 
 # 4. Romaji / pinyin: the switch on, its row found by search
 set showRomaji true
-guiscale 2
-gui 0
-sleep 2
-search pinyin
-sleep 2
-shot g091-romaji-row-g2
-close
-sleep 1
 guiscale 3
 gui 0
 sleep 2
@@ -51,11 +46,20 @@ sleep 2
 shot g091-romaji-row-g3
 close
 sleep 1
+guiscale 4
+gui 0
+sleep 2
+search pinyin
+sleep 2
+shot g091-romaji-row-g4
+close
+sleep 1
 # 2. Minimal at noon (its saved values, so the look stays Minimal and is darkened by day)
 cmd time set noon
+guiscale 0
 music pause
 seek 27.6
-look 0 -25
+look 0 -12
 sleep 4
 set layout LINES
 set colorMode FIXED
@@ -76,7 +80,7 @@ sleep 4
 shot g091-minimal-noon
 
 # 3. Retro at noon (from Minimal: Retro's other values)
-look 0 -35
+look 0 -12
 set layout ARC
 set color 7077774
 set size 1
@@ -86,7 +90,7 @@ sleep 5
 shot g091-retro-noon
 
 # 6. The song library, grid view, top of the list
-guiscale 3
+guiscale 4
 set libraryView GRID
 screen dev.beli.skylyrics.gui.LibraryScreen
 sleep 3
@@ -97,7 +101,7 @@ sleep 1
 # 5. Back to Neon (its saved values), Lines, night: a made-up Korean line with its small Latin-letter line
 cmd time set midnight
 guiscale 0
-look 0 -20
+look 0 -12
 set layout LINES
 set colorMode FIXED
 set color 13095156
@@ -121,13 +125,16 @@ shot g091-korean-romaji
 # 7. Japanese menus
 lang ja_jp
 sleep 15
-guiscale 3
+guiscale 4
 gui 0
 sleep 3
 shot g091-ja-lyrics
-gui 2
+gui 1
 sleep 3
 shot g091-ja-look
+gui 2
+sleep 3
+shot g091-ja-music
 gui 3
 sleep 3
 shot g091-ja-display
