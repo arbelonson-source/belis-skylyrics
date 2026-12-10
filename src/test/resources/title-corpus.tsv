@@ -566,3 +566,10 @@ clean	firefox	【初音ミク】Song【Some Producer】	Some Channel		Some Album
 clean	firefox	【Hololive/Some Singer】Song【歌ってみた】	Some Singer Ch.			Song		Song
 clean	firefox	【Hololive/Some Singer】Song【歌ってみた】	Utaite Uploads			Song		Song
 clean	firefox	【hololive】Song【歌ってみた】	Some Singer			Song		Song
+# A title in Traditional characters (Taiwanese and Hong Kong releases) is the same song as in Simplified (NetEase)
+same	後來	后来	true
+same	小幸運	小幸运	true
+same	說好不哭（with 五月天阿信）	说好不哭 (with 五月天阿信)	true
+same	修煉愛情	修炼爱情 (Live)	true
+same	愛你	愛我	false
+same	浮誇	浮华	false

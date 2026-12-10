@@ -238,3 +238,7 @@ What "left" usually means: an equivalent mistake (the code behaves the same eith
 - 2026-12-10 01:16: night shift: batch 246 landed on main through PR #49 (Simplified Chinese, 20 languages).
 - 2026-12-10 03:37: night shift: batch 247 landed on main through PR #50 (TwoHourSoakTest waits for covers and Recently heard before each checkpoint, so a slow runner no longer fails it; limits unchanged).
 - 2026-12-10 04:55: night shift: batch 248 landed on main through PR #51 (Korean, 21 languages; D36 done: Japanese, Chinese and Korean each with a clean first-minute test game).
+- 2026-12-10 06:10: night shift: batch 249 landed on main through PR #52 (Chinese and Japanese text fills the rest of a row; a Korean word that fits a row moves there whole).
+- 2026-12-10 12:32: night shift: batch 250 landed on main through PR #53 (FAQ, Modrinth text and the 0.9.1 store draft list the 21 languages).
+- 2026-12-10 13:31: night shift: batch 251 landed on main through PR #54 (a dev-only check of 192 popular songs through the real lookup: 188 right for players; NetEase now matches Traditional Chinese titles in Simplified form).
+- 2026-12-10 14:32: night shift: batch 252 landed on main through PR #55 (on the Arc layout, a long Japanese or Chinese line reads as one piece of text along each row).
