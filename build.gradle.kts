@@ -14,9 +14,11 @@ val requiredJava: JavaVersion = if (sc.current.parsed >= "26.1") JavaVersion.VER
 
 repositories {
 	maven("https://maven.terraformersmc.com/releases/") { name = "Terraformers" }
-	maven("https://api.modrinth.com/maven") {
-		name = "Modrinth"
-		content { includeGroup("maven.modrinth") }
+	// Modrinth's packages come only from Modrinth: otherwise Gradle may ask Maven Central first (Loom adds it ahead of
+	// these), and a "too many requests" answer from there fails the build though Modrinth has the file
+	exclusiveContent {
+		forRepository { maven("https://api.modrinth.com/maven") { name = "Modrinth" } }
+		filter { includeGroup("maven.modrinth") }
 	}
 	mavenCentral()
 }
