@@ -671,7 +671,7 @@ class NeteaseClientTest {
 
 	@Test
 	void anyCopyNotMarkedAsACoverComesBeforeTheArtistsOwnCover() throws Exception {
-		songs(song(1, "Paper Moon (Cover)", "Nova Lane", 180_000), song(2, "Paper Moon", "Nova Lane", 183_500));
+		songs(song(1, "Paper Moon (翻唱版)", "Nova Lane", 180_000), song(2, "Paper Moon", "Nova Lane", 183_500));
 		lyric(1, "[00:01.00]A made-up cover line");
 		lyric(2, "[00:01.00]A made-up line");
 		client.find(track("Paper Moon", "Nova Lane", 180_000));
@@ -680,11 +680,18 @@ class NeteaseClientTest {
 
 	@Test
 	void aStrangersCoverNamedInAnyWayIsNotTheSong() throws Exception {
-		for (String name : new String[] {"Paper Moon (Cover)", "Paper Moon 【Piano cover】", "Paper Moon - Cover by Sam"}) {
+		for (String name : new String[] {"Paper Moon (Covered)", "Paper Moon 【翻自：某人】", "Paper Moon ft. Sam, cover by Ann"}) {
 			songs(song(1, name, "ノヴァ", 180_000));
 			lyric(1, "[00:01.00]A made-up cover line");
 			assertFalse(client.find(track("Paper Moon", "Nova Lane", 180_000)).found(), name);
 		}
+	}
+
+	@Test
+	void aGuestWhoseNameHasCoverInItDoesNotMakeACover() throws Exception {
+		songs(song(1, "Paper Moon ft. The Cover Girls", "ノヴァ", 180_000));
+		lyric(1, "[00:01.00]A made-up line");
+		assertTrue(client.find(track("Paper Moon", "Nova Lane", 180_000)).found());
 	}
 
 	@Test

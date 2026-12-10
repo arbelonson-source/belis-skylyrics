@@ -149,6 +149,8 @@ class LineBreaksTest {
 		assertEquals(List.of("す", "。"), LineBreaks.wrap("す。", 5, WIDTH), "no room for even one: still one at a time");
 		assertEquals(List.of("夜", "Hell", "o。"), LineBreaks.wrap("夜Hello。", 30, WIDTH), "the full stop takes its letter with it");
 		assertEquals(List.of("夜", "ab", "(cd"), LineBreaks.wrap("夜ab(cd", 18, WIDTH), "an opening bracket goes down with its word");
+		assertEquals(List.of("夜", "$", "(c", "d"), LineBreaks.wrap("夜$(cd", 12, WIDTH), "never left at the end of a row");
+		assertEquals(List.of("夜", "abc", "de"), LineBreaks.wrap("夜abcde", 18, WIDTH), "a cut may fill the row exactly");
 	}
 
 	/** The run fits a row of its own, but not what is left after {@code start}: it begins on the first row and goes on to the next. */

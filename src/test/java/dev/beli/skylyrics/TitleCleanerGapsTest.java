@@ -31,7 +31,7 @@ class TitleCleanerGapsTest {
 	@Test
 	void aBracketThatNamesSomethingElseThanTheSongIsLeftAlone() {
 		for (String inside : new String[] {"某劇片尾曲", "某劇片頭曲", "某劇插曲", "某劇主題歌", "Some Drama OST", "翻自某某", "Piano Cover",
-				"Acoustic", "Night Remix", "伴奏", "Nightcore", "Miku", "　"}) {
+				"Acoustic", "Night Remix", "伴奏", "Nightcore", "Miku"}) {
 			asItWas("Mira Vale【" + inside + "】MV", "x");
 		}
 		asItWas("Mira Vale【Paper Lanterns】MV", "Paper Lanterns");

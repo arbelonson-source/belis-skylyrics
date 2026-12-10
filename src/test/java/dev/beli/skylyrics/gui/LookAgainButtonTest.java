@@ -120,7 +120,7 @@ class LookAgainButtonTest {
 			int seen = 0;
 			for (Object card : (java.util.List<?>) tab.invoke(s.screen)) {
 				for (Controls.Row row : ((Controls.Card) card).rows()) {
-					if (row instanceof Controls.Buttons) {
+					if (row instanceof Controls.Buttons && row.label.equals("Lyrics")) {
 						for (Object o : (java.util.List<?>) buttons.get(row)) {
 							Controls.Button button = (Controls.Button) o;
 							if (button.text().get().equals("Retry")) {
