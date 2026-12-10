@@ -1,0 +1,34 @@
+# Q-O31: is Arc with a long Korean line busier than with an equally long English one? Made-up lines only.
+# Run: gh workflow run screenshots.yml --ref check/koLyricsQG86 -f version=1.21.11 -f mod_ref=main -f script=.github/checks/arc-ko-en.txt
+# Line 0 is a long English sentence (about the same width as line 1), line 1 the long Korean one from kolyrics.txt.
+# Compare arc-en-long and arc-ko-long (and the -b shots a moment later): sizes, tilts, crowding, reading order.
+
+cmd weather clear
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+cmd time set midnight
+set placement SKY
+set showRomaji false
+set layout ARC
+look 0 -15
+fastlines 8000 Before the morning came I set a little paper boat on the water in a quiet street, and the face you made when you laughed and said we would meet again is one I still remember now. | 새벽이 오기 전 조용한 골목에서, 작은 종이배를 물 위에 띄우며 "우리 다시 만날 수 있겠지"라고 웃던 너의 옆모습을, 지금도 계속 기억하고 있어. | the end
+music pause
+seek 7
+sleep 6
+shot arc-en-long
+seek 7.5
+sleep 3
+shot arc-en-long-b
+seek 15
+sleep 6
+shot arc-ko-long
+seek 15.5
+sleep 3
+shot arc-ko-long-b
+set layout LINES
+seek 7
+sleep 4
+shot lines-en-long
+seek 15
+sleep 4
+shot lines-ko-long
