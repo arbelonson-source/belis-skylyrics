@@ -88,6 +88,14 @@ class NeteaseClientTest {
 	}
 
 	@Test
+	void aTraditionalTitleAndArtistFindTheSimplifiedCopy() throws Exception {
+		songs(song(7, "浮夸", "陈奕迅", 284_000));
+		lyric(7, "[00:12.50]A made-up first line");
+
+		assertTrue(client.find(track("浮誇", "陳奕迅", 286_000)).hasTimedLines());
+	}
+
+	@Test
 	void findsTheMatchingSongAndDropsTheCredits() throws Exception {
 		songs(song(1, "A Made-Up Song (Live)", "Made Up Band", 200_000), song(2, "A Made-Up Song", "Made Up Band", 201_000));
 		lyric(2, LYRIC);

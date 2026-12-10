@@ -10,6 +10,8 @@ import java.util.regex.Pattern;
 
 import org.jspecify.annotations.Nullable;
 
+import com.ibm.icu.text.Transliterator;
+
 /** Tidies up song info, mostly for browser players where the "title" is a YouTube video title. */
 public final class TitleCleaner {
 	private static final Set<String> BROWSERS = Set.of(
@@ -260,7 +262,9 @@ public final class TitleCleaner {
 	private static boolean voices(String words) {
 		boolean any = false;
 		for (String name : VOICE_SPLIT.split(words.strip())) {
-			if (!VOICES.contains(key(name))) {
+			// the names are written here in their own characters, which key() folds ("鏡" to "镜"), so both sides go through it
+			String named = key(name);
+			if (VOICES.stream().noneMatch(voice -> key(voice).equals(named))) {
 				return false;
 			}
 			any = true;
@@ -605,10 +609,12 @@ public final class TitleCleaner {
 	 * Lowercase letters and digits only, so "Don't Stop" matches "Dont stop". Accents on Latin, Greek and
 	 * Cyrillic letters fold away ("Beyonc\u00e9" = "Beyonce"); Arabic and Hebrew vowel marks fold too; marks in other scripts change the word
 	 * (Hindi "\u0915\u093e" and "\u0915\u0940", Japanese "\u30d0" and "\u30cf") and stay. Variation selectors (an emoji's
-	 * colour style, a Han variant) never change the word, and {@link Track} drops them from a player's title.
+	 * colour style, a Han variant) never change the word, and {@link Track} drops them from a player's title. Chinese
+	 * characters compare in their Simplified form, so "\u5F8C\u4F86" = "\u540E\u6765": Taiwanese and Hong Kong releases are named in
+	 * Traditional characters and NetEase names the same songs and artists in Simplified.
 	 */
 	public static String key(String s) {
-		String t = Normalizer.normalize(s.toLowerCase(Locale.ROOT), Normalizer.Form.NFKD);
+		String t = Normalizer.normalize(simplified(s).toLowerCase(Locale.ROOT), Normalizer.Form.NFKD);
 		StringBuilder out = new StringBuilder(t.length());
 		boolean foldable = false; // the last letter was Latin, Greek or Cyrillic
 		for (int i = 0; i < t.length(); ) {
@@ -634,6 +640,16 @@ public final class TitleCleaner {
 			}
 		}
 		return out.toString();
+	}
+
+	/** ICU's Traditional to Simplified table (it comes with the game), loaded on the first title that has Chinese characters. */
+	private static final class Han {
+		static final Transliterator TO_SIMPLIFIED = Transliterator.getInstance("Traditional-Simplified");
+	}
+
+	private static String simplified(String s) {
+		return s.codePoints().anyMatch(c -> Character.UnicodeScript.of(c) == Character.UnicodeScript.HAN)
+				? Han.TO_SIMPLIFIED.transliterate(s) : s;
 	}
 
 	/** What identifies the song: no version tags or credits, no case, accents or punctuation; "&" means "and". */
