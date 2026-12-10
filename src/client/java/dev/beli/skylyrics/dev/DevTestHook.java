@@ -51,6 +51,14 @@ import dev.beli.skylyrics.media.DemoSource;
  * and {@code hover <x> <y>} (moves the mouse over the open screen, in scaled GUI pixels). These do nothing but log
  * when no screen is open.
  * <p>
+ * Controller (needs the Controlify mod, {@code extra_mods=controlify}): {@code pad connect} plugs in a virtual SDL gamepad,
+ * which Controlify reads like a real one (only the hardware is made up). {@code pad press <button>} presses one button
+ * ({@code a b x y back guide start ls rs lb rb up down left right}) for a few frames; when it is let go it logs
+ * "Test hook: pad pressed <button>; screen=.. focus=.. mode=.. pointer=.." (pointer: Controlify's own mouse pointer).
+ * {@code pad stick <x> <y> <ms>} pushes the left stick (-1 to 1, right and down above 0), which moves that pointer.
+ * {@code pad bind <part of an action's id> <button>} gives one of Controlify's actions a button, as its controls screen
+ * does: {@code pad bind skylyrics.open_settings left}. {@code pad status} logs where things stand.
+ * <p>
  * {@code use} presses the Use key (right click) once, as a click would: with the player looking at a bed at night they
  * lie down, and an item like a spyglass starts to be used. {@code hold use on} keeps the Use key held down (a spyglass
  * stays up) and {@code hold use off} lets go. A held key is let go by itself when the world closes, so it can't stay stuck.
@@ -183,6 +191,7 @@ public final class DevTestHook {
 				client.options.keyUse.setDown(false);
 			}
 			hook.keepHolds(client);
+			hook.pad.frame(what -> hook.padState(client, what));
 			hook.timeFrame();
 			try {
 				hook.onFrame(client);
@@ -191,6 +200,35 @@ public final class DevTestHook {
 				hook.abortBurst();
 			}
 		}
+	}
+
+	/** The made-up gamepad of the {@code pad} commands. */
+	private final DevPad pad = new DevPad(message -> SkyLyricsClient.LOG.info("Test hook: {}", message));
+
+	private void pad(Minecraft client, String arg) {
+		String[] words = arg.strip().split("\\s+");
+		switch (words[0]) {
+			case "connect" -> pad.connect();
+			case "press" -> pad.press(words[1]);
+			case "stick" -> pad.stick(words[1], words[2], words[3]);
+			case "bind" -> pad.bind(words[1], words[2]);
+			case "status" -> padState(client, "status");
+			default -> SkyLyricsClient.LOG.warn("Test hook: unknown command pad {}", arg);
+		}
+	}
+
+	private void padState(Minecraft client, String what) {
+		Screen screen = currentScreen(client);
+		String focus = "";
+		if (screen != null && screen.getFocused() instanceof net.minecraft.client.gui.components.AbstractWidget widget) {
+			//? if >=26.4 {
+			/*focus = widget.getMessage().getString(Integer.MAX_VALUE);
+			*///?} else {
+			focus = widget.getMessage().getString();
+			//?}
+		}
+		SkyLyricsClient.LOG.info("Test hook: pad {}; screen={} focus='{}' {}", what,
+				screen == null ? "none" : screen.getClass().getSimpleName(), focus, pad.state());
 	}
 
 	/** Adds the time since the last frame started to a running {@code frames} measurement, and logs it when its time is up. */
@@ -1276,6 +1314,7 @@ public final class DevTestHook {
 				case "musictoast" -> musicToast(client, arg.equals("off"));
 				case "use" -> net.minecraft.client.KeyMapping.click(com.mojang.blaze3d.platform.InputConstants.getKey(client.options.keyUse.saveString()));
 				case "hold" -> hold(client, arg);
+				case "pad" -> pad(client, arg);
 				case "unbind" -> unbind(client, arg);
 				case "bind" -> bind(client, arg);
 				case "attack" -> client.options.keyAttack.setDown(arg.equals("on"));
