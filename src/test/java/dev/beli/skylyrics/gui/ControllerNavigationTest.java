@@ -41,7 +41,16 @@ class ControllerNavigationTest {
 
 	/** A controller's A: Enter pressed, no release ever. */
 	private static void pressA(Screen screen) {
-		screen.keyPressed(new KeyEvent(ENTER, 0, 0));
+		press(screen, ENTER);
+	}
+
+	/** A key press handed to the screen the way the game does (before 1.21.9 the game hands three numbers, not an event). */
+	private static void press(Screen screen, int key) {
+		//? if >=1.21.9 {
+		screen.keyPressed(new KeyEvent(key, 0, 0));
+		//?} else {
+		/*screen.keyPressed(key, 0, 0);
+		*///?}
 	}
 
 	/** RB ({@code dir} 1) or LB (-1), as Controlify turns a screen's tabs. */
@@ -288,7 +297,7 @@ class ControllerNavigationTest {
 			lib.set("clock", 20f);
 			pressA(lib.screen);
 			assertNotNull(lib.get("opened"));
-			lib.screen.keyPressed(new KeyEvent(ESC, 0, 0));
+			press(lib.screen, ESC);
 			assertNull(lib.get("opened"));
 			assertFalse((boolean) lib.get("closed"));
 		} finally {
