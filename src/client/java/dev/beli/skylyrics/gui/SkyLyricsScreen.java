@@ -2198,6 +2198,8 @@ public final class SkyLyricsScreen extends Screen {
 		if (preview) {
 			preview = false;
 			holdKey(event.key());
+			// A controller mod calls the screen directly, so nothing else tells the Narrator the panel is back
+			afterKeyboardAction();
 			return true;
 		}
 		if (typing) {
@@ -2419,6 +2421,7 @@ public final class SkyLyricsScreen extends Screen {
 		try {
 			if (preview) {
 				preview = false;
+				afterKeyboardAction(); // a controller's B: say where it is, as the Narrator does after Esc
 			} else if (typing || tab == SEARCH_TAB) {
 				escapeSearch();
 			} else {
