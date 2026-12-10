@@ -42,4 +42,9 @@ class LyricsWrapCjkTest {
 		assertEquals(2, rows.size(), rows.toString());
 		assertTrue(rows.get(0).startsWith("Spotify 夜空中"), rows.toString());
 	}
+
+	@Test
+	void aLineExactlyAsWideAsTheRowStaysAsItIs() {
+		assertEquals(List.of("two  spaces"), LyricsRenderer.wrap(s -> s.length() * 10.0, "two  spaces", 110));
+	}
 }

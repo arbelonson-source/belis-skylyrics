@@ -119,6 +119,40 @@ class LineBreaksTest {
 		}
 	}
 
+	@Test
+	void fullWidthAndCjkPunctuationCountEvenWithNoCjkLetters() {
+		assertTrue(LineBreaks.hasCjk("Song（Live）"), "full-width brackets");
+		assertTrue(LineBreaks.hasCjk("「Song」"), "corner brackets");
+		assertFalse(LineBreaks.hasCjk("Song (Live)"));
+	}
+
+	@Test
+	void aRunOfHiraganaOnlyOrKatakanaOnlyFillsTheRowToo() {
+		fillsRowOne("Spotify", "ゆめのなかでほしをかぞえながらあるいていくよ");
+		fillsRowOne("Spotify", "メロディラインハーモニーリズムビートメロディ");
+	}
+
+	@Test
+	void rowsOfARunHaveNoSpacesPutIntoThem() {
+		assertEquals(List.of("夜の空"), LineBreaks.wrap("夜の空", 200, WIDTH));
+		assertEquals(List.of("夜の", "空 を"), LineBreaks.wrap("夜の空 を", 26, WIDTH));
+	}
+
+	@Test
+	void aHalfWidthKanaKeepsItsVoicingMark() {
+		assertEquals(List.of("夜ﾞ", "夜"), LineBreaks.pieces("夜ﾞ夜"));
+	}
+
+	@Test
+	void aPieceWiderThanARowIsCutAsLateAsTheMarksAllow() {
+		assertEquals(List.of("す。", "。。"), LineBreaks.wrap("す。。。", 20, WIDTH), "two fit a row exactly");
+		assertEquals(List.of("す", "。"), LineBreaks.wrap("す。", 5, WIDTH), "no room for even one: still one at a time");
+		assertEquals(List.of("夜", "Hell", "o。"), LineBreaks.wrap("夜Hello。", 30, WIDTH), "the full stop takes its letter with it");
+		assertEquals(List.of("夜", "ab", "(cd"), LineBreaks.wrap("夜ab(cd", 18, WIDTH), "an opening bracket goes down with its word");
+		assertEquals(List.of("夜", "$", "(c", "d"), LineBreaks.wrap("夜$(cd", 12, WIDTH), "never left at the end of a row");
+		assertEquals(List.of("夜", "abc", "de"), LineBreaks.wrap("夜abcde", 18, WIDTH), "a cut may fill the row exactly");
+	}
+
 	/** The run fits a row of its own, but not what is left after {@code start}: it begins on the first row and goes on to the next. */
 	private static void fillsRowOne(String start, String run) {
 		String text = start + " " + run;

@@ -107,4 +107,31 @@ class LookAgainButtonTest {
 					SkyLyricsScreen.lyricsStatus(SONG, new Snapshot(SONG, FOUND, State.READY, Note.UNREACHABLE), true));
 		}
 	}
+
+	/** The Music tab's own button, not just the rule behind it. */
+	@Test
+	void theLyricsRowsButtonIsOffWithNothingToLookAt() throws Exception {
+		try (SettingsScreenHarness s = new SettingsScreenHarness(); InLanguage en = InLanguage.of("en_us")) {
+			s.withLyricsService();
+			java.lang.reflect.Method tab = SkyLyricsScreen.class.getDeclaredMethod("musicTab");
+			tab.setAccessible(true);
+			java.lang.reflect.Field buttons = Controls.Buttons.class.getDeclaredField("buttons");
+			buttons.setAccessible(true);
+			int seen = 0;
+			for (Object card : (java.util.List<?>) tab.invoke(s.screen)) {
+				for (Controls.Row row : ((Controls.Card) card).rows()) {
+					if (row instanceof Controls.Buttons && row.label.equals("Lyrics")) {
+						for (Object o : (java.util.List<?>) buttons.get(row)) {
+							Controls.Button button = (Controls.Button) o;
+							if (button.text().get().equals("Retry")) {
+								assertFalse(button.enabled().getAsBoolean(), "no song, nothing to retry");
+								seen++;
+							}
+						}
+					}
+				}
+			}
+			assertEquals(1, seen);
+		}
+	}
 }
