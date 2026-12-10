@@ -96,6 +96,80 @@ class NeteaseClientTest {
 	}
 
 	@Test
+	void aCoverIsNotTakenForTheSongAskedFor() throws Exception {
+		lyric(1, "[00:12.50]A cover's line");
+		for (String name : new String[] {"A Made-Up Song (翻自 Someone)", "A Made-Up Song（翻唱版）", "A Made-Up Song (Covered by Someone)",
+				"A Made-Up Song【翻自：某人】"}) {
+			songs(song(1, name, "翻唱的人", 200_000));
+			assertFalse(client.find(track("A Made-Up Song", "Made Up Band", 200_000)).found(), name);
+			assertFalse(client.find(track("A Made-Up Song", "", 200_000)).found(), name);
+		}
+	}
+
+	@Test
+	void aCoverAskedForIsTakenButTheSongItselfComesFirst() throws Exception {
+		songs(song(1, "A Made-Up Song (翻自 Someone)", "某人", 200_000));
+		lyric(1, "[00:12.50]A cover's line");
+		assertEquals("[00:12.50]A cover's line", client.find(track("A Made-Up Song (翻唱)", "", 200_000)).synced());
+
+		songs(song(1, "A Made-Up Song (翻唱)", "某人", 200_000), song(2, "A Made-Up Song", "某人", 201_000));
+		lyric(2, "[00:12.50]The song's line");
+		assertEquals("[00:12.50]The song's line", client.find(track("A Made-Up Song (翻唱)", "", 200_000)).synced());
+	}
+
+	@Test
+	void theNamedSingersOwnCoverIsStillTheirs() throws Exception {
+		songs(song(1, "A Made-Up Song (翻自 Someone)", "Made Up Band", 200_000));
+		lyric(1, "[00:12.50]A cover's line");
+		assertTrue(client.find(track("A Made-Up Song", "Made Up Band", 200_000)).found());
+	}
+
+	@Test
+	void anotherSingersUploadComesAfterTheArtistsOwnCopy() throws Exception {
+		// the stranger's upload fits the length exactly, the artist's own live copy only roughly
+		songs(song(1, "A Made-Up Song", "某人", 200_000), song(2, "A Made-Up Song (Live)", "Made Up Band", 203_900));
+		lyric(1, "[00:12.50]A stranger's line");
+		lyric(2, "[00:12.50]The artist's line");
+		assertEquals("[00:12.50]The artist's line", client.find(track("A Made-Up Song", "Made Up Band", 200_000)).synced());
+
+		songs(song(1, "A Made-Up Song", "某人", 200_000), song(2, "A Made-Up Song (翻自 Someone)", "Made Up Band", 200_000));
+		assertEquals("[00:12.50]The artist's line", client.find(track("A Made-Up Song", "Made Up Band", 200_000)).synced());
+	}
+
+	@Test
+	void anotherSingersUploadDoesNotReplaceTheMainSitesWords() throws Exception {
+		LrclibClient.Result words = new LrclibClient.Result(null, "A made-up line", false);
+		FallbackSource sites = new FallbackSource(t -> words, client);
+		songs(song(1, "A Made-Up Song", "某人", 200_000));
+		lyric(1, "[00:12.50]A stranger's line");
+		assertEquals(words, sites.find(track("A Made-Up Song", "Made Up Band", 200_000)));
+
+		songs(song(1, "A Made-Up Song", "某人", 200_000), song(2, "A Made-Up Song", "Made Up Band", 200_500));
+		lyric(2, "[00:12.50]The artist's line");
+		assertEquals("[00:12.50]The artist's line", sites.find(track("A Made-Up Song", "Made Up Band", 200_000)).synced());
+
+		// with no artist tag there is nobody to hold a copy to
+		songs(song(1, "A Made-Up Song", "某人", 200_000));
+		assertEquals("[00:12.50]A stranger's line", sites.find(track("A Made-Up Song", "", 200_000)).synced());
+	}
+
+	@Test
+	void anArtistSpelledAnotherWayIsStillFound() throws Exception {
+		// NetEase calls 아이유 "IU": with no other spelling sent, the length has to carry it
+		songs(song(1, "A Made-Up Song", "IU", 200_400));
+		lyric(1, "[00:12.50]The artist's line");
+		assertTrue(client.find(track("A Made-Up Song", "아이유", 200_000)).found());
+
+		// with one, it is the artist's own copy: the usual slack, and good enough to replace the main site's plain words
+		for (String spelling : new String[] {"\"alias\":[\"아이유\"]", "\"tns\":[\"아이유\"]", "\"trans\":\"아이유\""}) {
+			songs("{\"id\":1,\"name\":\"A Made-Up Song\",\"duration\":203000,\"artists\":[{\"name\":\"IU\"," + spelling + "}]}");
+			assertTrue(client.find(track("A Made-Up Song", "아이유", 200_000)).found(), spelling);
+			LrclibClient.Result words = new LrclibClient.Result(null, "A made-up line", false);
+			assertTrue(new FallbackSource(t -> words, client).find(track("A Made-Up Song", "아이유", 200_000)).hasTimedLines(), spelling);
+		}
+	}
+
+	@Test
 	void findsTheMatchingSongAndDropsTheCredits() throws Exception {
 		songs(song(1, "A Made-Up Song (Live)", "Made Up Band", 200_000), song(2, "A Made-Up Song", "Made Up Band", 201_000));
 		lyric(2, LYRIC);
