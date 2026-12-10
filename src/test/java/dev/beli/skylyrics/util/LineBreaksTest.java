@@ -99,6 +99,37 @@ class LineBreaksTest {
 	}
 
 	@Test
+	void aChineseRunThatDoesNotFitTheRestOfARowFillsIt() {
+		fillsRowOne("在 Spotify", "或你的音乐播放器中播放一首歌，它的歌词就会自动出现。");
+	}
+
+	@Test
+	void aJapaneseRunThatDoesNotFitTheRestOfARowFillsIt() {
+		fillsRowOne("Spotify", "か音楽プレーヤーで曲を再生すると、歌詞が自動で表示されます。");
+	}
+
+	@Test
+	void aKoreanRunThatDoesNotFitTheRestOfARowFillsIt() {
+		fillsRowOne("Spotify", "또는음악플레이어에서노래를재생하면가사가자동으로나타납니다.");
+	}
+
+	/** The run fits a row of its own, but not what is left after {@code start}: it begins on the first row and goes on to the next. */
+	private static void fillsRowOne(String start, String run) {
+		String text = start + " " + run;
+		int whole = WIDTH.applyAsInt(run);
+		for (int room = whole; room < WIDTH.applyAsInt(text); room++) {
+			List<String> rows = LineBreaks.wrap(text, room, WIDTH);
+			checkRows(text, room, rows);
+			checkKinsoku(rows);
+			assertEquals(2, rows.size(), rows.toString());
+			assertTrue(rows.get(0).startsWith(start + " "), "the run starts on the first row at " + room + ": " + rows);
+			// no more room: the next row's first piece would not have fitted
+			String next = LineBreaks.pieces(rows.get(1)).get(0);
+			assertTrue(WIDTH.applyAsInt(rows.get(0) + next) > room, "row one is full at " + room + ": " + rows);
+		}
+	}
+
+	@Test
 	void englishAndOtherSpacedTextWrapsAsBefore() {
 		String[] lines = {ENGLISH, "A  double  space   and a verylongunbrokenwordthatdoesnotfitanyrowatall here", "Café ñandú über straße — ça va?",
 				"short", "", " leading and trailing ", "well-known state-of-the-art re-entry"};
