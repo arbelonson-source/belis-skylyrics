@@ -1,0 +1,89 @@
+# Korean LYRICS on screen (Q-G86, like Q-G79's .github/checks/cjklyrics.txt for Japanese and Chinese). All words are made up.
+# Run it: gh workflow run screenshots.yml --ref check/koLyricsQG86 -f version=1.21.11 -f mod_ref=main -f script=.github/checks/kolyrics.txt
+# "fastlines 8000 a | b | ..." gives the demo song one line every 8 s and "romaji a | b | ..." gives those lines their
+# romanization. Line n (from 0) is sung from 8n s; "seek 8n+7" is near its end, with every word out.
+# Lines 0-5: short, punctuation, LONG (a whole sentence), Latin word inside, quotes, last one with !.
+# What to look for in ko-*:
+# - no empty boxes (missing Hangul glyphs), in the lyrics or the romanization;
+# - Lines (*-lines-*): the LONG line wraps to 2-3 rows at its spaces: a Korean word (eojeol) is never cut in two, rows are
+#   reasonably even, no row starts with , . ! or a closing quote, "skyline의" stays whole, nothing runs past the screen edge;
+# - the smaller romanization sits under its own line, centred on it, wraps at its spaces, touches neither the line nor the next;
+# - Arc (*-arc-*): the same rules; the romanization is centred under the lowest row of words, never over them;
+# - World (*-world-*): words appear one at a time, readable by night and by day, no romanization there by design;
+# - Title screen (*-title-*): the lines under the buttons wrap the same way, clear of the buttons (the lyrics over the logo
+#   in these shots are the world's own, drawn behind the hook's title screen: test-only).
+# The game log must have no error from SkyLyrics.
+
+cmd weather clear
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+set placement SKY
+
+# ---- ko ----
+cmd time set midnight
+set layout LINES
+set showRomaji true
+look 0 -22
+fastlines 8000 푸른 바람이 불어와 | 너의 목소리는, 아직 멀어. | 새벽이 오기 전 조용한 골목에서, 작은 종이배를 물 위에 띄우며 "우리 다시 만날 수 있겠지"라고 웃던 너의 옆모습을, 지금도 계속 기억하고 있어. | 창밖에는 skyline의 불빛 | "잘 자"라고 말하며, 손을 흔들었어. | 랄라라, 분명 괜찮을 거야!
+romaji pureun barami bureowa | neoui moksorineun, ajik meoreo. | saebyeogi ogi jeon joyonghan golmogeseo, jageun jongibaereul mul wie ttuiumyeo "uri dasi mannal su itgetji"rago utdeon neoui yeommoseubeul, jigeumdo gyesok gieokhago isseo. | changbakkeneun skyline-ui bulbit | "jal ja"rago malhamyeo, soneul heundeureosseo. | rallara, bunmyeong gwaenchaneul geoya!
+music pause
+seek 15
+sleep 3
+shot ko-lines-night-punct
+seek 23
+sleep 3
+shot ko-lines-night-long
+seek 31
+sleep 3
+shot ko-lines-night-latin
+seek 39
+sleep 3
+shot ko-lines-night-quotes
+cmd time set noon
+seek 23
+sleep 8
+shot ko-lines-day-long
+cmd time set midnight
+set layout ARC
+look 0 -15
+seek 23
+sleep 8
+shot ko-arc-night-long
+seek 31
+sleep 3
+shot ko-arc-night-latin
+seek 39
+sleep 3
+shot ko-arc-night-quotes
+cmd time set noon
+seek 23
+sleep 8
+shot ko-arc-day-long
+cmd time set midnight
+set layout WORLD
+look 0 8
+seek 16
+music play
+sleep 5
+shot ko-world-night-long
+cmd time set noon
+sleep 8
+seek 24
+sleep 6
+shot ko-world-day-latin
+music pause
+set layout LINES
+title
+seek 23
+sleep 5
+shot ko-title-long
+seek 31
+sleep 3
+shot ko-title-latin
+seek 15
+sleep 3
+shot ko-title-before-long
+close
+sleep 3
+
+# ---- zh ----
