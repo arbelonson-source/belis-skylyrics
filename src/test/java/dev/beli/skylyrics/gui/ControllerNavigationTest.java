@@ -27,6 +27,7 @@ import org.junit.jupiter.api.Test;
 import dev.beli.skylyrics.LogCapture;
 import dev.beli.skylyrics.SkyLyricsClient;
 import dev.beli.skylyrics.config.SkyLyricsConfig;
+import dev.beli.skylyrics.dev.DevPad;
 import dev.beli.skylyrics.media.DemoLibrary;
 
 /**
@@ -284,6 +285,53 @@ class ControllerNavigationTest {
 			lib.screen.onClose();
 			assertTrue((boolean) lib.get("closed"), "a second B closes the library");
 			assertEquals(List.of(), lib.errors().stream().filter(l -> !l.contains("(closing)")).toList());
+		} finally {
+			settingsBack(before);
+		}
+	}
+
+	@Test
+	void thePadLogSaysWhatTheSettingsAreOnAndWhatItIsSetTo() throws Exception {
+		Switch lazy = new Switch("Lazy follow");
+		int[] picked = {0};
+		Controls.Segmented direction = new Controls.Segmented("Direction", "Where", new String[] {"Follow", "N", "E"},
+				() -> picked[0], i -> picked[0] = i);
+		try (SettingsScreenHarness s = settings(lazy.row, direction)) {
+			assertEquals("pad pressed rs; screen=SkyLyricsScreen tab='Lyrics' focus='' mode=x",
+					DevPad.line("pressed rs", s.screen, "mode=x"));
+			pad(s.screen, ScreenDirection.DOWN);
+			assertEquals("pad pressed down; screen=SkyLyricsScreen tab='Lyrics' focus='Lazy follow' value='Off' mode=x",
+					DevPad.line("pressed down", s.screen, "mode=x"));
+			pad(s.screen, ScreenDirection.DOWN);
+			assertEquals("tab='Lyrics' focus='Direction' value='Follow'", s.screen.testState());
+			pressA(s.screen);
+			assertEquals("tab='Lyrics' focus='Direction' value='N'", s.screen.testState());
+			pad(s.screen, ScreenDirection.DOWN);
+			assertEquals("tab='Lyrics' focus='RESET'", s.screen.testState());
+			bumper(s.screen, 1);
+			assertTrue(s.screen.testState().startsWith("tab='Look' "), s.screen.testState());
+			assertEquals(List.of(), s.errors());
+		}
+	}
+
+	@Test
+	void thePadLogSaysTheSectionCoverAndOpenedPlaylist() throws Exception {
+		Object before = settingsInstead();
+		try (Shelves lib = new Shelves()) {
+			assertEquals("pad pressed ls; screen=LibraryScreen section='PLAYLISTS' focus='' opened='' mode=x",
+					DevPad.line("pressed ls", lib.screen, "mode=x"));
+			pad(lib.screen, ScreenDirection.RIGHT);
+			assertEquals("section='PLAYLISTS' focus='cover 1 Late-night building' opened=''", lib.screen.testState());
+			lib.set("clock", 20f);
+			pad(lib.screen, ScreenDirection.UP);
+			assertEquals("section='PLAYLISTS' focus='view 1' opened=''", lib.screen.testState());
+			pad(lib.screen, ScreenDirection.DOWN);
+			pressA(lib.screen);
+			assertEquals("section='PLAYLISTS' focus='' opened='Late-night building'", lib.screen.testState());
+			lib.screen.onClose();
+			assertEquals("section='PLAYLISTS' focus='cover 1 Late-night building' opened=''", lib.screen.testState());
+			bumper(lib.screen, 1);
+			assertEquals("section='SEARCH' focus='' opened=''", lib.screen.testState());
 		} finally {
 			settingsBack(before);
 		}

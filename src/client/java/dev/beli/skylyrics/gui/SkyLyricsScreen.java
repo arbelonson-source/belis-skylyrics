@@ -1218,6 +1218,16 @@ public final class SkyLyricsScreen extends Screen {
 		return null;
 	}
 
+	/**
+	 * For the test game's log (the dev hook's {@code pad} commands): the tab, what the keys are on (a row's name, a button
+	 * outside the list or the search box) and what that row is set to.
+	 */
+	public String testState() {
+		String on = typing ? "search box" : focus instanceof Row row ? row.label : focus instanceof Chrome button ? button.name() : "";
+		String value = !typing && focus instanceof Row row ? row.spoken() : "";
+		return "tab='" + tabName(tab) + "' focus='" + on + "'" + (value.isEmpty() ? "" : " value='" + value + "'");
+	}
+
 	private void press(Chrome button) {
 		switch (button) {
 			case PREVIEW -> {

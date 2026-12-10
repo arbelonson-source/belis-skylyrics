@@ -55,6 +55,8 @@ import dev.beli.skylyrics.media.DemoSource;
  * which Controlify reads like a real one (only the hardware is made up). {@code pad press <button>} presses one button
  * ({@code a b x y back guide start ls rs lb rb up down left right}) for a few frames; when it is let go it logs
  * "Test hook: pad pressed <button>; screen=.. focus=.. mode=.. pointer=.." (pointer: Controlify's own mouse pointer).
+ * On SkyLyrics' own screens it says their own focus instead of Minecraft's: "screen=SkyLyricsScreen tab='..' focus='..'
+ * value='..'" and "screen=LibraryScreen section='..' focus='cover 1 ..' opened='..'" (a script can {@code expect} these).
  * {@code pad stick <x> <y> <ms>} pushes the left stick (-1 to 1, right and down above 0), which moves that pointer.
  * {@code pad bind <part of an action's id> <button>} gives one of Controlify's actions a button, as its controls screen
  * does: {@code pad bind skylyrics.open_settings left}. {@code pad status} logs where things stand.
@@ -218,17 +220,7 @@ public final class DevTestHook {
 	}
 
 	private void padState(Minecraft client, String what) {
-		Screen screen = currentScreen(client);
-		String focus = "";
-		if (screen != null && screen.getFocused() instanceof net.minecraft.client.gui.components.AbstractWidget widget) {
-			//? if >=26.4 {
-			/*focus = widget.getMessage().getString(Integer.MAX_VALUE);
-			*///?} else {
-			focus = widget.getMessage().getString();
-			//?}
-		}
-		SkyLyricsClient.LOG.info("Test hook: pad {}; screen={} focus='{}' {}", what,
-				screen == null ? "none" : screen.getClass().getSimpleName(), focus, pad.state());
+		SkyLyricsClient.LOG.info("Test hook: {}", DevPad.line(what, currentScreen(client), pad.state()));
 	}
 
 	/** Adds the time since the last frame started to a running {@code frames} measurement, and logs it when its time is up. */

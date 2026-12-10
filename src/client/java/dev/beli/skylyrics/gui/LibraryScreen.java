@@ -2431,6 +2431,28 @@ public final class LibraryScreen extends Screen {
 		}
 	}
 
+	/**
+	 * For the test game's log (the dev hook's {@code pad} commands): the section, what the keys are on (a cover, a header
+	 * button, the search box) and the opened playlist's name.
+	 */
+	public String testState() {
+		Shelf shelf = shelf();
+		String on = "";
+		if (library == null) {
+			on = signInFocus < 0 ? "" : "sign-in " + (signInFocus + 1);
+		} else if (stop >= 0 && stop < stops().size()) {
+			int[] at = stops().get(stop);
+			on = at[0] == STOP_BANNER ? "banner" : (at[0] == STOP_VIEW ? "view " : "recent ") + (at[1] + 1);
+		} else if (typing) {
+			on = "search box";
+		} else if (footer) {
+			on = "footer";
+		} else if (shelf != null && selected >= 0 && selected < shelf.items.size()) {
+			on = "cover " + (selected + 1) + " " + labels(shelf.items.get(selected))[0];
+		}
+		return "section='" + section + "' focus='" + on + "' opened='" + (opened == null ? "" : openedName) + "'";
+	}
+
 	/** One step back, as Esc takes it: out of the search box, or out of an opened playlist; false when there is none. */
 	private boolean back() {
 		if (typing) {

@@ -12,13 +12,20 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.function.Consumer;
 
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.screens.Screen;
+import org.jspecify.annotations.Nullable;
+
+import dev.beli.skylyrics.gui.LibraryScreen;
+import dev.beli.skylyrics.gui.SkyLyricsScreen;
+
 /**
  * A made-up gamepad for the test game, for checking SkyLyrics with Controlify (the {@code pad} commands). SDL, which
  * Controlify reads controllers through, can make a virtual gamepad: Controlify finds it, reads it and acts on its
  * buttons exactly as with one on a USB cable. Only the hardware is made up. Everything of Controlify's is reached by
  * name at run time, so the mod doesn't build against it.
  */
-final class DevPad {
+public final class DevPad {
 	/** SDL's gamepad buttons in its own order (a button's place here is its number), then Controlify's name for each. */
 	private static final String[][] BUTTONS = {
 			{"a", "SOUTH_BUTTON"}, {"b", "EAST_BUTTON"}, {"x", "WEST_BUTTON"}, {"y", "NORTH_BUTTON"},
@@ -30,6 +37,30 @@ final class DevPad {
 	/** A press lasts at least this many rendered frames and this long, so a slow test game still sees it go down. */
 	private static final int HOLD_FRAMES = 4;
 	private static final long HOLD_NANOS = 150_000_000L;
+
+	/**
+	 * The log line of a press: the open screen and what has the focus there. SkyLyrics' settings and library keep their
+	 * own focus, which Minecraft's focused widget says nothing about, so they are asked themselves.
+	 */
+	public static String line(String what, @Nullable Screen screen, String state) {
+		String on;
+		if (screen instanceof SkyLyricsScreen settings) {
+			on = settings.testState();
+		} else if (screen instanceof LibraryScreen library) {
+			on = library.testState();
+		} else {
+			String focus = "";
+			if (screen != null && screen.getFocused() instanceof AbstractWidget widget) {
+				//? if >=26.4 {
+				/*focus = widget.getMessage().getString(Integer.MAX_VALUE);
+				*///?} else {
+				focus = widget.getMessage().getString();
+				//?}
+			}
+			on = "focus='" + focus + "'";
+		}
+		return "pad " + what + "; screen=" + (screen == null ? "none" : screen.getClass().getSimpleName()) + " " + on + " " + state;
+	}
 
 	/** The button's SDL number. Throws IllegalArgumentException for a name there is none for. */
 	static int button(String name) {
