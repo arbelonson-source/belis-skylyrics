@@ -62,7 +62,7 @@ class UnitsInLanguageTest {
 	@Test
 	void frenchGermanAndSpanishPutASpaceBeforePercent() throws IOException {
 		List<String> codes = languages();
-		assertEquals(20, codes.size(), codes.toString());
+		assertEquals(21, codes.size(), codes.toString());
 		for (String code : codes) {
 			try (InLanguage game = InLanguage.of(code)) {
 				String want = SPACE_BEFORE_PERCENT.contains(code) ? "40 %" : "40%";
