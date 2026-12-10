@@ -27,7 +27,8 @@ import dev.beli.skylyrics.media.Track;
  * Backup lyrics from <a href="https://music.163.com">NetEase Cloud Music</a>, for when LRCLIB
  * is down or has nothing. No account or API key needed. Blocking; call from a background thread.
  * Its search always returns something, even for made-up names, so a song only counts when the
- * title matches exactly and the artist or the length matches too.
+ * title matches exactly and the artist or the length matches too. A copy by the artist asked for always comes before
+ * another's.
  */
 public final class NeteaseClient implements LyricsSource {
 	private static final String BASE = "https://music.163.com/api";
@@ -112,14 +113,24 @@ public final class NeteaseClient implements LyricsSource {
 	 */
 	@Override
 	public LrclibClient.Result find(Track track, BooleanSupplier wanted) throws IOException, InterruptedException {
+		return find(track, wanted, false);
+	}
+
+	/** With no artist tag there is nobody to hold a copy to, so it answers as {@link #find(Track, BooleanSupplier)} does. */
+	@Override
+	public LrclibClient.Result findByTheArtist(Track track, BooleanSupplier wanted) throws IOException, InterruptedException {
+		return find(track, wanted, true);
+	}
+
+	private LrclibClient.Result find(Track track, BooleanSupplier wanted, boolean artistsOnly) throws IOException, InterruptedException {
 		String title = TitleCleaner.forSearch(track.title());
 		if (title.isBlank()) {
 			return LrclibClient.Result.NOT_FOUND;
 		}
 		String artist = TitleCleaner.mainArtist(track.artist());
-		java.util.List<Long> ids = bestMatches(title + " " + artist, track, wanted);
+		java.util.List<Long> ids = bestMatches(title + " " + artist, track, wanted, artistsOnly);
 		if (ids.isEmpty() && !artist.isBlank()) {
-			ids = bestMatches(title, track, wanted);
+			ids = bestMatches(title, track, wanted, artistsOnly);
 		}
 		// NetEase lists a song several times (the single, the album, a compilation), and some copies have no lyrics: the next
 		// one is asked then, up to MAX_COPIES
@@ -137,8 +148,8 @@ public final class NeteaseClient implements LyricsSource {
 	/** How many matching copies of a song are asked for their lyrics, the best first, before it counts as having none here. */
 	static final int MAX_COPIES = 3;
 
-	/** The ids of the copies that are the song, the best first (the closest in length, the same artist, the exact title). */
-	private java.util.List<Long> bestMatches(String query, Track track, BooleanSupplier wanted) throws IOException, InterruptedException {
+	/** The ids of the copies that are the song, the best first (the same artist, the closest in length, the exact title). */
+	private java.util.List<Long> bestMatches(String query, Track track, BooleanSupplier wanted, boolean artistsOnly) throws IOException, InterruptedException {
 		JsonObject answer = get("/search/get?type=1&limit=20&s=" + URLEncoder.encode(query.strip(), StandardCharsets.UTF_8), wanted);
 		JsonObject result = object(answer, "result");
 		if (result == null || !(result.get("songs") instanceof JsonArray songs)) {
@@ -162,11 +173,12 @@ public final class NeteaseClient implements LyricsSource {
 			Long duration = number(song, "duration");
 			double diff = seconds > 0 && duration != null ? Math.abs(duration / 1000.0 - seconds) : -1;
 			boolean sameArtist = sameArtist(song, wantArtist);
-			if (!sameArtist && otherLatinArtist(song, wantArtist)) {
+			if (!sameArtist && (artistsOnly && !wantArtist.isEmpty() || otherLatinArtist(song, wantArtist))) {
 				continue; // "Someone Else" is not "Made Up Band", however close the length (the main site wants the same artist)
 			}
 			boolean ok = diff < 0 ? sameArtist : sameArtist ? diff <= DURATION_SLACK_S : diff <= STRICT_SLACK_S;
-			double rank = diff < 0 ? 0 : diff + (sameArtist ? 0 : DURATION_SLACK_S);
+			// another name may be the same singer in another alphabet, or a stranger's upload: any copy by the artist comes first
+			double rank = Math.max(diff, 0) + (sameArtist || wantArtist.isEmpty() ? 0 : OTHER_ARTIST_RANK);
 			if (cover(string(song, "name"))) {
 				// someone else's singing is not the song asked for, however well the length fits; the named singer's own cover is
 				if (!sameArtist && !cover(track.title())) {
@@ -199,6 +211,8 @@ public final class NeteaseClient implements LyricsSource {
 			+ "|[(\\[（［【〔][^)\\]）］】〕]*\\bcover(?:ed)?\\b[^)\\]）］】〕]*[)\\]）］】〕]");
 	/** Added to the rank of a cover, so that any copy not marked as one comes first. */
 	private static final double COVER_RANK = 100;
+	/** Added to the rank of a copy that doesn't name the artist asked for: behind all that do, their own covers too. */
+	private static final double OTHER_ARTIST_RANK = 1000;
 
 	private static boolean cover(String title) {
 		return COVER.matcher(TitleCleaner.capped(title)).find();
@@ -245,13 +259,32 @@ public final class NeteaseClient implements LyricsSource {
 		}
 		for (JsonElement a : artists) {
 			if (a instanceof JsonObject o) {
-				String name = key(string(o, "name"));
-				if (!name.isEmpty() && (name.contains(wantArtist) || wantArtist.contains(name))) {
-					return true;
+				for (String other : names(o)) {
+					String name = key(other);
+					if (!name.isEmpty() && (name.contains(wantArtist) || wantArtist.contains(name))) {
+						return true;
+					}
 				}
 			}
 		}
 		return false;
+	}
+
+	/** An artist's name and the other spellings NetEase sends with it ("alias", "trans", "tns"), when it sends any. */
+	private static java.util.List<String> names(JsonObject artist) {
+		java.util.List<String> names = new java.util.ArrayList<>();
+		names.add(string(artist, "name"));
+		names.add(string(artist, "trans"));
+		for (String field : new String[] {"alias", "tns"}) {
+			if (artist.get(field) instanceof JsonArray others) {
+				for (JsonElement e : others) {
+					if (e.isJsonPrimitive()) {
+						names.add(e.getAsString());
+					}
+				}
+			}
+		}
+		return names;
 	}
 
 	/** True when the lyric is only NetEase's placeholder ("纯音乐，请欣赏"), not a real line that happens to mention it. */

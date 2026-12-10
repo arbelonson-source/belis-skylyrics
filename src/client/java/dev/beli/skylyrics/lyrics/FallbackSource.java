@@ -72,10 +72,15 @@ public final class FallbackSource implements LyricsSource {
 	 * keeps the song from going on to the next site.
 	 */
 	private static LrclibClient.Result ask(LyricsSource site, Track track, BooleanSupplier wanted) throws IOException, InterruptedException {
-		if (Thread.currentThread().isInterrupted() || !wanted.getAsBoolean()) {
-			throw new InterruptedException("Lyrics lookup stopped");
-		}
+		LyricsSource.stopUnlessWanted(wanted);
 		return site.find(track, wanted);
+	}
+
+	/** {@link #ask}, for a copy by the track's own artist only. */
+	private static LrclibClient.Result askForTheArtist(LyricsSource site, Track track, BooleanSupplier wanted)
+			throws IOException, InterruptedException {
+		LyricsSource.stopUnlessWanted(wanted);
+		return site.findByTheArtist(track, wanted);
 	}
 
 	private void startSkip() {
@@ -127,7 +132,8 @@ public final class FallbackSource implements LyricsSource {
 			return result;
 		}
 		try {
-			LrclibClient.Result other = ask(backup, track, wanted);
+			// Main has the song's words, so another singer's copy has no business replacing them
+			LrclibClient.Result other = plainOnly ? askForTheArtist(backup, track, wanted) : ask(backup, track, wanted);
 			if (plainOnly) {
 				return other.hasTimedLines() ? other.asFromBackup() : result;
 			}
