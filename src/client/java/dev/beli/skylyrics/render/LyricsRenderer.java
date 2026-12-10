@@ -3090,15 +3090,7 @@ public final class LyricsRenderer {
 	 * after any of their characters. Other words come back whole.
 	 */
 	static List<String> breakPoints(String word) {
-		int[] cps = word.codePoints().toArray();
-		if (Arrays.stream(cps).noneMatch(WorldWords::cjk)) {
-			return List.of(word);
-		}
-		List<String> pieces = new ArrayList<>();
-		for (int[] unit : WorldWords.cjkUnits(cps, 0, cps.length)) {
-			pieces.add(new String(cps, unit[0], unit[1] - unit[0]));
-		}
-		return pieces;
+		return dev.beli.skylyrics.util.LineBreaks.pieces(word);
 	}
 
 	private void updateDaylight(Minecraft mc, Camera camera, float dt) {

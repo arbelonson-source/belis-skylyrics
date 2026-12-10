@@ -601,22 +601,8 @@ public final class IntroScreen extends Screen {
 		}
 	}
 
-	/** Splits on spaces so each line fits {@code maxW}. */
+	/** Splits on spaces so each line fits {@code maxW}; a word of Japanese, Chinese or Korean that does not fit the rest of a line is cut between characters ({@link dev.beli.skylyrics.util.LineBreaks}). */
 	static List<String> wrapBy(String text, int maxW, java.util.function.ToIntFunction<String> width) {
-		List<String> out = new java.util.ArrayList<>();
-		StringBuilder line = new StringBuilder();
-		for (String word : text.split(" ")) {
-			String next = line.isEmpty() ? word : line + " " + word;
-			if (width.applyAsInt(next) > maxW && !line.isEmpty()) {
-				out.add(line.toString());
-				line = new StringBuilder(word);
-			} else {
-				line = new StringBuilder(next);
-			}
-		}
-		if (!line.isEmpty()) {
-			out.add(line.toString());
-		}
-		return out;
+		return dev.beli.skylyrics.util.LineBreaks.wrap(text, maxW, width);
 	}
 }

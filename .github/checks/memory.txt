@@ -1,0 +1,76 @@
+# Q-G71 memory check: does SkyLyrics leak in a real game over an hour of songs changing? The unit soak tests can't see
+# the GPU (album covers uploaded as textures), the game's glyph/text caches or the per-song caches of a running client.
+# The game plays 30 made-up songs on repeat (the hook's `cycle`: each has its own timed lyrics, with words and a line of
+# other scripts, and its own generated cover picture), each for 6 s, so one round is 3 minutes and the hour is 20 rounds.
+# After two warm-up rounds (the first time through, caches fill: that is not a leak) it logs the heap every 10 minutes.
+# Run it (1.21.11; the job's limit is raised to 110 minutes for this script: set up and build take ~10, the play ~66):
+#   gh workflow run screenshots.yml --ref check/memQG71 -f version=1.21.11 -f script=.github/checks/memory.txt
+#
+# What to read, in the run's log (grep -E 'HEAP|COUNTS|CYCLE'), at mem-0 (after the warm-up), mem-10 ... mem-60:
+#  "HEAP label=mem-N used_mb=.. committed_mb=.. max_mb=.. nonheap_mb=.. direct_mb=..": what the game keeps after a full garbage
+#  collection, N minutes into the measured hour.
+#  "COUNTS label=mem-N skylyrics_textures=.. lyrics_cache_files=.. <Class.field>=<size> ...": our own counts. skylyrics_textures
+#  is every texture under our namespace in the game's texture manager: the current album cover (1) plus the library
+#  covers, which this check never opens, so it should stay at 1 (or 0 before the first cover). The rest are the size of every
+#  non-empty cache field of LyricsService, LyricsRenderer, CoverCache, MediaTracker and AlbumArt (and their static caches).
+#
+#  FLAT (fine): used_mb at mem-60 within ~15 MB of mem-20 and no step-by-step climb (a sawtooth up and down is fine), and
+#   committed_mb/nonheap_mb/direct_mb not climbing either; skylyrics_textures steady at 0 or 1; every counted cache at or below
+#   its limit and equal from one reading to the next (the caches that are bounded stop growing in the warm-up).
+#  A LEAK: used_mb that rises at every reading (say +10 MB or more per 10 minutes, so +50 MB over the hour, after the GC),
+#   or skylyrics_textures above 1 and growing, or a COUNTS size that grows reading after reading (the name says which cache),
+#   or direct_mb/nonheap_mb growing while the heap is flat (native memory: textures, images).
+#  CYCLE lines ("Test hook: CYCLE song=<n> round=<r>") should reach round ~20 at the end: fewer means the game ran slowly.
+#  The pictures mem-0, mem-20, mem-40 and mem-60 show the sky with the lyrics and the cover; they should look alike, with
+#  different songs. There should be no command in the summary's list the hook couldn't run.
+
+cmd weather clear
+cmd time set midnight
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+look 0 -20
+sleep 10
+
+# Warm-up: two rounds of the 30 songs
+cycle 30 6
+sleep 370
+
+# 0 minutes into the measured hour
+heap mem-0
+wait COUNTS label=mem-0
+shot mem-0
+sleep 590
+
+# 10 minutes into the measured hour
+heap mem-10
+wait COUNTS label=mem-10
+sleep 590
+
+# 20 minutes into the measured hour
+heap mem-20
+wait COUNTS label=mem-20
+shot mem-20
+sleep 590
+
+# 30 minutes into the measured hour
+heap mem-30
+wait COUNTS label=mem-30
+sleep 590
+
+# 40 minutes into the measured hour
+heap mem-40
+wait COUNTS label=mem-40
+shot mem-40
+sleep 590
+
+# 50 minutes into the measured hour
+heap mem-50
+wait COUNTS label=mem-50
+sleep 590
+
+# 60 minutes into the measured hour
+heap mem-60
+wait COUNTS label=mem-60
+shot mem-60
+
+cycle off

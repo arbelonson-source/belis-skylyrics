@@ -1,0 +1,127 @@
+# The first minute of a brand-new player, in the game's own language from its first frame: the title screen with the tour on
+# top, the five tour pages, the settings screen the tour opens ("All settings"), the title screen again, joining the world, the
+# demo song's lyrics in the sky in the default layout, then the same tour again in a small window.
+# Run it once per language (new_player=true: no tour seen yet, the game waits at the title screen and this script joins the world;
+# lang = the game language; 1.21.11 is enough, the screens are the same on every version):
+#   gh workflow run screenshots.yml --ref ci/game-check -f version=1.21.11 -f mod_ref=<branch> -f script=.github/checks/firstminute.txt -f lang=he_il -f new_player=true
+#   (the same with lang=de_de and lang=ja_jp)
+# Pictures are named fm-<step>; the clicks are for the 1280x720 window at GUI scale 2 (640x360, the tour's panel is 300x190 in
+# its middle, its right-hand button spans x 338-458 / 398-458, y 247-267) and, in the small pass, 854x480 at GUI scale 2.
+#
+# What to look for, on every picture:
+# - he_il (we ship it): English words left on any screen (the demo song's own title and the made-up demo lyrics stay as they
+#   are); everything right-to-left: the tour text and cards aligned to the right, the previous/next look arrows pointing
+#   outwards, the settings screen's tabs and rows mirrored, "<" and ">" not swapped in the wrong places, numbers and the
+#   English product name "Beli's SkyLyrics" not jumbled in a Hebrew sentence.
+# - de_de (we ship it): English words left; German words that run past a button's edge or a card's edge or are cut with "..."
+#   (Show me around = "Rundgang starten", Skip = "Überspringen" in the 80 px button, "Demo-Song: an" in the demo button, the
+#   long settings tab names, the hint rows of the settings screen); lines of the tour text that run past the panel.
+# - ja_jp (we ship NO SkyLyrics translation: every SkyLyrics text is English here, and that is fine): boxes or question marks
+#   where a character should be (tofu), text that breaks the layout (the game's own screens are Japanese, the mod's are
+#   English), the Japanese lines at the end drawn whole and in the right place in the sky.
+# Static check (no game needed): every text of the tour and of the screens it opens has a German and a Hebrew translation, and the
+# tour's own texts are really translated (LangTextsTest, TrTest): no missing key was found when this check was written.
+
+# The title screen with the tour on top (the tour opens by itself a moment after the title screen shows)
+shot fm-0-tour-welcome
+
+# Show me around, then Next through the pages (the right-hand button is at x 440 on every page)
+click 440 257
+sleep 2
+shot fm-1-tour-look
+click 440 257
+sleep 2
+shot fm-2-tour-layout
+click 440 257
+sleep 2
+shot fm-3-tour-songs
+click 440 257
+sleep 2
+shot fm-4-tour-done
+
+# All settings: the tour closes and the settings screen opens on its first tab, then the other tabs
+click 320 257
+sleep 3
+shot fm-5-settings-tab0
+gui 1
+sleep 3
+shot fm-6-settings-tab1
+gui 2
+sleep 3
+shot fm-7-settings-tab2
+gui 3
+sleep 3
+shot fm-8-settings-tab3
+gui 4
+sleep 3
+shot fm-9-settings-tab4
+close
+sleep 3
+
+# Back on the title screen (the tour was finished by All settings: it must not open again)
+shot fm-10-title-after
+join SkyTest
+wait joined the game
+sleep 20
+
+# The world at night, the demo song's made-up lyrics in the sky in the default layout (the demo loops every 78 s)
+cmd weather clear
+cmd time set midnight
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+look 0 -20
+sleep 8
+where
+shot fm-11-sky-default
+seek 24
+sleep 3
+where
+shot fm-12-sky-line
+seek 47
+sleep 3
+where
+shot fm-13-sky-line2
+
+# Made-up lines in other scripts (not the game's text): Japanese, then Hebrew, then a long German compound word
+# In the Lines layout, so the whole line stands still in front of the camera (World words drift in and were out of view)
+set layout LINES
+sleep 2
+lines 夜空に光る小さな星 | 風に乗って歌が聞こえる | 朝までずっとここにいる
+sleep 4
+shot fm-14-lines-ja
+lines אור הכוכבים בשמיים | שיר של לילה שקט | הרוח נושאת את הקול
+sleep 4
+shot fm-15-lines-he
+lines Donaudampfschifffahrtsgesellschaftskapitän | Geschwindigkeitsbegrenzung auf der Autobahn | Rechtsschutzversicherungsgesellschaften
+sleep 4
+shot fm-16-lines-de
+
+# The settings screen from inside the world
+gui 0
+sleep 3
+shot fm-17-settings-world
+close
+sleep 1
+
+# The tour again, in a small window (854x480 at GUI scale 2 = 427x240; panel x 63-363, buttons y 187-207, right-hand button
+# ends at x 351), where German and Hebrew texts are tightest
+resize 854x480
+sleep 3
+guiscale 2
+sleep 2
+screen dev.beli.skylyrics.gui.IntroScreen
+sleep 3
+shot fm-20-small-welcome
+click 335 197
+sleep 2
+shot fm-21-small-look
+click 335 197
+sleep 2
+shot fm-22-small-layout
+click 335 197
+sleep 2
+shot fm-23-small-songs
+click 335 197
+sleep 2
+shot fm-24-small-done
+close

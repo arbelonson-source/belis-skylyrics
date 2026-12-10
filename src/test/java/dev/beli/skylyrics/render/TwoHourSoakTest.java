@@ -16,6 +16,7 @@ import java.util.Set;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.IntToLongFunction;
 
 import org.junit.jupiter.api.Test;
@@ -41,7 +42,8 @@ import net.minecraft.resources.Identifier;
  * empty reads, a few outages, covers arriving late, lyrics found / not found / failing, a timing set on every song. After
  * the first hour and again at the end every collection the parts hold (found by reflection, so a new one is checked too),
  * every executor's live jobs, the files on disk and the threads must be bounded by the number of different songs (the
- * threads: the same at both marks), however many polls and plays it took.
+ * threads: the same at both marks), however many polls and plays it took. The polls don't wait for real time, so the cover
+ * threads and the Recently heard writer may have had none to work in by a mark (a busy runner): each mark waits for them first.
  */
 class TwoHourSoakTest {
 	private static final int POLL_MS = 500;
@@ -145,6 +147,28 @@ class TwoHourSoakTest {
 		return out;
 	}
 
+	/**
+	 * Lets the background work catch up, as it would have long ago in a session that took real hours: every cover asked for
+	 * is loaded and handed over to the next frames, and the Recently heard list is saved. What is still held after that is
+	 * kept, not merely late.
+	 */
+	private static void settle(CoverCache covers, AtomicInteger loaded, HeardLibrary heard) throws Exception {
+		Map<?, ?> asked = field(covers, "covers");
+		Collection<?> waiting = field(covers, "waiting"), ready = field(covers, "ready");
+		Collection<Thread> loaders = field(covers, "threads");
+		long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(60);
+		// a loader parked again has also handed over the cover it just made
+		while (!waiting.isEmpty() || loaded.get() < asked.size() || !loaders.stream().allMatch(t -> t.getState() == Thread.State.WAITING)) {
+			assertTrue(System.nanoTime() < end, "covers still loading after a minute: " + loaded.get() + " of " + asked.size() + " done, " + waiting.size() + " waiting");
+			Thread.sleep(1);
+		}
+		while (!ready.isEmpty()) {
+			assertTrue(System.nanoTime() < end, "covers the frames never took: " + ready.size());
+			covers.upload();
+		}
+		assertTrue(heard.flush(60_000), "Recently heard was still being saved after a minute");
+	}
+
 	@Test
 	void twoHoursOfListeningLeaveEveryCollectionQueueFileAndThreadFlat(@TempDir Path dir) throws Exception {
 		Set<Thread> before = skyThreads();
@@ -164,9 +188,13 @@ class TwoHourSoakTest {
 		};
 		LyricsService lyrics = make.newInstance(site, dir.resolve("lyrics"), (IntToLongFunction) attempt -> 5_000L);
 		HeardLibrary heard = new HeardLibrary(dir.resolve("heard.json"), () -> true, HeardLibrary.NO_OPENER);
-		java.util.concurrent.atomic.AtomicInteger live = new java.util.concurrent.atomic.AtomicInteger();
+		AtomicInteger live = new AtomicInteger();
 		CoverCache covers = new CoverCache(dir.resolve("covers"), url -> new BufferedImage(8, 8, BufferedImage.TYPE_INT_ARGB));
-		covers.toImage = image -> null; // no GPU libraries in a unit test
+		AtomicInteger loaded = new AtomicInteger();
+		covers.toImage = image -> {
+			loaded.incrementAndGet();
+			return null; // no GPU libraries in a unit test
+		};
 		covers.textures = new CoverCache.Textures() {
 			@Override
 			public void register(Identifier id, NativeImage image) {
@@ -207,6 +235,7 @@ class TwoHourSoakTest {
 				assertTrue(player.control.tryAcquire(30, TimeUnit.SECONDS), "poll " + poll + " was never taken in");
 				if (poll == POLLS / 2 - 1 || poll == POLLS - 1) {
 					int k = poll == POLLS - 1 ? 1 : 0;
+					settle(covers, loaded, heard);
 					StringBuilder w = where[k];
 					different[k] = distinct.size();
 					collections[k] = held(tracker, w) + held(lyrics, w) + held(heard, w) + held(covers, w) + held(cfg, w);

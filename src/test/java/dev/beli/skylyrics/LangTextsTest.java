@@ -291,15 +291,18 @@ class LangTextsTest {
 	 * options.controls and gui.done), which the settings' Controls button, the tour and the footer use too. A regional
 	 * file uses its base language's words.
 	 */
-	private static final Map<String, String[]> MINECRAFTS_WORDS = Map.of(
-			"de", new String[] {"Steuerung", "Fertig"},
-			"es", new String[] {"Controles", "Hecho"},
-			"fr", new String[] {"Contrôles", "Terminé"},
-			"he", new String[] {"מקשים", "סיום"},
-			"pt_br", new String[] {"Controles", "Concluído"},
-			"pt_pt", new String[] {"Controlos", "Concluído"},
-			"ru", new String[] {"Управление", "Готово"},
-			"uk", new String[] {"Керування", "Готово"});
+	private static final Map<String, String[]> MINECRAFTS_WORDS = Map.ofEntries(
+			Map.entry("de", new String[] {"Steuerung", "Fertig"}),
+			Map.entry("es", new String[] {"Controles", "Hecho"}),
+			Map.entry("fr", new String[] {"Contrôles", "Terminé"}),
+			Map.entry("he", new String[] {"מקשים", "סיום"}),
+			Map.entry("ja", new String[] {"操作設定", "完了"}),
+			Map.entry("ko", new String[] {"조작", "완료"}),
+			Map.entry("zh", new String[] {"按键控制", "完成"}),
+			Map.entry("pt_br", new String[] {"Controles", "Concluído"}),
+			Map.entry("pt_pt", new String[] {"Controlos", "Concluído"}),
+			Map.entry("ru", new String[] {"Управление", "Готово"}),
+			Map.entry("uk", new String[] {"Керування", "Готово"}));
 
 	@Test
 	void minecraftsScreensAreCalledByMinecraftsOwnNames() throws IOException {
@@ -361,5 +364,66 @@ class LangTextsTest {
 		List<String> spainOnly = List.of("ordenador", "ordenadores", "móvil", "coger", "coge", "cogido", "vosotros", "vosotras",
 				"vuestro", "vuestra", "vuestros", "vuestras", "os");
 		assertEquals(List.of(), wordsFound(read(LANG.resolve("es_es.json")), spainOnly), "words Latin America says otherwise");
+	}
+
+	/** UI texts a shipped language may keep as the English has them (names, units, words the language itself uses): by key. */
+	private static final Map<String, Set<String>> KEPT_AS_ENGLISH = Map.of(
+			"de_de.json", Set.of("n", "s", "w", "animation", "pop", "position", "neon", "minimal", "karaoke", "retro", "album", "orange",
+					"minecraft", "auto", "player", "status", "timing", "version", "links", "demo", "instrumental", "layout", "synthwave",
+					"ping", "fps", "normal", "drift", "playlists", "note", "updates", "zoom"),
+			"he_il.json", Set.of("fps", "redirect_uri", "client_id", "ctrl_f"),
+			"ja_jp.json", Set.of("minecraft", "ping", "fps", "redirect_uri", "client_id", "ctrl_f"),
+			"zh_cn.json", Set.of("minecraft", "fps", "redirect_uri", "client_id", "ctrl_f"),
+			"ko_kr.json", Set.of("minecraft", "fps", "redirect_uri", "client_id", "ctrl_f"));
+
+	/**
+	 * A player in German or Hebrew sees no English the mod could have translated: the first-run tour's every text and every
+	 * other UI text is translated, and the few that are the same as the English are the listed ones, so a new text left
+	 * in English fails here (TrTest only checks that the key is there, which an English copy also satisfies).
+	 */
+	@Test
+	void germanAndHebrewHaveNoUiTextLeftInEnglish() throws IOException {
+		Map<String, String> en = english();
+		List<String> left = new ArrayList<>();
+		KEPT_AS_ENGLISH.forEach((file, kept) -> {
+			try {
+				Map<String, String> texts = read(LANG.resolve(file));
+				en.forEach((key, english) -> {
+					if (key.startsWith("skylyrics.ui.") && english.equals(texts.get(key))
+							&& !kept.contains(key.substring("skylyrics.ui.".length()))) {
+						left.add(file + " " + key + ": \"" + english + "\"");
+					}
+				});
+			} catch (IOException e) {
+				throw new java.io.UncheckedIOException(e);
+			}
+		});
+		assertEquals(List.of(), left, "still English in a language we ship: translate it, or list it in KEPT_AS_ENGLISH if it is a name");
+	}
+
+	@Test
+	void everyTextOfTheFirstRunTourIsTranslatedInGermanAndHebrew() throws IOException {
+		Map<String, String> en = english();
+		String tour = Files.readString(Path.of("src/client/java/dev/beli/skylyrics/gui/IntroScreen.java"), StandardCharsets.UTF_8);
+		Matcher m = Pattern.compile("\\bt\\(\\s*\"((?:[^\"\\\\]|\\\\.)*)\"").matcher(tour);
+		List<String> problems = new ArrayList<>();
+		int found = 0;
+		while (m.find()) {
+			found++;
+			String english = new Gson().fromJson("\"" + m.group(1) + "\"", String.class);
+			String key = Tr.key(english);
+			if (!english.equals(en.get(key))) {
+				problems.add("en_us.json has no \"" + english + "\"");
+				continue;
+			}
+			for (String file : List.of("de_de.json", "he_il.json", "ja_jp.json", "zh_cn.json", "ko_kr.json")) {
+				String text = read(LANG.resolve(file)).get(key);
+				if (text == null || text.isBlank() || text.equals(english)) {
+					problems.add(file + " does not translate \"" + english + "\"");
+				}
+			}
+		}
+		assertTrue(found >= 30, "the tour's texts weren't found: " + found);
+		assertEquals(List.of(), problems);
 	}
 }
