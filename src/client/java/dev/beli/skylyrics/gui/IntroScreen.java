@@ -471,7 +471,9 @@ public final class IntroScreen extends Screen {
 	}
 
 	@Override
-	//? if >=26.1 {
+	//? if >=26.4 {
+	/*public void extractBackground(GuiGraphics g) {
+	*///?} else if >=26.1 {
 	/*public void extractBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
 	*///?} else {
 	public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
@@ -487,7 +489,9 @@ public final class IntroScreen extends Screen {
 	}
 
 	private void drawBackdrop(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-		//? if >=26.1 {
+		//? if >=26.4 {
+		/*super.extractBackground(g);
+		*///?} else if >=26.1 {
 		/*super.extractBackground(g, mouseX, mouseY, partialTick);
 		*///?} else {
 		super.renderBackground(g, mouseX, mouseY, partialTick);
@@ -497,7 +501,9 @@ public final class IntroScreen extends Screen {
 	}
 
 	@Override
-	//? if >=26.1 {
+	//? if >=26.4 {
+	/*public void extractRenderState(GuiGraphics g) {
+	*///?} else if >=26.1 {
 	/*public void extractRenderState(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
 	*///?} else {
 	public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
@@ -513,7 +519,9 @@ public final class IntroScreen extends Screen {
 	}
 
 	private void drawScreen(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-		//? if >=26.1 {
+		//? if >=26.4 {
+		/*super.extractRenderState(g);
+		*///?} else if >=26.1 {
 		/*super.extractRenderState(g, mouseX, mouseY, partialTick);
 		*///?} else {
 		super.render(g, mouseX, mouseY, partialTick);
@@ -593,22 +601,8 @@ public final class IntroScreen extends Screen {
 		}
 	}
 
-	/** Splits on spaces so each line fits {@code maxW}. */
+	/** Splits on spaces so each line fits {@code maxW}; a word of Japanese, Chinese or Korean that does not fit the rest of a line is cut between characters ({@link dev.beli.skylyrics.util.LineBreaks}). */
 	static List<String> wrapBy(String text, int maxW, java.util.function.ToIntFunction<String> width) {
-		List<String> out = new java.util.ArrayList<>();
-		StringBuilder line = new StringBuilder();
-		for (String word : text.split(" ")) {
-			String next = line.isEmpty() ? word : line + " " + word;
-			if (width.applyAsInt(next) > maxW && !line.isEmpty()) {
-				out.add(line.toString());
-				line = new StringBuilder(word);
-			} else {
-				line = new StringBuilder(next);
-			}
-		}
-		if (!line.isEmpty()) {
-			out.add(line.toString());
-		}
-		return out;
+		return dev.beli.skylyrics.util.LineBreaks.wrap(text, maxW, width);
 	}
 }

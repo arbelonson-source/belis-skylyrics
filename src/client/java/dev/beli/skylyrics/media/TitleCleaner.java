@@ -10,6 +10,8 @@ import java.util.regex.Pattern;
 
 import org.jspecify.annotations.Nullable;
 
+import com.ibm.icu.text.Transliterator;
+
 /** Tidies up song info, mostly for browser players where the "title" is a YouTube video title. */
 public final class TitleCleaner {
 	private static final Set<String> BROWSERS = Set.of(
@@ -34,7 +36,7 @@ public final class TitleCleaner {
 	 */
 	private static final Pattern NOISE = Pattern.compile(
 			"\\s*[(\\[（［【〔][^)\\]）］】〕]*"
-					+ "(?:\\b(official|video|lyrics?|audio|visuali[sz]er|hd|hq|4k|mv|m/v|pv|clip|explicit|dance\\s+practice|relay\\s+dance|choreography)\\b|公式|官方|歌詞|歌词|字幕|中字|高音質|高音质|뮤직비디오|(?<![가-힣])가사)"
+					+ "(?:\\b(official|oficial|video|v[iíÍ]deo|videoclipe?|clipe|lyrics?|audio|visuali[sz]er|hd|hq|4k|mv|m/v|pv|clip|explicit|dance\\s+practice|relay\\s+dance|choreography)\\b|公式|官方|歌詞|歌词|字幕|中字|高音質|高音质|뮤직비디오|(?<![가-힣])가사)"
 					+ "[^)\\]）］】〕]*[)\\]）］】〕]",
 			Pattern.CASE_INSENSITIVE);
 	private static final Pattern ARTIST_NOISE = Pattern.compile("(?i)(\\s*-\\s*topic|vevo|\\s+official)$");
@@ -63,7 +65,7 @@ public final class TitleCleaner {
 	private static final Pattern VERSION_END = Pattern.compile(
 			"(?i).*\\b(remix|mix|edit|version|reverb|sped up|slowed(\\s+down)?|remaster(ed)?(\\s+\\d{4})?)$");
 
-	private static final String NOISE_WORD = "(?:official|music|video|audio|lyrics?|visuali[sz]er|hd|4k|mv|clip)";
+	private static final String NOISE_WORD = "(?:official|oficial|music|video|v[iíÍ]deo|videoclipe?|clipe|audio|lyrics?|visuali[sz]er|hd|4k|mv|clip)";
 	/** Noise words that are never a song name on their own ("Madonna - Music", "India.Arie - Video" are songs). */
 	private static final String NOISE_ALONE = "(?:official|lyrics?|visuali[sz]er|hd|4k|mv)";
 	/**
@@ -180,6 +182,9 @@ public final class TitleCleaner {
 				title = cover[1];
 			} else if (producer != null) {
 				artist = producer;
+			} else if (!topic && track.album().isBlank() && bracketedSong(title, channel, videoTag) instanceof String[] named) {
+				artist = named[0];
+				title = named[1];
 			} else if (parts.length == 2 && !parts[0].isBlank() && !parts[1].isBlank() && !topic
 					&& (channelFirst || !VERSION_TAG.matcher(parts[1].trim()).matches() && !versionEnd(parts[1].trim()))) {
 				// "Song | Artist" on the artist's own channel: the channel names the second part, so that is the artist
@@ -260,7 +265,9 @@ public final class TitleCleaner {
 	private static boolean voices(String words) {
 		boolean any = false;
 		for (String name : VOICE_SPLIT.split(words.strip())) {
-			if (!VOICES.contains(key(name))) {
+			// the names are written here in their own characters, which key() folds ("鏡" to "镜"), so both sides go through it
+			String named = key(name);
+			if (VOICES.stream().noneMatch(voice -> key(voice).equals(named))) {
 				return false;
 			}
 			any = true;
@@ -361,6 +368,47 @@ public final class TitleCleaner {
 			}
 		}
 		return null;
+	}
+
+	/** "Artist【Song】rest", as Chinese uploads name their videos. */
+	private static final Pattern BRACKETED_SONG = Pattern.compile("([^【】]+)【([^【】]+)】([^【】]*)");
+	/** The rest after 】 when it is only about the video: "Official MV", "官方完整版", "動態歌詞". */
+	private static final Pattern VIDEO_REST = Pattern.compile(
+			"(?i)(?:\\s*(?:official|music|video|mv|m/v|hd|4k|官方版?|正式版?|首播|完整版|高清版?|超清版?|[動动][態态]歌[詞词]版?|歌[詞词]版?))+");
+	/** A bracket that names what the song is from, a version or a cover, not the song itself. */
+	private static final Pattern NOT_SONG = Pattern.compile("(?i)主[題题]曲|片[尾頭头]曲|插曲|主題歌|\\bost\\b|版$|翻唱|翻自|\\bcover\\b");
+	/**
+	 * A song's Chinese name with its English one behind it ("唯一 The One"): group 1 is the Chinese name. One English word
+	 * may be part of the name ("我的 Baby"), so it takes two or more.
+	 */
+	private static final Pattern WITH_ENGLISH = Pattern.compile(
+			"(\\p{IsHan}{2,})\\s+[\\p{IsLatin}\\p{Nd}'’,.!?&-]+(?:\\s+[\\p{IsLatin}\\p{Nd}'’,.!?&-]+)+");
+
+	/**
+	 * A video title "Artist【Song】Official MV": {artist, song}, or null. Only when nothing but video words follows the bracket
+	 * (or they were in brackets already cut, {@code videoTag}). Japanese and Korean titles use 【】 for tags and singers, so a
+	 * title with kana or Hangul is left alone, as is one where the channel names the bracket.
+	 */
+	private static String @Nullable [] bracketedSong(String title, String channel, boolean videoTag) {
+		Matcher m = BRACKETED_SONG.matcher(title);
+		if (!m.matches() || title.codePoints().anyMatch(TitleCleaner::kanaOrHangul)) {
+			return null;
+		}
+		String artist = m.group(1).strip();
+		String song = m.group(2).strip();
+		String rest = m.group(3).strip();
+		if (artist.isEmpty() || song.isEmpty() || DASH.matcher(artist).find() || !(rest.isEmpty() ? videoTag : VIDEO_REST.matcher(rest).matches())
+				|| NOT_SONG.matcher(song).find() || VERSION_TAG.matcher(song).matches() || VERSION_END.matcher(song).matches() || NO_VOCALS.matcher(song).find() || retimed(song)
+				|| voices(song) || channelNames(channel, song)) {
+			return null;
+		}
+		Matcher english = WITH_ENGLISH.matcher(song);
+		return new String[] {artist, english.matches() ? english.group(1) : song};
+	}
+
+	private static boolean kanaOrHangul(int c) {
+		Character.UnicodeScript script = Character.UnicodeScript.of(c);
+		return script == Character.UnicodeScript.HIRAGANA || script == Character.UnicodeScript.KATAKANA || script == Character.UnicodeScript.HANGUL;
 	}
 
 	/**
@@ -605,10 +653,12 @@ public final class TitleCleaner {
 	 * Lowercase letters and digits only, so "Don't Stop" matches "Dont stop". Accents on Latin, Greek and
 	 * Cyrillic letters fold away ("Beyonc\u00e9" = "Beyonce"); Arabic and Hebrew vowel marks fold too; marks in other scripts change the word
 	 * (Hindi "\u0915\u093e" and "\u0915\u0940", Japanese "\u30d0" and "\u30cf") and stay. Variation selectors (an emoji's
-	 * colour style, a Han variant) never change the word, and {@link Track} drops them from a player's title.
+	 * colour style, a Han variant) never change the word, and {@link Track} drops them from a player's title. Chinese
+	 * characters compare in their Simplified form, so "\u5F8C\u4F86" = "\u540E\u6765": Taiwanese and Hong Kong releases are named in
+	 * Traditional characters and NetEase names the same songs and artists in Simplified.
 	 */
 	public static String key(String s) {
-		String t = Normalizer.normalize(s.toLowerCase(Locale.ROOT), Normalizer.Form.NFKD);
+		String t = Normalizer.normalize(simplified(s).toLowerCase(Locale.ROOT), Normalizer.Form.NFKD);
 		StringBuilder out = new StringBuilder(t.length());
 		boolean foldable = false; // the last letter was Latin, Greek or Cyrillic
 		for (int i = 0; i < t.length(); ) {
@@ -634,6 +684,16 @@ public final class TitleCleaner {
 			}
 		}
 		return out.toString();
+	}
+
+	/** ICU's Traditional to Simplified table (it comes with the game), loaded on the first title that has Chinese characters. */
+	private static final class Han {
+		static final Transliterator TO_SIMPLIFIED = Transliterator.getInstance("Traditional-Simplified");
+	}
+
+	private static String simplified(String s) {
+		return s.codePoints().anyMatch(c -> Character.UnicodeScript.of(c) == Character.UnicodeScript.HAN)
+				? Han.TO_SIMPLIFIED.transliterate(s) : s;
 	}
 
 	/** What identifies the song: no version tags or credits, no case, accents or punctuation; "&" means "and". */

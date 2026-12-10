@@ -15,6 +15,10 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
+import net.minecraft.client.gui.ComponentPath;
+import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.gui.components.tabs.TabNavigationBar;
+import net.minecraft.client.gui.navigation.FocusNavigationEvent;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.input.CharacterEvent;
@@ -466,14 +470,14 @@ public final class LibraryScreen extends Screen {
 		if (sh == LibraryViews.BANNER_ONE) {
 			lines = new net.minecraft.util.FormattedCharSequence[] {Ui.visual(Ui.clip(font, text, room))};
 		} else {
-			List<net.minecraft.network.chat.FormattedText> split = font.getSplitter().splitLines(text, room, net.minecraft.network.chat.Style.EMPTY);
+			List<String> split = Ui.wrapLines(font.getSplitter(), text, room);
 			boolean rtl = Ui.paragraphRtl(text);
 			lines = new net.minecraft.util.FormattedCharSequence[Math.min(2, split.size())];
 			for (int i = 0; i < lines.length; i++) {
-				String line = split.get(i).getString();
+				String line = split.get(i);
 				// a third line cannot fit: the second keeps its end clipped rather than losing the words silently
 				if (i == 1 && split.size() > 2) {
-					line = Ui.clip(font, line + " " + split.get(2).getString(), room);
+					line = Ui.clip(font, line + " " + split.get(2), room);
 				}
 				lines[i] = Ui.visual(line, rtl);
 			}
@@ -576,7 +580,9 @@ public final class LibraryScreen extends Screen {
 	}
 
 	@Override
-	//? if >=26.1 {
+	//? if >=26.4 {
+	/*public void extractBackground(GuiGraphics g) {
+	*///?} else if >=26.1 {
 	/*public void extractBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
 	*///?} else {
 	public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
@@ -593,7 +599,9 @@ public final class LibraryScreen extends Screen {
 
 	private void drawBackdrop(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
 		if (minecraft.level == null) {
-			//? if >=26.1 {
+			//? if >=26.4 {
+			/*super.extractBackground(g);
+			*///?} else if >=26.1 {
 			/*super.extractBackground(g, mouseX, mouseY, partialTick);
 			*///?} else {
 			super.renderBackground(g, mouseX, mouseY, partialTick);
@@ -602,7 +610,9 @@ public final class LibraryScreen extends Screen {
 	}
 
 	@Override
-	//? if >=26.1 {
+	//? if >=26.4 {
+	/*public void extractRenderState(GuiGraphics g) {
+	*///?} else if >=26.1 {
 	/*public void extractRenderState(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
 	*///?} else {
 	public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
@@ -1483,10 +1493,10 @@ public final class LibraryScreen extends Screen {
 		int w = Math.min(300, pw - 40), x = px + (pw - w) / 2, y = viewY + viewH / 2 - 44;
 		int[] b = signInButtons(x, y, w);
 		Ui.rect(g, x, y, w, b[6], 8, Ui.CARD);
-		List<net.minecraft.network.chat.FormattedText> lines = font.getSplitter().splitLines(text, w - 24, net.minecraft.network.chat.Style.EMPTY);
+		List<String> lines = Ui.wrapLines(font.getSplitter(), text, w - 24);
 		boolean rtl = Ui.paragraphRtl(text);
 		for (int i = 0; i < Math.min(2, lines.size()); i++) {
-			g.drawCenteredString(font, Ui.visual(lines.get(i).getString(), rtl), x + w / 2, y + 14 + i * 11, Ui.TEXT);
+			g.drawCenteredString(font, Ui.visual(lines.get(i), rtl), x + w / 2, y + 14 + i * 11, Ui.TEXT);
 		}
 		Controls.drawButton(f, b[0], b[1], b[2], 18, Tr.t("Open Music tab"), Ui.inside(f.mx(), f.my(), b[0], b[1], b[2], 18), true, true);
 		Controls.drawButton(f, b[3], b[4], b[5], 18, Tr.t("Try made-up songs"), Ui.inside(f.mx(), f.my(), b[3], b[4], b[5], 18), false, true);
@@ -1529,8 +1539,7 @@ public final class LibraryScreen extends Screen {
 
 	/** Words in lines that fit {@code room}, as many as they need up to {@code most}; only past that the last line's end is cut with "…". */
 	static List<String> wrapped(net.minecraft.client.StringSplitter splitter, String text, int room, int most) {
-		List<String> lines = splitter.splitLines(text, room, net.minecraft.network.chat.Style.EMPTY).stream()
-				.map(line -> line.getString().strip()).toList();
+		List<String> lines = Ui.wrapLines(splitter, text, room).stream().map(String::strip).toList();
 		if (lines.isEmpty()) {
 			return List.of(text);
 		}
@@ -1786,7 +1795,7 @@ public final class LibraryScreen extends Screen {
 			// The library key on a mouse button closes it as it does from the keyboard (a mouse button types nothing, so
 			// also while typing); the press must not open the library again once it is closed
 			mod.closedWithKey(key);
-			onClose();
+			close();
 			return true;
 		}
 		double mx = event.x();
@@ -1795,7 +1804,7 @@ public final class LibraryScreen extends Screen {
 			return super.mouseClicked(event, doubleClick);
 		}
 		if (Ui.inside(mx, my, px + pw - 22, py + 8, 14, 14)) {
-			onClose();
+			close();
 			return true;
 		}
 		if (library == null) {
@@ -2063,16 +2072,8 @@ public final class LibraryScreen extends Screen {
 	private boolean handleKey(KeyEvent event) {
 		swallowSpace = false;
 		if (event.isEscape()) {
-			if (typing) {
-				typing = false;
-				sayNewSection = true;
-			} else if (opened != null) {
-				closeOpened();
-				restorePlace();
-				stop = LibraryKeys.stopAfterClose(stop);
-				sayNewSection = true;
-			} else {
-				onClose();
+			if (!back()) {
+				close();
 			}
 			return true;
 		}
@@ -2081,7 +2082,7 @@ public final class LibraryScreen extends Screen {
 			// A letter here starts a search, and a key held since it opened us only repeats
 			if (ScreenKeys.libraryKeyCloses(typing, library != null, event.key(), ScreenKeys.realCtrl(event) || event.hasControlDownWithQuirk(), event.hasAltDown(), closeKeyHeld)) {
 				mod.closedWithKey(key);
-				onClose();
+				close();
 				return true;
 			}
 			if (closeKeyHeld) {
@@ -2430,8 +2431,115 @@ public final class LibraryScreen extends Screen {
 		}
 	}
 
+	/**
+	 * For the test game's log (the dev hook's {@code pad} commands): the section, what the keys are on (a cover, a header
+	 * button, the search box) and the opened playlist's name.
+	 */
+	public String testState() {
+		Shelf shelf = shelf();
+		String on = "";
+		if (library == null) {
+			on = signInFocus < 0 ? "" : "sign-in " + (signInFocus + 1);
+		} else if (stop >= 0 && stop < stops().size()) {
+			int[] at = stops().get(stop);
+			on = at[0] == STOP_BANNER ? "banner" : (at[0] == STOP_VIEW ? "view " : "recent ") + (at[1] + 1);
+		} else if (typing) {
+			on = "search box";
+		} else if (footer) {
+			on = "footer";
+		} else if (shelf != null && selected >= 0 && selected < shelf.items.size()) {
+			on = "cover " + (selected + 1) + " " + labels(shelf.items.get(selected))[0];
+		}
+		return "section='" + section + "' focus='" + on + "' opened='" + (opened == null ? "" : openedName) + "'";
+	}
+
+	/** One step back, as Esc takes it: out of the search box, or out of an opened playlist; false when there is none. */
+	private boolean back() {
+		if (typing) {
+			typing = false;
+		} else if (opened != null) {
+			closeOpened();
+			restorePlace();
+			stop = LibraryKeys.stopAfterClose(stop);
+		} else {
+			return false;
+		}
+		sayNewSection = true;
+		return true;
+	}
+
+	/** Esc as the game sends it here, and a controller's B, which calls this: one step back, then out of the library. */
 	@Override
 	public void onClose() {
+		try {
+			keyboardLast = true;
+			sayResults = false;
+			if (back()) {
+				afterKeyboardAction();
+			} else {
+				close();
+			}
+		} catch (RuntimeException | LinkageError e) {
+			fault.failed("closing", e);
+		}
+	}
+
+	// ---- A controller (see ControllerNav) ---------------------------------------------------------
+
+	/** The tab bar a controller mod turns with LB and RB, one tab for each section; made when it looks for one. */
+	private @Nullable TabNavigationBar controllerTabs;
+	private int controllerTabCount;
+
+	@Override
+	public List<? extends GuiEventListener> children() {
+		if (library == null) {
+			return List.of();
+		}
+		int count = sections().length;
+		if (controllerTabs == null || controllerTabCount != count) {
+			controllerTabCount = count;
+			controllerTabs = ControllerNav.tabBar(count, () -> java.util.Arrays.asList(sections()).indexOf(section), this::turnTo);
+		}
+		return List.of(controllerTabs);
+	}
+
+	/** The tab bar is not part of the screen: it never takes the focus (and so never the keys). */
+	@Override
+	public void setFocused(@Nullable GuiEventListener listener) {
+		super.setFocused(listener instanceof TabNavigationBar ? null : listener);
+	}
+
+	private void turnTo(int to) {
+		try {
+			keyboardLast = true;
+			wheelPick = false;
+			sayResults = false;
+			showSection(sections()[to]);
+			// A controller can't type: B would first have to leave a search box nobody asked for
+			typing = false;
+			afterKeyboardAction();
+		} catch (RuntimeException | LinkageError e) {
+			fault.failed("a tab", e);
+		}
+	}
+
+	/** A controller's D-pad does what the arrow keys do (see {@link SkyLyricsScreen#nextFocusPath}). */
+	@Override
+	public @Nullable ComponentPath nextFocusPath(FocusNavigationEvent event) {
+		try {
+			KeyEvent arrow = event instanceof FocusNavigationEvent.TabNavigation tabbing
+					? new KeyEvent(tabbing.forward() ? InputConstants.KEY_RIGHT : InputConstants.KEY_LEFT, 0, 0)
+					: ControllerNav.arrow(event);
+			if (arrow != null) {
+				onKey(arrow);
+			}
+		} catch (RuntimeException | LinkageError e) {
+			fault.failed("a controller", e);
+		}
+		return null;
+	}
+
+	private void close() {
 		try {
 			closed = true;
 			//? if >=26.2 {

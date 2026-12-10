@@ -518,6 +518,11 @@ final class Controls {
 		}
 
 		@Override
+		String spoken() {
+			return options[Mth.clamp(get.getAsInt(), 0, options.length - 1)];
+		}
+
+		@Override
 		String narration() {
 			int i = Mth.clamp(get.getAsInt(), 0, options.length - 1);
 			return Narration.choice(narratedLabel(), Tr.t("choice"), options[i], Tr.t("%s of %s", i + 1, options.length));
@@ -684,6 +689,11 @@ final class Controls {
 		}
 
 		@Override
+		String spoken() {
+			return labels.get(Mth.clamp(get.getAsInt(), 0, labels.size() - 1));
+		}
+
+		@Override
 		String narration() {
 			int i = Mth.clamp(get.getAsInt(), 0, labels.size() - 1);
 			return Narration.choice(narratedLabel(), Tr.t("choice"), labels.get(i), Tr.t("%s of %s", i + 1, labels.size()));
@@ -796,6 +806,12 @@ final class Controls {
 				}
 			}
 			return -1;
+		}
+
+		@Override
+		String spoken() {
+			int i = current();
+			return i < 0 ? "" : names.get(i);
 		}
 
 		@Override
@@ -1093,8 +1109,8 @@ final class Controls {
 				linesMode = mode;
 				linesRtl = rtl;
 				// split logically, then order every line in the direction of the whole paragraph
-				lines = font.getSplitter().splitLines(t, Math.max(1, width - 20), net.minecraft.network.chat.Style.EMPTY).stream()
-						.map(l -> Ui.visual(l.getString(), rtl)).toList();
+				lines = Ui.wrapLines(font.getSplitter(), t, Math.max(1, width - 20)).stream()
+						.map(l -> Ui.visual(l, rtl)).toList();
 				linesWidth = width;
 				linesText = t;
 			}

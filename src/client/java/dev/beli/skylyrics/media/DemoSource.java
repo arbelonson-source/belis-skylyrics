@@ -68,6 +68,42 @@ public final class DemoSource implements MediaSource {
 		playing = new Track(p.title(), p.artist(), p.album(), p.lengthMs(), artUrl, PLAYER);
 	}
 
+	/** The lyrics the demo plays: {@link #LYRICS}, or the ones a test check gave (see {@link #songForTest}). */
+	private static volatile String lyrics = LYRICS;
+
+	/** The timed lyrics the demo song has now. */
+	public static String lyrics() {
+		return lyrics;
+	}
+
+	/**
+	 * Test checks only (the memory check's {@code cycle} command): the demo plays this made-up song, with its own timed
+	 * lyrics and cover address, in one step so the tracker never sees the half-changed song. A null {@code lrc} goes back
+	 * to {@link #LYRICS}.
+	 */
+	public static void songForTest(String title, String artist, String artUrl, String lrc) {
+		lyrics = lrc == null ? LYRICS : lrc;
+		playing = title.isBlank() && artist.isBlank() ? TRACK
+				: new Track(title, artist, TRACK.album(), playing.lengthMs(), artUrl, PLAYER);
+	}
+
+	/** Set by {@link #lookAgainForTest}; never in a player's game. */
+	private static volatile boolean lookAgainShown;
+
+	/**
+	 * Test checks only (the test hook's {@code lookagain} command): the settings screen offers "Look again" over the demo's
+	 * lyrics as it does over a player's, for a picture of it. The song is still the demo's own to the lyrics service, so
+	 * nothing is looked up, not even when the button is pressed.
+	 */
+	public static void lookAgainForTest(boolean on) {
+		lookAgainShown = on;
+	}
+
+	/** Whether a test check asked for "Look again" over the demo song (see {@link #lookAgainForTest}). */
+	public static boolean lookAgainForTest() {
+		return lookAgainShown;
+	}
+
 	private long startNanos = System.nanoTime();
 	private long pausedAtMs = -1;
 

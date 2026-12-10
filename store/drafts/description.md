@@ -13,19 +13,34 @@ It's free and open source, and it always will be.
 - **A top bar** with the album cover, the song name and the line being sung, a clock on its left and your frames per second and ping on its right. An optional **Record card** shows the song with the lines around the one being sung.
 - **Pick a look**: ready-made themes (Neon, Minimal, Karaoke, Retro, Dreamy, Rainbow and more) that change only what a theme sets, so your other settings stay as you made them. Five letter styles (Bold, Smooth, Round, Handwritten, Minecraft), glow, shadow, opacity and an optional **Depth** edge.
 - **Night skies**: Aurora, Nebula, Synthwave, Eclipse, Moonlight, Galaxy or Comet behind the lyrics at night, plus **Constellations** and **Shooting stars**.
-- **Works with shaders**: **Draw on top** keeps the lyrics bright with shader packs, clouds, rain and fog.
+- **Works with shaders**: **Draw on top** keeps the lyrics from being washed out by shader packs. In Arc and Lines it also helps against clouds, rain and fog.
 - **Song library** (press **N**): your Spotify liked songs and playlists, or a **Recently heard** list that works without Spotify.
 - **Timing** you can fix per song: if a song's lyrics run early or late, nudge them with the **This song** slider or with keys, and the fix is remembered.
 - **Spotify Web** follows your Spotify account, even when the song plays on your phone. It needs Spotify Premium and a free developer app, set up once on the **Music** tab.
-- **Romaji** under Japanese and Korean lyrics: an optional small line of Latin letters under the line being sung, so you can sing along without reading kana or hangul.
+- **Romaji / pinyin** under Japanese, Korean and Chinese lyrics: an optional small line of Latin letters under the line being sung, so you can sing along without reading kana, hangul or Chinese characters.
+- **Lyrics on the title screen**: under the buttons of the main menu (on at first; **Display → Main menu** turns it off).
 - **A demo song** with made-up lyrics, for trying the settings without any music.
 - **Your own .lrc files** (Linux): a "Song.lrc" next to your music file is used before any lyrics site.
 - Client side only: it works in single player and on any server, with Sodium, Iris and Mod Menu. Also played next to Jade, WTHIT, Xaero's Minimap and World Map, AppleSkin, ImmediatelyFast, Entity Culling, Distant Horizons, Zoomify, Dynamic FPS, Continuity and BetterF3.
 
-### New since 0.8.0
+### New in 0.9.1
+
+- **Japanese, Chinese and Korean menus.** The settings, song library, top bar, Record card and welcome tour now also come in Japanese, Simplified Chinese and Korean, following your Minecraft language. Long lines wrap between characters; Korean words move to the next line whole.
+- **World words with shader packs.** With an Iris shader pack on and **Draw on top** left on **Auto**, the words of the default World layout are now drawn over the finished picture, so the pack's fog, night tint and haze no longer wash them out. The cost: they no longer hide behind hills and blocks.
+- **Minimal and Retro at noon.** Under a high, clear sun, Minimal now draws the word being sung near black and Retro draws its words in a deep green, so they are easier to read. At other times they look as before.
+- **Look again.** Wrong lyrics? The **Lyrics** row on the **Music** tab now has a **Look again** button. It asks the lyrics sites once more for this song, and you keep the lyrics you had if nothing is found.
+- **Romaji / pinyin.** The **Romaji** setting has a new name, because it covers Chinese songs too. Your setting stays as it was. A line of romaji also no longer lands on the wrong lyric line.
+- **Lyrics and song names.** A "Remix" is looked up as the remix, a title with a full-width bar "｜" between artist and song is split like one with a dash, a .lrc file saved as plain "Unicode" is read, a line with an `[offset:]` tag in front of its time is no longer lost, and a broken answer from the lyrics site is no longer remembered as "No lyrics found".
+- **Title screen and Record card.** A long lyric line now fits under the title screen's buttons. On Minecraft 1.21.8 and later, a Record card in the top left corner moves below Minecraft's "Now Playing" music pop-up while it shows.
+- **Song library and settings search.** Pressing Right in the shelf's last column no longer moves the choice down, long Arabic names are no longer cut too early, and deleting the last letter of a search takes you back to your tab.
+- **Windows and Mac.** On Windows, SkyLyrics no longer jumps to another app between two songs of the one you listen to. On a Mac, an unanswered permission question no longer keeps popping up again at once.
+- **Updates.** In a packwiz, CurseForge app or Prism modpack, SkyLyrics only tells you a new version is out instead of swapping its jar. On Quilt it finds the mods folder you gave it. An empty settings file now means "tell me", not "install".
+- **Game log.** Your home folder, a Spotify token or a sign-in code no longer reach the log, and error lines say which SkyLyrics version, layout, lyrics site and music reader were in use.
+
+### New in 0.9.0
 
 - **Quilt.** SkyLyrics also runs on Quilt Loader (tested with Quilt Loader 0.30.2 on Minecraft 1.21.11 and 26.3, with Fabric API).
-- **Romaji.** A new **Romaji** setting shows a small, dimmer line of Latin letters under the line being sung in Japanese and Korean songs (off at first; in the Lines and Arc layouts).
+- **Romaji.** A new **Romaji** setting (now called **Romaji / pinyin**) shows a small, dimmer line of Latin letters under the line being sung in Japanese and Korean songs (off at first; in the Lines and Arc layouts).
 - **Your own .lrc files (Linux).** If your music player plays a file from your computer and there is a "Song.lrc" next to it, SkyLyrics shows that file's lyrics first, before asking any lyrics site.
 - **Popular mods.** SkyLyrics was played next to Jade, WTHIT, Xaero's Minimap and World Map, AppleSkin, ImmediatelyFast, Entity Culling, Distant Horizons, Zoomify, Dynamic FPS, Continuity and BetterF3, each on two or three of Minecraft 1.21.1, 1.21.11 and 26.3: the lyrics, the top bar, the Record card and the settings showed as usual. With Jade or WTHIT, the top bar moves below their block panel while you look at a block.
 - **More languages.** The settings, song library, top bar, Record card and welcome tour now come in Spanish (Spain and Latin America), Portuguese (Brazil and Portugal), German (Germany, Austria and Switzerland), French (France and Canada), Russian and Ukrainian, and Hebrew and English as before, following your Minecraft language. Numbers and the top bar's clock are written your language's way. Translations are new, so if a sentence reads oddly, please tell me.
@@ -36,11 +51,11 @@ It's free and open source, and it always will be.
 - **Better lyrics matching.** Browser video titles ("Artist - Song (Official Video)" and many more), sped-up, slowed, nightcore, karaoke and instrumental versions, and songs with no artist tag are told apart from the original song, so you get fewer wrong or missing lyrics.
 - **Smoother timing** on Linux, Windows, macOS and Spotify: fewer jumps after pausing, sleeping or a slow player.
 - **Faster and lighter.** Settings are saved in the background so the game doesn't hitch, album covers are saved small, and the skies and lyrics do less work per frame.
-- **More players recognised**, such as Brave, Vivaldi, Opera, LibreWolf and Zen on Linux, and MPC-HC, PotPlayer, foobar2000 and mpv on Windows. If SkyLyrics can't read your player, it now tells you with a pop-up and says where to look.
+- **More players recognised**, such as Brave, Vivaldi, Opera, LibreWolf and Zen on Linux, and MPC-HC, PotPlayer and foobar2000 on Windows. If SkyLyrics can't read your player, it now tells you with a pop-up and says where to look.
 - **Safer updates and files.** Updates are only installed when they really are SkyLyrics for your Minecraft, and your settings files survive a crash or a power cut.
 - **With Lyrics off, nothing is sent** to the lyrics sites and no cover is downloaded.
 
-Your settings, saved lyrics, Spotify sign-in, key bindings and per-song timings carry over from 0.8.0.
+Your settings, saved lyrics, Spotify sign-in, key bindings and per-song timings carry over from older versions.
 
 ### Requirements
 
@@ -70,7 +85,7 @@ From [LRCLIB](https://lrclib.net), a free, volunteer-run lyrics database, and wh
 Open the **Music** tab and move the **This song** slider, or give keys to "Lyrics are late (this song)" and "Lyrics are early (this song)" in Minecraft's key binds. The fix is remembered for that song.
 
 **The lyrics look dim with my shader pack.**
-Set **Look → Draw on top** to **Always**.
+In the World layout, keep **Draw on top** on **Auto** (the starting setting). In Arc and Lines, set **Look → Draw on top** to **Always**.
 
 **Does the server need it?**
 No. It's client side only.

@@ -9,6 +9,12 @@
 # graphics backend 26.x asks for (opengl, the default; vulkan; or default, the game's own pick), SHADERPACK a shader pack
 # for Iris (see below; empty = none), LOADER quilt to play on Quilt Loader instead of Fabric Loader (empty = Fabric).
 #
+# GAME_LANG (a Minecraft language code like he_il, de_de or ja_jp; empty = en_us) is the game's language from its very first
+# frame (options.txt "lang:"), not switched later. NEW_PLAYER=true plays the first minute of a brand-new player: the settings
+# file says the tour was never seen (introSeen false; the demo song stays on, the checks need it), and the game stops at the
+# TITLE SCREEN, where the tour opens, instead of quick-playing into the world; the script joins the world itself ("join SkyTest",
+# then "wait joined the game"). See .github/checks/firstminute.txt.
+#
 # RELEASE_JAR (a release tag like v0.8.0; empty = the normal check) plays a RELEASED jar instead of a fresh build, with the
 # in-game updater on (updates INSTALL), and checks that the updater takes it to the newest release (UPDATE_TO, default what
 # github.com/<repo>/releases/latest points at): see update_check below. The script file then only needs commands that
@@ -18,8 +24,11 @@
 #   # ...              a comment; blank lines are skipped too
 #   sleep <seconds>    waits (decimals are fine)
 #   wait <text>        waits up to 120 s for a game log line with that text, e.g. "wait world line starts over"
-# Commands on lines next to each other go to the game together and run in the same game tick, in order; a sleep or
-# wait line (or the end of the file) sends what came before it. After sending, this waits until the game has read
+#   expect <text>      like wait, but the run FAILS if no log line with that text (plain text) comes within 30 s. It looks
+#                      at what the game logged since the commands before it were sent, so put it right after them,
+#                      e.g. "pad press down" then "expect pad pressed down; screen=SkyLyricsScreen tab='Lyrics'"
+# Commands on lines next to each other go to the game together and run in the same game tick, in order; a sleep,
+# wait or expect line (or the end of the file) sends what came before it. After sending, this waits until the game has read
 # them, every `shot` picture is saved and every `burst` is written, and warns about commands the hook couldn't run.
 # The game always plays the demo song: a script that turns demoMode off is refused before the game starts.
 set -euo pipefail
@@ -36,6 +45,12 @@ if [ "$VER" = 1.21.11 ]; then RUN=$(realpath -m run-prod); else RUN=$(realpath -
 LOG=$RUN/logs/latest.log
 GAME=""
 RELEASE_JAR=${RELEASE_JAR:-}
+GAME_LANG=${GAME_LANG:-en_us}
+NEW_PLAYER=${NEW_PLAYER:-}
+[ "$NEW_PLAYER" = true ] || NEW_PLAYER=""
+QUICK_PLAY=SkyTest
+[ -z "$NEW_PLAYER" ] || QUICK_PLAY="" # a new player starts at the title screen
+[[ $GAME_LANG =~ ^[a-z]{2,3}_[a-z]{2,4}$ ]] || { echo "::error title=game check::GAME_LANG must look like he_il, not $GAME_LANG"; exit 1; }
 UPDATE_TO=${UPDATE_TO:-}
 REPO=${GITHUB_REPOSITORY:-arbelonson-source/belis-skylyrics}
 mkdir -p "$OUT" "$WORK" "$RUN/saves" "$RUN/config"
@@ -150,6 +165,11 @@ if [ -n "$RELEASE_JAR" ]; then
 	cat > "$RUN/config/skylyrics.json" <<'EOF'
 { "demoMode": true, "updates": "INSTALL" }
 EOF
+elif [ -n "$NEW_PLAYER" ]; then
+	# A file with no "introSeen" counts as an old player's (the tour is skipped), so the flag is written out as false
+	cat > "$RUN/config/skylyrics.json" <<'EOF'
+{ "demoMode": true, "updates": "OFF", "introSeen": false }
+EOF
 else
 	cat > "$RUN/config/skylyrics.json" <<'EOF'
 { "demoMode": true, "updates": "OFF" }
@@ -171,7 +191,7 @@ soundCategory_master:0.0
 pauseOnLostFocus:false
 inactivityFpsLimit:"minimized"
 preferredGraphicsBackend:"$GRAPHICS"
-lang:en_us
+lang:$GAME_LANG
 EOF
 
 # A shader pack (SHADERPACK: a Modrinth project name like complementary-reimagined, or a https link to a pack's .zip) goes
@@ -245,7 +265,7 @@ export SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER=skip
 export ALSOFT_DRIVERS=null
 start_game() { # the game in the background, its console in $1
 	LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 ${SCREEN_W}x${SCREEN_H}x24" \
-		./gradlew --no-configuration-cache ":$VER:runProductionClient" -PquickPlay=SkyTest -PwindowSize="$SIZE" ${LOADER:+-Ploader="$LOADER"} ${EXTRA_MODS_DIR:+-Pextra_mods_dir="$EXTRA_MODS_DIR"} ${RELEASE_JAR:+-Pjar_from_mods=true} \
+		./gradlew --no-configuration-cache ":$VER:runProductionClient" ${QUICK_PLAY:+-PquickPlay="$QUICK_PLAY"} -PwindowSize="$SIZE" ${LOADER:+-Ploader="$LOADER"} ${EXTRA_MODS_DIR:+-Pextra_mods_dir="$EXTRA_MODS_DIR"} ${RELEASE_JAR:+-Pjar_from_mods=true} \
 		> "$1" 2>&1 &
 	GAME=$!
 	CONSOLE=$1
@@ -279,6 +299,12 @@ await_world() { # settle seconds, console log: the mod has started (demo song on
 		*"demo true"*) ;;
 		*) fail "the demo song is off: $ready" ;;
 	esac
+	if [ -n "$NEW_PLAYER" ] && [ "$2" = "$OUT/game.log" ]; then
+		# Stays on the title screen (where the tour opens); the script joins the world itself
+		echo "At the title screen; letting the tour open"
+		sleep 15
+		return 0
+	fi
 	wait_log "joined the game" 600 0 || fail "the world didn't open" "$LOG"
 	echo "In the world; letting the chunks and the demo song settle"
 	sleep "$1"
@@ -361,6 +387,12 @@ for raw in "${LINES[@]}"; do
 			text=$(trim "${line#wait}")
 			echo "waiting for: $text"
 			wait_log "$text" 120 "$SENT_AT" -F || warn "the log never showed: $text"
+			;;
+		expect\ * | expect$'\t'*)
+			send
+			text=$(trim "${line#expect}")
+			echo "expecting: $text"
+			wait_log "$text" 30 "$SENT_AT" -F || fail "the log did not show what the script expects: $text" "$LOG"
 			;;
 		*) BATCH+=("$line") ;;
 	esac

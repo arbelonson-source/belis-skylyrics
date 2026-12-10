@@ -131,6 +131,31 @@ final class Ui {
 		return ARGB.srgbLerp(Mth.clamp(t, 0, 1), a, b);
 	}
 
+	/** A split line's plain text. 26.4 dropped FormattedText's no-argument getString: it asks for a most, which no line comes near. */
+	static String plain(net.minecraft.network.chat.FormattedText text) {
+		//? if >=26.4 {
+		/*return text.getString(Integer.MAX_VALUE);
+		*///?} else {
+		return text.getString();
+		//?}
+	}
+
+	/**
+	 * {@code text} in lines no wider than {@code room}: the game's own splitter, which breaks at spaces and, with no space
+	 * in reach, anywhere. Text with Japanese, Chinese or Korean in it is wrapped by {@link dev.beli.skylyrics.util.LineBreaks}
+	 * instead, which breaks between characters and keeps 、。」 off the start of a line and 「 off the end.
+	 */
+	static java.util.List<String> wrapLines(net.minecraft.client.StringSplitter splitter, String text, int room) {
+		if (!dev.beli.skylyrics.util.LineBreaks.hasCjk(text)) {
+			return splitter.splitLines(text, room, net.minecraft.network.chat.Style.EMPTY).stream().map(Ui::plain).toList();
+		}
+		java.util.List<String> out = new java.util.ArrayList<>();
+		for (String paragraph : text.split("\n", -1)) {
+			out.addAll(dev.beli.skylyrics.util.LineBreaks.wrap(paragraph, room, t -> (int) Math.ceil(splitter.stringWidth(t))));
+		}
+		return out;
+	}
+
 	static String clip(Font font, String text, int maxW) {
 		if (maxW <= 0) {
 			return "";

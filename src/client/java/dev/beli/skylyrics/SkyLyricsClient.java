@@ -183,7 +183,11 @@ public final class SkyLyricsClient implements ClientModInitializer {
 		library = windows() || mac() ? new SpotifyLibrary(spotify) : new SpotifyLibrary(spotify, MprisSource::openInSpotify);
 		heard = new HeardLibrary(cache.resolve("heard.json"), () -> SkyLyricsConfig.get().recentSongs,
 				windows() || mac() ? HeardLibrary.NO_OPENER : HeardLibrary.MPRIS);
-		MediaSource music = new ChosenSource(musicSource(cache), spotify, () -> SkyLyricsConfig.get().preferredPlayer);
+		MediaSource reader = musicSource(cache);
+		String readerName = reader.getClass().getSimpleName();
+		// Lyrics come from LRCLIB first, then NetEase (the FallbackSource below)
+		Guard.setContext(() -> dev.beli.skylyrics.util.ErrorContext.tag(version, SkyLyricsConfig.get().layout, "LRCLIB+NetEase", readerName));
+		MediaSource music = new ChosenSource(reader, spotify, () -> SkyLyricsConfig.get().preferredPlayer);
 		timing.step("music-sources");
 		tracker = new MediaTracker(music, () -> SkyLyricsConfig.get().demoMode);
 		// With Lyrics off nothing shows them or a cover, so no song goes to the lyrics sites or a cover server meanwhile
@@ -233,7 +237,14 @@ public final class SkyLyricsClient implements ClientModInitializer {
 				Guard.run("hat layer", () -> layers.register(new HatLayer(avatar, renderer)));
 			}
 		});
-		//? if >=1.21.6 {
+		//? if >=26.4 {
+		/*// 26.4 hands the HUD pass only the drawing context: the frame's time comes from it
+		HudElementRegistry.addFirst(id("lyrics"), g -> renderer.renderHud(g, g.deltaTracker()));
+		// Under the sleep fade (it comes right after the boss bars) and so under the action bar text and the chat, which
+		// stay readable when the bar sits at the bottom. Attached to the boss bars' slot, so F1 still hides them.
+		HudElementRegistry.attachElementAfter(VanillaHudElements.BOSS_BAR, id("now_playing"), g -> hud.render(g, g.deltaTracker()));
+		HudElementRegistry.attachElementAfter(VanillaHudElements.BOSS_BAR, id("record_card"), g -> card.render(g, g.deltaTracker()));
+		*///?} else if >=1.21.6 {
 		HudElementRegistry.addFirst(id("lyrics"), renderer::renderHud);
 		// Under the sleep fade (it comes right after the boss bars) and so under the action bar text and the chat, which
 		// stay readable when the bar sits at the bottom. Attached to the boss bars' slot, so F1 still hides them.
@@ -280,7 +291,9 @@ public final class SkyLyricsClient implements ClientModInitializer {
 						//?}
 					}));
 				}
-				//? if >=26.1 {
+				//? if >=26.4 {
+				/*ScreenEvents.afterExtract(screen).register((s, g) -> renderTitle(s, g));
+				*///?} else if >=26.1 {
 				/*ScreenEvents.afterExtract(screen).register((s, g, mouseX, mouseY, delta) -> renderTitle(s, g));
 				*///?} else {
 				ScreenEvents.afterRender(screen).register((s, g, mouseX, mouseY, delta) -> renderTitle(s, g));
@@ -316,7 +329,7 @@ public final class SkyLyricsClient implements ClientModInitializer {
 		if (FabricLoader.getInstance().isModLoaded("exordium")) {
 			LOG.info("Exordium is installed: it redraws the HUD less often, so the lyrics may trail behind when you turn. Turn off Exordium's HUD buffering if they do.");
 		}
-		LOG.info("Beli's SkyLyrics {} ready (placement {}, demo {})", version, cfg.placement, cfg.demoMode);
+		LOG.info("Beli's SkyLyrics {} ready (placement {}, demo {}) {}", version, cfg.placement, cfg.demoMode, Guard.contextTag());
 		timing.report(LOG);
 	}
 

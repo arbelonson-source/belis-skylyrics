@@ -19,6 +19,14 @@ public interface LyricsSource {
 		return find(track);
 	}
 
+	/**
+	 * For a song another site already has (as plain words, say): only a copy credited to the track's own artist counts, so
+	 * another singer's timing doesn't replace it. A source that can't tell answers as {@link #find(Track, BooleanSupplier)} does.
+	 */
+	default LrclibClient.Result findByTheArtist(Track track, BooleanSupplier wanted) throws IOException, InterruptedException {
+		return find(track, wanted);
+	}
+
 	/** Ends the lookup (an {@link InterruptedException}) when it was stopped: interrupted, or no longer {@code wanted}. */
 	static void stopUnlessWanted(BooleanSupplier wanted) throws InterruptedException {
 		if (Thread.currentThread().isInterrupted() || !wanted.getAsBoolean()) {

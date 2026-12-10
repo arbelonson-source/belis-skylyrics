@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.IntPredicate;
 import java.util.Locale;
 import java.util.stream.Stream;
 import java.util.function.BooleanSupplier;
@@ -14,6 +15,10 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.ConfirmLinkScreen;
+import net.minecraft.client.gui.ComponentPath;
+import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.gui.components.tabs.TabNavigationBar;
+import net.minecraft.client.gui.navigation.FocusNavigationEvent;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
@@ -474,7 +479,7 @@ public final class SkyLyricsScreen extends Screen {
 		Row capitals = new Toggle(Tr.t("CAPITALS"), Tr.t("Write every lyric in capital letters"),
 				() -> cfg.uppercase, v -> cfg.uppercase = v);
 		// The World layout draws its own words and has no second line
-		Row romaji = new Toggle(Tr.t("Romaji"), Tr.t("Latin letters under Japanese and Korean lines, if any"),
+		Row romaji = new Toggle(Tr.t("Romaji / pinyin"), Tr.t("Latin letters under Japanese, Korean and Chinese lines, if any"),
 				() -> cfg.showRomaji, v -> cfg.showRomaji = v)
 				.when(() -> flatLayout(cfg.layout));
 
@@ -594,13 +599,28 @@ public final class SkyLyricsScreen extends Screen {
 				new Card(Tr.t("Crosshair"), crosshair, crosshairPulse));
 	}
 
+	/** Whether the Lyrics row offers its button: Retry when nothing was found, Look again when something was. */
+	static boolean retryOffered(LyricsService.Snapshot snap) {
+		return switch (snap.state()) {
+			case NOT_FOUND, ERROR -> true;
+			// Lyrics that were found can be looked for again (the demo song has nothing to ask). Dev only: the test hook's
+			// "lookagain on" shows the button over the demo's lyrics too, for pictures; retry() still asks nothing for the demo
+			case READY -> (!snap.lyrics().isEmpty() || snap.lyrics().instrumental())
+					&& (!dev.beli.skylyrics.media.DemoSource.PLAYER.equals(snap.track().player()) || dev.beli.skylyrics.media.DemoSource.lookAgainForTest());
+			default -> false;
+		};
+	}
+
+	/** The button's words: "Look again" over lyrics that were found, "Retry" when nothing was. */
+	static String retryLabel(LyricsService.Snapshot snap) {
+		return snap.state() == LyricsService.State.READY ? Tr.t("Look again") : Tr.t("Retry");
+	}
+
 	private List<Card> musicTab() {
 		MediaTracker tracker = mod.tracker();
 		LyricsService service = mod.lyrics();
 		Row status = new Buttons(Tr.t("Lyrics"), "",
-				new Button(() -> Tr.t("Retry"), service::retry,
-						() -> service.state() == LyricsService.State.NOT_FOUND || service.state() == LyricsService.State.ERROR,
-						false))
+				new Button(() -> retryLabel(service.snapshot()), service::retry, () -> retryOffered(service.snapshot()), false))
 				.describe(this::lyricsStatus);
 
 		String savedPlayer = cfg.preferredPlayer;
@@ -900,6 +920,10 @@ public final class SkyLyricsScreen extends Screen {
 			return net.minecraft.network.chat.Component.translatable("skylyrics.lyrics.off").getString();
 		}
 		Lyrics lyrics = snap.lyrics();
+		if (snap.state() == LyricsService.State.READY && snap.note() != LyricsService.Note.NONE) {
+			return snap.note() == LyricsService.Note.UNREACHABLE ? Tr.t("Couldn't reach the lyrics sites. Keeping these lyrics.")
+					: Tr.t("Nothing newer found. Keeping these lyrics.");
+		}
 		return switch (snap.state()) {
 			case IDLE -> Tr.t("Waiting for a song");
 			case LOADING -> Tr.t("Looking for lyrics…");
@@ -1141,6 +1165,71 @@ public final class SkyLyricsScreen extends Screen {
 		return rows;
 	}
 
+	// ---- A controller (see ControllerNav) ---------------------------------------------------------
+
+	/** The tab bar a controller mod turns with LB and RB; made when it first looks for one. */
+	private @Nullable TabNavigationBar controllerTabs;
+
+	@Override
+	public List<? extends GuiEventListener> children() {
+		if (controllerTabs == null) {
+			controllerTabs = ControllerNav.tabBar(TAB_COUNT, () -> tab == SEARCH_TAB ? searchFrom : tab, this::turnTo);
+		}
+		return List.of(controllerTabs);
+	}
+
+	/** The tab bar is not part of the screen: it never takes the focus (and so never the keys). */
+	@Override
+	public void setFocused(@Nullable GuiEventListener listener) {
+		super.setFocused(listener instanceof TabNavigationBar ? null : listener);
+	}
+
+	private void turnTo(int to) {
+		try {
+			preview = false;
+			typing = false;
+			switchTab(to - (tab == SEARCH_TAB ? searchFrom : tab));
+		} catch (RuntimeException | LinkageError e) {
+			fault.failed("a tab", e);
+		}
+	}
+
+	/**
+	 * Where a controller's D-pad takes the keyboard: it does what the arrow keys do. The game's own keys and opening the
+	 * screen don't ask here (they use the inherited method), so this moves nothing for them.
+	 */
+	@Override
+	public @Nullable ComponentPath nextFocusPath(FocusNavigationEvent event) {
+		try {
+			if (event instanceof FocusNavigationEvent.TabNavigation tabbing) {
+				moveFocus(tabbing.forward() ? 1 : -1);
+				return null;
+			}
+			KeyEvent arrow = ControllerNav.arrow(event);
+			if (arrow != null) {
+				if (!preview && focus instanceof Chrome && (arrow.isLeft() || arrow.isRight())) {
+					// Reset all and Done stand side by side
+					moveFocus(arrow.isLeft() ? -1 : 1);
+				} else {
+					onKey(arrow);
+				}
+			}
+		} catch (RuntimeException | LinkageError e) {
+			fault.failed("a controller", e);
+		}
+		return null;
+	}
+
+	/**
+	 * For the test game's log (the dev hook's {@code pad} commands): the tab, what the keys are on (a row's name, a button
+	 * outside the list or the search box) and what that row is set to.
+	 */
+	public String testState() {
+		String on = typing ? "search box" : focus instanceof Row row ? row.label : focus instanceof Chrome button ? button.name() : "";
+		String value = !typing && focus instanceof Row row ? row.spoken() : "";
+		return "tab='" + tabName(tab) + "' focus='" + on + "'" + (value.isEmpty() ? "" : " value='" + value + "'");
+	}
+
 	private void press(Chrome button) {
 		switch (button) {
 			case PREVIEW -> {
@@ -1148,7 +1237,7 @@ public final class SkyLyricsScreen extends Screen {
 				previewClickedAt = Long.MIN_VALUE / 2;
 			}
 			case RESET -> pressReset();
-			case DONE -> onClose();
+			case DONE -> close();
 		}
 	}
 
@@ -1307,7 +1396,9 @@ public final class SkyLyricsScreen extends Screen {
 	// ---- Drawing ----------------------------------------------------------------------------------
 
 	@Override
-	//? if >=26.1 {
+	//? if >=26.4 {
+	/*public void extractBackground(GuiGraphics g) {
+	*///?} else if >=26.1 {
 	/*public void extractBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
 	*///?} else {
 	public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
@@ -1325,7 +1416,9 @@ public final class SkyLyricsScreen extends Screen {
 	private void drawBackdrop(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
 		// In a world, leave it fully visible so changes can be seen on the real lyrics.
 		if (minecraft.level == null) {
-			//? if >=26.1 {
+			//? if >=26.4 {
+			/*super.extractBackground(g);
+			*///?} else if >=26.1 {
 			/*super.extractBackground(g, mouseX, mouseY, partialTick);
 			*///?} else {
 			super.renderBackground(g, mouseX, mouseY, partialTick);
@@ -1334,7 +1427,9 @@ public final class SkyLyricsScreen extends Screen {
 	}
 
 	@Override
-	//? if >=26.1 {
+	//? if >=26.4 {
+	/*public void extractRenderState(GuiGraphics g) {
+	*///?} else if >=26.1 {
 	/*public void extractRenderState(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
 	*///?} else {
 	public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
@@ -1628,8 +1723,7 @@ public final class SkyLyricsScreen extends Screen {
 	/** A hovered description in lines no wider than {@link #TOOLTIP_MAX_W} that also fit a screen {@code screenW} wide. */
 	static List<String> tooltipLines(net.minecraft.client.StringSplitter splitter, String text, int screenW) {
 		int room = Math.max(1, Math.min(TOOLTIP_MAX_W, screenW - 2 * TOOLTIP_EDGE));
-		return splitter.splitLines(text, room, net.minecraft.network.chat.Style.EMPTY).stream()
-				.map(net.minecraft.network.chat.FormattedText::getString).toList();
+		return Ui.wrapLines(splitter, text, room);
 	}
 
 	/**
@@ -1777,8 +1871,7 @@ public final class SkyLyricsScreen extends Screen {
 	/** The preview hint in lines that fit a screen {@code screenW} wide, pill and edges included. */
 	static List<String> previewLines(net.minecraft.client.StringSplitter splitter, String text, int screenW) {
 		int room = Math.max(1, screenW - 2 * PREVIEW_EDGE - PREVIEW_PAD);
-		return splitter.splitLines(text, room, net.minecraft.network.chat.Style.EMPTY).stream()
-				.map(net.minecraft.network.chat.FormattedText::getString).toList();
+		return Ui.wrapLines(splitter, text, room);
 	}
 
 	/** The words the preview shows in place of the panel. */
@@ -1845,7 +1938,7 @@ public final class SkyLyricsScreen extends Screen {
 			// The settings key on a mouse button, as the footer offers ("Button 4 or Esc to close"): it closes them as it
 			// does from the keyboard, also from the search box (a mouse button types nothing), and doesn't open them again
 			mod.closedWithKey(open);
-			onClose();
+			close();
 			return true;
 		}
 		if (event.button() != ClickRescue.left()) {
@@ -1901,7 +1994,7 @@ public final class SkyLyricsScreen extends Screen {
 			return true;
 		}
 		if (Ui.inside(mx, my, px + pw - 12 - doneW(), fy, doneW(), 16)) {
-			onClose();
+			close();
 			return true;
 		}
 
@@ -2106,7 +2199,7 @@ public final class SkyLyricsScreen extends Screen {
 		}
 		if (preview) {
 			preview = false;
-			heldKey.hold(event.key());
+			holdKey(event.key());
 			return true;
 		}
 		if (typing) {
@@ -2121,14 +2214,14 @@ public final class SkyLyricsScreen extends Screen {
 			if (event.isEscape()) {
 				escapeSearch();
 				// held, its repeats went on to close the settings
-				heldKey.hold(event.key());
+				holdKey(event.key());
 			} else if (event.isConfirmation()) {
 				typing = false;
 				if (!tabs.get(SEARCH_TAB).isEmpty()) {
 					moveFocus(1, true);
 				}
 				// held, its repeats pressed the first result: flipped it on and off
-				heldKey.hold(event.key());
+				holdKey(event.key());
 			} else if (ScreenKeys.tabStep(event) != 0) {
 				// Ctrl+Tab and the rest change tab from the box too, as the keys hint says, instead of going to a result
 				typing = false;
@@ -2152,14 +2245,14 @@ public final class SkyLyricsScreen extends Screen {
 		}
 		if (tab == SEARCH_TAB && event.isEscape()) {
 			escapeSearch();
-			heldKey.hold(event.key());
+			holdKey(event.key());
 			return true;
 		}
 		KeyMapping open = mod.openSettingsKey();
 		if (open != null && open.matches(event)) {
 			if (!closeKeyHeld) {
 				mod.closedWithKey(open);
-				onClose();
+				close();
 			}
 			return true;
 		}
@@ -2189,7 +2282,7 @@ public final class SkyLyricsScreen extends Screen {
 		if (active == null) {
 			if (focus instanceof Chrome button && event.isSelection()) {
 				press(button);
-				heldKey.hold(event.key());
+				holdKey(event.key());
 				focusVisible = true; // after a click on it, the ring shows once a key presses it, as on a row
 				afterKeyboardAction();
 				return true;
@@ -2200,7 +2293,7 @@ public final class SkyLyricsScreen extends Screen {
 			if (target == Focus.KeyTarget.FIRST_ROW && (event.isLeft() || event.isRight() || event.isSelection())) {
 				moveFocus(1);
 				// it only chose the row: held, its repeats changed that row over and over
-				heldKey.hold(event.key());
+				holdKey(event.key());
 				return true;
 			}
 			Row row = focus instanceof Row focused ? focused : target == Focus.KeyTarget.MOUSE_ROW ? rowUnderMouse() : null;
@@ -2208,7 +2301,7 @@ public final class SkyLyricsScreen extends Screen {
 				if (row.presses(event)) {
 					// a switch, a button or Play is pressed once: held, the repeats flipped it on and off, or signed out of
 					// Spotify and then started a new sign-in
-					heldKey.hold(event.key());
+					holdKey(event.key());
 				}
 				dirty = true;
 				if (row == focus) {
@@ -2222,6 +2315,29 @@ public final class SkyLyricsScreen extends Screen {
 			}
 		}
 		return super.keyPressed(event);
+	}
+
+	/**
+	 * Remembers a key that pressed something as held, only while it really is down on the keyboard. A controller mod
+	 * presses Enter and never lets go of it: remembered, its next A would count as a repeat and do nothing.
+	 */
+	private void holdKey(int key) {
+		if (keyDown == null || keyDown.test(key)) {
+			heldKey.hold(key);
+		}
+	}
+
+	/** Whether a key is down on the keyboard (null in tests without a game, where every press is a real one). */
+	private @Nullable IntPredicate keyDown = this::downNow;
+
+	private boolean downNow(int key) {
+		//? if >=26.3 {
+		/*return InputConstants.isKeyDown(key);
+		*///?} else if >=1.21.9 {
+		return InputConstants.isKeyDown(minecraft.getWindow(), key);
+		//?} else {
+		/*return InputConstants.isKeyDown(minecraft.getWindow().getWindow(), key);
+		*///?}
 	}
 
 	private @Nullable Row rowUnderMouse() {
@@ -2296,8 +2412,26 @@ public final class SkyLyricsScreen extends Screen {
 		}
 	}
 
+	/**
+	 * Esc as the game sends it here, and a controller's B: out of the preview or the search first, as Esc does from the
+	 * keyboard, and then out of the settings.
+	 */
 	@Override
 	public void onClose() {
+		try {
+			if (preview) {
+				preview = false;
+			} else if (typing || tab == SEARCH_TAB) {
+				escapeSearch();
+			} else {
+				close();
+			}
+		} catch (RuntimeException | LinkageError e) {
+			fault.failed("closing", e);
+		}
+	}
+
+	private void close() {
 		try {
 			//? if >=26.2 {
 			/*minecraft.gui.setScreen(parent);
