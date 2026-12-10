@@ -1,0 +1,42 @@
+# Variant of dev/lookAgainShotQO30's gallery091-lookagain.txt with the demo song ("Neon Skyline") instead of a made-up one. Run with --ref check/gallery091 -f mod_ref=dev/lookAgainShotQO30.
+# Run: gh workflow run screenshots.yml --ref main -f version=1.21.11 -f mod_ref=dev/lookAgainShotQO30 -f script=.github/checks/gallery091-lookagain.txt
+# "lookagain on" (a test hook command, nothing for players) offers the button over a made-up song; nothing is looked up.
+# The song, its artist and its lines are all made up (MemoryCheck).
+# What to look for: the Lyrics row says found with timing and "Look again" is bright, not dimmed; -hover has the mouse on it.
+
+cmd weather clear
+cmd time set midnight
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+resize 1920x1080
+set barStats false
+sleep 8
+cmd gamemode spectator @p
+cmd tp @p ~ 170 ~
+sleep 4
+look 0 -12
+
+
+lookagain on
+sleep 1
+music pause
+seek 27.6
+sleep 4
+
+guiscale 4
+gui 2
+sleep 3
+shot g091-music-look-again-demo
+# The button's place at guiscale 4 (480x270): its right edge at x 438, its middle at y 133
+hover 420 133
+sleep 2
+shot g091-music-look-again-demo-hover
+close
+sleep 1
+
+guiscale 3
+gui 2
+sleep 3
+shot g091-music-look-again-demo-g3
+close
+lookagain off
