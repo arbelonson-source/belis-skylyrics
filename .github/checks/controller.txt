@@ -12,12 +12,12 @@
 # - Settings (pad-2x): opens with D-pad left; D-pad down/up moves a visible outline over the rows (pad-21, pad-22 must
 #   differ from pad-20); A flips the focused switch and a second A flips it back (pad-23, pad-24); RB changes tab (pad-25);
 #   B leaves (pad-29: the world, screen=none).
-#   Expected from reading Controlify, not yet seen in game: D-pad and RB do nothing here (Controlify moves only the game's
-#   own widgets and tab bars, and these screens draw their own), and a second A on the same switch does nothing (Controlify
-#   never sends the key's release, which the screen waits for). pad-26, pad-27: Back turns on Controlify's pointer, the
-#   left stick moves it and A clicks, which is then the only way to the tabs.
+#   The screens answer Minecraft's own focus events (gui/ControllerNav), so Controlify drives them: D-pad moves their
+#   rows, A presses (every time), LB/RB turn their tabs, B goes back one step. pad-26 to pad-28: Back turns on
+#   Controlify's pointer, the left stick moves it and A clicks.
 # - Library (pad-3x): opens with the left stick click on the demo song's made-up songs; D-pad moves the chosen cover
-#   (pad-31, pad-32 differ from pad-30); B leaves (pad-39).
+#   (pad-31, pad-32 differ from pad-30); RB changes
+#   section (pad-34); B leaves (pad-39).
 
 # The tour, at the title screen. The first press tells Controlify a controller is in use
 pad connect

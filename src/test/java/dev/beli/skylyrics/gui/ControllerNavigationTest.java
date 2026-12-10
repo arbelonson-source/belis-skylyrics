@@ -256,6 +256,8 @@ class ControllerNavigationTest {
 			pad(lib.screen, ScreenDirection.RIGHT);
 			int first = lib.get("selected");
 			assertTrue(first >= 0, "the D-pad chose no cover");
+			// The covers have popped in: one that isn't on screen yet can't be pressed
+			lib.set("clock", 20f);
 			pad(lib.screen, ScreenDirection.RIGHT);
 			assertEquals(first + 1, (int) lib.get("selected"));
 			pad(lib.screen, ScreenDirection.DOWN);
@@ -283,7 +285,9 @@ class ControllerNavigationTest {
 		Object before = settingsInstead();
 		try (Shelves lib = new Shelves()) {
 			pad(lib.screen, ScreenDirection.RIGHT);
+			lib.set("clock", 20f);
 			pressA(lib.screen);
+			assertNotNull(lib.get("opened"));
 			lib.screen.keyPressed(new KeyEvent(ESC, 0, 0));
 			assertNull(lib.get("opened"));
 			assertFalse((boolean) lib.get("closed"));

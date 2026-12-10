@@ -6,10 +6,8 @@ import java.util.function.IntSupplier;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.components.AbstractWidget;
-//? if >=26.4 {
+//? if >=26.2 {
 /*import net.minecraft.client.gui.components.tabs.MenuTabBar;
-*///?} else if >=26.2 {
-/*import net.minecraft.client.gui.components.TabButton;
 *///?}
 import net.minecraft.client.gui.components.tabs.Tab;
 import net.minecraft.client.gui.components.tabs.TabManager;
@@ -76,7 +74,7 @@ final class ControllerNav {
 			//? if >=26.4 {
 			builder.addTab(new MenuTabBar.MenuTabButton(manager, page, 0, 0, Component.empty()), page);
 			//?} else {
-			builder.addTab(new TabButton(manager, page, 0, 0), page);
+			builder.addTab(new MenuTabBar.MenuTabButton(manager, page, 0, 0), page);
 			//?}
 		}
 		return builder.build();
