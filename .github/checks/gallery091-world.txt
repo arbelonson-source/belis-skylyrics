@@ -1,0 +1,28 @@
+# Store gallery picture for 0.9.1 (Q-O27, D27): World layout with a shader pack, Neon look, Draw on top on Auto, night,
+# clear weather, demo song, HUD on, looking at the sky with some terrain below. Minecraft 1.21.11.
+# Run: gh workflow run screenshots.yml --ref check/gallery091 -f version=1.21.11 -f mod_ref=main -f shaderpack=complementary-unbound -f script=.github/checks/gallery091-world.txt
+# Look for: g091-world-shader-*: the words crisp in front of the shaded sky (the summary should say shaders on).
+
+cmd weather clear
+cmd time set midnight
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+guiscale 3
+look 0 -20
+sleep 25
+shaders
+music pause
+sleep 1
+seek 27.6
+sleep 3
+set layout WORLD
+set layer AUTO
+look 0 -30
+sleep 8
+shot g091-world-shader-30
+look 0 -45
+sleep 6
+shot g091-world-shader-45
+look 90 -35
+sleep 6
+shot g091-world-shader-side

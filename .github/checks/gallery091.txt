@@ -1,0 +1,122 @@
+# Store gallery pictures for 0.9.1 (Q-O27; store/drafts/gallery.md, "To refresh for 0.9.1"), Minecraft 1.21.11, no shaders.
+# Run: gh workflow run screenshots.yml --ref check/gallery091 -f version=1.21.11 -f mod_ref=main -f script=.github/checks/gallery091.txt
+# The World-with-shaders shot is gallery091-world.txt (run with -f shaderpack=complementary-unbound).
+# All songs and lines are the demo's or made up here; no real song name or lyrics.
+# What to look for:
+# 1. g091-lines-night / g091-arc-night: Neon look, demo song, night sky, top bar on; nothing runs under the bar.
+# 2. g091-minimal-noon: Minimal at noon (Lines): the sung line near black against the blue sky.
+# 3. g091-retro-noon: Retro at noon (Arc): words in deep green.
+# 4. g091-romaji-row-g2 / -g3: settings searched for "pinyin": the Romaji / pinyin switch on, its description readable.
+# 5. g091-korean-romaji: a made-up Korean line with its small Latin-letter line under it, night sky, settings closed.
+# 6. g091-library-grid: the song library (N) in grid view, top of the list.
+# 7. g091-ja-*: the settings screen in Japanese (Lyrics, Look and Display tabs).
+
+cmd weather clear
+cmd time set midnight
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+sleep 8
+music pause
+sleep 1
+seek 27.6
+sleep 2
+cmd gamemode spectator
+cmd tp @p ~ ~60 ~
+sleep 3
+
+# 1. Neon, night: Lines and Arc
+look 0 -20
+set layout LINES
+sleep 5
+shot g091-lines-night
+set layout ARC
+sleep 5
+shot g091-arc-night
+
+# 5. Romaji / pinyin: the switch on, then a made-up Korean line with its Latin letters
+set layout LINES
+set showRomaji true
+guiscale 2
+gui 0
+sleep 2
+search pinyin
+sleep 2
+shot g091-romaji-row-g2
+close
+sleep 1
+guiscale 3
+gui 0
+sleep 2
+search pinyin
+sleep 2
+shot g091-romaji-row-g3
+close
+sleep 1
+guiscale 0
+lines 별빛 아래 노래해 | 밤하늘을 걸어가 | 꿈의 끝을 찾아서 | 다시 만날 그날까지
+romaji byeolbit arae noraehae | bamhaneureul georeoga | kkumui kkeuteul chajaseo | dasi mannal geunalkkaji
+music pause
+seek 6
+sleep 4
+shot g091-korean-romaji
+set showRomaji false
+song
+
+# 2. Minimal at noon (its saved values, so the look stays Minimal and is darkened by day)
+cmd time set noon
+music pause
+seek 27.6
+look 0 -25
+sleep 4
+set layout LINES
+set colorMode FIXED
+set color 16777215
+set smoothFont false
+set scriptFont false
+set boldFont false
+set roundFont false
+set depth false
+set pulse false
+set size 0.75
+set animation FADE
+set sky OFF
+set skyStrength 0.7
+set opacity 0.85
+set glow 0
+sleep 4
+shot g091-minimal-noon
+
+# 3. Retro at noon (from Minimal: Retro's other values)
+look 0 -35
+set layout ARC
+set color 7077774
+set size 1
+set opacity 1
+set animation TYPEWRITER
+sleep 5
+shot g091-retro-noon
+
+# 6. The song library, grid view, top of the list
+cmd time set midnight
+guiscale 3
+set libraryView GRID
+screen dev.beli.skylyrics.gui.LibraryScreen
+sleep 3
+shot g091-library-grid
+close
+sleep 1
+
+# 7. Japanese menus
+lang ja_jp
+sleep 15
+guiscale 3
+gui 0
+sleep 3
+shot g091-ja-lyrics
+gui 2
+sleep 3
+shot g091-ja-look
+gui 3
+sleep 3
+shot g091-ja-display
+close
