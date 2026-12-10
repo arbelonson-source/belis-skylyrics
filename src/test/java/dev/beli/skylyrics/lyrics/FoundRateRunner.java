@@ -62,7 +62,8 @@ class FoundRateRunner {
 
 	private synchronized Reply fetch(String site, String pathAndQuery, String userAgent) throws Exception {
 		String url = (site.equals("lrclib") ? "https://lrclib.net" : "https://music.163.com") + pathAndQuery;
-		Path file = CACHE.resolve(HexFormatHolder.sha(url));
+		// the clients' search parameters come from Map.of, in another order on every run: sorted, so the answer is found again
+		Path file = CACHE.resolve(HexFormatHolder.sha(String.join("&", java.util.Arrays.stream(url.split("[?&]")).sorted().toList())));
 		if (Files.exists(file)) {
 			String[] saved = Files.readString(file).split("\n", 2);
 			return new Reply(Integer.parseInt(saved[0]), saved.length > 1 ? saved[1] : "");
