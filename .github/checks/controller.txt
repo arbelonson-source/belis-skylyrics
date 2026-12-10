@@ -1,0 +1,118 @@
+# SkyLyrics with a controller only (Controlify), no keys and no mouse. Minecraft 26.4:
+#   gh workflow run screenshots.yml --ref check/padQG82 -f version=26.4 -f mod_ref=check/padQG82 -f extra_mods=controlify -f new_player=true -f script=.github/checks/controller.txt
+#
+# The controller is a virtual SDL gamepad (the test hook's "pad" commands): Controlify finds and reads it as a real one,
+# only the hardware is made up. Two things are done for the player that they would set up themselves: Controlify is told
+# to listen while the window has no focus, and its controls screen's "put a button on this action" for SkyLyrics' two
+# keys (settings on D-pad left, library on the left stick click) is done by "pad bind". Everything else is button presses.
+#
+# What to look for. latest.log has one "Test hook: pad pressed ...; screen=.. focus='..' mode=.. pointer=.." per press.
+# - Tour (pad-1x): a focus outline on a button in every picture; D-pad moves it, A presses it; it reaches "All settings"
+#   or "Done" and leaves. Settings and library get no "focus=" text (their focus is their own): judge those by the pictures.
+# - Settings (pad-2x): opens with D-pad left; D-pad down/up moves a visible outline over the rows (pad-21, pad-22 must
+#   differ from pad-20); A flips the focused switch and a second A flips it back (pad-23, pad-24); RB changes tab (pad-25);
+#   B leaves (pad-29: the world, screen=none).
+#   Expected from reading Controlify, not yet seen in game: D-pad and RB do nothing here (Controlify moves only the game's
+#   own widgets and tab bars, and these screens draw their own), and a second A on the same switch does nothing (Controlify
+#   never sends the key's release, which the screen waits for). pad-26, pad-27: Back turns on Controlify's pointer, the
+#   left stick moves it and A clicks, which is then the only way to the tabs.
+# - Library (pad-3x): opens with the left stick click on the demo song's made-up songs; D-pad moves the chosen cover
+#   (pad-31, pad-32 differ from pad-30); B leaves (pad-39).
+
+# The tour, at the title screen. The first press tells Controlify a controller is in use
+pad connect
+sleep 5
+pad press rs
+sleep 3
+shot pad-10-tour
+pad press right
+sleep 2
+shot pad-11-tour-moved
+pad press a
+sleep 3
+shot pad-12-tour-page2
+pad press a
+sleep 3
+shot pad-13-tour-page3
+pad press a
+sleep 3
+shot pad-14-tour-page4
+pad press a
+sleep 3
+shot pad-15-tour-page5
+pad press right
+sleep 2
+shot pad-16-tour-last-moved
+pad press b
+sleep 3
+shot pad-17-tour-left
+
+join SkyTest
+wait joined the game
+sleep 20
+cmd time set midnight
+cmd weather clear
+look 0 -20
+# Controlify's actions exist once it has a current controller
+pad press rs
+sleep 2
+pad bind skylyrics.open_settings left
+pad bind skylyrics.library ls
+sleep 2
+
+# The settings
+pad press left
+sleep 4
+shot pad-20-settings
+pad press down
+sleep 2
+shot pad-21-settings-down
+pad press down
+sleep 2
+shot pad-22-settings-down2
+pad press a
+sleep 2
+shot pad-23-settings-a
+pad press a
+sleep 2
+shot pad-24-settings-a-again
+pad press rb
+sleep 2
+shot pad-25-settings-rb
+pad press back
+sleep 2
+shot pad-26-settings-pointer
+pad stick -1 0 600
+sleep 2
+shot pad-27-settings-pointer-left
+pad press a
+sleep 2
+shot pad-28-settings-pointer-click
+pad press back
+sleep 1
+pad press b
+sleep 3
+shot pad-29-settings-left
+
+# The library
+pad press ls
+sleep 4
+shot pad-30-library
+pad press right
+sleep 2
+shot pad-31-library-right
+pad press down
+sleep 2
+shot pad-32-library-down
+pad press up
+pad press up
+pad press up
+sleep 3
+shot pad-33-library-header
+pad press rb
+sleep 2
+shot pad-34-library-rb
+pad press b
+sleep 3
+shot pad-39-library-left
+pad status
