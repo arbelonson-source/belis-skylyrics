@@ -276,6 +276,8 @@
   "skylyrics.ui.the_previous_current_and_next_line": "이전, 현재, 다음 줄",
   "skylyrics.ui.words_appear_around_you": "단어가 주위에 나타납니다",
   "skylyrics.ui.bold": "굵게",
+  "skylyrics.ui.long_lines_two_arcs": "Long lines: two arcs",
+  "skylyrics.ui.a_very_long_line_bends_as_two_even_arcs": "A very long line bends as two even arcs",
   "skylyrics.ui.depth": "입체감",
   "skylyrics.ui.a_solid_edge_that_makes_the_letters_look_3d": "글자를 3D처럼 보이게 하는 진한 테두리",
   "skylyrics.ui.synthwave": "신스웨이브",

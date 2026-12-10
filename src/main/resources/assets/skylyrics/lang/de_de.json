@@ -276,6 +276,8 @@
   "skylyrics.ui.the_previous_current_and_next_line": "Vorherige, aktuelle und nächste Zeile",
   "skylyrics.ui.words_appear_around_you": "Wörter erscheinen um dich herum",
   "skylyrics.ui.bold": "Fett",
+  "skylyrics.ui.long_lines_two_arcs": "Long lines: two arcs",
+  "skylyrics.ui.a_very_long_line_bends_as_two_even_arcs": "A very long line bends as two even arcs",
   "skylyrics.ui.depth": "Tiefe",
   "skylyrics.ui.a_solid_edge_that_makes_the_letters_look_3d": "Eine massive Kante lässt die Buchstaben 3D wirken",
   "skylyrics.ui.synthwave": "Synthwave",

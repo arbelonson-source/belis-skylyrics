@@ -276,6 +276,8 @@
   "skylyrics.ui.the_previous_current_and_next_line": "上一行、当前行和下一行",
   "skylyrics.ui.words_appear_around_you": "字词出现在你的周围",
   "skylyrics.ui.bold": "粗体",
+  "skylyrics.ui.long_lines_two_arcs": "Long lines: two arcs",
+  "skylyrics.ui.a_very_long_line_bends_as_two_even_arcs": "A very long line bends as two even arcs",
   "skylyrics.ui.depth": "立体",
   "skylyrics.ui.a_solid_edge_that_makes_the_letters_look_3d": "实心的边缘，让字母看起来像3D",
   "skylyrics.ui.synthwave": "合成波",

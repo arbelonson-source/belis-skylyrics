@@ -238,6 +238,8 @@ public final class LyricsRenderer {
 	private float wrapCacheWidth;
 	/** How far left or right an Arc line may reach and stay on the screen (see {@link #arcRoom}); the arc lines were placed for it. */
 	private float arcFitRoom = Float.POSITIVE_INFINITY;
+	/** Whether the arc lines in the cache were placed with "Long lines: two arcs" on. */
+	private boolean arcSplit;
 	/** How tall the screen is where an Arc line sits this frame (see {@link #arcView}); a taller line scrolls. */
 	private float arcViewTall = Float.POSITIVE_INFINITY;
 	/** The view this frame, for when an Arc line counts as lost from it (see {@link #arcLost}): {@link #tanHalfWide} and the FOV slider. */
@@ -500,8 +502,9 @@ public final class LyricsRenderer {
 		} else {
 			// And so do an Arc line's: a bigger Size or a narrower view cuts the lines into more rows again
 			float room = arcRoom(sky, cfg.size, tanHalf);
-			if (room != arcFitRoom) {
+			if (room != arcFitRoom || cfg.arcSplitLong != arcSplit) {
 				arcFitRoom = room;
+				arcSplit = cfg.arcSplitLong;
 				arcCache.clear();
 				arcRomajiRowCache.clear();
 			}
@@ -2129,7 +2132,7 @@ public final class LyricsRenderer {
 			}
 			float space = LyricsFont.width(font, base, " ");
 			// Cut into more rows when the usual ones would run off the sides of the view
-			List<ArcLayout.Group> groups = ArcLayout.fit(widths, pause, split.tight(), space, ArcLayout.seed(index, text),
+			List<ArcLayout.Group> groups = ArcLayout.layout(cfg.arcSplitLong, widths, pause, split.tight(), space, ArcLayout.seed(index, text),
 					TopBarWords.visualRanks(pieces), arcFitRoom);
 			return new ArcText(words.toArray(String[]::new), widths, firstChar, phraseEnds(split.tight(), pause), Math.max(1, cps.length), groups, rtl, space);
 		}

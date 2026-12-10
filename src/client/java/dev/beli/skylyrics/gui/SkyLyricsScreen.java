@@ -477,10 +477,13 @@ public final class SkyLyricsScreen extends Screen {
 		Row romaji = new Toggle(Tr.t("Romaji / pinyin"), Tr.t("Latin letters under Japanese, Korean and Chinese lines, if any"),
 				() -> cfg.showRomaji, v -> cfg.showRomaji = v)
 				.when(() -> flatLayout(cfg.layout));
+		Row arcSplit = new Toggle(Tr.t("Long lines: two arcs"), Tr.t("A very long line bends as two even arcs"),
+				() -> cfg.arcSplitLong, v -> cfg.arcSplitLong = v)
+				.when(() -> cfg.layout == Layout.ARC);
 
 		return List.of(
 				new Card(Tr.t("Position"), layout, placement, direction, viewLock, lazyFollow, height, distance, worldDistance, size, worldWords, linger, tilt, rise, flow, curve, hold, middle, nudge, avoid, knock, tint, glide, death, songTitle),
-				new Card(Tr.t("Lines"), previous, next, karaoke, grow, animation, arrival, leaving, soft, big, pulse, capitals, romaji));
+				new Card(Tr.t("Lines"), previous, next, karaoke, grow, animation, arrival, leaving, soft, big, pulse, capitals, romaji, arcSplit));
 	}
 
 	private List<Card> lookTab() {

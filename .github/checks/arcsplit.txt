@@ -1,0 +1,63 @@
+# Q-G88: Arc, a long line as two calm arcs (setting arcSplitLong, "Long lines: two arcs"). Made-up lines only.
+# Run: gh workflow run screenshots.yml --ref feat/arcSplitQG88 -f version=1.21.11 -f mod_ref=feat/arcSplitQG88 -f script=.github/checks/arcsplit.txt
+# Compare each *-off with its *-on: two smooth arcs one above the other, one word size, no tilt, nothing past the screen
+# edges, the sung word still lit. ja-romaji-on: the small romaji sits under the lower arc. short-off/on must look the same.
+
+cmd weather clear
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+cmd time set midnight
+set placement SKY
+set showRomaji false
+set layout ARC
+look 0 -15
+fastlines 8000 Before the morning came I set a little paper boat on the water in a quiet street, and the face you made when you laughed and said we would meet again is one I still remember now. | 새벽이 오기 전 조용한 골목에서, 작은 종이배를 물 위에 띄우며 "우리 다시 만날 수 있겠지"라고 웃던 너의 옆모습을, 지금도 계속 기억하고 있어. | 夜明け前の静かな街角で、小さな紙の舟を水に浮かべたら、「また会えるよね」と笑った君の横顔を、今もずっと覚えている。 | The water was very still | the end
+romaji a | b | yoake mae no shizuka na machikado de, chiisana kami no fune wo mizu ni ukabetara, "mata aeru yo ne" to waratta kimi no yokogao wo, ima mo zutto oboete iru. | d | e
+music pause
+set arcSplitLong false
+seek 7
+sleep 6
+shot en-off
+set arcSplitLong true
+sleep 3
+shot en-on
+seek 4
+sleep 3
+shot en-on-half
+set arcSplitLong false
+seek 15
+sleep 6
+shot ko-off
+set arcSplitLong true
+sleep 3
+shot ko-on
+seek 12
+sleep 3
+shot ko-on-half
+set arcSplitLong false
+seek 23
+sleep 6
+shot ja-off
+set arcSplitLong true
+sleep 3
+shot ja-on
+seek 20
+sleep 3
+shot ja-on-half
+set arcSplitLong false
+seek 31
+sleep 6
+shot short-off
+set arcSplitLong true
+sleep 3
+shot short-on
+set showRomaji true
+seek 23
+sleep 6
+shot ja-romaji-on
+
+# leave things as they were
+set arcSplitLong false
+set showRomaji false
+set layout WORLD
+music play

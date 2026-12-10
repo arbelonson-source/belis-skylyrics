@@ -310,6 +310,8 @@ public final class SkyLyricsConfig {
 	public boolean showPlainLyrics = true;
 	/** A small dimmed line of Latin letters under the line being sung, when the song has it (NetEase's romanised lyrics). Lines and Arc. */
 	public boolean showRomaji = false;
+	/** Arc: a line too long to sit well on one arc is drawn as two even arcs, one above the other, instead of many tilted rows. */
+	public boolean arcSplitLong = false;
 
 	// Style
 	public ColorMode colorMode = ColorMode.FIXED;
