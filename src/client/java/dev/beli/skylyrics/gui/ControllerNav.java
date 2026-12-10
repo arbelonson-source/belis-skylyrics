@@ -6,7 +6,9 @@ import java.util.function.IntSupplier;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.components.AbstractWidget;
-//? if >=26.2 {
+//? if >=26.4 {
+/*import net.minecraft.client.gui.components.tabs.MenuTabBar;
+*///?} else if >=26.2 {
 /*import net.minecraft.client.gui.components.TabButton;
 *///?}
 import net.minecraft.client.gui.components.tabs.Tab;
@@ -72,7 +74,7 @@ final class ControllerNav {
 		/*TabNavigationBar.Builder builder = TabNavigationBar.builder(manager, 0, 0, 0, 0);
 		for (Page page : pages) {
 			//? if >=26.4 {
-			builder.addTab(new TabButton(manager, page, 0, 0, Component.empty()), page);
+			builder.addTab(new MenuTabBar.MenuTabButton(manager, page, 0, 0, Component.empty()), page);
 			//?} else {
 			builder.addTab(new TabButton(manager, page, 0, 0), page);
 			//?}
@@ -85,12 +87,11 @@ final class ControllerNav {
 
 	/** A tab with nothing in it. */
 	private static final class Page implements Tab {
-		@Override
+		// Not every version asks for the next three, so they aren't marked as overrides
 		public Component getTabTitle() {
 			return Component.empty();
 		}
 
-		// Not every version asks for the next two, so they aren't marked as overrides
 		public Component getTabExtraNarration() {
 			return Component.empty();
 		}

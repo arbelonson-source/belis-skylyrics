@@ -229,11 +229,29 @@ class ControllerNavigationTest {
 		}
 	}
 
+	/** Puts made-up settings, covers in a grid, in place of the player's file for a test; returns what was there. */
+	private static Object settingsInstead() throws Exception {
+		Field instance = SkyLyricsConfig.class.getDeclaredField("instance");
+		instance.setAccessible(true);
+		Object before = instance.get(null);
+		SkyLyricsConfig cfg = new SkyLyricsConfig();
+		Field blocked = SkyLyricsConfig.class.getDeclaredField("saveBlocked");
+		blocked.setAccessible(true);
+		blocked.setBoolean(cfg, true);
+		cfg.libraryView = SkyLyricsConfig.LibraryView.GRID;
+		instance.set(null, cfg);
+		return before;
+	}
+
+	private static void settingsBack(Object before) throws Exception {
+		Field instance = SkyLyricsConfig.class.getDeclaredField("instance");
+		instance.setAccessible(true);
+		instance.set(null, before);
+	}
+
 	@Test
 	void theDpadMovesOverTheCoversAOpensAndBGoesBackBeforeClosing() throws Exception {
-		SkyLyricsConfig cfg = SkyLyricsConfig.get();
-		SkyLyricsConfig.LibraryView view = cfg.libraryView;
-		cfg.libraryView = SkyLyricsConfig.LibraryView.GRID;
+		Object before = settingsInstead();
 		try (Shelves lib = new Shelves()) {
 			pad(lib.screen, ScreenDirection.RIGHT);
 			int first = lib.get("selected");
@@ -256,15 +274,13 @@ class ControllerNavigationTest {
 			assertTrue((boolean) lib.get("closed"), "a second B closes the library");
 			assertEquals(List.of(), lib.errors().stream().filter(l -> !l.contains("(closing)")).toList());
 		} finally {
-			cfg.libraryView = view;
+			settingsBack(before);
 		}
 	}
 
 	@Test
 	void escStillGoesBackOneStepFromTheKeyboard() throws Exception {
-		SkyLyricsConfig cfg = SkyLyricsConfig.get();
-		SkyLyricsConfig.LibraryView view = cfg.libraryView;
-		cfg.libraryView = SkyLyricsConfig.LibraryView.GRID;
+		Object before = settingsInstead();
 		try (Shelves lib = new Shelves()) {
 			pad(lib.screen, ScreenDirection.RIGHT);
 			pressA(lib.screen);
@@ -272,7 +288,7 @@ class ControllerNavigationTest {
 			assertNull(lib.get("opened"));
 			assertFalse((boolean) lib.get("closed"));
 		} finally {
-			cfg.libraryView = view;
+			settingsBack(before);
 		}
 	}
 
