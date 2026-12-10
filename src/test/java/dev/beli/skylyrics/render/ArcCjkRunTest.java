@@ -126,4 +126,58 @@ class ArcCjkRunTest {
 		}
 		assertEquals(-3824350106177873308L, digest);
 	}
+
+	/** A line of English and Chinese: only the Chinese runs are joined, and each of their characters is its own group. */
+	@Test
+	void onlyNeighbouringCharactersOfARunAreJoinedInAMixedLine() {
+		LyricsRenderer.ArcWords split = LyricsRenderer.arcWords("big sky 我爱你 hello 世界 you and 他们好");
+		float[] w = widths(split.words());
+		boolean[] tight = split.tight();
+		for (boolean rtl : new boolean[] {false, true}) {
+			for (long seed = 0; seed < 100; seed++) {
+				int[] rows = ArcLayout.rows(w, new boolean[w.length], tight);
+				List<ArcLayout.Group> groups = new java.util.ArrayList<>(ArcLayout.place(w, rows, SPACE, seed, rtl, tight));
+				for (ArcLayout.Group g : groups) {
+					for (int i = g.from(); i < g.to(); i++) {
+						if (tight[i] || i > 0 && tight[i - 1]) {
+							assertEquals(1, g.to() - g.from(), "a character of a run grouped with others, seed " + seed);
+						}
+					}
+				}
+				for (int r = 0; r < rows.length; r++) {
+					int from = rows[r], to = r + 1 < rows.length ? rows[r + 1] : w.length;
+					List<ArcLayout.Group> row = new java.util.ArrayList<>(groups.stream().filter(g -> g.from() >= from && g.from() < to).toList());
+					row.sort(java.util.Comparator.comparingDouble(ArcLayout.Group::x));
+					for (int k = 1; k < row.size(); k++) {
+						ArcLayout.Group a = row.get(k - 1), b = row.get(k);
+						ArcLayout.Group first = a.from() < b.from() ? a : b, second = first == a ? b : a;
+						assertGap(w, a, b, first.to() == second.from() && tight[first.to() - 1]);
+					}
+				}
+			}
+		}
+	}
+
+	/** Screen neighbours that aren't next to each other in the line keep a space, even when one of them is in a run. */
+	@Test
+	void aRunCharacterIsNotGluedToAWordItDoesNotRunInto() {
+		float[] w = {CHAR, CHAR, 30};
+		for (long seed = 0; seed < 20; seed++) {
+			List<ArcLayout.Group> groups = new java.util.ArrayList<>(
+					ArcLayout.place(w, new int[] {0}, SPACE, seed, new boolean[] {true, false, false}, new int[] {0, 2, 1}));
+			groups.sort(java.util.Comparator.comparingDouble(ArcLayout.Group::x));
+			assertEquals(3, groups.size());
+			assertEquals(2, groups.get(1).from(), "the English word stands between them");
+			assertGap(w, groups.get(0), groups.get(1), false);
+		}
+	}
+
+	private static void assertGap(float[] w, ArcLayout.Group a, ArcLayout.Group b, boolean joined) {
+		float gap = b.x() - a.x() - (ArcLayout.width(w, a.from(), a.to(), SPACE) * a.scale() + ArcLayout.width(w, b.from(), b.to(), SPACE) * b.scale()) / 2;
+		if (joined) {
+			assertEquals(0f, gap, 1e-3f, "joined before word " + b.from());
+		} else {
+			assertTrue(gap > 1, "a space between words " + a.from() + " and " + b.from() + ": " + gap);
+		}
+	}
 }
