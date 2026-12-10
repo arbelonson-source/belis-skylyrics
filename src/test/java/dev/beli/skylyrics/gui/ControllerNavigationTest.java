@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
@@ -285,6 +286,131 @@ class ControllerNavigationTest {
 			lib.screen.onClose();
 			assertTrue((boolean) lib.get("closed"), "a second B closes the library");
 			assertEquals(List.of(), lib.errors().stream().filter(l -> !l.contains("(closing)")).toList());
+		} finally {
+			settingsBack(before);
+		}
+	}
+
+	/** What the Narrator is prompted to say. */
+	private interface Press {
+		void run() throws Exception;
+	}
+
+	/**
+	 * What the Narrator says after {@code press}: nothing unless the screen asks for narration itself. For a keyboard's keys
+	 * the game asks before the screen sees them; a controller mod calls the screen directly, so nobody else does.
+	 */
+	private static String heard(Screen screen, Press press) throws Exception {
+		Field due = Screen.class.getDeclaredField("nextNarrationTime");
+		due.setAccessible(true);
+		due.setLong(screen, Long.MAX_VALUE);
+		press.run();
+		if (due.getLong(screen) == Long.MAX_VALUE) {
+			return "(nothing)";
+		}
+		Method words = screen.getClass().getDeclaredMethod("focusNarration");
+		words.setAccessible(true);
+		return (String) words.invoke(screen);
+	}
+
+	private static void assertSays(String said, String... parts) {
+		for (String part : parts) {
+			assertTrue(said.contains(part), "the Narrator said '" + said + "', not '" + part + "'");
+		}
+	}
+
+	@Test
+	void theNarratorReadsEachRowTheDpadLandsOnAndWhatAChangesItTo() throws Exception {
+		Switch lazy = new Switch("Lazy follow");
+		int[] picked = {0};
+		Controls.Segmented direction = new Controls.Segmented("Direction", "Where", new String[] {"Follow", "N", "E"},
+				() -> picked[0], i -> picked[0] = i);
+		double[] glow = {0.5};
+		Controls.Slider light = new Controls.Slider("Glow", "Soft light", 0, 1, 0.05, () -> glow[0], v -> glow[0] = v,
+				v -> Math.round(v * 100) + "%");
+		try (SettingsScreenHarness s = settings(lazy.row, direction, light)) {
+			assertSays(heard(s.screen, () -> pad(s.screen, ScreenDirection.DOWN)), "Lazy follow", "toggle", "Off");
+			assertSays(heard(s.screen, () -> pressA(s.screen)), "Lazy follow", "toggle", "On");
+			assertSays(heard(s.screen, () -> pad(s.screen, ScreenDirection.DOWN)), "Direction", "choice", "Follow", "1 of 3");
+			assertSays(heard(s.screen, () -> pressA(s.screen)), "Direction", "N", "2 of 3");
+			assertSays(heard(s.screen, () -> pad(s.screen, ScreenDirection.DOWN)), "Glow", "slider", "50 percent");
+			assertSays(heard(s.screen, () -> pad(s.screen, ScreenDirection.RIGHT)), "Glow", "55 percent");
+			assertSays(heard(s.screen, () -> pad(s.screen, ScreenDirection.DOWN)), "Reset all", "button");
+			assertSays(heard(s.screen, () -> pad(s.screen, ScreenDirection.RIGHT)), "Done", "button");
+			assertEquals(List.of(), s.errors());
+		}
+	}
+
+	@Test
+	void theNarratorNamesTheSettingsTabTheBumpersTurnTo() throws Exception {
+		try (SettingsScreenHarness s = settings(new Switch("Lazy follow").row)) {
+			pad(s.screen, ScreenDirection.DOWN);
+			assertSays(heard(s.screen, () -> bumper(s.screen, 1)), "Look", "tab", "2 of 5");
+			assertSays(heard(s.screen, () -> bumper(s.screen, -1)), "Lyrics", "tab", "1 of 5", "Lazy follow");
+			assertEquals(List.of(), s.errors());
+		}
+	}
+
+	/** The settings with the preview showing, opened by A on its button. */
+	private static SettingsScreenHarness previewing() throws Exception {
+		SettingsScreenHarness s = settings(new Switch("Lazy follow").row);
+		pad(s.screen, ScreenDirection.DOWN);
+		pad(s.screen, ScreenDirection.UP);
+		assertEquals("PREVIEW", s.focus());
+		assertSays(heard(s.screen, () -> pressA(s.screen)), "Nothing is playing");
+		return s;
+	}
+
+	@Test
+	void theNarratorSaysWhereTheControllerIsAfterBLeavesThePreview() throws Exception {
+		try (SettingsScreenHarness s = previewing()) {
+			assertSays(heard(s.screen, s.screen::onClose), "Preview", "button");
+			assertFalse(s.closed());
+			assertEquals(List.of(), s.errors());
+		}
+	}
+
+	@Test
+	void theNarratorSaysWhereTheControllerIsAfterALeavesThePreview() throws Exception {
+		try (SettingsScreenHarness s = previewing()) {
+			assertSays(heard(s.screen, () -> pressA(s.screen)), "Preview", "button");
+			assertEquals(List.of(), s.errors());
+		}
+	}
+
+	@Test
+	void theNarratorSaysWhereTheControllerIsAfterTheDpadLeavesThePreview() throws Exception {
+		try (SettingsScreenHarness s = previewing()) {
+			assertSays(heard(s.screen, () -> pad(s.screen, ScreenDirection.DOWN)), "Preview", "button");
+			assertEquals(List.of(), s.errors());
+		}
+	}
+
+	@Test
+	void theNarratorSaysTheSearchWasClearedByB() throws Exception {
+		try (SettingsScreenHarness s = settings(new Switch("Lazy follow").row)) {
+			s.screen.search("lazy");
+			assertSays(heard(s.screen, s.screen::onClose), "Search cleared");
+			assertEquals(List.of(), s.errors());
+		}
+	}
+
+	@Test
+	void theNarratorReadsTheCoversAPlaylistTheSectionsAndWhereBGoesBack() throws Exception {
+		Object before = settingsInstead();
+		try (Shelves lib = new Shelves()) {
+			assertSays(heard(lib.screen, () -> pad(lib.screen, ScreenDirection.RIGHT)), "Late-night building", "1 of ");
+			lib.set("clock", 20f);
+			assertSays(heard(lib.screen, () -> pad(lib.screen, ScreenDirection.RIGHT)), "2 of ");
+			assertSays(heard(lib.screen, () -> pad(lib.screen, ScreenDirection.UP)), "button");
+			assertSays(heard(lib.screen, () -> pad(lib.screen, ScreenDirection.DOWN)), "2 of ");
+			pad(lib.screen, ScreenDirection.LEFT);
+			assertSays(heard(lib.screen, () -> pressA(lib.screen)), "Late-night building");
+			assertSays(heard(lib.screen, lib.screen::onClose), "Playlists", "Late-night building", "1 of ");
+			assertSays(heard(lib.screen, () -> bumper(lib.screen, 1)), "Search", "1 of 3");
+			assertSays(heard(lib.screen, () -> bumper(lib.screen, 1)), "Liked", "2 of 3");
+			assertSays(heard(lib.screen, () -> bumper(lib.screen, -1)), "Search", "1 of 3");
+			assertEquals(List.of(), lib.errors());
 		} finally {
 			settingsBack(before);
 		}
