@@ -20,14 +20,17 @@ seek 27.6
 sleep 3
 set layout WORLD
 set layer AUTO
-look 0 -15
-sleep 12
-shot g091-world-shader-15
+# The song plays, so a whole line's words gather around the view: a burst over two lines, three angles
+music play
+look 0 -20
 sleep 6
-shot g091-world-shader-15b
+burst g091-world-play-20 8 1500
+sleep 14
 look 0 -30
-sleep 8
-shot g091-world-shader-30
-look 90 -20
-sleep 8
-shot g091-world-shader-side
+sleep 4
+burst g091-world-play-30 8 1500
+sleep 14
+look 60 -25
+sleep 4
+burst g091-world-play-side 8 1500
+sleep 14
