@@ -167,6 +167,13 @@ public final class NeteaseClient implements LyricsSource {
 			}
 			boolean ok = diff < 0 ? sameArtist : sameArtist ? diff <= DURATION_SLACK_S : diff <= STRICT_SLACK_S;
 			double rank = diff < 0 ? 0 : diff + (sameArtist ? 0 : DURATION_SLACK_S);
+			if (cover(string(song, "name"))) {
+				// someone else's singing is not the song asked for, however well the length fits; the named singer's own cover is
+				if (!sameArtist && !cover(track.title())) {
+					continue;
+				}
+				rank += COVER_RANK;
+			}
 			// equal otherwise, the exact title beats "Song (Live)"
 			if (!key(TitleCleaner.forSearch(string(song, "name"))).equals(wantTitle)) {
 				rank += EXACT_TITLE_RANK;
@@ -182,6 +189,19 @@ public final class NeteaseClient implements LyricsSource {
 			return java.util.List.of();
 		}
 		return ranks.entrySet().stream().sorted(java.util.Map.Entry.comparingByValue()).limit(MAX_COPIES).map(java.util.Map.Entry::getKey).toList();
+	}
+
+	/**
+	 * A title that says it is a cover: 翻自 ("covered from") or 翻唱 ("sung again") anywhere, "cover by", or "cover" in brackets.
+	 * A song's own "Cover Me" is neither.
+	 */
+	private static final Pattern COVER = Pattern.compile("(?i)翻自|翻唱|\\bcover(?:ed)?\\s+by\\b"
+			+ "|[(\\[（［【〔][^)\\]）］】〕]*\\bcover(?:ed)?\\b[^)\\]）］】〕]*[)\\]）］】〕]");
+	/** Added to the rank of a cover, so that any copy not marked as one comes first. */
+	private static final double COVER_RANK = 100;
+
+	private static boolean cover(String title) {
+		return COVER.matcher(TitleCleaner.capped(title)).find();
 	}
 
 	/** The song's first artist as a {@link #key}, or "" when it names none. */

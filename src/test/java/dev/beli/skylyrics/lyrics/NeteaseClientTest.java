@@ -96,6 +96,35 @@ class NeteaseClientTest {
 	}
 
 	@Test
+	void aCoverIsNotTakenForTheSongAskedFor() throws Exception {
+		lyric(1, "[00:12.50]A cover's line");
+		for (String name : new String[] {"A Made-Up Song (翻自 Someone)", "A Made-Up Song（翻唱版）", "A Made-Up Song (Covered by Someone)",
+				"A Made-Up Song【翻自：某人】"}) {
+			songs(song(1, name, "翻唱的人", 200_000));
+			assertFalse(client.find(track("A Made-Up Song", "Made Up Band", 200_000)).found(), name);
+			assertFalse(client.find(track("A Made-Up Song", "", 200_000)).found(), name);
+		}
+	}
+
+	@Test
+	void aCoverAskedForIsTakenButTheSongItselfComesFirst() throws Exception {
+		songs(song(1, "A Made-Up Song (翻自 Someone)", "某人", 200_000));
+		lyric(1, "[00:12.50]A cover's line");
+		assertEquals("[00:12.50]A cover's line", client.find(track("A Made-Up Song (翻唱)", "", 200_000)).synced());
+
+		songs(song(1, "A Made-Up Song (翻唱)", "某人", 200_000), song(2, "A Made-Up Song", "某人", 201_000));
+		lyric(2, "[00:12.50]The song's line");
+		assertEquals("[00:12.50]The song's line", client.find(track("A Made-Up Song (翻唱)", "", 200_000)).synced());
+	}
+
+	@Test
+	void theNamedSingersOwnCoverIsStillTheirs() throws Exception {
+		songs(song(1, "A Made-Up Song (翻自 Someone)", "Made Up Band", 200_000));
+		lyric(1, "[00:12.50]A cover's line");
+		assertTrue(client.find(track("A Made-Up Song", "Made Up Band", 200_000)).found());
+	}
+
+	@Test
 	void findsTheMatchingSongAndDropsTheCredits() throws Exception {
 		songs(song(1, "A Made-Up Song (Live)", "Made Up Band", 200_000), song(2, "A Made-Up Song", "Made Up Band", 201_000));
 		lyric(2, LYRIC);
