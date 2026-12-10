@@ -11,6 +11,7 @@ This release makes the World lyrics readable with a shader pack and adds a "Look
 - **Korean.** SkyLyrics' menus, tour and messages are now in Korean. *(seen in a test game)*
 - **Minecraft 26.4.** SkyLyrics now also runs on Minecraft 26.4. *(seen in a test game)*
 - **Look again for lyrics.** The Lyrics row on the Music tab now has a "Look again" button when lyrics were found, not only when none were: if the lyrics shown are for the wrong song, or a lyrics site has since fixed them, it asks the sites once more for this song, and the saved copy is replaced only when the new search finds something. If it finds nothing or can't reach the sites, you keep the lyrics you had and the row says so. Nothing is asked in the background, only when you click. *(tested only)*
+- **Controllers.** SkyLyrics' settings and song library work with a controller (Controlify): the D-pad moves over the rows and covers, A presses, B goes back, and LB and RB change tab; with the Narrator on, each row, cover and tab the controller lands on is read out. *(partly seen in a test game, the rest tested only)*
 
 ### Changed
 
@@ -48,4 +49,3 @@ This release makes the World lyrics readable with a shader pack and adds a "Look
 - **Updates in a CurseForge app or Prism modpack.** When the CurseForge app or a Prism modpack instance lists SkyLyrics' jar, SkyLyrics now only tells you a new version is out instead of swapping its jar and getting the old one back from the pack. *(tested only)*
 - **Long Arabic names cut too early in the song library.** An Arabic song, artist or playlist name that fits under a cover (or in the line below the covers) is no longer cut with "…" short of the room: the cut now measures the letters joined into words, the way the game draws them. *(tested only)*
 - **A broken answer from the lyrics site is no longer "No lyrics found".** When the main lyrics site answered a search with something that was not a list of songs (an error message, say), the song was saved as having no lyrics for three days; it is now treated as a failed try and asked again soon. *(tested only)*
-- **Controllers.** SkyLyrics' settings and song library work with a controller (Controlify): the D-pad moves over the rows and covers, A presses, B goes back, and LB and RB change tab; with the Narrator on, each row, cover and tab the controller lands on is read out. *(partly seen in a test game, the rest tested only)*
