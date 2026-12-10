@@ -598,8 +598,10 @@ public final class SkyLyricsScreen extends Screen {
 	static boolean retryOffered(LyricsService.Snapshot snap) {
 		return switch (snap.state()) {
 			case NOT_FOUND, ERROR -> true;
-			// Lyrics that were found can be looked for again (the demo song has nothing to ask)
-			case READY -> (!snap.lyrics().isEmpty() || snap.lyrics().instrumental()) && !dev.beli.skylyrics.media.DemoSource.PLAYER.equals(snap.track().player());
+			// Lyrics that were found can be looked for again (the demo song has nothing to ask). Dev only: the test hook's
+			// "lookagain on" shows the button over the demo's lyrics too, for pictures; retry() still asks nothing for the demo
+			case READY -> (!snap.lyrics().isEmpty() || snap.lyrics().instrumental())
+					&& (!dev.beli.skylyrics.media.DemoSource.PLAYER.equals(snap.track().player()) || dev.beli.skylyrics.media.DemoSource.lookAgainForTest());
 			default -> false;
 		};
 	}
