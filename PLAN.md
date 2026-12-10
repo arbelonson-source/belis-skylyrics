@@ -237,3 +237,4 @@ What "left" usually means: an equivalent mistake (the code behaves the same eith
 - 2026-12-09 21:32: night shift: batch 245 landed on main through PR #48 (Japanese, 19 languages; Japanese/Chinese/Korean text wraps between characters with kinsoku in the tour, the splitLines places and the lyric rows; the real-game memory check: heap flat over an hour).
 - 2026-12-10 01:16: night shift: batch 246 landed on main through PR #49 (Simplified Chinese, 20 languages).
 - 2026-12-10 03:37: night shift: batch 247 landed on main through PR #50 (TwoHourSoakTest waits for covers and Recently heard before each checkpoint, so a slow runner no longer fails it; limits unchanged).
+- 2026-12-10 04:55: night shift: batch 248 landed on main through PR #51 (Korean, 21 languages; D36 done: Japanese, Chinese and Korean each with a clean first-minute test game).
