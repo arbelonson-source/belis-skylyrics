@@ -25,6 +25,7 @@ It's free and open source, and it always will be.
 
 ### New in 0.9.1
 
+- **Japanese, Chinese and Korean menus.** The settings, song library, top bar, Record card and welcome tour now also come in Japanese, Simplified Chinese and Korean, following your Minecraft language. Long lines wrap between characters; Korean words move to the next line whole.
 - **World words with shader packs.** With an Iris shader pack on and **Draw on top** left on **Auto**, the words of the default World layout are now drawn over the finished picture, so the pack's fog, night tint and haze no longer wash them out. The cost: they no longer hide behind hills and blocks.
 - **Minimal and Retro at noon.** Under a high, clear sun, Minimal now draws the word being sung near black and Retro draws its words in a deep green, so they are easier to read. At other times they look as before.
 - **Look again.** Wrong lyrics? The **Lyrics** row on the **Music** tab now has a **Look again** button. It asks the lyrics sites once more for this song, and you keep the lyrics you had if nothing is found.
