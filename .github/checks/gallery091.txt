@@ -23,7 +23,7 @@ music pause
 sleep 1
 seek 27.6
 sleep 2
-cmd gamemode spectator
+cmd gamemode spectator @p
 cmd tp @p ~ 170 ~
 sleep 4
 

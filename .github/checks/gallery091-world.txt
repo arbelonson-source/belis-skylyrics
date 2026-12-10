@@ -9,7 +9,7 @@ cmd gamerule doDaylightCycle false
 cmd gamerule advance_time false
 resize 1920x1080
 set barStats false
-cmd gamemode spectator
+cmd gamemode spectator @p
 cmd tp @p ~ 150 ~
 look 0 -15
 sleep 25
@@ -21,11 +21,13 @@ sleep 3
 set layout WORLD
 set layer AUTO
 look 0 -15
-sleep 8
+sleep 12
 shot g091-world-shader-15
-look 0 -25
 sleep 6
-shot g091-world-shader-25
+shot g091-world-shader-15b
+look 0 -30
+sleep 8
+shot g091-world-shader-30
 look 90 -20
-sleep 6
+sleep 8
 shot g091-world-shader-side
