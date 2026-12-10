@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.IntPredicate;
 import java.util.Locale;
 import java.util.stream.Stream;
 import java.util.function.BooleanSupplier;
@@ -14,6 +15,10 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.ConfirmLinkScreen;
+import net.minecraft.client.gui.ComponentPath;
+import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.gui.components.tabs.TabNavigationBar;
+import net.minecraft.client.gui.navigation.FocusNavigationEvent;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
@@ -1158,6 +1163,71 @@ public final class SkyLyricsScreen extends Screen {
 		return rows;
 	}
 
+	// ---- A controller (see ControllerNav) ---------------------------------------------------------
+
+	/** The tab bar a controller mod turns with LB and RB; made when it first looks for one. */
+	private @Nullable TabNavigationBar controllerTabs;
+
+	@Override
+	public List<? extends GuiEventListener> children() {
+		if (controllerTabs == null) {
+			controllerTabs = ControllerNav.tabBar(TAB_COUNT, () -> tab == SEARCH_TAB ? searchFrom : tab, this::turnTo);
+		}
+		return List.of(controllerTabs);
+	}
+
+	/** The tab bar is not part of the screen: it never takes the focus (and so never the keys). */
+	@Override
+	public void setFocused(@Nullable GuiEventListener listener) {
+		super.setFocused(listener instanceof TabNavigationBar ? null : listener);
+	}
+
+	private void turnTo(int to) {
+		try {
+			preview = false;
+			typing = false;
+			switchTab(to - (tab == SEARCH_TAB ? searchFrom : tab));
+		} catch (RuntimeException | LinkageError e) {
+			fault.failed("a tab", e);
+		}
+	}
+
+	/**
+	 * Where a controller's D-pad takes the keyboard: it does what the arrow keys do. The game's own keys and opening the
+	 * screen don't ask here (they use the inherited method), so this moves nothing for them.
+	 */
+	@Override
+	public @Nullable ComponentPath nextFocusPath(FocusNavigationEvent event) {
+		try {
+			if (event instanceof FocusNavigationEvent.TabNavigation tabbing) {
+				moveFocus(tabbing.forward() ? 1 : -1);
+				return null;
+			}
+			KeyEvent arrow = ControllerNav.arrow(event);
+			if (arrow != null) {
+				if (!preview && focus instanceof Chrome && (arrow.isLeft() || arrow.isRight())) {
+					// Reset all and Done stand side by side
+					moveFocus(arrow.isLeft() ? -1 : 1);
+				} else {
+					onKey(arrow);
+				}
+			}
+		} catch (RuntimeException | LinkageError e) {
+			fault.failed("a controller", e);
+		}
+		return null;
+	}
+
+	/**
+	 * For the test game's log (the dev hook's {@code pad} commands): the tab, what the keys are on (a row's name, a button
+	 * outside the list or the search box) and what that row is set to.
+	 */
+	public String testState() {
+		String on = typing ? "search box" : focus instanceof Row row ? row.label : focus instanceof Chrome button ? button.name() : "";
+		String value = !typing && focus instanceof Row row ? row.spoken() : "";
+		return "tab='" + tabName(tab) + "' focus='" + on + "'" + (value.isEmpty() ? "" : " value='" + value + "'");
+	}
+
 	private void press(Chrome button) {
 		switch (button) {
 			case PREVIEW -> {
@@ -1165,7 +1235,7 @@ public final class SkyLyricsScreen extends Screen {
 				previewClickedAt = Long.MIN_VALUE / 2;
 			}
 			case RESET -> pressReset();
-			case DONE -> onClose();
+			case DONE -> close();
 		}
 	}
 
@@ -1866,7 +1936,7 @@ public final class SkyLyricsScreen extends Screen {
 			// The settings key on a mouse button, as the footer offers ("Button 4 or Esc to close"): it closes them as it
 			// does from the keyboard, also from the search box (a mouse button types nothing), and doesn't open them again
 			mod.closedWithKey(open);
-			onClose();
+			close();
 			return true;
 		}
 		if (event.button() != ClickRescue.left()) {
@@ -1922,7 +1992,7 @@ public final class SkyLyricsScreen extends Screen {
 			return true;
 		}
 		if (Ui.inside(mx, my, px + pw - 12 - doneW(), fy, doneW(), 16)) {
-			onClose();
+			close();
 			return true;
 		}
 
@@ -2127,7 +2197,7 @@ public final class SkyLyricsScreen extends Screen {
 		}
 		if (preview) {
 			preview = false;
-			heldKey.hold(event.key());
+			holdKey(event.key());
 			return true;
 		}
 		if (typing) {
@@ -2142,14 +2212,14 @@ public final class SkyLyricsScreen extends Screen {
 			if (event.isEscape()) {
 				escapeSearch();
 				// held, its repeats went on to close the settings
-				heldKey.hold(event.key());
+				holdKey(event.key());
 			} else if (event.isConfirmation()) {
 				typing = false;
 				if (!tabs.get(SEARCH_TAB).isEmpty()) {
 					moveFocus(1, true);
 				}
 				// held, its repeats pressed the first result: flipped it on and off
-				heldKey.hold(event.key());
+				holdKey(event.key());
 			} else if (ScreenKeys.tabStep(event) != 0) {
 				// Ctrl+Tab and the rest change tab from the box too, as the keys hint says, instead of going to a result
 				typing = false;
@@ -2173,14 +2243,14 @@ public final class SkyLyricsScreen extends Screen {
 		}
 		if (tab == SEARCH_TAB && event.isEscape()) {
 			escapeSearch();
-			heldKey.hold(event.key());
+			holdKey(event.key());
 			return true;
 		}
 		KeyMapping open = mod.openSettingsKey();
 		if (open != null && open.matches(event)) {
 			if (!closeKeyHeld) {
 				mod.closedWithKey(open);
-				onClose();
+				close();
 			}
 			return true;
 		}
@@ -2210,7 +2280,7 @@ public final class SkyLyricsScreen extends Screen {
 		if (active == null) {
 			if (focus instanceof Chrome button && event.isSelection()) {
 				press(button);
-				heldKey.hold(event.key());
+				holdKey(event.key());
 				focusVisible = true; // after a click on it, the ring shows once a key presses it, as on a row
 				afterKeyboardAction();
 				return true;
@@ -2221,7 +2291,7 @@ public final class SkyLyricsScreen extends Screen {
 			if (target == Focus.KeyTarget.FIRST_ROW && (event.isLeft() || event.isRight() || event.isSelection())) {
 				moveFocus(1);
 				// it only chose the row: held, its repeats changed that row over and over
-				heldKey.hold(event.key());
+				holdKey(event.key());
 				return true;
 			}
 			Row row = focus instanceof Row focused ? focused : target == Focus.KeyTarget.MOUSE_ROW ? rowUnderMouse() : null;
@@ -2229,7 +2299,7 @@ public final class SkyLyricsScreen extends Screen {
 				if (row.presses(event)) {
 					// a switch, a button or Play is pressed once: held, the repeats flipped it on and off, or signed out of
 					// Spotify and then started a new sign-in
-					heldKey.hold(event.key());
+					holdKey(event.key());
 				}
 				dirty = true;
 				if (row == focus) {
@@ -2243,6 +2313,29 @@ public final class SkyLyricsScreen extends Screen {
 			}
 		}
 		return super.keyPressed(event);
+	}
+
+	/**
+	 * Remembers a key that pressed something as held, only while it really is down on the keyboard. A controller mod
+	 * presses Enter and never lets go of it: remembered, its next A would count as a repeat and do nothing.
+	 */
+	private void holdKey(int key) {
+		if (keyDown == null || keyDown.test(key)) {
+			heldKey.hold(key);
+		}
+	}
+
+	/** Whether a key is down on the keyboard (null in tests without a game, where every press is a real one). */
+	private @Nullable IntPredicate keyDown = this::downNow;
+
+	private boolean downNow(int key) {
+		//? if >=26.3 {
+		/*return InputConstants.isKeyDown(key);
+		*///?} else if >=1.21.9 {
+		return InputConstants.isKeyDown(minecraft.getWindow(), key);
+		//?} else {
+		/*return InputConstants.isKeyDown(minecraft.getWindow().getWindow(), key);
+		*///?}
 	}
 
 	private @Nullable Row rowUnderMouse() {
@@ -2317,8 +2410,26 @@ public final class SkyLyricsScreen extends Screen {
 		}
 	}
 
+	/**
+	 * Esc as the game sends it here, and a controller's B: out of the preview or the search first, as Esc does from the
+	 * keyboard, and then out of the settings.
+	 */
 	@Override
 	public void onClose() {
+		try {
+			if (preview) {
+				preview = false;
+			} else if (typing || tab == SEARCH_TAB) {
+				escapeSearch();
+			} else {
+				close();
+			}
+		} catch (RuntimeException | LinkageError e) {
+			fault.failed("closing", e);
+		}
+	}
+
+	private void close() {
 		try {
 			//? if >=26.2 {
 			/*minecraft.gui.setScreen(parent);
