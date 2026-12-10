@@ -786,4 +786,46 @@ class TitleCleanerTest {
 		assertEquals("Summer", TitleCleaner.forSearch("Summer feat. Guest"));
 		assertFalse(TitleCleaner.sameSong("Summer", "Summer feat. Guest (Remix)"));
 	}
+
+	@Test
+	void chineseTitlesNameTheSongInFullWidthBrackets() {
+		Track jay = TitleCleaner.clean(track("周杰倫 Jay Chou【最偉大的作品 Greatest Works of Art】Official MV", "周杰倫 Jay Chou", "firefox"));
+		assertEquals("周杰倫 Jay Chou", jay.artist());
+		assertEquals("最偉大的作品", jay.title());
+		Track gem = TitleCleaner.clean(track("G.E.M.鄧紫棋【唯一 The One】Official Music Video", "GEM鄧紫棋", "firefox"));
+		assertEquals("G.E.M.鄧紫棋", gem.artist());
+		assertEquals("唯一", gem.title());
+		// one Latin word after the song may be part of its name; Latin song names stay whole
+		assertEquals("我的 Baby", TitleCleaner.clean(track("Some Singer【我的 Baby】官方完整版MV", "x", "firefox")).title());
+		assertEquals("Paper Lanterns", TitleCleaner.clean(track("Mira Vale【Paper Lanterns】官方版", "x", "firefox")).title());
+		assertEquals("晴天", TitleCleaner.clean(track("周杰倫【晴天】(Official MV)", "x", "firefox")).title());
+		assertEquals("晴天", TitleCleaner.clean(track("周杰倫【晴天】動態歌詞", "x", "firefox")).title());
+	}
+
+	@Test
+	void otherFullWidthBracketTitlesStayAsTheyAre() {
+		// what follows is not video words, the bracket names a theme or a version, Japanese titles
+		for (String title : new String[] {"某某【電影主題曲】Official MV", "某某【Live版】Official MV", "ある曲【ある人】MV",
+				"晴天【翻唱】Official MV", "Mira Vale【Paper Lanterns】Part 2"}) {
+			Track t = TitleCleaner.clean(track(title, "x", "firefox"));
+			assertEquals(title, t.title());
+			assertEquals("x", t.artist(), title);
+		}
+		// a music site's release names an album: left alone
+		Track release = new Track("周杰倫【晴天】MV", "x", "An Album", 200_000, "", "firefox");
+		assertEquals("x", TitleCleaner.clean(release).artist());
+	}
+
+	@Test
+	void portugueseAndSpanishVideoWordsAreDropped() {
+		for (String tag : new String[] {"(Clipe Oficial)", "(Videoclipe Oficial)", "(Clipe)", "(Videoclip Oficial)", "(Video Oficial)",
+				"(Vídeo Oficial)", "[CLIPE OFICIAL]", "(Áudio Oficial)", "| Clipe Oficial", "- Videoclip Oficial", "(Videoclip)"}) {
+			Track t = TitleCleaner.clean(track("Melim - Meu Abrigo " + tag, "Melim", "firefox"));
+			assertEquals("Melim", t.artist(), tag);
+			assertEquals("Meu Abrigo", t.title(), tag);
+		}
+		// the words alone, outside brackets, may be a song's
+		assertEquals("O Clipe", TitleCleaner.forSearch("O Clipe"));
+		assertEquals("Meu Abrigo - Clipe", TitleCleaner.forSearch("Meu Abrigo - Clipe"));
+	}
 }
