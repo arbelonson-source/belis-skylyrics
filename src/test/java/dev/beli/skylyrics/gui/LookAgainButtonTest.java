@@ -5,10 +5,15 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.nio.file.Path;
+import java.util.concurrent.atomic.AtomicInteger;
+
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import dev.beli.skylyrics.InLanguage;
 import dev.beli.skylyrics.lyrics.LrcParser;
+import dev.beli.skylyrics.lyrics.LrclibClient;
 import dev.beli.skylyrics.lyrics.Lyrics;
 import dev.beli.skylyrics.lyrics.LyricsService;
 import dev.beli.skylyrics.lyrics.LyricsService.Note;
@@ -49,6 +54,37 @@ class LookAgainButtonTest {
 	}
 
 	@Test
+	void theTestHooksSwitchOffersTheButtonOverAMadeUpSongAndStillAsksNothing(@TempDir Path cache) throws Exception {
+		AtomicInteger asked = new AtomicInteger();
+		LyricsService service = new LyricsService(t -> {
+			asked.incrementAndGet();
+			return LrclibClient.Result.NOT_FOUND;
+		}, cache);
+		try {
+			DemoSource.songForTest("Made-up Song", "Made-up Singer", "", "[00:01.00]A made-up line\n[00:05.00]Another made-up line");
+			Track song = new DemoSource().poll().track();
+			service.load(song);
+			assertEquals(State.READY, service.state());
+			assertEquals(2, service.lyrics().lines().size());
+			assertFalse(SkyLyricsScreen.retryOffered(service.snapshot()), "off: as before");
+
+			DemoSource.lookAgainForTest(true);
+			assertTrue(SkyLyricsScreen.retryOffered(service.snapshot()));
+			service.retry(); // the button pressed
+			assertEquals(State.READY, service.state(), "no lookup started");
+			assertEquals(2, service.lyrics().lines().size());
+
+			DemoSource.lookAgainForTest(false);
+			assertFalse(SkyLyricsScreen.retryOffered(service.snapshot()));
+		} finally {
+			DemoSource.lookAgainForTest(false);
+			DemoSource.songForTest("", "", "", null);
+			service.shutdown();
+		}
+		assertEquals(0, asked.get(), "no lyrics site was asked");
+	}
+
+	@Test
 	void foundLyricsSayLookAgainAndTheOthersStillSayRetry() throws Exception {
 		try (InLanguage en = InLanguage.of("en_us")) {
 			assertEquals("Look again", SkyLyricsScreen.retryLabel(snap(FOUND, State.READY)));
@@ -69,6 +105,33 @@ class LookAgainButtonTest {
 					SkyLyricsScreen.lyricsStatus(SONG, new Snapshot(SONG, FOUND, State.READY, Note.NOTHING_NEWER), true));
 			assertEquals("Couldn't reach the lyrics sites. Keeping these lyrics.",
 					SkyLyricsScreen.lyricsStatus(SONG, new Snapshot(SONG, FOUND, State.READY, Note.UNREACHABLE), true));
+		}
+	}
+
+	/** The Music tab's own button, not just the rule behind it. */
+	@Test
+	void theLyricsRowsButtonIsOffWithNothingToLookAt() throws Exception {
+		try (SettingsScreenHarness s = new SettingsScreenHarness(); InLanguage en = InLanguage.of("en_us")) {
+			s.withLyricsService();
+			java.lang.reflect.Method tab = SkyLyricsScreen.class.getDeclaredMethod("musicTab");
+			tab.setAccessible(true);
+			java.lang.reflect.Field buttons = Controls.Buttons.class.getDeclaredField("buttons");
+			buttons.setAccessible(true);
+			int seen = 0;
+			for (Object card : (java.util.List<?>) tab.invoke(s.screen)) {
+				for (Controls.Row row : ((Controls.Card) card).rows()) {
+					if (row instanceof Controls.Buttons && row.label.equals("Lyrics")) {
+						for (Object o : (java.util.List<?>) buttons.get(row)) {
+							Controls.Button button = (Controls.Button) o;
+							if (button.text().get().equals("Retry")) {
+								assertFalse(button.enabled().getAsBoolean(), "no song, nothing to retry");
+								seen++;
+							}
+						}
+					}
+				}
+			}
+			assertEquals(1, seen);
 		}
 	}
 }

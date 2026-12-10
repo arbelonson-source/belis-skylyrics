@@ -70,6 +70,8 @@ Since version 0.7.8, when LRCLIB is down, doesn't have a song or only has untime
 
 If neither has a song, the mod can't show lyrics for it.
 
+**Wrong lyrics?** If the lyrics shown belong to another song, or a lyrics site has fixed them since, press **Look again** on the **Lyrics** row of the **Music** tab (it is there when lyrics were found; with none it says **Retry**). It asks the sites once more for the song playing. The saved copy is replaced only when the new search finds something: if it finds nothing or can't reach the sites, you keep the lyrics you had and the row says so. Nothing is asked in the background, only when you press it.
+
 **Your own .lrc files (Linux).** When your music player plays a file from your computer (an MPRIS player such as mpv, VLC, Amberol or Strawberry) and a "Song.lrc" sits next to "Song.flac" in the same folder, the mod reads that file first and asks no site for that song. A "Song.txt" with time stamps works too. The file wins over lyrics the mod saved earlier, isn't copied into the saved lyrics, and Retry reads it again. A file that has no timed lines, is over 1 MB, is a link to somewhere else, or an address that goes up a folder is ignored, and LRCLIB and NetEase are asked as usual. The Music tab says "Found, in the song's .lrc file". Nothing about your files is sent anywhere, and with **Lyrics** off nothing is read. Windows and Mac don't tell the mod where a song's file is, so this works on Linux only.
 
 ## Do I need Spotify, or Spotify Premium?
@@ -149,6 +151,10 @@ Press **J** in game. If you have [Mod Menu](https://modrinth.com/mod/modmenu), y
 ## Can I use the settings with the keyboard?
 
 Yes, you don't need the mouse. **Tab** or **Up** and **Down** move from row to row, **Left** and **Right** change a choice or a slider, **Enter** or **Space** switches the row or presses its button (held down, it presses once), and **Page Up** and **Page Down** scroll. The setting the keyboard is on comes whole into view whenever it fits, also in a small window. **Ctrl+Tab** goes to the next tab and scrolls to the setting the keyboard lands on there (**Ctrl+Page Down** and **Ctrl+Page Up** go to the next and previous tab, **Cmd** on a Mac) and **Ctrl+F** (**Cmd+F** on a Mac) starts a search, where **Ctrl+C** and **Ctrl+X** (**Cmd+C** and **Cmd+X**) copy and cut what you typed, as in the song library's search box. Ctrl+C, Ctrl+X and Ctrl+F go by the letter on your keyboard layout (Dvorak, Colemak, AZERTY), also on Minecraft 26.3. The song library's grid, shelf and carousel buttons, recent searches and **Open Music tab** button can be reached with the keyboard (press Up from the top row of songs, then Left and Right; Down goes back). In the song library, the chosen song's card shows whole, also in a short window, Space plays it, **Home** goes to the first song and **End** to the last one loaded so far, **Page Up** and **Page Down** move a screenful, and the sign-in and Try again buttons work from the keyboard too.
+
+## Can I use a controller?
+
+Yes, with the [Controlify](https://modrinth.com/mod/controlify) mod. In the settings (**J**) and the song library (**N**), the D-pad moves over the rows and covers, **A** switches a row, changes a choice or presses a button, **B** goes back one step (in the library, out of an opened playlist first, then out of the screen), and **LB** and **RB** change tab (in the library: **Search**, **Liked songs** and **Playlists**). To open the settings or the library from the controller, give SkyLyrics' keys a button in Controlify's controller settings.
 
 ## Does it work with the Narrator?
 

@@ -14,9 +14,11 @@ val requiredJava: JavaVersion = if (sc.current.parsed >= "26.1") JavaVersion.VER
 
 repositories {
 	maven("https://maven.terraformersmc.com/releases/") { name = "Terraformers" }
-	maven("https://api.modrinth.com/maven") {
-		name = "Modrinth"
-		content { includeGroup("maven.modrinth") }
+	// Modrinth's packages come only from Modrinth: otherwise Gradle may ask Maven Central first (Loom adds it ahead of
+	// these), and a "too many requests" answer from there fails the build though Modrinth has the file
+	exclusiveContent {
+		forRepository { maven("https://api.modrinth.com/maven") { name = "Modrinth" } }
+		filter { includeGroup("maven.modrinth") }
 	}
 	mavenCentral()
 }
@@ -77,8 +79,7 @@ val productionMods: Configuration by configurations.creating { isTransitive = fa
 dependencies {
 	productionMods("net.fabricmc.fabric-api:fabric-api:${property("deps.fabric_api")}")
 	productionMods("maven.modrinth:sodium:${property("deps.sodium")}")
-	// No Iris build exists for the 26.4 release candidate yet: its test game plays without it
-	if (!mc.startsWith("26.4")) productionMods("maven.modrinth:iris:${property("deps.iris")}")
+	productionMods("maven.modrinth:iris:${property("deps.iris")}")
 	productionMods("com.terraformersmc:modmenu:${property("deps.modmenu")}")
 }
 

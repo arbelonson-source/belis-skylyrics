@@ -87,6 +87,23 @@ public final class DemoSource implements MediaSource {
 				: new Track(title, artist, TRACK.album(), playing.lengthMs(), artUrl, PLAYER);
 	}
 
+	/** Set by {@link #lookAgainForTest}; never in a player's game. */
+	private static volatile boolean lookAgainShown;
+
+	/**
+	 * Test checks only (the test hook's {@code lookagain} command): the settings screen offers "Look again" over the demo's
+	 * lyrics as it does over a player's, for a picture of it. The song is still the demo's own to the lyrics service, so
+	 * nothing is looked up, not even when the button is pressed.
+	 */
+	public static void lookAgainForTest(boolean on) {
+		lookAgainShown = on;
+	}
+
+	/** Whether a test check asked for "Look again" over the demo song (see {@link #lookAgainForTest}). */
+	public static boolean lookAgainForTest() {
+		return lookAgainShown;
+	}
+
 	private long startNanos = System.nanoTime();
 	private long pausedAtMs = -1;
 

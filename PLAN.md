@@ -242,3 +242,7 @@ What "left" usually means: an equivalent mistake (the code behaves the same eith
 - 2026-12-10 12:32: night shift: batch 250 landed on main through PR #53 (FAQ, Modrinth text and the 0.9.1 store draft list the 21 languages).
 - 2026-12-10 13:31: night shift: batch 251 landed on main through PR #54 (a dev-only check of 192 popular songs through the real lookup: 188 right for players; NetEase now matches Traditional Chinese titles in Simplified form).
 - 2026-12-10 14:32: night shift: batch 252 landed on main through PR #55 (on the Arc layout, a long Japanese or Chinese line reads as one piece of text along each row).
+- 2026-12-10 15:18: night shift: batch 253 landed on main through PR #56 (the backup lyrics site takes the playing singer's own copy first and no longer replaces the main site's words with another singer's; more video titles are cleaned up for the lookup).
+- 2026-12-10 20:11: night shift: batch 254 landed on main through PR #57 (SkyLyrics' settings and song library work with a controller through Controlify; the controller test game checks itself; Iris in the 26.4 test games; a test switch for the Look again store picture).
+- 2026-12-10 22:52: night shift: batch 255 landed on main through PR #58 (README and FAQ: Minecraft 26.4, controllers, Look again; the build takes Modrinth's packages only from Modrinth, so a busy Maven Central can't fail it).
+- 2026-12-10 23:53: night shift: batch 256 landed on main through PR #59 (the Narrator speaks when a controller leaves the settings preview).
