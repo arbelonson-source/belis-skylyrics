@@ -2833,7 +2833,7 @@ public final class LyricsRenderer {
 		return RANKS.computeIfAbsent(row, LyricsRenderer::computeWordRanks);
 	}
 
-	/** Chinese and Japanese stretches count one word per character, as in {@link #arcWords}. */
+	/** Chinese and Japanese stretches count one word per character. */
 	static int[] computeWordRanks(String row) {
 		int[] cps = row.codePoints().toArray();
 		int[] rank = new int[cps.length];

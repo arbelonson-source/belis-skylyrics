@@ -42,6 +42,7 @@ class ArcCjkRunTest {
 					assertTrue(across <= ArcLayout.ROW_WIDTH + CHAR, "row " + r + " is " + across);
 				}
 				int row = 0;
+				float bend = 0; // how sharply the row's characters lie on its curve, the same all along it
 				for (int k = 0; k < groups.size(); k++) {
 					ArcLayout.Group g = groups.get(k);
 					assertEquals(1f, g.scale(), 1e-6f, "one size all through");
@@ -54,9 +55,23 @@ class ArcCjkRunTest {
 					ArcLayout.Group before = groups.get(k - 1);
 					float gap = g.x() - before.x() - (ArcLayout.width(w, before.from(), before.to(), 0) + ArcLayout.width(w, g.from(), g.to(), 0)) / 2;
 					assertEquals(0f, gap, 1e-3f, "no gap inside a run, before word " + g.from() + " of " + line);
-					assertTrue(Math.abs(g.angle() - before.angle()) <= 8f, "the turn follows the curve: " + before.angle() + " then " + g.angle());
-					assertTrue(Math.abs(g.y() - before.y()) <= 4f, "no step off the curve: " + before.y() + " then " + g.y());
-				}
+					if (k < 2 || groups.get(k - 2).from() < rows[row]) {
+						bend = Float.NaN;
+						continue;
+					}
+					// Three neighbours: on one smooth curve (a parabola) they bend the same everywhere, with no step off it
+					ArcLayout.Group first = groups.get(k - 2);
+					float left = (before.y() - first.y()) / (before.x() - first.x());
+					float right = (g.y() - before.y()) / (g.x() - before.x());
+					float here = (left - right) / (g.x() - first.x());
+					if (Float.isNaN(bend)) {
+						bend = here;
+					}
+					assertTrue(here > 0, "the ends rise");
+					assertEquals(bend, here, 1e-5f, "no step off the curve at word " + before.from() + " of " + line);
+					float along = (left * (g.x() - before.x()) + right * (before.x() - first.x())) / (g.x() - first.x());
+					float turn = Math.clamp((float) Math.toDegrees(Math.atan(along)), -ArcLayout.ROLL_LIMIT, ArcLayout.ROLL_LIMIT);
+					assertEquals(turn, before.angle(), 0.05f, "the turn follows the curve at word " + before.from());
 			}
 		}
 	}
