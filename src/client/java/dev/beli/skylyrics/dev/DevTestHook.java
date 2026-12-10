@@ -47,6 +47,8 @@ import dev.beli.skylyrics.media.DemoSource;
  * {@code COUNTS label=.. skylyrics_textures=.. lyrics_cache_files=..} plus the size of every non-empty cache of ours), {@code cycle <songs> <seconds>}
  * (made-up songs with their own timed lyrics and generated covers, one after another, until {@code cycle off}; logs {@code CYCLE song=.. round=..}),
  * {@code madeup <n>} (made-up song n on at once),
+ * {@code lookagain on|off} (the Music tab's Lyrics row offers "Look again" over the demo's or a made-up song's lyrics, as it
+ * does over a player's, for a picture of it; no lyrics lookup is made, not even when the button is pressed),
  * {@code type <text>} (typed characters on the open screen)
  * and {@code hover <x> <y>} (moves the mouse over the open screen, in scaled GUI pixels). These do nothing but log
  * when no screen is open.
@@ -1336,6 +1338,15 @@ public final class DevTestHook {
 				case "madeup" -> {
 					MemoryCheck.play(client, Integer.parseInt(arg.strip()));
 					SkyLyricsClient.LOG.info("Test hook: made-up song {} is on", arg.strip());
+				}
+				case "lookagain" -> {
+					boolean on = switch (arg.strip()) {
+						case "on" -> true;
+						case "off" -> false;
+						default -> throw new IllegalArgumentException("lookagain needs on or off: '" + arg + "'");
+					};
+					DemoSource.lookAgainForTest(on);
+					SkyLyricsClient.LOG.info("Test hook: Look again over the demo's lyrics is {}", on ? "on" : "off");
 				}
 				case "fps" -> {
 					fpsSeen.clear();
