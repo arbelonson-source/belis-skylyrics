@@ -17,6 +17,10 @@
 # for the version plus its required dependencies; the summary lists what was found (a name with no build is skipped).
 # With -f shaderpack=complementary-reimagined (or a https link to a pack's .zip, which pins the version) Iris starts with
 # that pack on (on NeoForge add -f extra_mods=sodium,iris); the summary says whether the mod sees shaders on.
+# With -f lang=he_il (any Minecraft language code: de_de, ja_jp, ...) the game starts in that language from its first frame
+# (empty = en_us). With -f new_player=true it plays a brand-new player's first minute: the tour was never seen, the game stops
+# at the title screen where the tour opens, and the script joins the world itself (see .github/checks/firstminute.txt):
+#   gh workflow run screenshots.yml --ref ci/game-check -f version=1.21.11 -f mod_ref=<branch> -f script=.github/checks/firstminute.txt -f lang=he_il -f new_player=true
 # With -f release_jar=v0.8.0 the game plays that RELEASE's jar (downloaded from the public release address into the game's
 # mods folder, no build) with the in-game updater on, and the check fails unless the updater replaces it with the newest
 # release's jar for the same Minecraft version (update_to = that release, default the latest) and the restarted game runs it
@@ -56,13 +60,19 @@ on:
       update_to:
         type: string
         default: ''
+      lang:
+        type: string
+        default: ''
+      new_player:
+        type: boolean
+        default: false
   workflow_dispatch:
     inputs:
       version:
         description: Minecraft version to play
         type: choice
         default: '1.21.11'
-        options: ['1.21.11', '1.21.1', '1.21.4', '1.21.5', '1.21.8', '1.21.10', '26.1.2', '26.2', '26.3']
+        options: ['1.21.11', '1.21.1', '1.21.4', '1.21.5', '1.21.8', '1.21.10', '26.1.2', '26.2', '26.3', '26.4']
       mod_ref:
         description: Branch, tag or commit of the mod to build and play (empty = the branch this runs from)
         default: ''
@@ -89,6 +99,13 @@ on:
       update_to:
         description: 'With release_jar: the release the updater must install (0.9.0; empty = the latest release)'
         default: ''
+      lang:
+        description: 'Game language from the first frame (he_il, de_de, ja_jp, ...; empty = en_us)'
+        default: ''
+      new_player:
+        description: 'A brand-new player: the tour has not been seen, the game waits at the title screen (the script joins the world)'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -96,7 +113,8 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    # the memory check plays about 66 minutes after the set-up and the build
+    timeout-minutes: ${{ contains(inputs.script, 'checks/memory') && 110 || 60 }}
     env:
       VERSION: ${{ inputs.version }}
       SCRIPT: ${{ inputs.script }}
@@ -106,6 +124,8 @@ jobs:
       EXTRA_MODS: ${{ inputs.extra_mods }}
       RELEASE_JAR: ${{ inputs.release_jar }}
       UPDATE_TO: ${{ inputs.update_to }}
+      GAME_LANG: ${{ inputs.lang || 'en_us' }}
+      NEW_PLAYER: ${{ inputs.new_player && 'true' || '' }}
     steps:
       - name: checkout the check tools
         uses: actions/checkout@v6

@@ -12,6 +12,12 @@
 # jar in its mods folder, as a player has it; other mods only from EXTRA_MODS_DIR (fetch-extra-mods.sh), and a SHADERPACK
 # needs Iris among them. A session bus is started for the Linux music reader.
 #
+# GAME_LANG (a Minecraft language code like he_il, de_de or ja_jp; empty = en_us) is the game's language from its very first
+# frame (options.txt "lang:"), not switched later. NEW_PLAYER=true plays the first minute of a brand-new player: the settings
+# file says the tour was never seen (introSeen false; the demo song stays on, the checks need it), and the game stops at the
+# TITLE SCREEN, where the tour opens, instead of quick-playing into the world; the script joins the world itself ("join SkyTest",
+# then "wait joined the game"). See .github/checks/firstminute.txt.
+#
 # RELEASE_JAR (a release tag like v0.8.0; empty = the normal check) plays a RELEASED jar instead of a fresh build, with the
 # in-game updater on (updates INSTALL), and checks that the updater takes it to the newest release (UPDATE_TO, default what
 # github.com/<repo>/releases/latest points at): see update_check below. The script file then only needs commands that
@@ -45,6 +51,12 @@ BUS=""
 LOG=$RUN/logs/latest.log
 GAME=""
 RELEASE_JAR=${RELEASE_JAR:-}
+GAME_LANG=${GAME_LANG:-en_us}
+NEW_PLAYER=${NEW_PLAYER:-}
+[ "$NEW_PLAYER" = true ] || NEW_PLAYER=""
+QUICK_PLAY=SkyTest
+[ -z "$NEW_PLAYER" ] || QUICK_PLAY="" # a new player starts at the title screen
+[[ $GAME_LANG =~ ^[a-z]{2,3}_[a-z]{2,4}$ ]] || { echo "::error title=game check::GAME_LANG must look like he_il, not $GAME_LANG"; exit 1; }
 UPDATE_TO=${UPDATE_TO:-}
 REPO=${GITHUB_REPOSITORY:-arbelonson-source/belis-skylyrics}
 mkdir -p "$OUT" "$WORK" "$RUN/saves" "$RUN/config"
@@ -195,6 +207,11 @@ if [ -n "$RELEASE_JAR" ]; then
 	cat > "$RUN/config/skylyrics.json" <<'EOF'
 { "demoMode": true, "updates": "INSTALL" }
 EOF
+elif [ -n "$NEW_PLAYER" ]; then
+	# A file with no "introSeen" counts as an old player's (the tour is skipped), so the flag is written out as false
+	cat > "$RUN/config/skylyrics.json" <<'EOF'
+{ "demoMode": true, "updates": "OFF", "introSeen": false }
+EOF
 else
 	cat > "$RUN/config/skylyrics.json" <<'EOF'
 { "demoMode": true, "updates": "OFF" }
@@ -216,7 +233,7 @@ soundCategory_master:0.0
 pauseOnLostFocus:false
 inactivityFpsLimit:"minimized"
 preferredGraphicsBackend:"$GRAPHICS"
-lang:en_us
+lang:$GAME_LANG
 EOF
 
 # A shader pack (SHADERPACK: a Modrinth project name like complementary-reimagined, or a https link to a pack's .zip) goes
@@ -292,14 +309,14 @@ start_game() { # the game in the background, its console in $1
 	if [ "${LOADER:-}" = neoforge ]; then
 		LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 ${SCREEN_W}x${SCREEN_H}x24" \
 			python3 -I "$HERE/neoforge-client.py" run "$NEO" "$VER" "$NEO_VERSION" "$RUN" -Dskylyrics.testHook=true -- \
-			--quickPlaySingleplayer SkyTest --width "${SIZE%x*}" --height "${SIZE#*x}" \
+			${QUICK_PLAY:+--quickPlaySingleplayer "$QUICK_PLAY"} --width "${SIZE%x*}" --height "${SIZE#*x}" \
 			> "$1" 2>&1 &
 		GAME=$!
 		CONSOLE=$1
 		return
 	fi
 	LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 ${SCREEN_W}x${SCREEN_H}x24" \
-		./gradlew --no-configuration-cache ":$PROJECT:runProductionClient" -PquickPlay=SkyTest -PwindowSize="$SIZE" ${LOADER:+-Ploader="$LOADER"} ${EXTRA_MODS_DIR:+-Pextra_mods_dir="$EXTRA_MODS_DIR"} ${RELEASE_JAR:+-Pjar_from_mods=true} \
+		./gradlew --no-configuration-cache ":$PROJECT:runProductionClient" ${QUICK_PLAY:+-PquickPlay="$QUICK_PLAY"} -PwindowSize="$SIZE" ${LOADER:+-Ploader="$LOADER"} ${EXTRA_MODS_DIR:+-Pextra_mods_dir="$EXTRA_MODS_DIR"} ${RELEASE_JAR:+-Pjar_from_mods=true} \
 		> "$1" 2>&1 &
 	GAME=$!
 	CONSOLE=$1
@@ -333,6 +350,12 @@ await_world() { # settle seconds, console log: the mod has started (demo song on
 		*"demo true"*) ;;
 		*) fail "the demo song is off: $ready" ;;
 	esac
+	if [ -n "$NEW_PLAYER" ] && [ "$2" = "$OUT/game.log" ]; then
+		# Stays on the title screen (where the tour opens); the script joins the world itself
+		echo "At the title screen; letting the tour open"
+		sleep 15
+		return 0
+	fi
 	wait_log "joined the game" 600 0 || fail "the world didn't open" "$LOG"
 	echo "In the world; letting the chunks and the demo song settle"
 	sleep "$1"

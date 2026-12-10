@@ -370,9 +370,12 @@ public final class LyricsRenderer {
 	/**
 	 * On 26.1 the solid and translucent feature passes run, and the submit nodes are cleared, before END_MAIN fires,
 	 * so anything submitted there is never drawn. There the words must be submitted at COLLECT_SUBMITS (26.2+ and
-	 * the 1.21.x line still draw what END_MAIN submits).
+	 * the 1.21.x line still draw what END_MAIN submits). 26.4's END_MAIN hands over no way to submit at all, so there the
+	 * words are submitted at COLLECT_SUBMITS too, and water, ice and stained glass may paint over them.
 	 */
-	//? if >=26.1 && <26.2 {
+	//? if >=26.4 {
+	/*private static final boolean LATE_SUBMITS_LOST = true;
+	*///?} else if >=26.1 && <26.2 {
 	/*private static final boolean LATE_SUBMITS_LOST = true;
 	*///?} else {
 	private static final boolean LATE_SUBMITS_LOST = false;
@@ -3089,15 +3092,7 @@ public final class LyricsRenderer {
 	 * after any of their characters. Other words come back whole.
 	 */
 	static List<String> breakPoints(String word) {
-		int[] cps = word.codePoints().toArray();
-		if (Arrays.stream(cps).noneMatch(WorldWords::cjk)) {
-			return List.of(word);
-		}
-		List<String> pieces = new ArrayList<>();
-		for (int[] unit : WorldWords.cjkUnits(cps, 0, cps.length)) {
-			pieces.add(new String(cps, unit[0], unit[1] - unit[0]));
-		}
-		return pieces;
+		return dev.beli.skylyrics.util.LineBreaks.pieces(word);
 	}
 
 	private void updateDaylight(Minecraft mc, Camera camera, float dt) {

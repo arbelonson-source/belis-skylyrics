@@ -43,6 +43,10 @@ import dev.beli.skylyrics.media.DemoSource;
  * RIGHT, PAGE_UP, PAGE_DOWN, HOME, END, BACKSPACE, INSERT, DELETE; before 1.21.9 Ctrl/Shift/Alt only reach code that
  * reads the real keyboard state, so they have no effect there), {@code keydown <NAME> [mods]} and {@code keyup <NAME> [mods]}
  * (only the press or only the release: two keydowns with a sleep between are a held key and its repeat),
+ * {@code heap <label>} (collects garbage, then logs {@code HEAP label=.. used_mb=.. committed_mb=.. max_mb=.. nonheap_mb=.. direct_mb=..} and
+ * {@code COUNTS label=.. skylyrics_textures=.. lyrics_cache_files=..} plus the size of every non-empty cache of ours), {@code cycle <songs> <seconds>}
+ * (made-up songs with their own timed lyrics and generated covers, one after another, until {@code cycle off}; logs {@code CYCLE song=.. round=..}),
+ * {@code madeup <n>} (made-up song n on at once),
  * {@code type <text>} (typed characters on the open screen)
  * and {@code hover <x> <y>} (moves the mouse over the open screen, in scaled GUI pixels). These do nothing but log
  * when no screen is open.
@@ -438,8 +442,51 @@ public final class DevTestHook {
 		return TestHookSwitch.enabled();
 	}
 
+	/** The made-up songs {@code cycle} plays: how many, how many ticks each is shown, the one on now, ticks left for it. */
+	private int cycleSongs;
+	private int cycleTicks;
+	private int cycleIndex;
+	private int cycleLeft;
+
+	/**
+	 * "cycle <songs> <seconds>": plays made-up songs 0 to songs-1 one after another, each for that many seconds, then again from
+	 * the first, until "cycle off". Each has its own timed lyrics and its own generated cover picture (written to memcycle/ in
+	 * the game folder), so the song changes go through the same cover and lyrics paths a player's do. Logs "CYCLE song=<n>
+	 * round=<r>" at every change. For .github/checks/memory.txt; "heap <label>" reads what the game keeps.
+	 */
+	private void cycle(Minecraft client, String arg) {
+		String[] a = arg.strip().split("\\s+");
+		if (a[0].equals("off")) {
+			cycleSongs = 0;
+			DemoSource.songForTest("", "", "", null);
+			SkyLyricsClient.LOG.info("Test hook: cycle off");
+			return;
+		}
+		cycleSongs = Math.max(1, Math.min(500, Integer.parseInt(a[0])));
+		cycleTicks = Math.max(20, (int) Math.round(Double.parseDouble(a[1]) * 20));
+		cycleIndex = -1;
+		cycleLeft = 0;
+		SkyLyricsClient.LOG.info("Test hook: cycle {} songs, {} ticks each", cycleSongs, cycleTicks);
+	}
+
+	private void cycleTick(Minecraft client) {
+		if (cycleSongs <= 0 || --cycleLeft > 0) {
+			return;
+		}
+		cycleLeft = cycleTicks;
+		cycleIndex++;
+		try {
+			MemoryCheck.play(client, cycleIndex % cycleSongs);
+			SkyLyricsClient.get().tracker().seek(0);
+			SkyLyricsClient.LOG.info("Test hook: CYCLE song={} round={}", cycleIndex % cycleSongs, cycleIndex / cycleSongs);
+		} catch (RuntimeException e) {
+			SkyLyricsClient.LOG.warn("Test hook: cycle could not play song {}", cycleIndex, e);
+		}
+	}
+
 	public void tick(Minecraft client) {
 		keepHolds(client);
+		cycleTick(client);
 		boolean loadingNow = loading(client);
 		if (wasLoading && !loadingNow) {
 			SkyLyricsClient.LOG.info("Test hook: resources reloaded");
@@ -852,11 +899,17 @@ public final class DevTestHook {
 	 */
 	private static void pinDebugLine(Minecraft client, String name, boolean always) {
 		//? if >=1.21.9 {
+		//? if >=26.4 {
+		/*// 26.4 names F3's lines by keys of a registry, which holds no list to look a name up in: an unknown one just has no effect
+		var id = net.minecraft.resources.ResourceKey.create(net.minecraft.client.core.registries.ClientRegistries.DEBUG_SCREEN_ENTRY,
+				net.minecraft.resources.Identifier.withDefaultNamespace(name));
+		*///?} else {
 		net.minecraft.resources.Identifier id = net.minecraft.resources.Identifier.withDefaultNamespace(name);
 		if (net.minecraft.client.gui.components.debug.DebugScreenEntries.getEntry(id) == null) {
 			SkyLyricsClient.LOG.warn("Test hook: debug pin {} ignored (F3 has no such line)", name);
 			return;
 		}
+		//?}
 		net.minecraft.client.gui.components.debug.DebugScreenEntryStatus usual = net.minecraft.client.gui.components.debug.DebugScreenEntries.PROFILES
 				.get(net.minecraft.client.gui.components.debug.DebugScreenProfile.DEFAULT)
 				.getOrDefault(id, net.minecraft.client.gui.components.debug.DebugScreenEntryStatus.NEVER);
@@ -1326,6 +1379,16 @@ public final class DevTestHook {
 				}
 				case "frames" -> frames(arg);
 				case "memory" -> memory(arg);
+				case "heap" -> {
+					for (String reading : MemoryCheck.readings(client, arg.strip().isEmpty() ? "now" : arg.strip())) {
+						SkyLyricsClient.LOG.info("Test hook: {}", reading);
+					}
+				}
+				case "cycle" -> cycle(client, arg);
+				case "madeup" -> {
+					MemoryCheck.play(client, Integer.parseInt(arg.strip()));
+					SkyLyricsClient.LOG.info("Test hook: made-up song {} is on", arg.strip());
+				}
 				case "fps" -> {
 					fpsSeen.clear();
 					fpsLeft = ((arg.isEmpty() ? 5 : Integer.parseInt(arg)) + 1) * 20;

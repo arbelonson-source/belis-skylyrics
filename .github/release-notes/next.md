@@ -6,6 +6,10 @@ This release makes the World lyrics readable with a shader pack and adds a "Look
 
 ### New
 
+- **Japanese.** SkyLyrics' menus, tour and messages are now in Japanese. *(seen in a test game)*
+- **Chinese (Simplified).** SkyLyrics' menus, tour and messages are now in Simplified Chinese. *(seen in a test game)*
+- **Korean.** SkyLyrics' menus, tour and messages are now in Korean. *(seen in a test game)*
+- **Minecraft 26.4.** SkyLyrics now also runs on Minecraft 26.4. *(seen in a test game)*
 - **Look again for lyrics.** The Lyrics row on the Music tab now has a "Look again" button when lyrics were found, not only when none were: if the lyrics shown are for the wrong song, or a lyrics site has since fixed them, it asks the sites once more for this song, and the saved copy is replaced only when the new search finds something. If it finds nothing or can't reach the sites, you keep the lyrics you had and the row says so. Nothing is asked in the background, only when you click. *(tested only)*
 
 ### Changed
@@ -18,6 +22,8 @@ This release makes the World lyrics readable with a shader pack and adds a "Look
 
 ### Fixed
 
+- **Long Japanese, Chinese and Korean lines.** Sentences with no spaces ran straight past the edge of the tour card and could do the same in settings descriptions, tooltips and library text. They now wrap between characters, keeping 、。」）！？ー and small kana off the start of a line and 「（ off the end, and English and other spaced text wraps exactly as before. *(partly seen in a test game, the rest tested only)*
+- **Two Hebrew settings words.** The Opacity slider was labelled "transparency", the opposite of what it does, and the "Auto" choice read like the word for a car. They now say "אטימות" and "אוטומטי". *(tested only)*
 - **Lyrics file saved as plain "Unicode".** A .lrc file beside a song that was saved as UTF-16 without the invisible marker some programs leave is now read, instead of being ignored in favour of the lyrics sites; and a song address written as `file:////server/share/...` is no longer treated as a file on this computer (on Windows it pointed at another machine's share). *(tested only)*
 - **Updates on Quilt Loader.** SkyLyrics now finds its jar in the mods folder you gave Quilt with `-Dloader.modsDir` (it only knew Fabric's setting), and a jar Quilt gives no single path for no longer hides the "update available" notice. *(tested only)*
 - **Iris answering oddly.** If a version of Iris answers the "is a shader pack on?" question with an error or an unexpected kind of answer, SkyLyrics now takes it as no shaders and says so once in the log, instead of the error reaching the game's frame. *(tested only)*

@@ -1324,7 +1324,9 @@ public final class SkyLyricsScreen extends Screen {
 	// ---- Drawing ----------------------------------------------------------------------------------
 
 	@Override
-	//? if >=26.1 {
+	//? if >=26.4 {
+	/*public void extractBackground(GuiGraphics g) {
+	*///?} else if >=26.1 {
 	/*public void extractBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
 	*///?} else {
 	public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
@@ -1342,7 +1344,9 @@ public final class SkyLyricsScreen extends Screen {
 	private void drawBackdrop(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
 		// In a world, leave it fully visible so changes can be seen on the real lyrics.
 		if (minecraft.level == null) {
-			//? if >=26.1 {
+			//? if >=26.4 {
+			/*super.extractBackground(g);
+			*///?} else if >=26.1 {
 			/*super.extractBackground(g, mouseX, mouseY, partialTick);
 			*///?} else {
 			super.renderBackground(g, mouseX, mouseY, partialTick);
@@ -1351,7 +1355,9 @@ public final class SkyLyricsScreen extends Screen {
 	}
 
 	@Override
-	//? if >=26.1 {
+	//? if >=26.4 {
+	/*public void extractRenderState(GuiGraphics g) {
+	*///?} else if >=26.1 {
 	/*public void extractRenderState(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
 	*///?} else {
 	public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
@@ -1645,8 +1651,7 @@ public final class SkyLyricsScreen extends Screen {
 	/** A hovered description in lines no wider than {@link #TOOLTIP_MAX_W} that also fit a screen {@code screenW} wide. */
 	static List<String> tooltipLines(net.minecraft.client.StringSplitter splitter, String text, int screenW) {
 		int room = Math.max(1, Math.min(TOOLTIP_MAX_W, screenW - 2 * TOOLTIP_EDGE));
-		return splitter.splitLines(text, room, net.minecraft.network.chat.Style.EMPTY).stream()
-				.map(net.minecraft.network.chat.FormattedText::getString).toList();
+		return Ui.wrapLines(splitter, text, room);
 	}
 
 	/**
@@ -1794,8 +1799,7 @@ public final class SkyLyricsScreen extends Screen {
 	/** The preview hint in lines that fit a screen {@code screenW} wide, pill and edges included. */
 	static List<String> previewLines(net.minecraft.client.StringSplitter splitter, String text, int screenW) {
 		int room = Math.max(1, screenW - 2 * PREVIEW_EDGE - PREVIEW_PAD);
-		return splitter.splitLines(text, room, net.minecraft.network.chat.Style.EMPTY).stream()
-				.map(net.minecraft.network.chat.FormattedText::getString).toList();
+		return Ui.wrapLines(splitter, text, room);
 	}
 
 	/** The words the preview shows in place of the panel. */
