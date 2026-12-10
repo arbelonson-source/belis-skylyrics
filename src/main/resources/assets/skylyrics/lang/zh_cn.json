@@ -443,6 +443,7 @@
   "skylyrics.ui.download_new_versions_by_itself": "自动下载新版本",
   "skylyrics.ui.only_say_when_a_new_version_is_out": "只在有新版本时提示",
   "skylyrics.ui.never_look_for_updates": "从不检查更新",
+  "skylyrics.ui.your_launcher_or_the_mod_page_tells_you_about_ne": "启动器或模组页面会告诉你有新版本。",
   "skylyrics.ui.skylyrics_s_is_downloaded_restart_minecraft_to_u": "SkyLyrics %s 已下载，重启 Minecraft 即可使用",
   "skylyrics.ui.skylyrics_s_is_out": "SkyLyrics %s 已发布",
   "skylyrics.ui.grid": "网格",

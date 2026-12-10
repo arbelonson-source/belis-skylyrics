@@ -443,6 +443,7 @@
   "skylyrics.ui.download_new_versions_by_itself": "新しいバージョンを自動でダウンロードします",
   "skylyrics.ui.only_say_when_a_new_version_is_out": "新しいバージョンが出たときに知らせるだけです",
   "skylyrics.ui.never_look_for_updates": "アップデートを確認しません",
+  "skylyrics.ui.your_launcher_or_the_mod_page_tells_you_about_ne": "新しいバージョンは、ランチャーかModのページで確認できます。",
   "skylyrics.ui.skylyrics_s_is_downloaded_restart_minecraft_to_u": "SkyLyrics %sをダウンロードしました — 使うにはMinecraftを再起動してください",
   "skylyrics.ui.skylyrics_s_is_out": "SkyLyrics %sが公開されました",
   "skylyrics.ui.grid": "グリッド",

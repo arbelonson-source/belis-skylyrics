@@ -443,6 +443,7 @@
   "skylyrics.ui.download_new_versions_by_itself": "새 버전을 자동으로 다운로드",
   "skylyrics.ui.only_say_when_a_new_version_is_out": "새 버전이 나오면 알려 주기만",
   "skylyrics.ui.never_look_for_updates": "업데이트 확인 안 함",
+  "skylyrics.ui.your_launcher_or_the_mod_page_tells_you_about_ne": "새 버전은 런처나 모드 페이지에서 알려 줍니다.",
   "skylyrics.ui.skylyrics_s_is_downloaded_restart_minecraft_to_u": "SkyLyrics %s 다운로드 완료 — Minecraft를 다시 시작하면 적용됩니다",
   "skylyrics.ui.skylyrics_s_is_out": "SkyLyrics %s 출시됨",
   "skylyrics.ui.grid": "격자",
