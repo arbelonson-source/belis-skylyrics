@@ -10,7 +10,8 @@
 # each press must lead (the focused row and its value, the tab, the cover, the opened playlist, the screen closing). A row,
 # song or playlist renamed or reordered needs its expect line changed with it.
 #
-# What to look for. latest.log has one "Test hook: pad pressed ...; screen=.. focus='..' mode=.. pointer=.." per press.
+# What to look for. latest.log has one "Test hook: pad pressed ...; screen=.. focus='..' mode=.. pointer=.. moves=.." per press (moves: how often the
+# screen's focus was moved by that press).
 # - Tour (pad-1x): a focus outline on a button in every picture; D-pad moves it, A presses it; "All settings" (pad-16)
 #   opens the settings (pad-17) and B closes them to the title screen (pad-18).
 # - Settings (pad-2x): opens with D-pad left; D-pad down/up moves a visible outline over the rows (pad-21, pad-22 must

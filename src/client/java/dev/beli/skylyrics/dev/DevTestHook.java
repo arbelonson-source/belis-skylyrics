@@ -53,8 +53,9 @@ import dev.beli.skylyrics.media.DemoSource;
  * <p>
  * Controller (needs the Controlify mod, {@code extra_mods=controlify}): {@code pad connect} plugs in a virtual SDL gamepad,
  * which Controlify reads like a real one (only the hardware is made up). {@code pad press <button>} presses one button
- * ({@code a b x y back guide start ls rs lb rb up down left right}) for a few frames; when it is let go it logs
- * "Test hook: pad pressed <button>; screen=.. focus=.. mode=.. pointer=.." (pointer: Controlify's own mouse pointer).
+ * ({@code a b x y back guide start ls rs lb rb up down left right}) for one frame; when it has been let go it logs
+ * "Test hook: pad pressed <button>; screen=.. focus=.. mode=.. pointer=.. moves=.." (pointer: Controlify's own mouse
+ * pointer; moves: how often SkyLyrics' screens moved their focus for this press).
  * On SkyLyrics' own screens it says their own focus instead of Minecraft's: "screen=SkyLyricsScreen tab='..' focus='..'
  * value='..'" and "screen=LibraryScreen section='..' focus='cover 1 ..' opened='..'" (a script can {@code expect} these).
  * {@code pad stick <x> <y> <ms>} pushes the left stick (-1 to 1, right and down above 0), which moves that pointer.

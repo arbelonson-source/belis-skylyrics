@@ -16,6 +16,7 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.Screen;
 import org.jspecify.annotations.Nullable;
 
+import dev.beli.skylyrics.gui.ControllerNav;
 import dev.beli.skylyrics.gui.LibraryScreen;
 import dev.beli.skylyrics.gui.SkyLyricsScreen;
 
@@ -34,7 +35,10 @@ public final class DevPad {
 			{"lb", "LEFT_SHOULDER_BUTTON"}, {"rb", "RIGHT_SHOULDER_BUTTON"},
 			{"up", "DPAD_UP_BUTTON"}, {"down", "DPAD_DOWN_BUTTON"}, {"left", "DPAD_LEFT_BUTTON"}, {"right", "DPAD_RIGHT_BUTTON"}};
 
-	/** A press lasts at least this many rendered frames and this long, so a slow test game still sees it go down. */
+	/**
+	 * After a button or the stick is let go, nothing else is done for this many rendered frames and this long, so the
+	 * screen has taken it in before it is logged and the next one starts. A stick push is also held at least that many.
+	 */
 	private static final int HOLD_FRAMES = 4;
 	private static final long HOLD_NANOS = 150_000_000L;
 
@@ -73,13 +77,29 @@ public final class DevPad {
 		throw new IllegalArgumentException("unknown pad button " + name);
 	}
 
-	/** One thing the pad does: {@code set} puts it down (true) and lets go (false), at least {@code holdNanos} apart. */
-	record Step(String name, long holdNanos, Consumer<Boolean> set) {
+	/**
+	 * One thing the pad does: {@code set} puts it down (true) and lets go (false), at least {@code holdFrames} rendered
+	 * frames and {@code holdNanos} apart.
+	 */
+	record Step(String name, int holdFrames, long holdNanos, Consumer<Boolean> set) {
+		/**
+		 * A button press: let go at the very next rendered frame, however long that one took. Controlify reads the pad
+		 * once in every frame, so it sees the button down exactly once. Held longer, a D-pad direction repeats (after
+		 * 500 ms, then every 150 ms), and a test game at 2 frames a second moved two rows for one press.
+		 */
+		static Step tap(String name, Consumer<Boolean> set) {
+			return new Step(name, 1, 0, set);
+		}
+
+		/** A push held for a time, like the stick's. */
+		static Step push(String name, long nanos, Consumer<Boolean> set) {
+			return new Step(name, HOLD_FRAMES, nanos, set);
+		}
 	}
 
 	/**
-	 * When to do the queued steps, one after another, a frame at a time: down, then up once it has been held for its time
-	 * and for a few frames. {@code done} is told each step once it has been let go for as long.
+	 * When to do the queued steps, one after another, a frame at a time: down, then up once it has been held for its
+	 * frames and time. {@code done} is told each step once it has then been let go for a few frames and a moment.
 	 */
 	static final class Presses {
 		private final ArrayDeque<Step> waiting = new ArrayDeque<>();
@@ -104,7 +124,8 @@ public final class DevPad {
 				return;
 			}
 			frames++;
-			if (frames < HOLD_FRAMES || now - since < (down ? current.holdNanos() : HOLD_NANOS)) {
+			if (frames < (down ? current.holdFrames() : HOLD_FRAMES)
+					|| now - since < (down ? current.holdNanos() : HOLD_NANOS)) {
 				return;
 			}
 			if (down) {
@@ -138,6 +159,8 @@ public final class DevPad {
 	private Object handle;
 	private Method setButton;
 	private Method setAxis;
+	/** How often SkyLyrics' screens had been asked to move the focus when the last button went down. */
+	private int movesBefore;
 
 	DevPad(Consumer<String> log) {
 		this.log = log;
@@ -187,14 +210,19 @@ public final class DevPad {
 		return constructor.newInstance(values);
 	}
 
-	/** Queues one press of the button: down for a few frames, then up. */
+	/** Queues one press of the button: down for one frame, then up. */
 	void press(String name) {
 		int button = button(name);
 		if (handle == null) {
 			log.accept("pad press ignored, no pad is connected");
 			return;
 		}
-		presses.add(new Step("pressed " + BUTTONS[button][0], HOLD_NANOS, down -> invoke(setButton, button, down)));
+		presses.add(Step.tap("pressed " + BUTTONS[button][0], down -> {
+			if (down) {
+				movesBefore = ControllerNav.moves();
+			}
+			invoke(setButton, button, down);
+		}));
 	}
 
 	/** Queues a push of the left stick, which moves Controlify's pointer when that is on. */
@@ -204,7 +232,7 @@ public final class DevPad {
 			log.accept("pad stick ignored, no pad is connected");
 			return;
 		}
-		presses.add(new Step("stick " + x + " " + y + " for " + ms + " ms", stick.ms() * 1_000_000L, down -> {
+		presses.add(Step.push("stick " + x + " " + y + " for " + ms + " ms", stick.ms() * 1_000_000L, down -> {
 			invoke(setAxis, 0, (short) (down ? stick.x() * Short.MAX_VALUE : 0));
 			invoke(setAxis, 1, (short) (down ? stick.y() * Short.MAX_VALUE : 0));
 		}));
@@ -264,14 +292,17 @@ public final class DevPad {
 		}
 	}
 
-	/** Controlify's input mode and whether its pointer (the "virtual mouse") is on, for the log. */
+	/**
+	 * Controlify's input mode, whether its pointer (the "virtual mouse") is on, and how many times SkyLyrics' screens
+	 * were told to move their focus since the last button went down, for the log.
+	 */
 	String state() {
 		try {
 			Object mode = call(controlify(), "currentInputMode");
 			Optional<?> mouse = (Optional<?>) Class.forName("dev.isxander.controlify.impl.screenop.ScreenRuntime")
 					.getMethod("virtualMouse").invoke(null);
 			boolean on = mouse.isPresent() && (Boolean) call(mouse.get(), "isEnabled");
-			return "mode=" + mode + " pointer=" + (on ? "on" : "off");
+			return "mode=" + mode + " pointer=" + (on ? "on" : "off") + " moves=" + (ControllerNav.moves() - movesBefore);
 		} catch (ReflectiveOperationException | RuntimeException e) {
 			return "mode=? (" + e.getClass().getSimpleName() + ")";
 		}

@@ -28,8 +28,15 @@ import org.jspecify.annotations.Nullable;
  * tabs of a tab bar among the screen's widgets. The screens have none of those widgets, so the bar here is one that is
  * never drawn and never takes the focus; it only passes the tab on.
  */
-final class ControllerNav {
+public final class ControllerNav {
+	private static int moves;
+
 	private ControllerNav() {
+	}
+
+	/** How many arrow moves the screens have been asked for, for the test game's log: one press must cause one. */
+	public static int moves() {
+		return moves;
 	}
 
 	/** The arrow key a navigation event stands for, as the screens read it from the keyboard; null for any other event. */
@@ -37,6 +44,7 @@ final class ControllerNav {
 		if (!(event instanceof FocusNavigationEvent.ArrowNavigation arrow)) {
 			return null;
 		}
+		moves++;
 		ScreenDirection direction = arrow.direction();
 		int key = direction == ScreenDirection.UP ? InputConstants.KEY_UP
 				: direction == ScreenDirection.DOWN ? InputConstants.KEY_DOWN
