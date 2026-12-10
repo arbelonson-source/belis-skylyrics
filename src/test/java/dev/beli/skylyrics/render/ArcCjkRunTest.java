@@ -72,6 +72,7 @@ class ArcCjkRunTest {
 					float along = (left * (g.x() - before.x()) + right * (before.x() - first.x())) / (g.x() - first.x());
 					float turn = Math.clamp((float) Math.toDegrees(Math.atan(along)), -ArcLayout.ROLL_LIMIT, ArcLayout.ROLL_LIMIT);
 					assertEquals(turn, before.angle(), 0.05f, "the turn follows the curve at word " + before.from());
+				}
 			}
 		}
 	}
