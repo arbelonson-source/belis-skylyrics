@@ -7,8 +7,8 @@
 # keys (settings on D-pad left, library on the left stick click) is done by "pad bind". Everything else is button presses.
 #
 # What to look for. latest.log has one "Test hook: pad pressed ...; screen=.. focus='..' mode=.. pointer=.." per press.
-# - Tour (pad-1x): a focus outline on a button in every picture; D-pad moves it, A presses it; it reaches "All settings"
-#   or "Done" and leaves. Settings and library get no "focus=" text (their focus is their own): judge those by the pictures.
+# - Tour (pad-1x): a focus outline on a button in every picture; D-pad moves it, A presses it; "All settings" (pad-16)
+#   opens the settings (pad-17) and B closes them to the title screen (pad-18). Settings and library get no "focus=" text (their focus is their own): judge those by the pictures.
 # - Settings (pad-2x): opens with D-pad left; D-pad down/up moves a visible outline over the rows (pad-21, pad-22 must
 #   differ from pad-20); A flips the focused switch and a second A flips it back (pad-23, pad-24); RB changes tab (pad-25);
 #   B leaves (pad-29: the world, screen=none).
@@ -25,6 +25,8 @@ sleep 5
 pad press rs
 sleep 3
 shot pad-10-tour
+# Twice: with nothing focused the first press only lands on "Skip", the second on "Show me around"
+pad press right
 pad press right
 sleep 2
 shot pad-11-tour-moved
@@ -40,12 +42,15 @@ shot pad-14-tour-page4
 pad press a
 sleep 3
 shot pad-15-tour-page5
-pad press right
+pad press left
 sleep 2
-shot pad-16-tour-last-moved
+shot pad-16-tour-all-settings
+pad press a
+sleep 4
+shot pad-17-tour-settings-opened
 pad press b
 sleep 3
-shot pad-17-tour-left
+shot pad-18-title-after
 
 join SkyTest
 wait joined the game
