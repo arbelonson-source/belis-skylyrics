@@ -19,6 +19,12 @@ How far the goals got:
   through remote.sh on builder-48gb (commit cbc90950, 2026-12-08 10:15, 12 min): all 9 Fabric versions (4,753 to 4,756
   tests each) and the NeoForge node, no failures. Fabric behaviour was not checked in a test game.
 
+Refreshed 2026-12-10 (Q-G75): main up to batch 248 merged in (Minecraft 26.4, Japanese, Chinese and Korean, CJK line
+breaks, the new test-game inputs). `./gradlew build` through remote.sh (commit 87812bcb): all 10 Fabric versions (4,770
+to 4,774 tests each) and the NeoForge node (4,600), no failures. No NeoForge code had to change; the only gap was the
+branch's own language line in the three new languages. The jar holds all 21. `-f lang=` and `-f new_player=true` work
+with `-f loader=neoforge` (a new player gets no quick play). No test game since this merge.
+
 Build structure: a second Stonecutter node `1.21.11-neoforge` with its own build script (details below). It was set up
 within the first hour, so no fallback was needed.
 
