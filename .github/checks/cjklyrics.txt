@@ -1,0 +1,161 @@
+# Japanese and Chinese LYRICS on screen with the CJK line breaking (Q-G79, branch fix/cjkFillQO24). All words are made up.
+# Run it: gh workflow run screenshots.yml --ref check/cjkLyricsQG79 -f version=1.21.11 -f mod_ref=check/cjkLyricsQG79 -f script=.github/checks/cjklyrics.txt
+# No new hook command: "fastlines 8000 a | b | ..." gives the demo song one line every 8 s and "romaji a | b | ..." gives those
+# lines their romaji / pinyin. Line n (from 0) is sung from 8n s; "seek 8n+7" is near its end, with every word out.
+# Lines 0-5: short, punctuation, LONG (a whole sentence), Latin word inside, quotes with 、。」, last one with ！.
+# What to look for, in ja-* and then zh-*:
+# - no empty boxes (missing glyphs), in the lyrics or in the romaji / pinyin (tone marks included);
+# - Lines (*-lines-*): the LONG line wraps to 2-3 rows (more in Arc is fine), each row but the last is about full, no row
+#   starts with 、。，」！ and none ends with 「, "skyline" is never cut in two, nothing runs past the screen edge;
+# - the smaller romaji / pinyin sits under its own line (the one being sung), centred on it, wraps at its spaces to about the
+#   same width (its row count may differ from the line's), and touches neither the line nor the next one;
+# - Arc (*-arc-*): the same rules; the romaji is centred under the lowest row of words, never over them;
+# - World (*-world-*): words appear one character or Latin word at a time, only the last few are up, no romaji there by
+#   design; no boxes, no punctuation glaringly alone, words readable by night and by day;
+# - Title screen (*-title-*): the lines under the buttons wrap the same way, whole stack on screen, clear of the buttons.
+# The game log must have no error from SkyLyrics.
+
+cmd weather clear
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+set placement SKY
+
+# ---- ja ----
+cmd time set midnight
+set layout LINES
+set showRomaji true
+look 0 -22
+fastlines 8000 青い風が吹いた | 君の声は、まだ遠い。 | 夜明け前の静かな街角で、小さな紙の舟を水に浮かべたら、「また会えるよね」と笑った君の横顔を、今もずっと覚えている。 | 窓の外にはskylineの灯り | 「おやすみ」と言って、手を振った。 | ららら、きっと大丈夫だよ！
+romaji aoi kaze ga fuita | kimi no koe wa, mada tooi. | yoake mae no shizuka na machikado de, chiisana kami no fune wo mizu ni ukabetara, "mata aeru yo ne" to waratta kimi no yokogao wo, ima mo zutto oboete iru. | mado no soto ni wa skyline no akari | "oyasumi" to itte, te wo futta. | rarara, kitto daijoubu da yo!
+music pause
+seek 15
+sleep 3
+shot ja-lines-night-punct
+seek 23
+sleep 3
+shot ja-lines-night-long
+seek 31
+sleep 3
+shot ja-lines-night-latin
+seek 39
+sleep 3
+shot ja-lines-night-quotes
+cmd time set noon
+seek 23
+sleep 8
+shot ja-lines-day-long
+cmd time set midnight
+set layout ARC
+look 0 -15
+seek 23
+sleep 8
+shot ja-arc-night-long
+seek 31
+sleep 3
+shot ja-arc-night-latin
+seek 39
+sleep 3
+shot ja-arc-night-quotes
+cmd time set noon
+seek 23
+sleep 8
+shot ja-arc-day-long
+cmd time set midnight
+set layout WORLD
+look 0 8
+seek 16
+music play
+sleep 5
+shot ja-world-night-long
+cmd time set noon
+sleep 8
+seek 24
+sleep 6
+shot ja-world-day-latin
+music pause
+set layout LINES
+title
+seek 23
+sleep 5
+shot ja-title-long
+seek 31
+sleep 3
+shot ja-title-latin
+seek 15
+sleep 3
+shot ja-title-before-long
+close
+sleep 3
+
+# ---- zh ----
+cmd time set midnight
+set layout LINES
+set showRomaji true
+look 0 -22
+fastlines 8000 蓝色的风吹过来 | 你的声音，还很远。 | 在天亮之前安静的街角，我把一只小小的纸船放进水里，你笑着说「我们一定还会再见面的」，那张侧脸我到现在也一直记得。 | 窗外是skyline的灯火 | 你说了一声「晚安」，向我挥手。 | 啦啦啦，一切都会好起来的！
+romaji lán sè de fēng chuī guò lái | nǐ de shēng yīn, hái hěn yuǎn. | zài tiān liàng zhī qián ān jìng de jiē jiǎo, wǒ bǎ yì zhī xiǎo xiǎo de zhǐ chuán fàng jìn shuǐ lǐ, nǐ xiào zhe shuō "wǒ men yí dìng hái huì zài jiàn miàn de", nà zhāng cè liǎn wǒ dào xiàn zài yě yì zhí jì de. | chuāng wài shì skyline de dēng huǒ | nǐ shuō le yì shēng "wǎn ān", xiàng wǒ huī shǒu. | lā lā lā, yí qiè dōu huì hǎo qǐ lái de!
+music pause
+seek 15
+sleep 3
+shot zh-lines-night-punct
+seek 23
+sleep 3
+shot zh-lines-night-long
+seek 31
+sleep 3
+shot zh-lines-night-latin
+seek 39
+sleep 3
+shot zh-lines-night-quotes
+cmd time set noon
+seek 23
+sleep 8
+shot zh-lines-day-long
+cmd time set midnight
+set layout ARC
+look 0 -15
+seek 23
+sleep 8
+shot zh-arc-night-long
+seek 31
+sleep 3
+shot zh-arc-night-latin
+seek 39
+sleep 3
+shot zh-arc-night-quotes
+cmd time set noon
+seek 23
+sleep 8
+shot zh-arc-day-long
+cmd time set midnight
+set layout WORLD
+look 0 8
+seek 16
+music play
+sleep 5
+shot zh-world-night-long
+cmd time set noon
+sleep 8
+seek 24
+sleep 6
+shot zh-world-day-latin
+music pause
+set layout LINES
+title
+seek 23
+sleep 5
+shot zh-title-long
+seek 31
+sleep 3
+shot zh-title-latin
+seek 15
+sleep 3
+shot zh-title-before-long
+close
+sleep 3
+
+# leave things as they were
+set layout WORLD
+set showRomaji false
+music play
+cmd time set midnight
