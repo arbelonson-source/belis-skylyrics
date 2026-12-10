@@ -47,9 +47,22 @@ import dev.beli.skylyrics.media.DemoSource;
  * {@code COUNTS label=.. skylyrics_textures=.. lyrics_cache_files=..} plus the size of every non-empty cache of ours), {@code cycle <songs> <seconds>}
  * (made-up songs with their own timed lyrics and generated covers, one after another, until {@code cycle off}; logs {@code CYCLE song=.. round=..}),
  * {@code madeup <n>} (made-up song n on at once),
+ * {@code lookagain on|off} (the Music tab's Lyrics row offers "Look again" over the demo's or a made-up song's lyrics, as it
+ * does over a player's, for a picture of it; no lyrics lookup is made, not even when the button is pressed),
  * {@code type <text>} (typed characters on the open screen)
  * and {@code hover <x> <y>} (moves the mouse over the open screen, in scaled GUI pixels). These do nothing but log
  * when no screen is open.
+ * <p>
+ * Controller (needs the Controlify mod, {@code extra_mods=controlify}): {@code pad connect} plugs in a virtual SDL gamepad,
+ * which Controlify reads like a real one (only the hardware is made up). {@code pad press <button>} presses one button
+ * ({@code a b x y back guide start ls rs lb rb up down left right}) for one frame; when it has been let go it logs
+ * "Test hook: pad pressed <button>; screen=.. focus=.. mode=.. pointer=.. moves=.." (pointer: Controlify's own mouse
+ * pointer; moves: how often SkyLyrics' screens moved their focus for this press).
+ * On SkyLyrics' own screens it says their own focus instead of Minecraft's: "screen=SkyLyricsScreen tab='..' focus='..'
+ * value='..'" and "screen=LibraryScreen section='..' focus='cover 1 ..' opened='..'" (a script can {@code expect} these).
+ * {@code pad stick <x> <y> <ms>} pushes the left stick (-1 to 1, right and down above 0), which moves that pointer.
+ * {@code pad bind <part of an action's id> <button>} gives one of Controlify's actions a button, as its controls screen
+ * does: {@code pad bind skylyrics.open_settings left}. {@code pad status} logs where things stand.
  * <p>
  * {@code use} presses the Use key (right click) once, as a click would: with the player looking at a bed at night they
  * lie down, and an item like a spyglass starts to be used. {@code hold use on} keeps the Use key held down (a spyglass
@@ -183,6 +196,7 @@ public final class DevTestHook {
 				client.options.keyUse.setDown(false);
 			}
 			hook.keepHolds(client);
+			hook.pad.frame(what -> hook.padState(client, what));
 			hook.timeFrame();
 			try {
 				hook.onFrame(client);
@@ -191,6 +205,25 @@ public final class DevTestHook {
 				hook.abortBurst();
 			}
 		}
+	}
+
+	/** The made-up gamepad of the {@code pad} commands. */
+	private final DevPad pad = new DevPad(message -> SkyLyricsClient.LOG.info("Test hook: {}", message));
+
+	private void pad(Minecraft client, String arg) {
+		String[] words = arg.strip().split("\\s+");
+		switch (words[0]) {
+			case "connect" -> pad.connect();
+			case "press" -> pad.press(words[1]);
+			case "stick" -> pad.stick(words[1], words[2], words[3]);
+			case "bind" -> pad.bind(words[1], words[2]);
+			case "status" -> padState(client, "status");
+			default -> SkyLyricsClient.LOG.warn("Test hook: unknown command pad {}", arg);
+		}
+	}
+
+	private void padState(Minecraft client, String what) {
+		SkyLyricsClient.LOG.info("Test hook: {}", DevPad.line(what, currentScreen(client), pad.state()));
 	}
 
 	/** Adds the time since the last frame started to a running {@code frames} measurement, and logs it when its time is up. */
@@ -1276,6 +1309,7 @@ public final class DevTestHook {
 				case "musictoast" -> musicToast(client, arg.equals("off"));
 				case "use" -> net.minecraft.client.KeyMapping.click(com.mojang.blaze3d.platform.InputConstants.getKey(client.options.keyUse.saveString()));
 				case "hold" -> hold(client, arg);
+				case "pad" -> pad(client, arg);
 				case "unbind" -> unbind(client, arg);
 				case "bind" -> bind(client, arg);
 				case "attack" -> client.options.keyAttack.setDown(arg.equals("on"));
@@ -1304,6 +1338,15 @@ public final class DevTestHook {
 				case "madeup" -> {
 					MemoryCheck.play(client, Integer.parseInt(arg.strip()));
 					SkyLyricsClient.LOG.info("Test hook: made-up song {} is on", arg.strip());
+				}
+				case "lookagain" -> {
+					boolean on = switch (arg.strip()) {
+						case "on" -> true;
+						case "off" -> false;
+						default -> throw new IllegalArgumentException("lookagain needs on or off: '" + arg + "'");
+					};
+					DemoSource.lookAgainForTest(on);
+					SkyLyricsClient.LOG.info("Test hook: Look again over the demo's lyrics is {}", on ? "on" : "off");
 				}
 				case "fps" -> {
 					fpsSeen.clear();

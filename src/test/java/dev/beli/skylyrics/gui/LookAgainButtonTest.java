@@ -5,10 +5,15 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.nio.file.Path;
+import java.util.concurrent.atomic.AtomicInteger;
+
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import dev.beli.skylyrics.InLanguage;
 import dev.beli.skylyrics.lyrics.LrcParser;
+import dev.beli.skylyrics.lyrics.LrclibClient;
 import dev.beli.skylyrics.lyrics.Lyrics;
 import dev.beli.skylyrics.lyrics.LyricsService;
 import dev.beli.skylyrics.lyrics.LyricsService.Note;
@@ -46,6 +51,37 @@ class LookAgainButtonTest {
 		assertFalse(SkyLyricsScreen.retryOffered(snap(Lyrics.NONE, State.READY)));
 		Track demo = new Track("Demo", "Demo", "", 100_000, "", DemoSource.PLAYER);
 		assertFalse(SkyLyricsScreen.retryOffered(new Snapshot(demo, FOUND, State.READY)), "the demo song is never asked about");
+	}
+
+	@Test
+	void theTestHooksSwitchOffersTheButtonOverAMadeUpSongAndStillAsksNothing(@TempDir Path cache) throws Exception {
+		AtomicInteger asked = new AtomicInteger();
+		LyricsService service = new LyricsService(t -> {
+			asked.incrementAndGet();
+			return LrclibClient.Result.NOT_FOUND;
+		}, cache);
+		try {
+			DemoSource.songForTest("Made-up Song", "Made-up Singer", "", "[00:01.00]A made-up line\n[00:05.00]Another made-up line");
+			Track song = new DemoSource().poll().track();
+			service.load(song);
+			assertEquals(State.READY, service.state());
+			assertEquals(2, service.lyrics().lines().size());
+			assertFalse(SkyLyricsScreen.retryOffered(service.snapshot()), "off: as before");
+
+			DemoSource.lookAgainForTest(true);
+			assertTrue(SkyLyricsScreen.retryOffered(service.snapshot()));
+			service.retry(); // the button pressed
+			assertEquals(State.READY, service.state(), "no lookup started");
+			assertEquals(2, service.lyrics().lines().size());
+
+			DemoSource.lookAgainForTest(false);
+			assertFalse(SkyLyricsScreen.retryOffered(service.snapshot()));
+		} finally {
+			DemoSource.lookAgainForTest(false);
+			DemoSource.songForTest("", "", "", null);
+			service.shutdown();
+		}
+		assertEquals(0, asked.get(), "no lyrics site was asked");
 	}
 
 	@Test

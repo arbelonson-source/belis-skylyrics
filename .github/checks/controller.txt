@@ -1,0 +1,163 @@
+# SkyLyrics with a controller only (Controlify), no keys and no mouse. Minecraft 26.4:
+#   gh workflow run screenshots.yml --ref check/padCheckQG85 -f version=26.4 -f mod_ref=check/padCheckQG85 -f extra_mods=controlify -f new_player=true -f script=.github/checks/controller.txt
+#
+# The controller is a virtual SDL gamepad (the test hook's "pad" commands): Controlify finds and reads it as a real one,
+# only the hardware is made up. Two things are done for the player that they would set up themselves: Controlify is told
+# to listen while the window has no focus, and its controls screen's "put a button on this action" for SkyLyrics' two
+# keys (settings on D-pad left, library on the left stick click) is done by "pad bind". Everything else is button presses.
+#
+# The run FAILS by itself when the settings or the library stop answering the controller: the "expect" lines name where
+# each press must lead (the focused row and its value, the tab, the cover, the opened playlist, the screen closing). A row,
+# song or playlist renamed or reordered needs its expect line changed with it.
+#
+# What to look for. latest.log has one "Test hook: pad pressed ...; screen=.. focus='..' mode=.. pointer=.. moves=.." per press (moves: how often the
+# screen's focus was moved by that press).
+# - Tour (pad-1x): a focus outline on a button in every picture; D-pad moves it, A presses it; "All settings" (pad-16)
+#   opens the settings (pad-17) and B closes them to the title screen (pad-18).
+# - Settings (pad-2x): opens with D-pad left; D-pad down/up moves a visible outline over the rows (pad-21, pad-22 must
+#   differ from pad-20), on to View lock and back up to Direction; A moves its choice on, twice (pad-23, pad-24); RB changes
+#   to the Look tab (pad-25);
+#   B leaves (pad-29: the world, screen=none).
+#   The screens answer Minecraft's own focus events (gui/ControllerNav), so Controlify drives them: D-pad moves their
+#   rows, A presses (every time), LB/RB turn their tabs, B goes back one step. pad-26 to pad-28: Back turns on
+#   Controlify's pointer, the left stick moves it and A clicks.
+# - Library (pad-3x): opens with the left stick click on the demo song's made-up songs; D-pad moves the chosen cover
+#   (pad-31, pad-32 differ from pad-30); RB changes
+#   section to Playlists (pad-34); A opens one (pad-36), B goes back to the playlists (pad-37) and B again leaves (pad-39).
+
+# The tour, at the title screen. The first press tells Controlify a controller is in use
+pad connect
+sleep 5
+pad press rs
+sleep 3
+shot pad-10-tour
+# Twice: with nothing focused the first press only lands on "Skip", the second on "Show me around"
+pad press right
+pad press right
+sleep 2
+shot pad-11-tour-moved
+pad press a
+sleep 3
+shot pad-12-tour-page2
+pad press a
+sleep 3
+shot pad-13-tour-page3
+pad press a
+sleep 3
+shot pad-14-tour-page4
+pad press a
+sleep 3
+shot pad-15-tour-page5
+pad press left
+sleep 2
+shot pad-16-tour-all-settings
+pad press a
+expect pad pressed a; screen=SkyLyricsScreen
+sleep 4
+shot pad-17-tour-settings-opened
+pad press b
+expect pad pressed b; screen=TitleScreen
+sleep 3
+shot pad-18-title-after
+
+join SkyTest
+wait joined the game
+sleep 20
+cmd time set midnight
+cmd weather clear
+look 0 -20
+# Controlify's actions exist once it has a current controller
+pad press rs
+sleep 2
+pad bind skylyrics.open_settings left
+pad bind skylyrics.library ls
+sleep 2
+
+# The settings
+pad press left
+expect pad pressed left; screen=SkyLyricsScreen tab='Lyrics' focus=''
+sleep 4
+shot pad-20-settings
+pad press down
+expect pad pressed down; screen=SkyLyricsScreen tab='Lyrics' focus='Layout' value='World'
+sleep 2
+shot pad-21-settings-down
+pad press down
+expect pad pressed down; screen=SkyLyricsScreen tab='Lyrics' focus='Direction' value='Follow'
+sleep 2
+shot pad-22-settings-down2
+pad press down
+expect pad pressed down; screen=SkyLyricsScreen tab='Lyrics' focus='View lock' value='Off'
+sleep 1
+pad press up
+expect pad pressed up; screen=SkyLyricsScreen tab='Lyrics' focus='Direction' value='Follow'
+sleep 1
+pad press a
+expect pad pressed a; screen=SkyLyricsScreen tab='Lyrics' focus='Direction' value='N'
+sleep 2
+shot pad-23-settings-a
+pad press a
+expect pad pressed a; screen=SkyLyricsScreen tab='Lyrics' focus='Direction' value='E'
+sleep 2
+shot pad-24-settings-a-again
+pad press rb
+expect pad pressed rb; screen=SkyLyricsScreen tab='Look'
+sleep 2
+shot pad-25-settings-rb
+pad press back
+sleep 2
+shot pad-26-settings-pointer
+pad stick -1 0 600
+sleep 2
+shot pad-27-settings-pointer-left
+pad press a
+sleep 2
+shot pad-28-settings-pointer-click
+pad press back
+sleep 1
+pad press b
+expect pad pressed b; screen=none
+sleep 3
+shot pad-29-settings-left
+
+# The library
+pad press ls
+expect pad pressed ls; screen=LibraryScreen section='LIKED' focus='' opened=''
+sleep 4
+shot pad-30-library
+pad press right
+expect pad pressed right; screen=LibraryScreen section='LIKED' focus='cover 1 Neon Skyline'
+sleep 2
+shot pad-31-library-right
+pad press down
+expect pad pressed down; screen=LibraryScreen section='LIKED' focus='cover 7 Amethyst Rain'
+sleep 2
+shot pad-32-library-down
+# Up to the first row, then onto the view buttons above it
+pad press up
+pad press up
+pad press up
+expect pad pressed up; screen=LibraryScreen section='LIKED' focus='view 1'
+sleep 3
+shot pad-33-library-header
+pad press rb
+expect pad pressed rb; screen=LibraryScreen section='PLAYLISTS' focus='' opened=''
+sleep 2
+shot pad-34-library-rb
+pad press right
+expect pad pressed right; screen=LibraryScreen section='PLAYLISTS' focus='cover 1 Late-night building' opened=''
+sleep 2
+shot pad-35-library-playlist
+pad press a
+expect pad pressed a; screen=LibraryScreen section='PLAYLISTS' focus='' opened='Late-night building'
+sleep 3
+shot pad-36-library-opened
+pad press b
+expect pad pressed b; screen=LibraryScreen section='PLAYLISTS' focus='cover 1 Late-night building' opened=''
+sleep 2
+shot pad-37-library-back
+pad press b
+expect pad pressed b; screen=none
+sleep 3
+shot pad-39-library-left
+pad status
