@@ -1,0 +1,175 @@
+# What each lyrics layout costs per frame, check/frameQG55 (Minecraft 1.21.11, the workflow's 1280x720). The `frames <label> <seconds>`
+# hook times every rendered frame and logs one line per measurement (in latest.log and game.log of the check-<version> artifact):
+#   Test hook: FRAMES label=<label> frames=<n> avg_ms=<x> p95_ms=<y> max_ms=<z>
+# The scene never changes: clear weather, midnight, daylight cycle off, camera 0 / -20, GUI scale 2, no frame limit or vsync
+# (uncap), a made-up 190-letter line with its romaji showing (Romaji on), Karaoke fill on, Aurora sky, Glow 0, Effects Auto,
+# no Record card. The music is PAUSED (as in romaji281.txt, hangul300.txt) and before each window the song is put back to
+# second 12, the middle of the first line (lines are 30 s each, the first from 0), so every window shows the same long line
+# being sung, with its romaji, and nothing moves on. (Run 1 and 2 had the music playing with a seek to 1: no sung line was
+# in view in any picture.) The camera stays at 0 / -20 the whole game, so World words, which gather where you looked when
+# the line (re)started, are in the same place in every window: the seek goes to the second line and back so each window
+# starts the line afresh. `where` logs the line the lyrics show, as a check in latest.log.
+# Order, twice in the same game (run 1, run 2: the second run shows drift): lyrics OFF (the master Lyrics switch, so nothing
+# of the mod draws: the baseline), then World, Arc, Lines, then OFF again (off2: the baseline after the layouts).
+# Labels: <state>-r<run>, e.g. off-r1, world-r1, arc-r1, lines-r1, off2-r1, then the same with r2. Pictures: framecost-<label>,
+# one per window, to see the lyrics were on screen (or off) in it.
+# The virtual screen draws in software (llvmpipe), so the numbers are a CPU's: compare states with each other, not with a
+# graphics card's frame time. Read them with the table script:
+#   python3 .github/scripts/framecost-table.py <artifact folder>/latest.log
+# Run it (the hook's frames command is on main; the script comes from --ref):
+#   gh workflow run screenshots.yml --ref check/frameQG55 -f version=1.21.11 -f script=.github/checks/framecost.txt
+
+cmd weather clear
+cmd time set midnight
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+uncap
+guiscale 2
+look 0 -20
+set enabled true
+set placement SKY
+set sky AURORA
+set glow 0
+set effects AUTO
+set recordCard false
+set karaoke true
+set showRomaji true
+set layout WORLD
+fastlines 30000 Paper kites are climbing over the harbour while the ferry lights blink twice and the old clock tower counts the waves that roll beneath the pier where the gulls fall asleep and the lamps keep humming | Lanterns drift along the quiet canal while the bakers wake and the bridge begins to hum
+romaji kami no tako ga minato no ue o noboru, ferii no akari ga nido matataki, furui tokeidai ga nami o kazoeru, kamome wa nemuri ni ochi, rampu wa hamingu o tsuzukeru | chochin ga unga o nagare, panya ga okite, hashi ga utai hajimeru
+# Fixed spots for the layouts (world227.txt: viewLock/direction/flow/glide set so World words stay where they land)
+set worldFlow false
+set worldGlide false
+set viewLock false
+set direction FOLLOW
+set worldTitle false
+music pause
+seek 12
+# Warm up with the lyrics off (nothing of the mod draws), not measured, so chunks and shaders have loaded before run 1
+set enabled false
+sleep 10
+
+# ---- Run 1 ----
+
+# off-r1
+set enabled false
+seek 40
+sleep 1
+seek 12
+sleep 4
+where
+frames off-r1 20
+wait FRAMES label=off-r1
+shot framecost-off-r1
+
+# world-r1
+set layout WORLD
+set enabled true
+seek 40
+sleep 1
+seek 12
+sleep 4
+where
+frames world-r1 20
+wait FRAMES label=world-r1
+shot framecost-world-r1
+
+# arc-r1
+set layout ARC
+set enabled true
+seek 40
+sleep 1
+seek 12
+sleep 4
+where
+frames arc-r1 20
+wait FRAMES label=arc-r1
+shot framecost-arc-r1
+
+# lines-r1
+set layout LINES
+set enabled true
+seek 40
+sleep 1
+seek 12
+sleep 4
+where
+frames lines-r1 20
+wait FRAMES label=lines-r1
+shot framecost-lines-r1
+
+# off2-r1
+set enabled false
+seek 40
+sleep 1
+seek 12
+sleep 4
+where
+frames off2-r1 20
+wait FRAMES label=off2-r1
+shot framecost-off2-r1
+
+# ---- Run 2 ----
+
+# off-r2
+set enabled false
+seek 40
+sleep 1
+seek 12
+sleep 4
+where
+frames off-r2 20
+wait FRAMES label=off-r2
+shot framecost-off-r2
+
+# world-r2
+set layout WORLD
+set enabled true
+seek 40
+sleep 1
+seek 12
+sleep 4
+where
+frames world-r2 20
+wait FRAMES label=world-r2
+shot framecost-world-r2
+
+# arc-r2
+set layout ARC
+set enabled true
+seek 40
+sleep 1
+seek 12
+sleep 4
+where
+frames arc-r2 20
+wait FRAMES label=arc-r2
+shot framecost-arc-r2
+
+# lines-r2
+set layout LINES
+set enabled true
+seek 40
+sleep 1
+seek 12
+sleep 4
+where
+frames lines-r2 20
+wait FRAMES label=lines-r2
+shot framecost-lines-r2
+
+# off2-r2
+set enabled false
+seek 40
+sleep 1
+seek 12
+sleep 4
+where
+frames off2-r2 20
+wait FRAMES label=off2-r2
+shot framecost-off2-r2
+
+set enabled true
+set layout WORLD
+music play
+guiscale 0
