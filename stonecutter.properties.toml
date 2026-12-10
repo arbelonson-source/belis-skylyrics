@@ -111,11 +111,13 @@ deps.wthit = "fabric-21.0.0"
 
 # Minecraft 26.4 (released 2026-12-08). Iris has no 26.4 build yet: the 26.3 one only resolves here, and the test game leaves
 # it out. Mod Menu has no 26.4 build yet either: its rc build is compiled against only.
-["26.4"]
-mod.mc_compat = "~26.4"
+# TRIAL ONLY (trial/mc2641rc1, never main): the 26.4 node renamed to the 26.4.1 release candidate, to see the mod boot on it.
+# Fabric's "~26.4.1-" also takes 26.4.1's release candidates.
+["26.4.1-rc-1"]
+mod.mc_compat = "~26.4.1-"
 # Not checked class by class like the others: the Fabric API this was built and tested with
 mod.fabric_api_min = ">=0.169.2"
-deps.fabric_api = "0.169.2+26.4"
+deps.fabric_api = "0.169.3+26.4.1"
 deps.modmenu = "22.0.0-beta.2"
 deps.sodium = "mc26.4-0.9.4-fabric"
 deps.iris = "1.11.7+26.3-fabric"
