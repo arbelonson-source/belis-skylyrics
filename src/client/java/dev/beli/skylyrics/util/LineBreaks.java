@@ -29,6 +29,15 @@ public final class LineBreaks {
 				|| script == Character.UnicodeScript.KATAKANA || script == Character.UnicodeScript.HANGUL;
 	}
 
+	/** True for a word with Han, Hiragana or Katakana in it: text written without spaces, which fills its rows. */
+	static boolean fillsRows(String word) {
+		return word.codePoints().anyMatch(cp -> {
+			Character.UnicodeScript script = Character.UnicodeScript.of(cp);
+			return script == Character.UnicodeScript.HAN || script == Character.UnicodeScript.HIRAGANA
+					|| script == Character.UnicodeScript.KATAKANA;
+		});
+	}
+
 	/** A word cut into the pieces between the places a row may break; a word with no CJK in it comes back whole. */
 	public static List<String> pieces(String word) {
 		if (!hasCjk(word)) {
@@ -56,13 +65,15 @@ public final class LineBreaks {
 	/**
 	 * {@code text} in rows no wider than {@code maxW} by {@code width} (a piece alone wider than that is cut between
 	 * characters as a last resort). A word with CJK in it fills what is left of a row and goes on to the next: for any
-	 * other text this gives what splitting at spaces always gave.
+	 * other text, Korean words that fit a row included, this gives what splitting at spaces always gave.
 	 */
 	public static List<String> wrap(String text, int maxW, ToIntFunction<String> width) {
 		List<String> out = new ArrayList<>();
 		StringBuilder line = new StringBuilder();
 		for (String word : text.split(" ")) {
-			List<String> pieces = fit(word, maxW, width); // one piece for a word with no CJK in it
+			// Chinese and Japanese run on without spaces, so a long run fills what is left of a row. Korean puts spaces
+			// between words, so a Korean word that fits a row of its own moves there whole, as words do in menus.
+			List<String> pieces = fillsRows(word) || width.applyAsInt(word) > maxW ? fit(word, maxW, width) : List.of(word);
 			for (int i = 0; i < pieces.size(); i++) {
 				String piece = pieces.get(i);
 				String next = line.isEmpty() ? piece : line + (i == 0 ? " " : "") + piece;

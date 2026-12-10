@@ -109,8 +109,14 @@ class LineBreaksTest {
 	}
 
 	@Test
-	void aKoreanRunThatDoesNotFitTheRestOfARowFillsIt() {
-		fillsRowOne("Spotify", "또는음악플레이어에서노래를재생하면가사가자동으로나타납니다.");
+	void aKoreanWordThatFitsARowOfItsOwnMovesThereWhole() {
+		// Korean puts spaces between words, so a word is not cut apart just to fill a row (only one wider than a row is)
+		String start = "Spotify";
+		String run = "또는음악플레이어에서노래를재생하면가사가자동으로나타납니다.";
+		String text = start + " " + run;
+		for (int room = WIDTH.applyAsInt(run); room < WIDTH.applyAsInt(text); room++) {
+			assertEquals(List.of(start, run), LineBreaks.wrap(text, room, WIDTH), "room " + room);
+		}
 	}
 
 	/** The run fits a row of its own, but not what is left after {@code start}: it begins on the first row and goes on to the next. */
