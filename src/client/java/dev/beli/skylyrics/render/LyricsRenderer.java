@@ -327,7 +327,7 @@ public final class LyricsRenderer {
 	private record ArcSlot(int index, ArcText arc) {}
 
 	/** A line cut into words and placed for the arc layout. */
-	private record ArcText(String[] words, float[] widths, int[] firstChar, int total, List<ArcLayout.Group> groups, boolean rtl, float space) {}
+	private record ArcText(String[] words, float[] widths, int[] firstChar, int[] phraseEnd, int total, List<ArcLayout.Group> groups, boolean rtl, float space) {}
 
 	public LyricsRenderer(MediaTracker tracker, LyricsService service, AlbumArt art) {
 		this.tracker = tracker;
@@ -2131,7 +2131,7 @@ public final class LyricsRenderer {
 			// Cut into more rows when the usual ones would run off the sides of the view
 			List<ArcLayout.Group> groups = ArcLayout.fit(widths, pause, split.tight(), space, ArcLayout.seed(index, text),
 					TopBarWords.visualRanks(pieces), arcFitRoom);
-			return new ArcText(words.toArray(String[]::new), widths, firstChar, Math.max(1, cps.length), groups, rtl, space);
+			return new ArcText(words.toArray(String[]::new), widths, firstChar, phraseEnds(split.tight(), pause), Math.max(1, cps.length), groups, rtl, space);
 		}
 
 		/**
@@ -2221,7 +2221,8 @@ public final class LyricsRenderer {
 						e = leaveReveal(Mth.clamp((sungAt - wordAt(arc, w, start, end)) / (float) ARC_WORD_FADE_MS, 0, 1), leave);
 					} else if (!leaving && timed) {
 						long at = wordAt(arc, w, start, end);
-						long next = w + 1 < words ? wordAt(arc, w + 1, start, end) : end;
+						int after = arc.phraseEnd()[w];
+						long next = after < words ? wordAt(arc, after, start, end) : end;
 						e = Mth.clamp((sungAt - at) / (float) ARC_WORD_FADE_MS, 0, 1);
 						if (sungAt >= at) {
 							current = Mth.clamp((next - sungAt) / (float) ARC_CURRENT_MS, 0, 1);
@@ -2946,8 +2947,9 @@ public final class LyricsRenderer {
 
 	/**
 	 * Cuts a line into the words the arc layout places. Words are split at spaces; a stretch with Chinese or Japanese
-	 * in it is cut into single characters (see {@link WorldWords#cjkUnits}) that sit side by side with no gap, so a
-	 * long line can wrap into rows and its characters come in one at a time. Other lines are cut exactly at spaces.
+	 * in it is cut where a row may break ({@link #breakPoints}: mostly single characters, never before a small kana or
+	 * 。) into pieces that sit side by side with no gap, so a long line can wrap into rows and its characters come in
+	 * one at a time. Other lines are cut exactly at spaces.
 	 */
 	static ArcWords arcWords(String text) {
 		List<String> words = new ArrayList<>();
@@ -2973,12 +2975,12 @@ public final class LyricsRenderer {
 				tight.add(false);
 				continue;
 			}
-			List<int[]> units = WorldWords.cjkUnits(cps, start, i);
-			for (int u = 0; u < units.size(); u++) {
-				int[] unit = units.get(u);
-				words.add(new String(cps, unit[0], unit[1] - unit[0]));
-				first.add(unit[0]);
+			List<String> units = breakPoints(new String(cps, start, i - start));
+			for (int u = 0, at = start; u < units.size(); u++) {
+				words.add(units.get(u));
+				first.add(at);
 				tight.add(u + 1 < units.size());
+				at += units.get(u).codePointCount(0, units.get(u).length());
 			}
 		}
 		boolean[] tightArr = new boolean[tight.size()];
@@ -2986,6 +2988,19 @@ public final class LyricsRenderer {
 			tightArr[k] = tight.get(k);
 		}
 		return new ArcWords(words, first.stream().mapToInt(Integer::intValue).toArray(), tightArr);
+	}
+
+	/**
+	 * Where each word's phrase ends (the index after its last word), for the karaoke highlight: the characters of a
+	 * Chinese or Japanese run stay lit together up to the next 、 。 or the like, instead of flickering by one at a
+	 * time. Every other word is a phrase of its own.
+	 */
+	static int[] phraseEnds(boolean[] tight, boolean[] pause) {
+		int[] end = new int[tight.length];
+		for (int w = tight.length - 1; w >= 0; w--) {
+			end[w] = tight[w] && !pause[w] && w + 1 < tight.length ? end[w + 1] : w + 1;
+		}
+		return end;
 	}
 
 	static List<String> wrap(Font font, Style style, String text, float maxWidth) {

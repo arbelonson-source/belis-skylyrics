@@ -10,6 +10,8 @@ import org.jspecify.annotations.Nullable;
  * ends like a smile. Each row is split into little groups of one to three words, like sung phrases, and every
  * group gets its own tilt, size and step up or down, so the line tumbles a little. The choices come from a seed
  * made from the line: a line keeps the same shape every frame and the next line gets a different one.
+ * Chinese and Japanese runs are the exception: they are one piece of text, so each of their characters sits right
+ * beside the next, at one size, turned with the row's curve, with no tilt or step of its own.
  * Pure arithmetic in text units (the font's em is about 10.5 units), so it can be tested without a game.
  */
 final class ArcLayout {
@@ -429,7 +431,8 @@ final class ArcLayout {
 	 * phrase reading left to right. A group is cut short where the next word is not right beside the last one on
 	 * screen, so each group stays one piece; inside a group and between the groups of a row the words go left to
 	 * right by rank. A line that is plainly one direction comes out as before: the groups run from the right (or
-	 * left) in the order they are sung.
+	 * left) in the order they are sung. A word joined to a neighbour ({@code tight}) is part of a run: it is a group of
+	 * its own that follows the curve, with no gap, size, tilt or step of its own.
 	 */
 	static List<Group> place(float[] widths, int[] rowStarts, float space, long seed, boolean @Nullable [] tight,
 			int[] rank) {
@@ -448,11 +451,11 @@ final class ArcLayout {
 			// Split the row into groups and measure them
 			List<int[]> spans = new ArrayList<>();
 			for (int i = from; i < to; ) {
-				int end = Math.min(to, i + groupSize(seed, i));
+				int end = inRun(tight, i) ? i + 1 : Math.min(to, i + groupSize(seed, i));
 				int step = 0;
 				for (int k = i + 1; k < end; k++) {
 					int d = rank[k] - rank[k - 1];
-					if (Math.abs(d) != 1 || step != 0 && d != step) {
+					if (Math.abs(d) != 1 || step != 0 && d != step || inRun(tight, k)) {
 						end = k;
 						break;
 					}
@@ -468,7 +471,7 @@ final class ArcLayout {
 			float biggest = 0;
 			for (int g = 0; g < spans.size(); g++) {
 				int[] s = spans.get(g);
-				scale[g] = groupScale(seed, s[0]);
+				scale[g] = inRun(tight, s[0]) ? 1 : groupScale(seed, s[0]);
 				biggest = Math.max(biggest, scale[g]);
 				float inner = width(widths, tight, s[0], s[1], space);
 				advance[g] = inner * (1 + (scale[g] - 1) * PUSH);
@@ -489,7 +492,9 @@ final class ArcLayout {
 			// A big group is drawn wider than its advance: the gap to each neighbour grows by what the two stick out
 			float[] gapAfter = new float[seen.length];
 			for (int k = 0; k + 1 < seen.length; k++) {
-				gapAfter[k] = GAP + (over[seen[k]] + over[seen[k + 1]]) * (1 + TILT_ROOM);
+				int[] earlier = spans.get(Math.min(seen[k], seen[k + 1]));
+				boolean joined = Math.abs(seen[k] - seen[k + 1]) == 1 && tight != null && tight[earlier[1] - 1];
+				gapAfter[k] = joined ? 0 : GAP + (over[seen[k]] + over[seen[k + 1]]) * (1 + TILT_ROOM);
 				rowWidth += gapAfter[k] - GAP;
 			}
 			float[] centre = new float[spans.size()];
@@ -505,10 +510,11 @@ final class ArcLayout {
 			for (int g = 0; g < spans.size(); g++, groupNo++) {
 				int[] s = spans.get(g);
 				float cx = centre[g];
-				float y = rowY - curve * cx * cx + (unit(seed, s[0], SALT_STEP) * 2 - 1) * STEP;
+				boolean run = inRun(tight, s[0]);
+				float y = rowY - curve * cx * cx + (run ? 0 : (unit(seed, s[0], SALT_STEP) * 2 - 1) * STEP);
 				float tangent = (float) Math.toDegrees(Math.atan(-2 * curve * cx));
 				float own = (groupNo % 2 == 0 ? flip : -flip) * (ROLL_MIN + (ROLL_MAX - ROLL_MIN) * unit(seed, s[0], SALT_ROLL));
-				float angle = Math.clamp(FOLLOW * tangent + own, -ROLL_LIMIT, ROLL_LIMIT);
+				float angle = Math.clamp(run ? tangent : FOLLOW * tangent + own, -ROLL_LIMIT, ROLL_LIMIT);
 				float inner = width(widths, tight, s[0], s[1], space);
 				float[] wordX = new float[s[1] - s[0]];
 				// Left to right on screen: ascending words, or descending when the group runs against the line
@@ -560,6 +566,11 @@ final class ArcLayout {
 		float shift = (top + bottom) / 2;
 		out.replaceAll(g -> new Group(g.from(), g.to(), g.x(), g.y() - shift, g.angle(), g.scale(), g.wordX()));
 		return out;
+	}
+
+	/** Whether word {@code i} is joined to a neighbour with no gap: part of a Chinese or Japanese run. */
+	private static boolean inRun(boolean @Nullable [] tight, int i) {
+		return tight != null && (tight[i] || i > 0 && tight[i - 1]);
 	}
 
 	/**
