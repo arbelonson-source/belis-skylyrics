@@ -33,8 +33,7 @@ set layout ARC
 sleep 5
 shot g091-arc-night
 
-# 5. Romaji / pinyin: the switch on, then a made-up Korean line with its Latin letters
-set layout LINES
+# 4. Romaji / pinyin: the switch on, its row found by search
 set showRomaji true
 guiscale 2
 gui 0
@@ -52,16 +51,6 @@ sleep 2
 shot g091-romaji-row-g3
 close
 sleep 1
-guiscale 0
-lines 별빛 아래 노래해 | 밤하늘을 걸어가 | 꿈의 끝을 찾아서 | 다시 만날 그날까지
-romaji byeolbit arae noraehae | bamhaneureul georeoga | kkumui kkeuteul chajaseo | dasi mannal geunalkkaji
-music pause
-seek 6
-sleep 4
-shot g091-korean-romaji
-set showRomaji false
-song
-
 # 2. Minimal at noon (its saved values, so the look stays Minimal and is darkened by day)
 cmd time set noon
 music pause
@@ -97,7 +86,6 @@ sleep 5
 shot g091-retro-noon
 
 # 6. The song library, grid view, top of the list
-cmd time set midnight
 guiscale 3
 set libraryView GRID
 screen dev.beli.skylyrics.gui.LibraryScreen
@@ -105,6 +93,30 @@ sleep 3
 shot g091-library-grid
 close
 sleep 1
+
+# 5. Back to Neon (its saved values), Lines, night: a made-up Korean line with its small Latin-letter line
+cmd time set midnight
+guiscale 0
+look 0 -20
+set layout LINES
+set colorMode FIXED
+set color 13095156
+set smoothFont true
+set boldFont true
+set depth true
+set glow 0
+set pulse true
+set opacity 1
+set sky AURORA
+set size 1
+set animation WORDS
+lines 별빛 아래 노래해 | 밤하늘을 걸어가 | 꿈의 끝을 찾아서 | 다시 만날 그날까지
+romaji byeolbit arae noraehae | bamhaneureul georeoga | kkumui kkeuteul chajaseo | dasi mannal geunalkkaji
+music pause
+seek 6
+sleep 4
+shot g091-korean-romaji
+
 
 # 7. Japanese menus
 lang ja_jp
