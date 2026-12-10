@@ -296,4 +296,44 @@ class TrackerClockTest {
 			tracker.shutdown();
 		}
 	}
+
+	private static Snapshot playingAt(long positionMs, long readAtNanos) {
+		return new Snapshot(song(215_000), positionMs, true, readAtNanos);
+	}
+
+	/** A short step back that the player says again is real; said once, it was only an old position. */
+	@Test
+	void aShortStepBackIsBelievedOnTheSecondReading() throws InterruptedException {
+		long now = System.nanoTime();
+		Snapshot first = playingAt(60_000, now - 2 * SEC);
+		Snapshot back = playingAt(60_000, now - SEC);
+		MediaTracker once = feed(first, back);
+		MediaTracker twice = feed(first, back, playingAt(60_500, now - SEC / 2));
+		try {
+			assertAbout(62_000, once, now);
+			assertAbout(61_000, twice, now);
+		} finally {
+			once.shutdown();
+			twice.shutdown();
+		}
+	}
+
+	@Test
+	void aShortStepBackThatWeAskedForIsBelievedAtOnce() throws InterruptedException {
+		Scripted source = new Scripted();
+		MediaTracker tracker = new MediaTracker(source, () -> false);
+		try {
+			tracker.seek(60_000);
+			long now = System.nanoTime();
+			source.queue.add(playingAt(60_000, now - 3 * SEC / 2));
+			tracker.refresh();
+			source.queue.add(playingAt(60_000, now));
+			tracker.refresh();
+			tracker.playPause();
+			assertTrue(source.barrier.await(30, TimeUnit.SECONDS), "timed out");
+			assertAbout(60_000, tracker, now);
+		} finally {
+			tracker.shutdown();
+		}
+	}
 }
