@@ -645,4 +645,52 @@ class NeteaseClientTest {
 		assertEquals(lyric, NeteaseClient.withoutLeadingCredits(lyric));
 		assertEquals("[00:05.00]second line", NeteaseClient.withoutLeadingCredits("[00:00.00] 作词 : 某人\n[00:05.00]second line"));
 	}
+
+	/** Which copy's lyrics were asked for first. */
+	private String firstAsked() {
+		return asked.stream().filter(a -> a.contains("/song/lyric")).findFirst().orElse("").replaceAll(".*[?&]id=(\\d+).*", "$1");
+	}
+
+	@Test
+	void ofTheArtistsOwnCopiesTheClosestInLengthIsAskedFirst() throws Exception {
+		songs(song(1, "Paper Moon", "Nova Lane", 183_000), song(2, "Paper Moon", "Nova Lane", 180_500));
+		lyric(1, "[00:01.00]A made-up farther line");
+		lyric(2, "[00:01.00]A made-up closer line");
+		client.find(track("Paper Moon", "Nova Lane", 180_000));
+		assertEquals("2", firstAsked());
+	}
+
+	@Test
+	void aCopyWithNoLengthDoesNotComeBeforeOneOfExactlyTheRightLength() throws Exception {
+		songs(song(1, "Paper Moon", "Nova Lane", 180_000), "{\"id\":2,\"name\":\"Paper Moon\",\"artists\":[{\"name\":\"Nova Lane\"}]}");
+		lyric(1, "[00:01.00]A made-up line");
+		lyric(2, "[00:01.00]Another made-up line");
+		client.find(track("Paper Moon", "Nova Lane", 180_000));
+		assertEquals("1", firstAsked());
+	}
+
+	@Test
+	void anyCopyNotMarkedAsACoverComesBeforeTheArtistsOwnCover() throws Exception {
+		songs(song(1, "Paper Moon (Cover)", "Nova Lane", 180_000), song(2, "Paper Moon", "Nova Lane", 183_500));
+		lyric(1, "[00:01.00]A made-up cover line");
+		lyric(2, "[00:01.00]A made-up line");
+		client.find(track("Paper Moon", "Nova Lane", 180_000));
+		assertEquals("2", firstAsked());
+	}
+
+	@Test
+	void aStrangersCoverNamedInAnyWayIsNotTheSong() throws Exception {
+		for (String name : new String[] {"Paper Moon (Cover)", "Paper Moon 【Piano cover】", "Paper Moon - Cover by Sam"}) {
+			songs(song(1, name, "ノヴァ", 180_000));
+			lyric(1, "[00:01.00]A made-up cover line");
+			assertFalse(client.find(track("Paper Moon", "Nova Lane", 180_000)).found(), name);
+		}
+	}
+
+	@Test
+	void anAliasThatIsNoTextIsPassedOver() throws Exception {
+		songs("{\"id\":1,\"name\":\"Paper Moon\",\"duration\":180000,\"artists\":[{\"name\":\"ノヴァ\",\"alias\":[{\"x\":1},null,\"Nova Lane\"]}]}");
+		lyric(1, "[00:01.00]A made-up line");
+		assertTrue(client.find(track("Paper Moon", "Nova Lane", 178_000)).found(), "the artist's other name still counts");
+	}
 }

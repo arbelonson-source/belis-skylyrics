@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.lang.reflect.Field;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
@@ -23,12 +24,14 @@ import net.minecraft.client.gui.navigation.ScreenDirection;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import dev.beli.skylyrics.LogCapture;
 import dev.beli.skylyrics.SkyLyricsClient;
 import dev.beli.skylyrics.config.SkyLyricsConfig;
 import dev.beli.skylyrics.dev.DevPad;
 import dev.beli.skylyrics.media.DemoLibrary;
+import dev.beli.skylyrics.media.HeardLibrary;
 
 /**
  * The settings and the song library worked the way a controller mod (Controlify) works a screen: the D-pad asks the
@@ -36,6 +39,9 @@ import dev.beli.skylyrics.media.DemoLibrary;
  * tab of the tab bar among the screen's children.
  */
 class ControllerNavigationTest {
+	@TempDir
+	Path dir;
+
 	private static void pad(Screen screen, ScreenDirection direction) {
 		screen.nextFocusPath(new FocusNavigationEvent.ArrowNavigation(direction));
 	}
@@ -365,6 +371,150 @@ class ControllerNavigationTest {
 			bumper(lib.screen, -1);
 			assertEquals(LibraryScreen.Section.PLAYLISTS, lib.get("section"));
 			assertEquals(List.of(), lib.errors());
+		}
+	}
+
+	private static TabNavigationBar bar(Screen screen) {
+		return (TabNavigationBar) screen.children().get(0);
+	}
+
+	@Test
+	void oneDpadPressCountsAsOneMoveAndTurningToTheTabAlreadyOnDoesNothing() throws Exception {
+		int before = ControllerNav.moves();
+		assertNotNull(ControllerNav.arrow(new FocusNavigationEvent.ArrowNavigation(ScreenDirection.DOWN)));
+		assertEquals(before + 1, ControllerNav.moves());
+		assertNull(ControllerNav.arrow(new FocusNavigationEvent.TabNavigation(true)));
+		assertEquals(before + 1, ControllerNav.moves());
+		List<Integer> turned = new ArrayList<>();
+		TabNavigationBar bar = ControllerNav.tabBar(3, () -> 1, turned::add);
+		bar.selectTab(1, false);
+		assertEquals(List.of(), turned);
+		bar.selectTab(2, false);
+		assertEquals(List.of(2), turned);
+	}
+
+	@Test
+	void theBumpersLeaveThePreviewAndTheSearchBox() throws Exception {
+		try (SettingsScreenHarness s = settings(new Switch("Lazy follow").row)) {
+			int first = s.get("tab");
+			s.screen.setPreview(true);
+			s.set("typing", true);
+			bumper(s.screen, 1);
+			assertFalse((boolean) s.get("preview"));
+			assertFalse((boolean) s.get("typing"));
+			assertEquals(first + 1, (int) s.get("tab"));
+			assertEquals(List.of(), s.errors());
+		}
+	}
+
+	@Test
+	void theBumpersCountFromTheTabTheSearchStartedOn() throws Exception {
+		try (SettingsScreenHarness s = settings(new Switch("Lazy follow").row)) {
+			bumper(s.screen, 1);
+			int from = s.get("tab");
+			s.screen.search("lazy");
+			bumper(s.screen, 1);
+			assertEquals(from + 1, (int) s.get("tab"));
+			assertEquals(List.of(), s.errors());
+		}
+	}
+
+	@Test
+	void aControllerModFocusingTheTabBarFocusesNothing() throws Exception {
+		try (SettingsScreenHarness s = settings(new Switch("Lazy follow").row)) {
+			s.screen.setFocused(bar(s.screen));
+			assertNull(s.screen.getFocused());
+		}
+	}
+
+	@Test
+	void theDpadSidewaysDoesNotWalkTheHiddenFooterInThePreview() throws Exception {
+		try (SettingsScreenHarness s = settings(new Switch("Lazy follow").row)) {
+			pad(s.screen, ScreenDirection.DOWN);
+			pad(s.screen, ScreenDirection.DOWN);
+			assertEquals("RESET", s.focus());
+			s.screen.setPreview(true);
+			pad(s.screen, ScreenDirection.RIGHT);
+			assertEquals("RESET", s.focus());
+		}
+	}
+
+	@Test
+	void bLeavesAnEmptySearchBoxAndAFinishedSearchBeforeTheSettings() throws Exception {
+		try (SettingsScreenHarness s = settings(new Switch("Lazy follow").row)) {
+			s.set("typing", true); // the box was clicked, nothing typed yet
+			s.screen.onClose();
+			assertFalse((boolean) s.get("typing"));
+			assertFalse(s.closed());
+			s.screen.search("lazy");
+			s.set("typing", false); // the D-pad left the box for the results
+			s.screen.onClose();
+			assertEquals("", s.get("query"));
+			assertFalse(s.closed());
+		}
+	}
+
+	@Test
+	void theLibraryHasNoTabsBeforeItIsOpenAndAsManyAsItsSections() throws Exception {
+		try (Shelves lib = new Shelves()) {
+			lib.set("library", null);
+			assertEquals(List.of(), lib.screen.children());
+			lib.set("library", new DemoLibrary());
+			TabNavigationBar all = bar(lib.screen);
+			assertTrue(all == bar(lib.screen), "the same bar while the sections stay");
+			lib.set("library", new HeardLibrary(dir.resolve("heard.json"), () -> true, HeardLibrary.NO_OPENER));
+			assertFalse(all == bar(lib.screen), "a new bar for the two sections of the songs heard");
+			lib.screen.setFocused(bar(lib.screen));
+			assertNull(lib.screen.getFocused());
+		}
+	}
+
+	/** The time the Narrator is next due to speak, which a key press sets. */
+	private static Field narrationTime() throws Exception {
+		Field f = Screen.class.getDeclaredField("nextNarrationTime");
+		f.setAccessible(true);
+		return f;
+	}
+
+	@Test
+	void theBumpersAreAKeyPressToTheLibrary() throws Exception {
+		try (Shelves lib = new Shelves()) {
+			lib.set("keyboardLast", false);
+			lib.set("wheelPick", true);
+			lib.set("sayResults", true);
+			narrationTime().setLong(lib.screen, 0);
+			bumper(lib.screen, 1);
+			assertTrue((boolean) lib.get("keyboardLast"));
+			assertFalse((boolean) lib.get("wheelPick"));
+			assertFalse((boolean) lib.get("sayResults"));
+			assertTrue(narrationTime().getLong(lib.screen) > 0, "the new section is read out");
+			assertEquals(List.of(), lib.errors());
+		}
+	}
+
+	@Test
+	void bIsAKeyPressToTheLibraryAndTheTabEventsGoBothWays() throws Exception {
+		Object before = settingsInstead();
+		try (Shelves lib = new Shelves()) {
+			lib.screen.nextFocusPath(new FocusNavigationEvent.TabNavigation(true));
+			int first = lib.get("selected");
+			lib.set("clock", 20f);
+			lib.screen.nextFocusPath(new FocusNavigationEvent.TabNavigation(true));
+			assertEquals(first + 1, (int) lib.get("selected"));
+			lib.screen.nextFocusPath(new FocusNavigationEvent.TabNavigation(false));
+			assertEquals(first, (int) lib.get("selected"));
+			pressA(lib.screen);
+			assertNotNull(lib.get("opened"));
+			lib.set("keyboardLast", false);
+			lib.set("sayResults", true);
+			narrationTime().setLong(lib.screen, 0);
+			lib.screen.onClose();
+			assertNull(lib.get("opened"));
+			assertTrue((boolean) lib.get("keyboardLast"));
+			assertFalse((boolean) lib.get("sayResults"));
+			assertTrue(narrationTime().getLong(lib.screen) > 0, "the step back is read out");
+		} finally {
+			settingsBack(before);
 		}
 	}
 }

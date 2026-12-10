@@ -206,4 +206,64 @@ class LookAgainTest {
 			s.shutdownAndWait(10, TimeUnit.SECONDS);
 		}
 	}
+
+	@Test
+	void anOddRefusalWhenLookingAgainIsNotBlamedOnTheConnection() throws Exception {
+		AtomicReference<LyricsSource> answer = new AtomicReference<>(t -> OLD);
+		LyricsService s = serviceAnswering(dir, answer);
+		try {
+			s.load(A);
+			assertTrue(s.awaitIdle(10, TimeUnit.SECONDS));
+			answer.set(t -> {
+				throw new LrclibClient.StatusException(400);
+			});
+			s.retry();
+			assertTrue(s.awaitIdle(10, TimeUnit.SECONDS));
+			assertEquals("made-up old line", firstLine(s));
+			assertEquals(LyricsService.Note.NOTHING_NEWER, s.snapshot().note());
+		} finally {
+			s.shutdownAndWait(10, TimeUnit.SECONDS);
+		}
+	}
+
+	@Test
+	void aMissForTheSongBeforeDoesNotMarkTheNextSongAsFoundWhileItIsStillLooking() throws Exception {
+		CountDownLatch asked = new CountDownLatch(1);
+		CountDownLatch release = new CountDownLatch(1);
+		CountDownLatch askedB = new CountDownLatch(1);
+		CountDownLatch releaseB = new CountDownLatch(1);
+		AtomicReference<Boolean> again = new AtomicReference<>(false);
+		LyricsService s = new LyricsService(t -> {
+			boolean b = t.title().equals("Song B");
+			if (!b && !again.get()) {
+				return OLD;
+			}
+			(b ? askedB : asked).countDown();
+			CountDownLatch go = b ? releaseB : release;
+			for (boolean done = false; !done;) {
+				try {
+					done = go.await(10, TimeUnit.SECONDS) || true;
+				} catch (InterruptedException e) {
+					// a slow site answers anyway, after the song changed
+				}
+			}
+			return b ? OLD : LrclibClient.Result.NOT_FOUND;
+		}, dir, n -> 60_000);
+		try {
+			s.load(A);
+			assertTrue(s.awaitIdle(10, TimeUnit.SECONDS));
+			again.set(true);
+			s.retry();
+			assertTrue(asked.await(10, TimeUnit.SECONDS));
+			s.load(B);
+			release.countDown();
+			assertTrue(askedB.await(10, TimeUnit.SECONDS));
+			assertEquals(LyricsService.State.LOADING, s.state());
+			assertEquals(LyricsService.Note.NONE, s.snapshot().note());
+		} finally {
+			release.countDown();
+			releaseB.countDown();
+			s.shutdownAndWait(10, TimeUnit.SECONDS);
+		}
+	}
 }
