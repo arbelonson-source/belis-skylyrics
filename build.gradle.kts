@@ -13,9 +13,14 @@ base.archivesName = property("mod.archives") as String
 val requiredJava: JavaVersion = if (sc.current.parsed >= "26.1") JavaVersion.VERSION_25 else JavaVersion.VERSION_21
 
 repositories {
-	maven("https://maven.terraformersmc.com/releases/") { name = "Terraformers" }
-	// Modrinth's packages come only from Modrinth: otherwise Gradle may ask Maven Central first (Loom adds it ahead of
-	// these), and a "too many requests" answer from there fails the build though Modrinth has the file
+	// Mod Menu (com.terraformersmc) comes only from TerraformersMC's Maven and Modrinth's packages only from Modrinth:
+	// otherwise Gradle may ask Maven Central first (Loom adds it ahead of these), and a "too many requests" answer from
+	// there fails the build though the right repository has the file
+	exclusiveContent {
+		forRepository { maven("https://maven.terraformersmc.com/releases/") { name = "Terraformers" } }
+		filter { includeGroup("com.terraformersmc") }
+	}
+	maven("https://maven.terraformersmc.com/releases/") { name = "Terraformers (anything else)" }
 	exclusiveContent {
 		forRepository { maven("https://api.modrinth.com/maven") { name = "Modrinth" } }
 		filter { includeGroup("maven.modrinth") }
