@@ -328,4 +328,8 @@ If your Minecraft folder can't be written to (a read-only folder, a full disk), 
 
 ## Still stuck?
 
-Open an issue at [github.com/arbelonson-source/belis-skylyrics/issues](https://github.com/arbelonson-source/belis-skylyrics/issues). The game log (`logs/latest.log` in your Minecraft folder) is fine to attach: it doesn't show song names or your home folder. Say whether you're on Windows, macOS or Linux, which music player you use, what the **Music** tab shows for Status and Lyrics, and whether you use shaders.
+Open a [SkyLyrics issue](https://github.com/arbelonson-source/belis-skylyrics/issues) and include:
+
+- Your Minecraft and SkyLyrics versions, mod loader and operating system.
+- What you did, what you expected, and what happened. For music or lyrics issues, include the player you use and what the **Music** tab shows under **Status** and **Lyrics**. For display issues, include the layout and shader pack if you use one.
+- The relevant lines around the problem in `logs/latest.log` from the game folder for that launcher profile. Review the excerpt before posting. SkyLyrics filters private details in its own messages, and the same log also contains messages from Minecraft and other mods. Remove any private details you see, such as account names, local paths or sign-in codes.
