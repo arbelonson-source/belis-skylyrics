@@ -156,6 +156,19 @@ class ControllerNavigationTest {
 	}
 
 	@Test
+	void theDpadUpFromTheFooterGoesBackToTheRows() throws Exception {
+		Switch lazy = new Switch("Lazy follow");
+		try (SettingsScreenHarness s = settings(lazy.row)) {
+			pad(s.screen, ScreenDirection.DOWN);
+			pad(s.screen, ScreenDirection.DOWN);
+			assertEquals("RESET", s.focus());
+			pad(s.screen, ScreenDirection.UP);
+			assertSame(lazy.row, s.focus());
+			assertEquals(List.of(), s.errors());
+		}
+	}
+
+	@Test
 	void theBumpersTurnTheSettingsTabs() throws Exception {
 		try (SettingsScreenHarness s = settings(new Switch("Lazy follow").row)) {
 			int first = s.get("tab");
