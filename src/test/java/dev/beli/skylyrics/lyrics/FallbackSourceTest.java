@@ -449,4 +449,36 @@ class FallbackSourceTest {
 		assertTrue(FallbackSource.saysSiteIsDown(new LrclibClient.StatusException(429)));
 		assertFalse(FallbackSource.saysSiteIsDown(new LrclibClient.StatusException(400)));
 	}
+
+	/** A backup that has the song only under another singer's name. */
+	private static LyricsSource anotherSingersCopy() {
+		return new LyricsSource() {
+			@Override
+			public LrclibClient.Result find(Track track) {
+				return BACKUP;
+			}
+
+			@Override
+			public LrclibClient.Result findByTheArtist(Track track, java.util.function.BooleanSupplier wanted) {
+				return LrclibClient.Result.NOT_FOUND;
+			}
+		};
+	}
+
+	@Test
+	void anotherSingersCopyFillsInWhenMainHasNothingButNeverReplacesItsWords() throws Exception {
+		assertEquals(BACKUP.synced(), new FallbackSource(t -> LrclibClient.Result.NOT_FOUND, anotherSingersCopy()).find(TRACK).synced());
+		assertSame(PLAIN_MAIN, new FallbackSource(t -> PLAIN_MAIN, anotherSingersCopy()).find(TRACK));
+	}
+
+	@Test
+	void aLookupStoppedAfterThePlainMainAnswerDoesNotAskTheBackup() {
+		java.util.concurrent.atomic.AtomicBoolean wanted = new java.util.concurrent.atomic.AtomicBoolean(true);
+		FallbackSource source = fallback(t -> {
+			wanted.set(false);
+			return PLAIN_MAIN;
+		}, t -> BACKUP);
+		assertThrows(InterruptedException.class, () -> source.find(TRACK, wanted::get));
+		assertEquals(0, backupAsked.get());
+	}
 }

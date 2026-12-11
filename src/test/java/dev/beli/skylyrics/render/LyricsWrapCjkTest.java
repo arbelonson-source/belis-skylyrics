@@ -34,4 +34,17 @@ class LyricsWrapCjkTest {
 			assertTrue(i == 0 || "，。！？」）".indexOf(rows.get(i).charAt(0)) < 0, rows.toString());
 		}
 	}
+
+	@Test
+	void aLyricRowIsFilledFromALongRunAfterASpace() {
+		String line = "Spotify 夜空中闪烁着无数细小的星光，轻轻地诉说着我们的心事";
+		List<String> rows = LyricsRenderer.wrap(s -> s.codePointCount(0, s.length()) * 10.0, line, 300);
+		assertEquals(2, rows.size(), rows.toString());
+		assertTrue(rows.get(0).startsWith("Spotify 夜空中"), rows.toString());
+	}
+
+	@Test
+	void aLineExactlyAsWideAsTheRowStaysAsItIs() {
+		assertEquals(List.of("two  spaces"), LyricsRenderer.wrap(s -> s.length() * 10.0, "two  spaces", 110));
+	}
 }

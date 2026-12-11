@@ -99,6 +99,77 @@ class LineBreaksTest {
 	}
 
 	@Test
+	void aChineseRunThatDoesNotFitTheRestOfARowFillsIt() {
+		fillsRowOne("在 Spotify", "或你的音乐播放器中播放一首歌，它的歌词就会自动出现。");
+	}
+
+	@Test
+	void aJapaneseRunThatDoesNotFitTheRestOfARowFillsIt() {
+		fillsRowOne("Spotify", "か音楽プレーヤーで曲を再生すると、歌詞が自動で表示されます。");
+	}
+
+	@Test
+	void aKoreanWordThatFitsARowOfItsOwnMovesThereWhole() {
+		// Korean puts spaces between words, so a word is not cut apart just to fill a row (only one wider than a row is)
+		String start = "Spotify";
+		String run = "또는음악플레이어에서노래를재생하면가사가자동으로나타납니다.";
+		String text = start + " " + run;
+		for (int room = WIDTH.applyAsInt(run); room < WIDTH.applyAsInt(text); room++) {
+			assertEquals(List.of(start, run), LineBreaks.wrap(text, room, WIDTH), "room " + room);
+		}
+	}
+
+	@Test
+	void fullWidthAndCjkPunctuationCountEvenWithNoCjkLetters() {
+		assertTrue(LineBreaks.hasCjk("Song（Live）"), "full-width brackets");
+		assertTrue(LineBreaks.hasCjk("「Song」"), "corner brackets");
+		assertFalse(LineBreaks.hasCjk("Song (Live)"));
+	}
+
+	@Test
+	void aRunOfHiraganaOnlyOrKatakanaOnlyFillsTheRowToo() {
+		fillsRowOne("Spotify", "ゆめのなかでほしをかぞえながらあるいていくよ");
+		fillsRowOne("Spotify", "メロディラインハーモニーリズムビートメロディ");
+	}
+
+	@Test
+	void rowsOfARunHaveNoSpacesPutIntoThem() {
+		assertEquals(List.of("夜の空"), LineBreaks.wrap("夜の空", 200, WIDTH));
+		assertEquals(List.of("夜の", "空 を"), LineBreaks.wrap("夜の空 を", 26, WIDTH));
+	}
+
+	@Test
+	void aHalfWidthKanaKeepsItsVoicingMark() {
+		assertEquals(List.of("夜ﾞ", "夜"), LineBreaks.pieces("夜ﾞ夜"));
+	}
+
+	@Test
+	void aPieceWiderThanARowIsCutAsLateAsTheMarksAllow() {
+		assertEquals(List.of("す。", "。。"), LineBreaks.wrap("す。。。", 20, WIDTH), "two fit a row exactly");
+		assertEquals(List.of("す", "。"), LineBreaks.wrap("す。", 5, WIDTH), "no room for even one: still one at a time");
+		assertEquals(List.of("夜", "Hell", "o。"), LineBreaks.wrap("夜Hello。", 30, WIDTH), "the full stop takes its letter with it");
+		assertEquals(List.of("夜", "ab", "(cd"), LineBreaks.wrap("夜ab(cd", 18, WIDTH), "an opening bracket goes down with its word");
+		assertEquals(List.of("夜", "$", "(c", "d"), LineBreaks.wrap("夜$(cd", 12, WIDTH), "never left at the end of a row");
+		assertEquals(List.of("夜", "abc", "de"), LineBreaks.wrap("夜abcde", 18, WIDTH), "a cut may fill the row exactly");
+	}
+
+	/** The run fits a row of its own, but not what is left after {@code start}: it begins on the first row and goes on to the next. */
+	private static void fillsRowOne(String start, String run) {
+		String text = start + " " + run;
+		int whole = WIDTH.applyAsInt(run);
+		for (int room = whole; room < WIDTH.applyAsInt(text); room++) {
+			List<String> rows = LineBreaks.wrap(text, room, WIDTH);
+			checkRows(text, room, rows);
+			checkKinsoku(rows);
+			assertEquals(2, rows.size(), rows.toString());
+			assertTrue(rows.get(0).startsWith(start + " "), "the run starts on the first row at " + room + ": " + rows);
+			// no more room: the next row's first piece would not have fitted
+			String next = LineBreaks.pieces(rows.get(1)).get(0);
+			assertTrue(WIDTH.applyAsInt(rows.get(0) + next) > room, "row one is full at " + room + ": " + rows);
+		}
+	}
+
+	@Test
 	void englishAndOtherSpacedTextWrapsAsBefore() {
 		String[] lines = {ENGLISH, "A  double  space   and a verylongunbrokenwordthatdoesnotfitanyrowatall here", "Café ñandú über straße — ça va?",
 				"short", "", " leading and trailing ", "well-known state-of-the-art re-entry"};

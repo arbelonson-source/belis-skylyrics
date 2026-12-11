@@ -304,7 +304,7 @@ final class SettingsScreenHarness implements AutoCloseable {
 		f.set(screen, value);
 	}
 
-	private void setIfThere(String field, Object value) throws Exception {
+	void setIfThere(String field, Object value) throws Exception {
 		try {
 			set(field, value);
 		} catch (NoSuchFieldException e) {

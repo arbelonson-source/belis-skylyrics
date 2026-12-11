@@ -88,6 +88,88 @@ class NeteaseClientTest {
 	}
 
 	@Test
+	void aTraditionalTitleAndArtistFindTheSimplifiedCopy() throws Exception {
+		songs(song(7, "浮夸", "陈奕迅", 284_000));
+		lyric(7, "[00:12.50]A made-up first line");
+
+		assertTrue(client.find(track("浮誇", "陳奕迅", 286_000)).hasTimedLines());
+	}
+
+	@Test
+	void aCoverIsNotTakenForTheSongAskedFor() throws Exception {
+		lyric(1, "[00:12.50]A cover's line");
+		for (String name : new String[] {"A Made-Up Song (翻自 Someone)", "A Made-Up Song（翻唱版）", "A Made-Up Song (Covered by Someone)",
+				"A Made-Up Song【翻自：某人】"}) {
+			songs(song(1, name, "翻唱的人", 200_000));
+			assertFalse(client.find(track("A Made-Up Song", "Made Up Band", 200_000)).found(), name);
+			assertFalse(client.find(track("A Made-Up Song", "", 200_000)).found(), name);
+		}
+	}
+
+	@Test
+	void aCoverAskedForIsTakenButTheSongItselfComesFirst() throws Exception {
+		songs(song(1, "A Made-Up Song (翻自 Someone)", "某人", 200_000));
+		lyric(1, "[00:12.50]A cover's line");
+		assertEquals("[00:12.50]A cover's line", client.find(track("A Made-Up Song (翻唱)", "", 200_000)).synced());
+
+		songs(song(1, "A Made-Up Song (翻唱)", "某人", 200_000), song(2, "A Made-Up Song", "某人", 201_000));
+		lyric(2, "[00:12.50]The song's line");
+		assertEquals("[00:12.50]The song's line", client.find(track("A Made-Up Song (翻唱)", "", 200_000)).synced());
+	}
+
+	@Test
+	void theNamedSingersOwnCoverIsStillTheirs() throws Exception {
+		songs(song(1, "A Made-Up Song (翻自 Someone)", "Made Up Band", 200_000));
+		lyric(1, "[00:12.50]A cover's line");
+		assertTrue(client.find(track("A Made-Up Song", "Made Up Band", 200_000)).found());
+	}
+
+	@Test
+	void anotherSingersUploadComesAfterTheArtistsOwnCopy() throws Exception {
+		// the stranger's upload fits the length exactly, the artist's own live copy only roughly
+		songs(song(1, "A Made-Up Song", "某人", 200_000), song(2, "A Made-Up Song (Live)", "Made Up Band", 203_900));
+		lyric(1, "[00:12.50]A stranger's line");
+		lyric(2, "[00:12.50]The artist's line");
+		assertEquals("[00:12.50]The artist's line", client.find(track("A Made-Up Song", "Made Up Band", 200_000)).synced());
+
+		songs(song(1, "A Made-Up Song", "某人", 200_000), song(2, "A Made-Up Song (翻自 Someone)", "Made Up Band", 200_000));
+		assertEquals("[00:12.50]The artist's line", client.find(track("A Made-Up Song", "Made Up Band", 200_000)).synced());
+	}
+
+	@Test
+	void anotherSingersUploadDoesNotReplaceTheMainSitesWords() throws Exception {
+		LrclibClient.Result words = new LrclibClient.Result(null, "A made-up line", false);
+		FallbackSource sites = new FallbackSource(t -> words, client);
+		songs(song(1, "A Made-Up Song", "某人", 200_000));
+		lyric(1, "[00:12.50]A stranger's line");
+		assertEquals(words, sites.find(track("A Made-Up Song", "Made Up Band", 200_000)));
+
+		songs(song(1, "A Made-Up Song", "某人", 200_000), song(2, "A Made-Up Song", "Made Up Band", 200_500));
+		lyric(2, "[00:12.50]The artist's line");
+		assertEquals("[00:12.50]The artist's line", sites.find(track("A Made-Up Song", "Made Up Band", 200_000)).synced());
+
+		// with no artist tag there is nobody to hold a copy to
+		songs(song(1, "A Made-Up Song", "某人", 200_000));
+		assertEquals("[00:12.50]A stranger's line", sites.find(track("A Made-Up Song", "", 200_000)).synced());
+	}
+
+	@Test
+	void anArtistSpelledAnotherWayIsStillFound() throws Exception {
+		// NetEase calls 아이유 "IU": with no other spelling sent, the length has to carry it
+		songs(song(1, "A Made-Up Song", "IU", 200_400));
+		lyric(1, "[00:12.50]The artist's line");
+		assertTrue(client.find(track("A Made-Up Song", "아이유", 200_000)).found());
+
+		// with one, it is the artist's own copy: the usual slack, and good enough to replace the main site's plain words
+		for (String spelling : new String[] {"\"alias\":[\"아이유\"]", "\"tns\":[\"아이유\"]", "\"trans\":\"아이유\""}) {
+			songs("{\"id\":1,\"name\":\"A Made-Up Song\",\"duration\":203000,\"artists\":[{\"name\":\"IU\"," + spelling + "}]}");
+			assertTrue(client.find(track("A Made-Up Song", "아이유", 200_000)).found(), spelling);
+			LrclibClient.Result words = new LrclibClient.Result(null, "A made-up line", false);
+			assertTrue(new FallbackSource(t -> words, client).find(track("A Made-Up Song", "아이유", 200_000)).hasTimedLines(), spelling);
+		}
+	}
+
+	@Test
 	void findsTheMatchingSongAndDropsTheCredits() throws Exception {
 		songs(song(1, "A Made-Up Song (Live)", "Made Up Band", 200_000), song(2, "A Made-Up Song", "Made Up Band", 201_000));
 		lyric(2, LYRIC);
@@ -562,5 +644,60 @@ class NeteaseClientTest {
 		String lyric = "[00:00.00]lyrics: la la la\n[00:05.00]second line";
 		assertEquals(lyric, NeteaseClient.withoutLeadingCredits(lyric));
 		assertEquals("[00:05.00]second line", NeteaseClient.withoutLeadingCredits("[00:00.00] 作词 : 某人\n[00:05.00]second line"));
+	}
+
+	/** Which copy's lyrics were asked for first. */
+	private String firstAsked() {
+		return asked.stream().filter(a -> a.contains("/song/lyric")).findFirst().orElse("").replaceAll(".*[?&]id=(\\d+).*", "$1");
+	}
+
+	@Test
+	void ofTheArtistsOwnCopiesTheClosestInLengthIsAskedFirst() throws Exception {
+		songs(song(1, "Paper Moon", "Nova Lane", 183_000), song(2, "Paper Moon", "Nova Lane", 180_500));
+		lyric(1, "[00:01.00]A made-up farther line");
+		lyric(2, "[00:01.00]A made-up closer line");
+		client.find(track("Paper Moon", "Nova Lane", 180_000));
+		assertEquals("2", firstAsked());
+	}
+
+	@Test
+	void aCopyWithNoLengthDoesNotComeBeforeOneOfExactlyTheRightLength() throws Exception {
+		songs(song(1, "Paper Moon", "Nova Lane", 180_000), "{\"id\":2,\"name\":\"Paper Moon\",\"artists\":[{\"name\":\"Nova Lane\"}]}");
+		lyric(1, "[00:01.00]A made-up line");
+		lyric(2, "[00:01.00]Another made-up line");
+		client.find(track("Paper Moon", "Nova Lane", 180_000));
+		assertEquals("1", firstAsked());
+	}
+
+	@Test
+	void anyCopyNotMarkedAsACoverComesBeforeTheArtistsOwnCover() throws Exception {
+		songs(song(1, "Paper Moon (翻唱版)", "Nova Lane", 180_000), song(2, "Paper Moon", "Nova Lane", 183_500));
+		lyric(1, "[00:01.00]A made-up cover line");
+		lyric(2, "[00:01.00]A made-up line");
+		client.find(track("Paper Moon", "Nova Lane", 180_000));
+		assertEquals("2", firstAsked());
+	}
+
+	@Test
+	void aStrangersCoverNamedInAnyWayIsNotTheSong() throws Exception {
+		for (String name : new String[] {"Paper Moon (Covered)", "Paper Moon 【翻自：某人】", "Paper Moon ft. Sam, cover by Ann"}) {
+			songs(song(1, name, "ノヴァ", 180_000));
+			lyric(1, "[00:01.00]A made-up cover line");
+			assertFalse(client.find(track("Paper Moon", "Nova Lane", 180_000)).found(), name);
+		}
+	}
+
+	@Test
+	void aGuestWhoseNameHasCoverInItDoesNotMakeACover() throws Exception {
+		songs(song(1, "Paper Moon ft. The Cover Girls", "ノヴァ", 180_000));
+		lyric(1, "[00:01.00]A made-up line");
+		assertTrue(client.find(track("Paper Moon", "Nova Lane", 180_000)).found());
+	}
+
+	@Test
+	void anAliasThatIsNoTextIsPassedOver() throws Exception {
+		songs("{\"id\":1,\"name\":\"Paper Moon\",\"duration\":180000,\"artists\":[{\"name\":\"ノヴァ\",\"alias\":[{\"x\":1},null,\"Nova Lane\"]}]}");
+		lyric(1, "[00:01.00]A made-up line");
+		assertTrue(client.find(track("Paper Moon", "Nova Lane", 178_000)).found(), "the artist's other name still counts");
 	}
 }

@@ -27,8 +27,11 @@
 #   # ...              a comment; blank lines are skipped too
 #   sleep <seconds>    waits (decimals are fine)
 #   wait <text>        waits up to 120 s for a game log line with that text, e.g. "wait world line starts over"
-# Commands on lines next to each other go to the game together and run in the same game tick, in order; a sleep or
-# wait line (or the end of the file) sends what came before it. After sending, this waits until the game has read
+#   expect <text>      like wait, but the run FAILS if no log line with that text (plain text) comes within 30 s. It looks
+#                      at what the game logged since the commands before it were sent, so put it right after them,
+#                      e.g. "pad press down" then "expect pad pressed down; screen=SkyLyricsScreen tab='Lyrics'"
+# Commands on lines next to each other go to the game together and run in the same game tick, in order; a sleep,
+# wait or expect line (or the end of the file) sends what came before it. After sending, this waits until the game has read
 # them, every `shot` picture is saved and every `burst` is written, and warns about commands the hook couldn't run.
 # The game always plays the demo song: a script that turns demoMode off is refused before the game starts.
 set -euo pipefail
@@ -438,6 +441,12 @@ for raw in "${LINES[@]}"; do
 			text=$(trim "${line#wait}")
 			echo "waiting for: $text"
 			wait_log "$text" 120 "$SENT_AT" -F || warn "the log never showed: $text"
+			;;
+		expect\ * | expect$'\t'*)
+			send
+			text=$(trim "${line#expect}")
+			echo "expecting: $text"
+			wait_log "$text" 30 "$SENT_AT" -F || fail "the log did not show what the script expects: $text" "$LOG"
 			;;
 		*) BATCH+=("$line") ;;
 	esac

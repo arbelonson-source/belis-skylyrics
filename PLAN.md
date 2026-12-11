@@ -237,3 +237,13 @@ What "left" usually means: an equivalent mistake (the code behaves the same eith
 - 2026-12-09 21:32: night shift: batch 245 landed on main through PR #48 (Japanese, 19 languages; Japanese/Chinese/Korean text wraps between characters with kinsoku in the tour, the splitLines places and the lyric rows; the real-game memory check: heap flat over an hour).
 - 2026-12-10 01:16: night shift: batch 246 landed on main through PR #49 (Simplified Chinese, 20 languages).
 - 2026-12-10 03:37: night shift: batch 247 landed on main through PR #50 (TwoHourSoakTest waits for covers and Recently heard before each checkpoint, so a slow runner no longer fails it; limits unchanged).
+- 2026-12-10 04:55: night shift: batch 248 landed on main through PR #51 (Korean, 21 languages; D36 done: Japanese, Chinese and Korean each with a clean first-minute test game).
+- 2026-12-10 06:10: night shift: batch 249 landed on main through PR #52 (Chinese and Japanese text fills the rest of a row; a Korean word that fits a row moves there whole).
+- 2026-12-10 12:32: night shift: batch 250 landed on main through PR #53 (FAQ, Modrinth text and the 0.9.1 store draft list the 21 languages).
+- 2026-12-10 13:31: night shift: batch 251 landed on main through PR #54 (a dev-only check of 192 popular songs through the real lookup: 188 right for players; NetEase now matches Traditional Chinese titles in Simplified form).
+- 2026-12-10 14:32: night shift: batch 252 landed on main through PR #55 (on the Arc layout, a long Japanese or Chinese line reads as one piece of text along each row).
+- 2026-12-10 15:18: night shift: batch 253 landed on main through PR #56 (the backup lyrics site takes the playing singer's own copy first and no longer replaces the main site's words with another singer's; more video titles are cleaned up for the lookup).
+- 2026-12-10 20:11: night shift: batch 254 landed on main through PR #57 (SkyLyrics' settings and song library work with a controller through Controlify; the controller test game checks itself; Iris in the 26.4 test games; a test switch for the Look again store picture).
+- 2026-12-10 22:52: night shift: batch 255 landed on main through PR #58 (README and FAQ: Minecraft 26.4, controllers, Look again; the build takes Modrinth's packages only from Modrinth, so a busy Maven Central can't fail it).
+- 2026-12-10 23:53: night shift: batch 256 landed on main through PR #59 (the Narrator speaks when a controller leaves the settings preview).
+- 2026-12-11 00:59: night shift: batch 257 landed on main through PR #60 (tests that catch 168 of 176 deliberate mistakes in this week's new code).

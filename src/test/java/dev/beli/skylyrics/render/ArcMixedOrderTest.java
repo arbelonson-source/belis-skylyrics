@@ -71,10 +71,10 @@ class ArcMixedOrderTest {
 		for (boolean rtl : new boolean[] {false, true}) {
 			for (int n : new int[] {1, 2, 5, 9, 14}) {
 				float[] widths = new float[n];
+				// Spaced words only: joined ones are Chinese or Japanese runs, placed differently (see ArcCjkRunTest)
 				boolean[] tight = new boolean[n];
 				for (int i = 0; i < n; i++) {
 					widths[i] = 8 + (i * 7) % 13;
-					tight[i] = i % 4 == 1;
 				}
 				int[] rows = ArcLayout.rows(widths, new boolean[n], tight);
 				for (long seed = 1; seed <= 25; seed++) {

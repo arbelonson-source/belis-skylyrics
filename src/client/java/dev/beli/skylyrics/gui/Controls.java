@@ -518,6 +518,11 @@ final class Controls {
 		}
 
 		@Override
+		String spoken() {
+			return options[Mth.clamp(get.getAsInt(), 0, options.length - 1)];
+		}
+
+		@Override
 		String narration() {
 			int i = Mth.clamp(get.getAsInt(), 0, options.length - 1);
 			return Narration.choice(narratedLabel(), Tr.t("choice"), options[i], Tr.t("%s of %s", i + 1, options.length));
@@ -684,6 +689,11 @@ final class Controls {
 		}
 
 		@Override
+		String spoken() {
+			return labels.get(Mth.clamp(get.getAsInt(), 0, labels.size() - 1));
+		}
+
+		@Override
 		String narration() {
 			int i = Mth.clamp(get.getAsInt(), 0, labels.size() - 1);
 			return Narration.choice(narratedLabel(), Tr.t("choice"), labels.get(i), Tr.t("%s of %s", i + 1, labels.size()));
@@ -796,6 +806,12 @@ final class Controls {
 				}
 			}
 			return -1;
+		}
+
+		@Override
+		String spoken() {
+			int i = current();
+			return i < 0 ? "" : names.get(i);
 		}
 
 		@Override
