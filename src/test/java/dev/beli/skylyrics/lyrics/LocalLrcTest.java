@@ -119,7 +119,7 @@ class LocalLrcTest {
 
 	@Test
 	void namesWithSpacesOtherAlphabetsAndSymbolsAreDecoded() throws Exception {
-		for (String name : List.of("שיר ראשון - ירח נייר", "夜に駆ける - 紙の月", "Привет, мир - Луна", "100% Real #1 [Live] (a&b)")) {
+		for (String name : List.of("שיר ראשון - ירח נייר", "夜に駆ける - 紙の月", "Привет, мир - Луна", "100% Real #1 [Live] (a&b)", "Song.live")) {
 			Path audio;
 			try {
 				audio = write(name + ".flac", "");

@@ -53,7 +53,7 @@ A few more things to know:
 The mod reads your own lyrics file (0.9.0 and later, Linux only) when your music player plays a file from your computer and tells the mod where it is, and a "Song.lrc" sits next to "Song.flac" (a "Song.txt" works too when it has time stamps). If the lyrics still come from the lyrics sites, check:
 
 - **Lyrics** is on: with it off nothing is read.
-- The file has timed lyrics, is no bigger than 1 MB, is a real file (not a link to somewhere else, and not an address going up a folder), and its name matches the song file's name.
+- The file has timed lyrics, is no bigger than 1 MB, is a real file (not a link to somewhere else, and not an address going up a folder), and its name matches the song filename up to the final extension. For `Song.live.flac`, put `Song.live.lrc` in the same folder.
 - Your player is one that gives the mod the song's file (mpv, VLC, Amberol or Strawberry, say). Windows and macOS don't, so there the file is never read.
 
 When it is read, the **Music** tab says "Found, in the song's .lrc file". The file wins over lyrics saved earlier, and is not copied into the saved lyrics. After you edit it, press **Retry** and it is read again. Nothing about your files is sent anywhere.
