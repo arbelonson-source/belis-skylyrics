@@ -19,6 +19,13 @@ public final class MediaTracker {
 	private static final Logger LOG = LoggerFactory.getLogger("SkyLyrics");
 	/** Small differences between our clock and the player's are jitter, not a seek. */
 	private static final long SEEK_THRESHOLD_MS = 350;
+	/** A difference past this that {@link #OFF_READS} readings in a row agree on is no jitter: the clocks have come apart. */
+	private static final long OFF_MS = 100;
+	private static final int OFF_READS = 3;
+	/** A step back shorter than this that nobody asked for waits for a second reading: it is often just an old position. */
+	private static final long SMALL_STEP_BACK_MS = 2000;
+	/** How long after our own seek a step back is taken as that seek. */
+	private static final long SEEK_ASKED_NS = 3_000_000_000L;
 
 	private final MediaSource player;
 	private final DemoSource demo = new DemoSource();
@@ -72,6 +79,12 @@ public final class MediaTracker {
 	private int emptyPolls;
 	private int zeroPolls;
 	private @Nullable Snapshot zeroRunBase;
+	/** The last reading that stepped back a little and has not been believed yet. */
+	private @Nullable Snapshot doubted;
+	/** How many readings in a row have been off to the same side, the least of them (ms), and when the last one was read. */
+	private int offReads;
+	private long offByMs;
+	private long offReadAt;
 	/**
 	 * This song has read 0 while playing for more than {@link #ZERO_POLLS_TRUSTED} polls: the player never says where it
 	 * is, so a 0 says nothing (not even when paused) until the song changes or something else is read.
@@ -315,6 +328,8 @@ public final class MediaTracker {
 			zeroPolls = 0;
 			zeroRunBase = null;
 			noPosition = false;
+			doubted = null;
+			offReads = 0;
 			noteZero(fresh);
 			sourceName = source.displayName();
 			onTrackChange.accept(freshTrack);
@@ -353,6 +368,20 @@ public final class MediaTracker {
 			noPosition = false;
 		}
 		boolean changed = fresh.playing() != old.playing() || fresh.rate() != old.rate();
+		boolean running = old.playing() && !changed && !noPosition && fresh.positionMs() != 0;
+		long off = fresh.positionMs() - predicted;
+		if (running && jumped && off < 0 && off > -SMALL_STEP_BACK_MS && !seekAsked(fresh.readAtNanos())) {
+			// One old position from the player would throw the lyrics back a line and forward again
+			if (doubted == null || doubted.readAtNanos() == fresh.readAtNanos()) {
+				doubted = fresh;
+				jumped = false;
+			}
+		} else {
+			doubted = null;
+		}
+		if (!running || jumped || doubted != null) {
+			offReads = 0;
+		}
 		if (noPosition) {
 			// Its 0 on a pause or a resume is not where the song is: it stops, and later goes on, where the clock got to
 			snapshot = changed ? new Snapshot(freshTrack, predicted, fresh.playing(), fresh.readAtNanos(), fresh.rate())
@@ -361,6 +390,9 @@ public final class MediaTracker {
 			snapshot = fresh;
 		} else {
 			snapshot = new Snapshot(freshTrack, old.positionMs(), old.playing(), old.readAtNanos(), old.rate());
+			if (running && doubted == null) {
+				takeOutDrift(fresh, predicted, off);
+			}
 		}
 		// A player that never reports its position says 0 every time, which would hold the lyrics on the first line:
 		// after a few such polls let the clock run from where the zeros began (when the song appeared)
@@ -372,6 +404,41 @@ public final class MediaTracker {
 		if (noPosition) {
 			startOverIfPastTheEnd(fresh);
 		}
+	}
+
+	private boolean seekAsked(long readAtNanos) {
+		long asked = seekRequestedAt;
+		return asked != 0 && readAtNanos - asked < SEEK_ASKED_NS;
+	}
+
+	/**
+	 * Differences too small to be a seek add up when the player's clock runs a little fast or slow, or after it stalls,
+	 * and left the lyrics up to {@link #SEEK_THRESHOLD_MS} out. When {@link #OFF_READS} readings in a row are off to the
+	 * same side, the clock is moved by the least of them: forward at once, or, when it is ahead, it stands still until the
+	 * song catches up, so that the lyrics never step back.
+	 */
+	private void takeOutDrift(Snapshot fresh, long predicted, long off) {
+		if (fresh.readAtNanos() == offReadAt) {
+			return; // a source that has not asked its player again says the same reading: it counts once
+		}
+		offReadAt = fresh.readAtNanos();
+		if (Math.abs(off) <= OFF_MS) {
+			offReads = 0;
+			return;
+		}
+		if (offReads == 0 || off > 0 != offByMs > 0) {
+			offReads = 0;
+			offByMs = off;
+		} else if (Math.abs(off) < Math.abs(offByMs)) {
+			offByMs = off;
+		}
+		if (++offReads < OFF_READS) {
+			return;
+		}
+		offReads = 0;
+		Snapshot s = snapshot;
+		long wait = offByMs < 0 ? (long) (-offByMs * 1_000_000 / s.rate()) : 0;
+		snapshot = new Snapshot(s.track(), predicted + Math.max(0, offByMs), true, fresh.readAtNanos() + wait, s.rate());
 	}
 
 	/**
@@ -417,7 +484,7 @@ public final class MediaTracker {
 		if (!s.playing()) {
 			return s.positionMs();
 		}
-		long pos = s.positionMs() + (long) ((nanos - s.readAtNanos()) / 1_000_000.0 * s.rate());
+		long pos = s.positionMs() + (long) (Math.max(0, nanos - s.readAtNanos()) / 1_000_000.0 * s.rate());
 		long length = s.track().lengthMs();
 		return length > 0 ? Math.min(pos, length) : pos;
 	}
