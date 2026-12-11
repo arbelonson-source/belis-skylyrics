@@ -25,6 +25,14 @@ to 4,774 tests each) and the NeoForge node (4,600), no failures. No NeoForge cod
 branch's own language line in the three new languages. The jar holds all 21. `-f lang=` and `-f new_player=true` work
 with `-f loader=neoforge` (a new player gets no quick play). No test game since this merge.
 
+Refreshed 2026-12-11 (Q-O35): main up to batch 258 merged in (CJK line breaks and Arc runs, controller navigation, the
+Narrator with a controller, the test hook's pad commands, NetEase own-artist matching, the song clock fix) without
+conflicts, and no NeoForge code had to change. The NeoForge build takes Modrinth's packages only from Modrinth, like the
+Fabric one. `:1.21.11:build` and `:1.21.11-neoforge:build` passed (commit 163a257d): Fabric 4,859 tests (37 skipped),
+NeoForge 33 in `test` and 4,655 in `plainTest` (26 skipped), none failing. No test game since this merge. Controlify has a
+NeoForge 1.21.11 build (3.0.1), so the controller game can run here: `-f loader=neoforge -f extra_mods=controlify -f
+new_player=true -f script=.github/checks/controller.txt`.
+
 Build structure: a second Stonecutter node `1.21.11-neoforge` with its own build script (details below). It was set up
 within the first hour, so no fallback was needed.
 
