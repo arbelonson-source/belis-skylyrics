@@ -1,0 +1,14 @@
+# Open Display via the test hook, then use keys for all settings actions.
+set hideWithF1 true
+gui 3
+sleep 2
+key tab
+expect sent key tab to SkyLyricsScreen
+shot keyboard-before
+key enter
+expect sent key enter to SkyLyricsScreen
+shot keyboard-after
+key escape
+expect sent key escape to SkyLyricsScreen
+sleep 2
+shot keyboard-back-in-game
