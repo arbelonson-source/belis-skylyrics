@@ -18,6 +18,8 @@ It's free and open source, and it always will be.
 - **Timing** you can fix per song: if a song's lyrics run early or late, nudge them with the **This song** slider or with keys, and the fix is remembered.
 - **Spotify Web** follows your Spotify account, even when the song plays on your phone. It needs Spotify Premium and a free developer app, set up once on the **Music** tab.
 - **Romaji / pinyin** under Japanese, Korean and Chinese lyrics: an optional small line of Latin letters under the line being sung, so you can sing along without reading kana, hangul or Chinese characters.
+- **Your language**: the settings, song library, top bar and Record card follow your Minecraft language: English, Spanish, Portuguese, German, French, Russian, Ukrainian, Hebrew, Japanese, Simplified Chinese and Korean (21 Minecraft language settings in all).
+- **Keyboard, controller and Narrator**: the settings and song library work with the keyboard alone, or with a controller through [Controlify](https://modrinth.com/mod/controlify), and the Narrator reads along.
 - **Lyrics on the title screen**: under the buttons of the main menu (on at first; **Display → Main menu** turns it off).
 - **A demo song** with made-up lyrics, for trying the settings without any music.
 - **Your own .lrc files** (Linux): a "Song.lrc" next to your music file is used before any lyrics site.
@@ -25,12 +27,15 @@ It's free and open source, and it always will be.
 
 ### New in 0.9.1
 
-- **Japanese, Chinese and Korean menus.** The settings, song library, top bar, Record card and welcome tour now also come in Japanese, Simplified Chinese and Korean, following your Minecraft language. Long lines wrap between characters; Korean words move to the next line whole.
+- **Minecraft 26.4.** SkyLyrics now runs on it too.
+- **Controllers.** With [Controlify](https://modrinth.com/mod/controlify), the settings and song library work with a controller: the D-pad moves, **A** presses, **B** goes back, **LB** and **RB** change tab, and the Narrator reads along.
+- **Japanese, Chinese and Korean menus.** The settings, song library, top bar, Record card and welcome tour now also come in Japanese, Simplified Chinese and Korean, following your Minecraft language. Long Japanese, Chinese and Korean lines now wrap properly (Korean words move to the next line whole), and in **Arc** a long Japanese or Chinese line reads as continuous text instead of tiny pieces.
+- **Lyrics staying in time.** A music player running a little fast or slow, or stalling for a moment, could leave the lyrics up to about a third of a second off; they are now brought back to within about a sixth of a second, without stepping back.
 - **World words with shader packs.** With an Iris shader pack on and **Draw on top** left on **Auto**, the words of the default World layout are now drawn over the finished picture, so the pack's fog, night tint and haze no longer wash them out. The cost: they no longer hide behind hills and blocks.
 - **Minimal and Retro at noon.** Under a high, clear sun, Minimal now draws the word being sung near black and Retro draws its words in a deep green, so they are easier to read. At other times they look as before.
 - **Look again.** Wrong lyrics? The **Lyrics** row on the **Music** tab now has a **Look again** button. It asks the lyrics sites once more for this song, and you keep the lyrics you had if nothing is found.
 - **Romaji / pinyin.** The **Romaji** setting has a new name, because it covers Chinese songs too. Your setting stays as it was. A line of romaji also no longer lands on the wrong lyric line.
-- **Lyrics and song names.** A "Remix" is looked up as the remix, a title with a full-width bar "｜" between artist and song is split like one with a dash, a .lrc file saved as plain "Unicode" is read, a line with an `[offset:]` tag in front of its time is no longer lost, and a broken answer from the lyrics site is no longer remembered as "No lyrics found".
+- **Lyrics and song names.** A "Remix" is looked up as the remix, a title with a full-width bar "｜" between artist and song is split like one with a dash, a .lrc file saved as plain "Unicode" is read, a line with an `[offset:]` tag in front of its time is no longer lost, and a broken answer from the lyrics site is no longer remembered as "No lyrics found". NetEase now takes the playing singer's own copy before another singer's, and finds songs named in Traditional Chinese. More video titles are also read as artist and song.
 - **Title screen and Record card.** A long lyric line now fits under the title screen's buttons. On Minecraft 1.21.8 and later, a Record card in the top left corner moves below Minecraft's "Now Playing" music pop-up while it shows.
 - **Song library and settings search.** Pressing Right in the shelf's last column no longer moves the choice down, long Arabic names are no longer cut too early, and deleting the last letter of a search takes you back to your tab.
 - **Windows and Mac.** On Windows, SkyLyrics no longer jumps to another app between two songs of the one you listen to. On a Mac, an unanswered permission question no longer keeps popping up again at once.
@@ -59,7 +64,7 @@ Your settings, saved lyrics, Spotify sign-in, key bindings and per-song timings 
 
 ### Requirements
 
-- Minecraft 1.21.1, 1.21.4, 1.21.5, 1.21.6 to 1.21.8, 1.21.10, 1.21.11, 26.1, 26.2 or 26.3 (one jar per version)
+- Minecraft 1.21.1, 1.21.4, 1.21.5, 1.21.6 to 1.21.8, 1.21.10, 1.21.11, 26.1, 26.2, 26.3 or 26.4 (one jar per version)
 - Fabric Loader 0.17.0 or newer (Quilt Loader works too, with Fabric API; tested with Quilt Loader 0.30.2 on 1.21.11 and 26.3)
 - A recent [Fabric API](https://modrinth.com/mod/fabric-api) (if Minecraft says to update it, do)
 - Java 21 or newer for Minecraft 1.21.x, Java 25 for 26.x (the Minecraft launcher already includes it)
