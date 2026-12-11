@@ -250,3 +250,4 @@ What "left" usually means: an equivalent mistake (the code behaves the same eith
 - 2026-12-11 02:41: night shift: batch 258 landed on main through PR #61 (lyrics stay within about a sixth of a second of a player whose clock runs a little off, and one old position no longer throws them back a line; controllers listed as new).
 - 2026-12-11 05:05: night shift: batch 259 landed on main through PR #62 (three more tests from the deliberate-mistake sweep).
 - 2026-12-11 06:23: night shift: batch 260 landed on main through PR #63 (the 0.9.1 store drafts match the release: 26.4, controllers, lyrics staying in time; the 13 new gallery pictures listed).
+- 2026-12-11 08:51: night shift: batch 261 landed on main through PR #64 (the controller test game works on 1.21.x too: SkyLyrics' controller support seen on Fabric 1.21.11 with Controlify 3, 20 of 20 checks).
