@@ -107,7 +107,21 @@ public final class DevPad {
 			}
 			on = "focus='" + focus + "'";
 		}
-		return "pad " + what + "; screen=" + (screen == null ? "none" : screen.getClass().getSimpleName()) + " " + on + " " + state;
+		return "pad " + what + "; screen=" + screenName(screen) + " " + on + " " + state;
+	}
+
+	/**
+	 * The open screen's name for the log. A real install of Minecraft before 26.1 has Minecraft's own classes under
+	 * made-up names (the title screen is "class_442"), so the screens a script checks for are named by what they are.
+	 */
+	static String screenName(@Nullable Screen screen) {
+		if (screen == null) {
+			return "none";
+		}
+		if (screen instanceof net.minecraft.client.gui.screens.TitleScreen) {
+			return "TitleScreen";
+		}
+		return screen.getClass().getSimpleName();
 	}
 
 	/** The button's SDL number. Throws IllegalArgumentException for a name there is none for. */
