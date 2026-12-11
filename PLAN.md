@@ -247,3 +247,6 @@ What "left" usually means: an equivalent mistake (the code behaves the same eith
 - 2026-12-10 22:52: night shift: batch 255 landed on main through PR #58 (README and FAQ: Minecraft 26.4, controllers, Look again; the build takes Modrinth's packages only from Modrinth, so a busy Maven Central can't fail it).
 - 2026-12-10 23:53: night shift: batch 256 landed on main through PR #59 (the Narrator speaks when a controller leaves the settings preview).
 - 2026-12-11 00:59: night shift: batch 257 landed on main through PR #60 (tests that catch 168 of 176 deliberate mistakes in this week's new code).
+- 2026-12-11 02:41: night shift: batch 258 landed on main through PR #61 (lyrics stay within about a sixth of a second of a player whose clock runs a little off, and one old position no longer throws them back a line; controllers listed as new).
+- 2026-12-11 05:05: night shift: batch 259 landed on main through PR #62 (three more tests from the deliberate-mistake sweep).
+- 2026-12-11 06:23: night shift: batch 260 landed on main through PR #63 (the 0.9.1 store drafts match the release: 26.4, controllers, lyrics staying in time; the 13 new gallery pictures listed).

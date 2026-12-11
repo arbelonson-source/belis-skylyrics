@@ -55,7 +55,7 @@ import dev.beli.skylyrics.media.DemoSource;
  * <p>
  * Controller (needs the Controlify mod, {@code extra_mods=controlify}): {@code pad connect} plugs in a virtual SDL gamepad,
  * which Controlify reads like a real one (only the hardware is made up). {@code pad press <button>} presses one button
- * ({@code a b x y back guide start ls rs lb rb up down left right}) for one frame; when it has been let go it logs
+ * ({@code a b x y back guide start ls rs lb rb up down left right}) for one reading of it (a frame, or a game tick); when it has been let go it logs
  * "Test hook: pad pressed <button>; screen=.. focus=.. mode=.. pointer=.. moves=.." (pointer: Controlify's own mouse
  * pointer; moves: how often SkyLyrics' screens moved their focus for this press).
  * On SkyLyrics' own screens it says their own focus instead of Minecraft's: "screen=SkyLyricsScreen tab='..' focus='..'
@@ -518,6 +518,7 @@ public final class DevTestHook {
 	}
 
 	public void tick(Minecraft client) {
+		pad.tick(what -> padState(client, what));
 		keepHolds(client);
 		cycleTick(client);
 		boolean loadingNow = loading(client);
