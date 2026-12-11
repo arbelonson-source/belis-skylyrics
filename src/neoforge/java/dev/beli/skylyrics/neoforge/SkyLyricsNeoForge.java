@@ -14,6 +14,7 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
@@ -46,6 +47,16 @@ public final class SkyLyricsNeoForge {
 						tick -> Guard.run("test hook tick", () -> hook.tick(Minecraft.getInstance())));
 			}
 		});
+		// After Controlify has saved its list of the game's keys, before it makes its controller buttons
+		modBus.addListener(FMLClientSetupEvent.class, event -> event.enqueueWork(() -> Guard.run("controller keys", () -> {
+			try {
+				if (ControlifyKeys.handOver(Minecraft.getInstance().options, mod.keyMappings())) {
+					SkyLyricsClient.LOG.info("Gave Controlify SkyLyrics' keys");
+				}
+			} catch (ReflectiveOperationException e) {
+				SkyLyricsClient.LOG.warn("Could not give Controlify SkyLyrics' keys", e);
+			}
+		})));
 		modBus.addListener(RegisterGuiLayersEvent.class, event -> {
 			event.registerBelowAll(SkyLyricsClient.id("lyrics"), (g, delta) -> mod.renderer().renderHud(g, delta));
 			event.registerAbove(VanillaGuiLayers.BOSS_OVERLAY, SkyLyricsClient.id("now_playing"), (g, delta) -> mod.hud().render(g, delta));

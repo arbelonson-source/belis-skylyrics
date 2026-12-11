@@ -33,6 +33,12 @@ NeoForge 33 in `test` and 4,655 in `plainTest` (26 skipped), none failing. No te
 NeoForge 1.21.11 build (3.0.1), so the controller game can run here: `-f loader=neoforge -f extra_mods=controlify -f
 new_player=true -f script=.github/checks/controller.txt`.
 
+Controller keys (2026-12-11, Q-O39): in the NeoForge controller game Controlify 3.0.1 offered none of SkyLyrics' keys,
+so no controller button could be given to them. Controlify's NeoForge jar saves the game's own key list when `Options`
+is built, which on 1.21.11 NeoForge is after `RegisterKeyMappingsEvent`, so every mod's keys count as the game's own.
+`neoforge/ControlifyKeys` takes SkyLyrics' keys out of that saved list at client setup. Unit tested only until the
+controller game is run again. Controlify gives these actions ids like `fabric-key-binding-api-v1:key.skylyrics.library`.
+
 Build structure: a second Stonecutter node `1.21.11-neoforge` with its own build script (details below). It was set up
 within the first hour, so no fallback was needed.
 
