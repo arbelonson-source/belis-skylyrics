@@ -9,9 +9,10 @@ version = "${property("mod.version")}+$mc-neoforge"
 base.archivesName = property("mod.archives") as String
 
 repositories {
-	maven("https://api.modrinth.com/maven") {
-		name = "Modrinth"
-		content { includeGroup("maven.modrinth") }
+	// Modrinth's packages come only from Modrinth, as in build.gradle.kts
+	exclusiveContent {
+		forRepository { maven("https://api.modrinth.com/maven") { name = "Modrinth" } }
+		filter { includeGroup("maven.modrinth") }
 	}
 	mavenCentral()
 }
