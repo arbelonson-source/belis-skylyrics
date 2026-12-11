@@ -3,6 +3,7 @@ package dev.beli.skylyrics.dev;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -68,6 +69,56 @@ class DevPadTest {
 			presses.frame(now + frame, seen::add);
 			assertEquals("next true", seen.get(3));
 		}
+	}
+
+	@Test
+	void theLineIsPickedByTheMainClassThatIsThere() throws ClassNotFoundException {
+		assertEquals(DevPad.Line.V4, DevPad.Line.find("dev.isxander.controlify.impl.Controlify"::equals));
+		assertEquals(DevPad.Line.V3, DevPad.Line.find("dev.isxander.controlify.Controlify"::equals));
+		assertEquals(DevPad.Line.V4, DevPad.Line.find(type -> true));
+		assertThrows(ClassNotFoundException.class, () -> DevPad.Line.find(type -> false));
+		assertEquals(false, DevPad.Line.V4.readsOnTicks);
+		assertEquals(true, DevPad.Line.V3.readsOnTicks);
+		assertEquals("dev.isxander.controlify.impl.input.mapping.GamepadInputs", DevPad.Line.V4.inputs);
+		assertEquals("dev.isxander.controlify.controller.input.GamepadInputs", DevPad.Line.V3.inputs);
+	}
+
+	@Test
+	void readAtTheStartOfEveryTickAPressIsSeenOnce() {
+		// A slow frame catches up with up to 10 ticks at once; Controlify 3 reads at the start of each and the pad moves
+		// at the end of each, so however they bunch up the button is seen down by exactly one reading
+		for (long tick : new long[] {0L, 1_000L, 50_000_000L, 500_000_000L}) {
+			DevPad.Presses presses = new DevPad.Presses();
+			boolean[] down = {false};
+			List<String> done = new ArrayList<>();
+			presses.add(DevPad.Step.tap("right", value -> down[0] = value));
+			int seenDown = 0;
+			long now = 0;
+			for (int i = 0; i < 100 || done.isEmpty(); i++) {
+				if (down[0]) {
+					seenDown++;
+				}
+				now += i < 100 ? tick : 50_000_000L;
+				presses.frame(now, done::add);
+			}
+			assertEquals(1, seenDown);
+			assertEquals(List.of("right"), done);
+		}
+	}
+
+	@Test
+	void theSdl3PadIsDescribedAsSdlReadsIt() {
+		ByteBuffer description = Sdl3Pad.description(15, 0x1234_5678_9ABCL);
+		assertEquals(136, description.capacity());
+		assertEquals(136, description.getInt(0));
+		assertEquals(1, description.getShort(4));
+		assertEquals(0x045E, description.getShort(8));
+		assertEquals(0x028E, description.getShort(10));
+		assertEquals(6, description.getShort(12));
+		assertEquals(15, description.getShort(14));
+		assertEquals(0x7FFF, description.getInt(28));
+		assertEquals(0x3F, description.getInt(32));
+		assertEquals(0x1234_5678_9ABCL, description.getLong(40));
 	}
 
 	@Test
