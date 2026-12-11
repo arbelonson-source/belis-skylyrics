@@ -28,10 +28,12 @@ import org.junit.jupiter.api.io.TempDir;
 class WindowsMediaSourceTest {
 	private static final boolean WINDOWS = System.getProperty("os.name", "").toLowerCase(Locale.ROOT).startsWith("windows");
 	/**
-	 * Test machines can be slow to start PowerShell (antivirus scans, cold caches), and the build tests every
-	 * Minecraft version at once, so four start together; the game uses 20 s and 4 s.
+	 * Test machines can be slow to start PowerShell (antivirus scans, cold caches), and the build tests several
+	 * Minecraft versions at once, so several start together; the game uses 20 s and 4 s. A cold PowerShell can be slow
+	 * to answer its first question too (GitHub's Windows machine took over 15 s). A test that wants an answer waits for
+	 * the answer itself, so both are only there to end a test whose helper hangs.
 	 */
-	private static final long START_MS = 150_000, REPLY_MS = 15_000;
+	private static final long START_MS = 150_000, REPLY_MS = 120_000;
 	/**
 	 * The wait for a question a stand-in helper never answers. However long it is, it ends the same way, without an
 	 * answer, so the tests that count missed answers keep it short.
@@ -832,13 +834,7 @@ class WindowsMediaSourceTest {
 		assumeTrue(shell != null, "PowerShell isn't installed");
 		WindowsMediaSource source = fakeSource(shell, "newcover", dir.resolve("none"), REPLY_MS, deepReaderDir(dir, LONG_SCRIPT_PATH));
 		try {
-			String art = startingPoll(source).track().artUrl();
-			long end = System.currentTimeMillis() + 60_000; // the helper reads a cover once the song has played 1.5 s
-			while (System.currentTimeMillis() < end && art.isEmpty()) {
-				Thread.sleep(400);
-				art = source.poll().track().artUrl();
-			}
-			assertFalse(art.isEmpty(), "no cover was saved");
+			String art = savedCover(source);
 			String cover = Files.readString(Path.of(java.net.URI.create(art)));
 			assertTrue(cover.equals("old cover") || cover.equals("new cover"), cover);
 		} finally {
@@ -872,19 +868,27 @@ class WindowsMediaSourceTest {
 		assumeTrue(shell != null, "PowerShell isn't installed");
 		WindowsMediaSource source = fakeSource(shell, "newcover", dir.resolve("none"), REPLY_MS, nonEnglishReaderDir(dir));
 		try {
-			String art = startingPoll(source).track().artUrl();
-			long end = System.currentTimeMillis() + 60_000; // the helper reads a cover once the song has played 1.5 s
-			while (System.currentTimeMillis() < end && art.isEmpty()) {
-				Thread.sleep(400);
-				art = source.poll().track().artUrl();
-			}
-			assertFalse(art.isEmpty(), "no cover was saved");
+			String art = savedCover(source);
 			// A name mangled on its way through PowerShell's output would point at a file that isn't there
 			String text = Files.readString(Path.of(java.net.URI.create(art)));
 			assertTrue(text.equals("old cover") || text.equals("new cover"), text);
 		} finally {
 			source.close();
 		}
+	}
+
+	/**
+	 * Starts the helper and polls until it gives the song's cover, which it reads once the song has played 1.5 s. A
+	 * number of polls and not a time limit, so that a slow machine, whose polls take longer, still gets as many.
+	 */
+	private String savedCover(WindowsMediaSource source) throws Exception {
+		String art = startingPoll(source).track().artUrl();
+		for (int polls = 0; polls < 150 && art.isEmpty(); polls++) {
+			Thread.sleep(400);
+			art = source.poll().track().artUrl();
+		}
+		assertFalse(art.isEmpty(), "no cover was saved");
+		return art;
 	}
 
 	/** The reader's folder in a game folder under a Russian and Hebrew user name, in an instance with an emoji in its name. */
