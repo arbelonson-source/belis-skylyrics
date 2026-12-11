@@ -11,10 +11,13 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.Screen;
 import org.jspecify.annotations.Nullable;
+
+import com.sun.jna.NativeLibrary;
 
 import dev.beli.skylyrics.gui.ControllerNav;
 import dev.beli.skylyrics.gui.LibraryScreen;
@@ -25,6 +28,9 @@ import dev.beli.skylyrics.gui.SkyLyricsScreen;
  * Controlify reads controllers through, can make a virtual gamepad: Controlify finds it, reads it and acts on its
  * buttons exactly as with one on a USB cable. Only the hardware is made up. Everything of Controlify's is reached by
  * name at run time, so the mod doesn't build against it.
+ * <p>
+ * Two lines of Controlify are known, with different names: 4.x (Minecraft 26.4) and 3.x (the long-term line, for
+ * 1.21.11). Which one is installed is looked up once.
  */
 public final class DevPad {
 	/** SDL's gamepad buttons in its own order (a button's place here is its number), then Controlify's name for each. */
@@ -34,6 +40,44 @@ public final class DevPad {
 			{"ls", "LEFT_STICK_BUTTON"}, {"rs", "RIGHT_STICK_BUTTON"},
 			{"lb", "LEFT_SHOULDER_BUTTON"}, {"rb", "RIGHT_SHOULDER_BUTTON"},
 			{"up", "DPAD_UP_BUTTON"}, {"down", "DPAD_DOWN_BUTTON"}, {"left", "DPAD_LEFT_BUTTON"}, {"right", "DPAD_RIGHT_BUTTON"}};
+
+	/** A line of Controlify: its main class, where its button names are, and when it reads the controller. */
+	enum Line {
+		V4("4.x", "dev.isxander.controlify.impl.Controlify",
+				"dev.isxander.controlify.impl.input.mapping.GamepadInputs", false),
+		/** Reads once a game tick, not once a frame. */
+		V3("3.x", "dev.isxander.controlify.Controlify",
+				"dev.isxander.controlify.controller.input.GamepadInputs", true);
+
+		final String label;
+		final String main;
+		final String inputs;
+		final boolean readsOnTicks;
+
+		Line(String label, String main, String inputs, boolean readsOnTicks) {
+			this.label = label;
+			this.main = main;
+			this.inputs = inputs;
+			this.readsOnTicks = readsOnTicks;
+		}
+
+		/** The line whose main class there is, 4.x first. Throws ClassNotFoundException with neither. */
+		static Line find(Predicate<String> exists) throws ClassNotFoundException {
+			for (Line line : values()) {
+				if (exists.test(line.main)) {
+					return line;
+				}
+			}
+			throw new ClassNotFoundException("no known Controlify (" + V4.main + " or " + V3.main + ")");
+		}
+	}
+
+	/** The opened virtual gamepad, through whichever SDL binding Controlify has. */
+	private interface Virtual {
+		void button(int button, boolean down);
+
+		void axis(int axis, short value);
+	}
 
 	/**
 	 * After a button or the stick is let go, nothing else is done for this many rendered frames and this long, so the
@@ -98,8 +142,8 @@ public final class DevPad {
 	}
 
 	/**
-	 * When to do the queued steps, one after another, a frame at a time: down, then up once it has been held for its
-	 * frames and time. {@code done} is told each step once it has then been let go for a few frames and a moment.
+	 * When to do the queued steps, one after another, a frame at a time (or a game tick at a time, for a Controlify that
+	 * reads the pad in ticks): down, then up once it has been held for its frames and time. {@code done} is told each step once it has then been let go for a few frames and a moment.
 	 */
 	static final class Presses {
 		private final ArrayDeque<Step> waiting = new ArrayDeque<>();
@@ -154,11 +198,10 @@ public final class DevPad {
 
 	private final Consumer<String> log;
 	private final Presses presses = new Presses();
-	/** SDL's joystick functions and the opened virtual gamepad; null until {@code pad connect} worked. */
-	private Object joysticks;
-	private Object handle;
-	private Method setButton;
-	private Method setAxis;
+	/** The opened virtual gamepad; null until {@code pad connect} worked. */
+	private Virtual pad;
+	/** The installed Controlify's line; null until it was looked up. */
+	private Line line;
 	/** How often SkyLyrics' screens had been asked to move the focus when the last button went down. */
 	private int movesBefore;
 
@@ -168,30 +211,66 @@ public final class DevPad {
 
 	/** Plugs the virtual gamepad in. Controlify must be installed and have started. */
 	void connect() {
-		if (handle != null) {
+		if (pad != null) {
 			log.accept("pad connect ignored, it is connected");
 			return;
 		}
 		try {
 			Object controlify = controlify();
+			log.accept("pad uses Controlify " + line.label);
 			// The test game's window may not count as focused, and Controlify then drops what a controller does
 			Object settings = call(call(call(controlify, "config"), "getSettings"), "globalSettings");
 			field(settings, "outOfFocusInput").setBoolean(settings, true);
-			Object coordinator = ((Optional<?>) call(controlify, "getControllerCoordinator")).orElseThrow();
-			Object backend = call(coordinator, "backend");
-			Object sdl = field(backend, "sdl").get(backend);
-			Class<?> sdlType = Class.forName("dev.isxander.sdl.Sdl");
-			joysticks = sdlType.getMethod("joystick").invoke(sdl);
-			Object id = method("SDL_AttachVirtualJoystick").invoke(joysticks, description());
-			handle = method("SDL_OpenJoystick").invoke(joysticks, id);
-			setButton = method("SDL_SetJoystickVirtualButton");
+			Virtual opened;
+			String id;
+			if (line == Line.V3) {
+				Object manager = ((Optional<?>) call(controlify, "getControllerManager")).orElseThrow();
+				if (!manager.getClass().getSimpleName().equals("SDLControllerManager")) {
+					throw new IllegalStateException("Controlify runs without SDL (" + manager.getClass().getSimpleName() + ")");
+				}
+				// The name Controlify loaded it by, so this is the same library with the same pads
+				Sdl3Pad sdl3 = Sdl3Pad.attach(NativeLibrary.getInstance("SDL3"), BUTTONS.length);
+				id = Integer.toString(sdl3.id);
+				opened = new Virtual() {
+					@Override
+					public void button(int button, boolean down) {
+						sdl3.button(button, down);
+					}
+
+					@Override
+					public void axis(int axis, short value) {
+						sdl3.axis(axis, value);
+					}
+				};
+			} else {
+				Object coordinator = ((Optional<?>) call(controlify, "getControllerCoordinator")).orElseThrow();
+				Object backend = call(coordinator, "backend");
+				Object sdl = field(backend, "sdl").get(backend);
+				Class<?> sdlType = Class.forName("dev.isxander.sdl.Sdl");
+				Object joysticks = sdlType.getMethod("joystick").invoke(sdl);
+				Object attached = method("SDL_AttachVirtualJoystick").invoke(joysticks, description());
+				id = String.valueOf(attached);
+				Object handle = method("SDL_OpenJoystick").invoke(joysticks, attached);
+				Method setButton = method("SDL_SetJoystickVirtualButton");
+				Method setAxis = method("SDL_SetJoystickVirtualAxis");
+				opened = new Virtual() {
+					@Override
+					public void button(int button, boolean down) {
+						invoke(setButton, joysticks, handle, button, down);
+					}
+
+					@Override
+					public void axis(int axis, short value) {
+						invoke(setAxis, joysticks, handle, axis, value);
+					}
+				};
+			}
 			// SDL reads a trigger's whole axis range, so a trigger nobody touches sits at the bottom of it, not in the middle
-			setAxis = method("SDL_SetJoystickVirtualAxis");
-			setAxis.invoke(joysticks, handle, 4, Short.MIN_VALUE);
-			setAxis.invoke(joysticks, handle, 5, Short.MIN_VALUE);
+			opened.axis(4, Short.MIN_VALUE);
+			opened.axis(5, Short.MIN_VALUE);
+			pad = opened;
 			log.accept("pad connected (SDL virtual gamepad " + id + ")");
-		} catch (ReflectiveOperationException | RuntimeException e) {
-			handle = null;
+		} catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
 			log.accept("pad connect could not run: " + e + (e.getCause() == null ? "" : " / " + e.getCause()));
 		}
 	}
@@ -213,7 +292,7 @@ public final class DevPad {
 	/** Queues one press of the button: down for one frame, then up. */
 	void press(String name) {
 		int button = button(name);
-		if (handle == null) {
+		if (pad == null) {
 			log.accept("pad press ignored, no pad is connected");
 			return;
 		}
@@ -221,24 +300,24 @@ public final class DevPad {
 			if (down) {
 				movesBefore = ControllerNav.moves();
 			}
-			invoke(setButton, button, down);
+			pad.button(button, down);
 		}));
 	}
 
 	/** Queues a push of the left stick, which moves Controlify's pointer when that is on. */
 	void stick(String x, String y, String ms) {
 		Stick stick = Stick.parse(x, y, ms);
-		if (handle == null) {
+		if (pad == null) {
 			log.accept("pad stick ignored, no pad is connected");
 			return;
 		}
 		presses.add(Step.push("stick " + x + " " + y + " for " + ms + " ms", stick.ms() * 1_000_000L, down -> {
-			invoke(setAxis, 0, (short) (down ? stick.x() * Short.MAX_VALUE : 0));
-			invoke(setAxis, 1, (short) (down ? stick.y() * Short.MAX_VALUE : 0));
+			pad.axis(0, (short) (down ? stick.x() * Short.MAX_VALUE : 0));
+			pad.axis(1, (short) (down ? stick.y() * Short.MAX_VALUE : 0));
 		}));
 	}
 
-	private void invoke(Method method, int index, Object value) {
+	private void invoke(Method method, Object joysticks, Object handle, int index, Object value) {
 		try {
 			method.invoke(joysticks, handle, index, value);
 		} catch (ReflectiveOperationException e) {
@@ -246,8 +325,19 @@ public final class DevPad {
 		}
 	}
 
+	/** Called once a rendered frame: moves the presses on for a Controlify that reads the pad every frame. */
 	void frame(Consumer<String> done) {
-		if (handle != null) {
+		if (pad != null && !line.readsOnTicks) {
+			presses.frame(System.nanoTime(), done);
+		}
+	}
+
+	/**
+	 * Called at the end of every game tick: moves the presses on for a Controlify that reads the pad at the start of
+	 * each tick, so a button is down for exactly one reading however many ticks a slow frame catches up on.
+	 */
+	void tick(Consumer<String> done) {
+		if (pad != null && line.readsOnTicks) {
 			presses.frame(System.nanoTime(), done);
 		}
 	}
@@ -264,24 +354,23 @@ public final class DevPad {
 				log.accept("pad bind ignored, Controlify has no current controller (press a button first)");
 				return;
 			}
-			Collection<?> actions = (Collection<?>) call(call(controller, "input"), "getAllActions");
+			boolean old = line == Line.V3;
+			Collection<?> actions = old
+					? (Collection<?>) call(((Optional<?>) call(controller, "input")).orElseThrow(), "getAllBindings")
+					: (Collection<?>) call(call(controller, "input"), "getAllActions");
 			List<String> ids = new ArrayList<>();
 			for (Object found : actions) {
-				String id = String.valueOf(call(call(found, "spec"), "id"));
+				String id = String.valueOf(call(old ? found : call(found, "spec"), "id"));
 				ids.add(id);
 				if (!id.contains(action)) {
 					continue;
 				}
-				Class<?> identifier = Class.forName("dev.isxander.controlify.impl.input.mapping.GamepadInputs")
-						.getField(BUTTONS[button][1]).getType();
-				Object input = Class.forName("dev.isxander.controlify.impl.input.mapping.GamepadInputs")
-						.getField(BUTTONS[button][1]).get(null);
-				Object single = Class.forName("dev.isxander.controlify.api.input.LogicalInput$Single")
-						.getConstructor(identifier).newInstance(input);
-				Class<?> logical = Class.forName("dev.isxander.controlify.api.input.LogicalInput");
-				Object binding = Class.forName("dev.isxander.controlify.api.action.ActionBinding")
-						.getMethod("of", logical).invoke(null, single);
-				found.getClass().getMethod("setBindings", List.class).invoke(found, List.of(binding));
+				Field named = Class.forName(line.inputs).getField(BUTTONS[button][1]);
+				if (old) {
+					bindOld(found, named.getType(), named.get(null));
+				} else {
+					bindNew(found, named.getType(), named.get(null));
+				}
 				log.accept("pad bound " + id + " to " + name);
 				return;
 			}
@@ -292,16 +381,41 @@ public final class DevPad {
 		}
 	}
 
+	/** Controlify 4: an action takes a list of bindings, each a logical input. */
+	private static void bindNew(Object action, Class<?> identifier, Object input) throws ReflectiveOperationException {
+		Object single = Class.forName("dev.isxander.controlify.api.input.LogicalInput$Single")
+				.getConstructor(identifier).newInstance(input);
+		Class<?> logical = Class.forName("dev.isxander.controlify.api.input.LogicalInput");
+		Object binding = Class.forName("dev.isxander.controlify.api.action.ActionBinding")
+				.getMethod("of", logical).invoke(null, single);
+		action.getClass().getMethod("setBindings", List.class).invoke(action, List.of(binding));
+	}
+
+	/** Controlify 3: a binding takes one input. */
+	private static void bindOld(Object binding, Class<?> identifier, Object input) throws ReflectiveOperationException {
+		Object button = Class.forName("dev.isxander.controlify.bindings.input.ButtonInput")
+				.getConstructor(identifier).newInstance(input);
+		Class.forName("dev.isxander.controlify.api.bind.InputBinding")
+				.getMethod("setBoundInput", Class.forName("dev.isxander.controlify.bindings.input.Input"))
+				.invoke(binding, button);
+	}
+
 	/**
 	 * Controlify's input mode, whether its pointer (the "virtual mouse") is on, and how many times SkyLyrics' screens
 	 * were told to move their focus since the last button went down, for the log.
 	 */
 	String state() {
 		try {
-			Object mode = call(controlify(), "currentInputMode");
-			Optional<?> mouse = (Optional<?>) Class.forName("dev.isxander.controlify.impl.screenop.ScreenRuntime")
-					.getMethod("virtualMouse").invoke(null);
-			boolean on = mouse.isPresent() && (Boolean) call(mouse.get(), "isEnabled");
+			Object controlify = controlify();
+			Object mode = call(controlify, "currentInputMode");
+			boolean on;
+			if (line == Line.V3) {
+				on = (Boolean) call(call(controlify, "virtualMouseHandler"), "isVirtualMouseEnabled");
+			} else {
+				Optional<?> mouse = (Optional<?>) Class.forName("dev.isxander.controlify.impl.screenop.ScreenRuntime")
+						.getMethod("virtualMouse").invoke(null);
+				on = mouse.isPresent() && (Boolean) call(mouse.get(), "isEnabled");
+			}
 			return "mode=" + mode + " pointer=" + (on ? "on" : "off") + " moves=" + (ControllerNav.moves() - movesBefore);
 		} catch (ReflectiveOperationException | RuntimeException e) {
 			return "mode=? (" + e.getClass().getSimpleName() + ")";
@@ -317,8 +431,21 @@ public final class DevPad {
 		throw new NoSuchMethodException(name);
 	}
 
-	private static Object controlify() throws ReflectiveOperationException {
-		return Class.forName("dev.isxander.controlify.impl.Controlify").getMethod("instance").invoke(null);
+	/** Controlify's main object; the first call also settles which line it is. */
+	private Object controlify() throws ReflectiveOperationException {
+		if (line == null) {
+			line = Line.find(DevPad::exists);
+		}
+		return Class.forName(line.main).getMethod("instance").invoke(null);
+	}
+
+	private static boolean exists(String type) {
+		try {
+			Class.forName(type, false, DevPad.class.getClassLoader());
+			return true;
+		} catch (ClassNotFoundException e) {
+			return false;
+		}
 	}
 
 	/** Calls a public method with no parameters, the first of that name. */
