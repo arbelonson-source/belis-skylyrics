@@ -25,13 +25,20 @@ hud on
 set layout WORLD
 set layer WORLD
 look 0 8
-sleep 6
+sleep 2
+# Return to a sung line for each World capture.
+seek 24
+expect world line starts over (other: a new lyric line)
+sleep 0.5
 shot f1-world-on
 set hideWithF1 true
 hud off
-sleep 2
+seek 24
+sleep 1
 shot f1-world-hidden
 set hideWithF1 false
-sleep 2
+seek 24
+expect world line starts over (other: a new lyric line)
+sleep 0.5
 shot f1-world-visible
 hud on
