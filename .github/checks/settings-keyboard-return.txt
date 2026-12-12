@@ -18,9 +18,9 @@ gui 3
 sleep 1
 key f ctrl
 sleep 0.5
-type timing
+type zzqnoresultzzq
 sleep 1
-shot keyboard-search
+shot keyboard-empty-search
 key escape
 expect sent key escape to SkyLyricsScreen
 sleep 0.5
