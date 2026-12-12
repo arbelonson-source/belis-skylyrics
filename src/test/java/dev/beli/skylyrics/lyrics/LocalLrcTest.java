@@ -577,9 +577,13 @@ class LocalLrcTest {
 		write(NAME + ".lrc", FILE_LINES);
 		playAndWaitForLyrics(address(audio));
 		assertEquals("A made-up line from the file", firstLine(service));
-		write(NAME + ".lrc", "[00:02.00]An edited made-up line\n[00:06.00]One more edited line");
+		Path replacement = write(NAME + ".lrc.tmp", "[00:02.00]An edited made-up line\n[00:06.00]One more edited line");
+		Files.move(replacement, music.resolve(NAME + ".lrc"), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
 		service.retry();
-		waitFor(() -> "An edited made-up line".equals(firstLine(service)), "the edited file");
+		waitFor(() -> "An edited made-up line".equals(firstLine(service)), "the replacement file");
+		assertEquals(LyricsService.State.READY, service.state());
+		assertEquals(LyricsService.Note.NONE, service.snapshot().note());
+		assertTrue(service.lyrics().fromFile());
 		assertEquals(List.of(), asked);
 		// The file goes away: a Retry asks the sites, as for any song
 		Files.delete(music.resolve(NAME + ".lrc"));
