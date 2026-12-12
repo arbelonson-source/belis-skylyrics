@@ -38,6 +38,14 @@ class SettingsSearchTest {
 	}
 
 	@Test
+	void pastedHebrewWithVowelMarksFindsTheSameSetting() {
+		String label = "הסתרה עם F1";
+		String pasted = SettingsSearch.pasted("", "הַסְתָּרָה עִם F1");
+		assertTrue(SettingsSearch.matches(label, pasted));
+		assertTrue(SettingsSearch.matches(label, "הסתרה עם F1"));
+	}
+
+	@Test
 	void anEnglishWordFindsAHebrewLabel() {
 		// the screen hands over the shown label and its English source together
 		assertTrue(SettingsSearch.matches("צבע הזוהר Glow colour", "glow"));
