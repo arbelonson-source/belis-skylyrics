@@ -59,7 +59,7 @@ The mod reads your own lyrics file (0.9.0 and later, Linux only) when your music
 
 An `[offset:...]` tag shifts the timestamps in the lyrics file. For example, `[offset:+500]` moves each line half a second earlier. The **Timing** and **This song** sliders still apply on top of that. If you already corrected the timing in the file, you can set **This song** back to zero to remove that song’s extra adjustment.
 
-When it is read, the **Music** tab says "Found, in the song's .lrc file". The file wins over lyrics saved earlier, and is not copied into the saved lyrics. After you edit it, press **Look again** in the Music tab’s **Lyrics** row to reload it. If you remove the file, **Look again** searches the lyrics sites for the song. If it finds nothing newer, SkyLyrics keeps the lyrics already on screen. The local file and its path stay on your computer.
+When it is read, the **Music** tab says "Found, in the song's .lrc file". The file wins over lyrics saved earlier, and is not copied into the saved lyrics. After you edit it, press **Look again** in the Music tab’s **Lyrics** row to reload it. When there is no usable local file, **Look again** skips the saved copy and searches the lyrics sites again. That applies after you remove the local file and when the current lyrics came from a site. If the search finds nothing newer, SkyLyrics keeps the current lyrics and shows “Nothing newer found. Keeping these lyrics.” The local file and its path stay on your computer.
 
 ## Check that your player can be seen
 
