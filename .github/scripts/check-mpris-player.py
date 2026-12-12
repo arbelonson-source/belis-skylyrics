@@ -24,8 +24,9 @@ class Player(dbus.service.Object):
             return {}
         if not self.start_signal.exists():
             return {"PlaybackStatus": "Stopped", "Metadata": dbus.Dictionary({}, signature="sv")}
+        state = self.start_signal.read_text().strip()
         return {
-            "PlaybackStatus": "Playing",
+            "PlaybackStatus": "Paused" if state == "Paused" else "Playing",
             "Position": dbus.Int64(5_000_000),
             "Metadata": dbus.Dictionary(
                 {
