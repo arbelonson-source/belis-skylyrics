@@ -597,6 +597,36 @@ class LocalLrcTest {
 	}
 
 	@Test
+	void movedAudioUsesItsNewSidecarWithoutChangingTheSavedSiteResult() throws Exception {
+		Path original = write("Original.flac", "");
+		Track first = song(address(original));
+		playAndWaitForLyrics(first);
+		settle();
+		assertEquals("A made-up line from a site", firstLine(service));
+		assertEquals(1, savedFiles());
+
+		Path saved;
+		try (Stream<Path> files = Files.list(cache)) {
+			saved = files.filter(file -> file.toString().endsWith(".json")).findFirst().orElseThrow();
+		}
+		String before = Files.readString(saved);
+		Path renamed = Files.move(original, music.resolve("Café Recording.flac"));
+		write("Café Recording.lrc", FILE_LINES);
+		Track moved = song(address(renamed));
+		assertEquals(first.key(), moved.key());
+		service.load(moved);
+		settle();
+
+		assertEquals(moved, service.track());
+		assertEquals(LyricsService.State.READY, service.state());
+		assertTrue(service.lyrics().fromFile());
+		assertEquals("A made-up line from the file", firstLine(service));
+		assertEquals(List.of(first.key()), asked);
+		assertEquals(1, savedFiles());
+		assertEquals(before, Files.readString(saved));
+	}
+
+	@Test
 	void retryReadsTheFileAgain() throws Exception {
 		Path audio = write(NAME + ".flac", "");
 		write(NAME + ".lrc", FILE_LINES);
