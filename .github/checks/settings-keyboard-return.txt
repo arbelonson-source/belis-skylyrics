@@ -25,6 +25,13 @@ key escape
 expect sent key escape to SkyLyricsScreen
 sleep 0.5
 shot keyboard-search-cleared
+key tab
+expect sent key tab to SkyLyricsScreen
+sleep 0.5
+shot keyboard-search-focus
+key enter
+expect sent key enter to SkyLyricsScreen
+shot keyboard-search-focus-changed
 key escape
 expect sent key escape to SkyLyricsScreen
 sleep 1
