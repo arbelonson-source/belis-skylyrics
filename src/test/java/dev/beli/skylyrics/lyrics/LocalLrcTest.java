@@ -598,11 +598,15 @@ class LocalLrcTest {
 		write(NAME + ".lrc", "[00:02.00]An edited made-up line\n[00:06.00]One more edited line");
 		service.retry();
 		waitFor(() -> "An edited made-up line".equals(firstLine(service)), "the edited file");
+		assertTrue(service.snapshot().lyrics().fromFile());
 		assertEquals(List.of(), asked);
-		// The file goes away: a Retry asks the sites, as for any song
+		// Look again falls back to the sites when the local file goes away.
 		Files.delete(music.resolve(NAME + ".lrc"));
 		service.retry();
 		waitFor(() -> "A made-up line from a site".equals(firstLine(service)), "the site's lyrics");
+		LyricsService.Snapshot fallback = service.snapshot();
+		assertEquals(LyricsService.State.READY, fallback.state());
+		assertFalse(fallback.lyrics().fromFile(), "the Music tab must no longer credit the local file");
 		assertEquals(1, asked.size());
 	}
 
