@@ -670,6 +670,39 @@ class LocalLrcTest {
 		assertEquals(List.of(), asked);
 	}
 
+	@Test
+	void aRemovedFileIsNotRevivedWhenTheSongStartsAgainWithLyricsOff() throws Exception {
+		Path audio = write(NAME + ".flac", "");
+		Path sidecar = write(NAME + ".lrc", FILE_LINES);
+		Track track = song(address(audio));
+		service = new LyricsService(request -> {
+			asked.add(request.key());
+			return LrclibClient.Result.NOT_FOUND;
+		}, cache, attempt -> 30, on::get);
+		service.load(track);
+		settle();
+		assertTrue(service.lyrics().fromFile());
+
+		on.set(false);
+		Files.delete(sidecar);
+		service.wake();
+		assertEquals(LyricsService.State.READY, service.state(), "the current track keeps its loaded lyrics");
+		service.load(Track.NONE);
+		service.load(track);
+		assertEquals(LyricsService.State.IDLE, service.state());
+		assertTrue(service.lyrics().isEmpty());
+		assertTrue(asked.isEmpty());
+
+		on.set(true);
+		service.wake();
+		settle();
+
+		assertEquals(List.of(track.key()), asked);
+		assertEquals(LyricsService.State.NOT_FOUND, service.state());
+		assertEquals(LyricsService.Note.NONE, service.snapshot().note());
+		assertTrue(service.lyrics().isEmpty());
+	}
+
 	private long savedFiles() throws IOException {
 		try (Stream<Path> files = Files.list(cache)) {
 			return files.filter(f -> f.getFileName().toString().endsWith(".json")).count();
