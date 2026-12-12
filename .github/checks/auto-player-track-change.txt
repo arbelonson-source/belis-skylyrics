@@ -1,0 +1,18 @@
+# Start VLC first, start Spotify after the initial capture, then change the VLC track.
+gui 2
+sleep 2
+key f ctrl
+sleep 0.5
+type status
+sleep 0.5
+key enter
+sleep 1
+shot auto-before-second-source
+sleep 6
+shot auto-before-track-change
+sleep 8
+shot auto-after-track-change
+key escape
+expect sent key escape to SkyLyricsScreen
+key escape
+expect sent key escape to SkyLyricsScreen

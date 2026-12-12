@@ -24,17 +24,17 @@ class Player(dbus.service.Object):
             return {}
         if not self.start_signal.exists():
             return {"PlaybackStatus": "Stopped", "Metadata": dbus.Dictionary({}, signature="sv")}
-        state = self.start_signal.read_text().strip()
+        state, _, title_override = self.start_signal.read_text().strip().partition("\n")
         return {
             "PlaybackStatus": "Paused" if state == "Paused" else "Playing",
             "Position": dbus.Int64(5_000_000),
             "Metadata": dbus.Dictionary(
                 {
-                    "xesam:title": f"{self.identity} Fixture Song",
+                    "xesam:title": title_override or f"{self.identity} Fixture Song",
                     "xesam:artist": dbus.Array(["Fixture Artist"], signature="s"),
                     "xesam:url": self.song.as_uri(),
                     "mpris:length": dbus.Int64(80_000_000),
-                    "mpris:trackid": dbus.ObjectPath("/fixture/song"),
+                    "mpris:trackid": dbus.ObjectPath("/fixture/changed" if title_override else "/fixture/song"),
                 },
                 signature="sv",
             ),
