@@ -622,6 +622,18 @@ class LocalLrcTest {
 		assertEquals(LyricsService.Note.NOTHING_NEWER, service.snapshot().note());
 		assertEquals("A made-up line from the file", firstLine(service));
 		assertEquals(0, savedFiles());
+
+		write(NAME + ".lrc", "[00:01.00]A restored line from the file\n[00:05.00]Another restored line");
+		service.retry();
+		settle();
+
+		assertEquals(track, service.track());
+		assertEquals(LyricsService.State.READY, service.state());
+		assertEquals(LyricsService.Note.NONE, service.snapshot().note());
+		assertTrue(service.lyrics().fromFile());
+		assertEquals("A restored line from the file", firstLine(service));
+		assertEquals(List.of(track.key()), asked);
+		assertEquals(0, savedFiles());
 	}
 
 	@Test
