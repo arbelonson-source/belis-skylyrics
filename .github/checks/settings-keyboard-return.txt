@@ -12,3 +12,20 @@ key escape
 expect sent key escape to SkyLyricsScreen
 sleep 2
 shot keyboard-back-in-game
+
+# Esc clears an active search. A second press leaves settings.
+gui 3
+sleep 1
+key f ctrl
+sleep 0.5
+type timing
+sleep 1
+shot keyboard-search
+key escape
+expect sent key escape to SkyLyricsScreen
+sleep 0.5
+shot keyboard-search-cleared
+key escape
+expect sent key escape to SkyLyricsScreen
+sleep 1
+shot keyboard-search-back-in-game
