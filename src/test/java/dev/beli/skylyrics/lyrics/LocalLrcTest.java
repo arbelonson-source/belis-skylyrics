@@ -662,6 +662,30 @@ class LocalLrcTest {
 	}
 
 	@Test
+	void localLyricsRecoverFromAFailedFirstLookup() throws Exception {
+		Track track = song(address(write(NAME + ".flac", "")));
+		service = new LyricsService(request -> {
+			asked.add(request.key());
+			throw new IOException("the lyrics site is unavailable");
+		}, cache, attempt -> 60_000, on::get);
+		service.load(track);
+		waitFor(() -> service.state() == LyricsService.State.ERROR, "the first lookup error");
+		assertTrue(service.lyrics().isEmpty());
+		assertEquals(List.of(track.key()), asked);
+
+		write(NAME + ".lrc", FILE_LINES);
+		service.retry();
+		settle();
+
+		assertEquals(track, service.track());
+		assertEquals(LyricsService.State.READY, service.state());
+		assertEquals(LyricsService.Note.NONE, service.snapshot().note());
+		assertTrue(service.lyrics().fromFile());
+		assertEquals("A made-up line from the file", firstLine(service));
+		assertEquals(List.of(track.key()), asked, "the local file answers without another site request");
+	}
+
+	@Test
 	void emptyIntermediateSaveKeepsLyricsUntilTheEditorFinishes() throws Exception {
 		Track track = song(address(write(NAME + ".flac", "")));
 		write(NAME + ".lrc", FILE_LINES);
