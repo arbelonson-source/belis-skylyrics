@@ -1,0 +1,19 @@
+# Use the idle capture to signal the isolated MPRIS fixture to start playback.
+# Launch check-mpris-player.py with a playback signal path and a local audio path.
+# In the same isolated D-Bus session, run game-check.sh with EMPTY_MEDIA_CHECK=true.
+# Create the playback signal after the runner reports status-before-playback.png saved.
+gui 2
+sleep 2
+key f ctrl
+sleep 0.5
+type status
+sleep 0.5
+key enter
+sleep 1
+shot status-before-playback
+sleep 10
+shot status-after-playback
+key escape
+expect sent key escape to SkyLyricsScreen
+key escape
+expect sent key escape to SkyLyricsScreen
