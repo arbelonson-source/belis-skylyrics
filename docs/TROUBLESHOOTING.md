@@ -53,7 +53,7 @@ A few more things to know:
 The mod reads your own lyrics file (0.9.0 and later, Linux only) when your music player plays a file from your computer and tells the mod where it is, and a "Song.lrc" sits next to "Song.flac" (a "Song.txt" works too when it has time stamps. If both files have timed lyrics, SkyLyrics uses the `.lrc` file. If the `.lrc` has no timed lines, it tries the timed `.txt` instead). If the lyrics still come from the lyrics sites, check:
 
 - **Lyrics** is on: with it off nothing is read.
-- The file has timed lyrics, is no bigger than 1 MB, is a real file (not a link to somewhere else, and not an address going up a folder), and its name matches the song filename up to the final extension. For `Song.live.flac`, put `Song.live.lrc` in the same folder.
+- The file has timed lyrics, is no bigger than 1 MB, is a real file (not a link to somewhere else, and not an address going up a folder), and its name matches the song filename up to the final extension. For `Song.live.flac`, put `Song.live.lrc` or `Song.live.LRC` in the same folder. Match the capitalization of `Song.live` on Linux filesystems that distinguish uppercase and lowercase.
 - If the text looks garbled or the file is skipped, open it in a text editor and make sure the words look right there. Save it as UTF-8, keep the same filename, then press **Look again** or **Retry** in the Music tab. SkyLyrics also reads UTF-16 files with a byte order mark.
 - Your player is one that gives the mod the song's file (mpv, VLC, Amberol or Strawberry, say). Windows and macOS don't, so there the file is never read.
 
