@@ -57,6 +57,8 @@ The mod reads your own lyrics file (0.9.0 and later, Linux only) when your music
 - If the text looks garbled or the file is skipped, open it in a text editor and make sure the words look right there. Save it as UTF-8, keep the same filename, then press **Look again** or **Retry** in the Music tab. SkyLyrics also reads UTF-16 files with a byte order mark.
 - Your player is one that gives the mod the song's file (mpv, VLC, Amberol or Strawberry, say). Windows and macOS don't, so there the file is never read.
 
+An `[offset:...]` tag shifts the timestamps in the lyrics file. For example, `[offset:+500]` moves each line half a second earlier. The **Timing** and **This song** sliders still apply on top of that. If you already corrected the timing in the file, you can set **This song** back to zero to remove that song’s extra adjustment.
+
 When it is read, the **Music** tab says "Found, in the song's .lrc file". The file wins over lyrics saved earlier, and is not copied into the saved lyrics. After you edit it, press **Look again** in the Music tab’s **Lyrics** row to reload it. If you remove the file, **Look again** searches the lyrics sites for the song. If it finds nothing newer, SkyLyrics keeps the lyrics already on screen. The local file and its path stay on your computer.
 
 ## Check that your player can be seen
