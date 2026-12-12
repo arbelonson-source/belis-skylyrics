@@ -80,6 +80,19 @@ class WindowsPlayerChoicesTest {
 		}
 	}
 
+	@Test
+	void anotherPlayingAppTakesOverWhenThePreferredAppCloses() {
+		List<WindowsMediaSource.Session> both = pausedNextToAPlayingOne("Spotify.exe");
+		WindowsMediaSource.Session preferred = PlayerPicker.choose(both, WindowsMediaSource.Session::key,
+				s -> s.track().player(), WindowsMediaSource.Session::playing, "spotify", null);
+		assertEquals("Spotify.exe#1", preferred.key());
+
+		List<WindowsMediaSource.Session> remaining = List.of(both.getFirst());
+		WindowsMediaSource.Session fallback = PlayerPicker.choose(remaining, WindowsMediaSource.Session::key,
+				s -> s.track().player(), WindowsMediaSource.Session::playing, "spotify", preferred.key());
+		assertEquals("Plexamp.exe#0", fallback.key());
+	}
+
 	/** The players the 10:55 hunt named, as the Status line ("Following …") and the bar show them. */
 	@Test
 	void wellKnownPlayersAreShownTheirOwnWay() {
