@@ -571,6 +571,15 @@ class LocalLrcTest {
 	}
 
 	@Test
+	void timedLrcTakesPriorityOverTimedTxt() throws Exception {
+		Path audio = write(NAME + ".flac", "");
+		write(NAME + ".lrc", FILE_LINES);
+		write(NAME + ".txt", "[00:02.00]A different line from the text file");
+		playAndWaitForLyrics(address(audio));
+		assertEquals("A made-up line from the file", firstLine(service));
+	}
+
+	@Test
 	void retryReadsTheFileAgain() throws Exception {
 		Path audio = write(NAME + ".flac", "");
 		write(NAME + ".lrc", FILE_LINES);
