@@ -20,6 +20,8 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import dev.beli.skylyrics.media.Track;
 
@@ -747,16 +749,21 @@ class LocalLrcTest {
 		assertEquals(List.of(track.key()), asked);
 	}
 
-	@Test
-	void lateNoMatchDoesNotReplaceLyricsFromANewLocalFile() throws Exception {
+	@ParameterizedTest(name = "provider unavailable: {0}")
+	@ValueSource(booleans = {false, true})
+	void lateLookupDoesNotReplaceLyricsFromANewLocalFile(boolean unavailable) throws Exception {
 		Path audio = write(NAME + ".flac", "");
 		Track track = song(address(audio));
 		CompletableFuture<Void> lookupStarted = new CompletableFuture<>();
-		CompletableFuture<LrclibClient.Result> remoteAnswer = new CompletableFuture<>();
+		CompletableFuture<Void> remoteAnswer = new CompletableFuture<>();
 		service = new LyricsService(request -> {
 			asked.add(request.key());
 			lookupStarted.complete(null);
-			return remoteAnswer.join();
+			remoteAnswer.join();
+			if (unavailable) {
+				throw new IOException("the lyrics site is unavailable");
+			}
+			return LrclibClient.Result.NOT_FOUND;
 		}, cache, attempt -> 30, on::get);
 
 		try {
@@ -767,7 +774,7 @@ class LocalLrcTest {
 			assertEquals(LyricsService.State.LOADING, service.state());
 		} finally {
 			// The worker handles one request at a time. Release the canceled lookup before the retry can read the file.
-			remoteAnswer.complete(LrclibClient.Result.NOT_FOUND);
+			remoteAnswer.complete(null);
 		}
 		settle();
 
