@@ -694,6 +694,47 @@ class LocalLrcTest {
 	}
 
 	@Test
+	void unavailableRefreshKeepsShownLocalLyricsAndLeavesTheSiteCacheIntact() throws Exception {
+		Track track = song(address(write(NAME + ".flac", "")));
+		AtomicBoolean unavailable = new AtomicBoolean();
+		service = new LyricsService(request -> {
+			if (unavailable.get()) {
+				asked.add(request.key());
+				throw new IOException("the lyrics site is unavailable");
+			}
+			return site.find(request);
+		}, cache, attempt -> 30, on::get);
+		service.load(track);
+		settle();
+		assertEquals("A made-up line from a site", firstLine(service));
+
+		Path saved;
+		try (Stream<Path> files = Files.list(cache)) {
+			saved = files.filter(file -> file.toString().endsWith(".json")).findFirst().orElseThrow();
+		}
+		String before = Files.readString(saved);
+
+		Path sidecar = write(NAME + ".lrc", FILE_LINES);
+		service.retry();
+		settle();
+		assertEquals("A made-up line from the file", firstLine(service));
+
+		Files.delete(sidecar);
+		unavailable.set(true);
+		service.retry();
+		settle();
+
+		assertEquals(track, service.track());
+		assertEquals(LyricsService.State.READY, service.state());
+		assertEquals(LyricsService.Note.UNREACHABLE, service.snapshot().note());
+		assertTrue(service.lyrics().fromFile());
+		assertEquals("A made-up line from the file", firstLine(service));
+		assertEquals(List.of(track.key(), track.key()), asked);
+		assertEquals(1, savedFiles());
+		assertEquals(before, Files.readString(saved));
+	}
+
+	@Test
 	void localLyricsRecoverFromAFailedFirstLookup() throws Exception {
 		Track track = song(address(write(NAME + ".flac", "")));
 		service = new LyricsService(request -> {
