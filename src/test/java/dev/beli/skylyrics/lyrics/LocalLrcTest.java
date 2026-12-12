@@ -572,6 +572,31 @@ class LocalLrcTest {
 	}
 
 	@Test
+	void sameTitleWithADifferentAudioFileUsesItsOwnLyrics() throws Exception {
+		Track first = song(address(write("First Recording.flac", "")));
+		Track second = song(address(write("Second Recording.flac", "")));
+		write("First Recording.lrc", "[00:01.00]Words from the first recording");
+		write("Second Recording.lrc", "[00:01.00]Words from the second recording");
+
+		playAndWaitForLyrics(first);
+		assertEquals("Words from the first recording", firstLine(service));
+		service.load(second);
+		settle();
+
+		assertEquals(second, service.track());
+		assertEquals(LyricsService.State.READY, service.state());
+		assertEquals(LyricsService.Note.NONE, service.snapshot().note());
+		assertTrue(service.lyrics().fromFile());
+		assertEquals("Words from the second recording", firstLine(service));
+
+		service.load(first);
+		settle();
+		assertEquals(first, service.track());
+		assertEquals("Words from the first recording", firstLine(service));
+		assertTrue(asked.isEmpty());
+	}
+
+	@Test
 	void retryReadsTheFileAgain() throws Exception {
 		Path audio = write(NAME + ".flac", "");
 		write(NAME + ".lrc", FILE_LINES);
