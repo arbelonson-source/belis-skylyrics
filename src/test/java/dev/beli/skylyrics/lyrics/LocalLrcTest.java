@@ -662,6 +662,38 @@ class LocalLrcTest {
 	}
 
 	@Test
+	void emptyIntermediateSaveKeepsLyricsUntilTheEditorFinishes() throws Exception {
+		Track track = song(address(write(NAME + ".flac", "")));
+		write(NAME + ".lrc", FILE_LINES);
+		service = new LyricsService(request -> {
+			asked.add(request.key());
+			return LrclibClient.Result.NOT_FOUND;
+		}, cache, attempt -> 30, on::get);
+		service.load(track);
+		settle();
+
+		write(NAME + ".lrc", "");
+		service.retry();
+		settle();
+
+		assertEquals(LyricsService.State.READY, service.state());
+		assertEquals(LyricsService.Note.NOTHING_NEWER, service.snapshot().note());
+		assertEquals("A made-up line from the file", firstLine(service));
+		assertEquals(List.of(track.key()), asked);
+
+		write(NAME + ".lrc", "[00:01.00]Words from the completed save");
+		service.retry();
+		settle();
+
+		assertEquals(track, service.track());
+		assertEquals(LyricsService.State.READY, service.state());
+		assertEquals(LyricsService.Note.NONE, service.snapshot().note());
+		assertTrue(service.lyrics().fromFile());
+		assertEquals("Words from the completed save", firstLine(service));
+		assertEquals(List.of(track.key()), asked);
+	}
+
+	@Test
 	void lateNoMatchDoesNotReplaceLyricsFromANewLocalFile() throws Exception {
 		Path audio = write(NAME + ".flac", "");
 		Track track = song(address(audio));
