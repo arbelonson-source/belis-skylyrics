@@ -1,5 +1,5 @@
 # Run with EMPTY_MEDIA_CHECK=true in a fresh D-Bus session without media players.
-# Signal check-mpris-player.py to start after player-during-demo-started.png is saved.
+# Signal check-mpris-player.py to start after demo-uninterrupted-started.png is saved.
 gui 2
 sleep 2
 shot player-during-demo-no-player
@@ -12,8 +12,9 @@ sleep 0.5
 shot player-during-demo-toggle-focused
 key space
 sleep 2
-shot player-during-demo-started
+shot demo-uninterrupted-started
 sleep 5
+shot demo-uninterrupted-while-vlc-plays
 key space
 sleep 5
 shot player-during-demo-stopped
@@ -25,4 +26,4 @@ type status
 sleep 0.5
 key enter
 sleep 1
-shot player-after-demo-status
+shot demo-uninterrupted-after-exit
