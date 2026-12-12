@@ -668,6 +668,38 @@ class LocalLrcTest {
 	}
 
 	@Test
+	void lateRemoteLyricsDoNotReplaceTheNextTracksLocalFile() throws Exception {
+		Track first = song("First Song", address(write("First Song.flac", "")));
+		Track next = song("Next Song", address(write("Next Song.flac", "")));
+		write("Next Song.lrc", FILE_LINES);
+		CompletableFuture<Void> lookupStarted = new CompletableFuture<>();
+		CompletableFuture<LrclibClient.Result> remoteAnswer = new CompletableFuture<>();
+		service = new LyricsService(request -> {
+			asked.add(request.key());
+			lookupStarted.complete(null);
+			return remoteAnswer.join();
+		}, cache, attempt -> 30, on::get);
+
+		try {
+			service.load(first);
+			lookupStarted.get(10, TimeUnit.SECONDS);
+			service.load(next);
+			assertEquals(next, service.track());
+			assertTrue(service.lyrics().isEmpty());
+		} finally {
+			remoteAnswer.complete(new LrclibClient.Result(SITE_LINES, null, false));
+		}
+		settle();
+
+		assertEquals(List.of(first.key()), asked);
+		assertEquals(next, service.track());
+		assertEquals(LyricsService.State.READY, service.state());
+		assertEquals(LyricsService.Note.NONE, service.snapshot().note());
+		assertTrue(service.lyrics().fromFile());
+		assertEquals("A made-up line from the file", firstLine(service));
+	}
+
+	@Test
 	void withLyricsOffNothingIsReadAndTurningThemOnReadsTheFile() throws Exception {
 		on.set(false);
 		Path audio = write(NAME + ".flac", "");
