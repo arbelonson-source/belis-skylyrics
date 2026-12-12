@@ -585,6 +585,38 @@ class LocalLrcTest {
 		service.retry();
 		waitFor(() -> "A made-up line from a site".equals(firstLine(service)), "the site's lyrics");
 		assertEquals(1, asked.size());
+		settle();
+		assertEquals(LyricsService.State.READY, service.state());
+		assertEquals(LyricsService.Note.NONE, service.snapshot().note());
+		assertFalse(service.lyrics().fromFile(), "the result should be shown as a site match");
+		assertTrue(service.lyrics().synced(), "the replacement is still timed");
+		assertEquals(1, savedFiles());
+	}
+
+	@Test
+	void noRemoteMatchAfterFileRemovalKeepsTheShownLyrics() throws Exception {
+		Path audio = write(NAME + ".flac", "");
+		Path sidecar = write(NAME + ".lrc", FILE_LINES);
+		Track track = song(address(audio));
+		service = new LyricsService(request -> {
+			asked.add(request.key());
+			return LrclibClient.Result.NOT_FOUND;
+		}, cache, attempt -> 30, on::get);
+
+		service.load(track);
+		settle();
+		assertEquals("A made-up line from the file", firstLine(service));
+		assertEquals(List.of(), asked);
+
+		Files.delete(sidecar);
+		service.retry();
+		settle();
+
+		assertEquals(List.of(track.key()), asked);
+		assertEquals(LyricsService.State.READY, service.state());
+		assertEquals(LyricsService.Note.NOTHING_NEWER, service.snapshot().note());
+		assertEquals("A made-up line from the file", firstLine(service));
+		assertEquals(0, savedFiles());
 	}
 
 	@Test
