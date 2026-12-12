@@ -546,15 +546,17 @@ class MacMediaSourceTest {
 
 	@ParameterizedTest
 	@CsvSource({
-		"'', Song One, New Spotify track, Spotify",
-		"music, Song Two, New Music track, Apple Music"
+		"'', false, Song One, Spotify, New Spotify track, Spotify",
+		"music, false, Song Two, Apple Music, New Music track, Apple Music",
+		"music, true, Song Two, Apple Music, New Spotify track, Spotify"
 	})
-	void leavingTheDemoRestoresMacPlayerSelection(String preference, String before, String after, String displayName)
+	void leavingTheDemoRestoresMacPlayerSelection(String preference, boolean musicClosed, String before,
+			String beforeApp, String after, String afterApp)
 			throws Exception {
 		FakeRunner runner = new FakeRunner();
 		runner.answer(SPOTIFY_PLAYING + MUSIC_PAUSED);
-		runner.answer(SPOTIFY_PLAYING.replace("Song One", "New Spotify track")
-				+ MUSIC_PAUSED.replace("Song Two", "New Music track"));
+		String musicAfter = musicClosed ? "Music\tquit\n" : MUSIC_PAUSED.replace("Song Two", "New Music track");
+		runner.answer(SPOTIFY_PLAYING.replace("Song One", "New Spotify track") + musicAfter);
 		AtomicBoolean demo = new AtomicBoolean();
 		MediaTracker tracker = new MediaTracker(new MacMediaSource(() -> preference, runner, 0), demo::get);
 		LinkedBlockingQueue<Track> changes = new LinkedBlockingQueue<>();
@@ -562,7 +564,7 @@ class MacMediaSourceTest {
 		try {
 			tracker.refresh();
 			assertEquals(before, changes.poll(20, TimeUnit.SECONDS).title());
-			assertEquals(displayName, tracker.sourceName());
+			assertEquals(beforeApp, tracker.sourceName());
 
 			demo.set(true);
 			tracker.refresh();
@@ -571,7 +573,7 @@ class MacMediaSourceTest {
 			demo.set(false);
 			tracker.refresh();
 			assertEquals(after, changes.poll(20, TimeUnit.SECONDS).title());
-			assertEquals(displayName, tracker.sourceName());
+			assertEquals(afterApp, tracker.sourceName());
 		} finally {
 			tracker.shutdown();
 		}
