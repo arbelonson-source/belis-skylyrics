@@ -1,0 +1,50 @@
+# Start both isolated players, then close VLC when demo-saved-vlc-started.png is saved.
+gui 2
+sleep 2
+key f ctrl
+sleep 0.5
+type which app to follow
+sleep 0.5
+key enter
+sleep 0.5
+key right
+sleep 0.4
+key right
+sleep 0.4
+key right
+sleep 0.4
+key right
+sleep 0.4
+key right
+sleep 0.4
+key escape
+expect sent key escape to SkyLyricsScreen
+sleep 2
+shot demo-close-preferred-playing
+key f ctrl
+sleep 0.5
+type demo song
+sleep 0.5
+key enter
+sleep 0.5
+shot demo-close-toggle-focused
+key space
+sleep 2
+shot demo-saved-vlc-started
+sleep 5
+key space
+sleep 5
+shot demo-close-stopped
+key escape
+expect sent key escape to SkyLyricsScreen
+key f ctrl
+sleep 0.5
+type status
+sleep 0.5
+key enter
+sleep 1
+shot demo-close-status
+key escape
+expect sent key escape to SkyLyricsScreen
+key escape
+expect sent key escape to SkyLyricsScreen
