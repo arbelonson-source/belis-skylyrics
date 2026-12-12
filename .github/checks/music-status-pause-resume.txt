@@ -1,5 +1,6 @@
 # Start an isolated VLC fixture with a timed local lyric, and change its state after each capture.
 set nowPlayingHud true
+set recordCard true
 set barLyrics true
 set hideWhenPaused true
 gui 2
@@ -10,11 +11,14 @@ type status
 sleep 0.5
 key enter
 sleep 1
-shot status-native-playing
+shot status-visibility-playing
 sleep 7
-shot status-native-paused
+shot status-visibility-paused
+set hideWhenPaused false
+sleep 3
+shot status-visibility-paused-shown
 sleep 7
-shot status-native-resumed
+shot status-visibility-resumed
 key escape
 expect sent key escape to SkyLyricsScreen
 key escape
