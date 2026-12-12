@@ -11,6 +11,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -617,6 +618,37 @@ class LocalLrcTest {
 		assertEquals(LyricsService.Note.NOTHING_NEWER, service.snapshot().note());
 		assertEquals("A made-up line from the file", firstLine(service));
 		assertEquals(0, savedFiles());
+	}
+
+	@Test
+	void lateNoMatchDoesNotReplaceLyricsFromANewLocalFile() throws Exception {
+		Path audio = write(NAME + ".flac", "");
+		Track track = song(address(audio));
+		CompletableFuture<Void> lookupStarted = new CompletableFuture<>();
+		CompletableFuture<LrclibClient.Result> remoteAnswer = new CompletableFuture<>();
+		service = new LyricsService(request -> {
+			asked.add(request.key());
+			lookupStarted.complete(null);
+			return remoteAnswer.join();
+		}, cache, attempt -> 30, on::get);
+
+		try {
+			service.load(track);
+			lookupStarted.get(10, TimeUnit.SECONDS);
+			write(NAME + ".lrc", FILE_LINES);
+			service.retry();
+			assertEquals(LyricsService.State.LOADING, service.state());
+		} finally {
+			// The worker handles one request at a time. Release the canceled lookup before the retry can read the file.
+			remoteAnswer.complete(LrclibClient.Result.NOT_FOUND);
+		}
+		settle();
+
+		assertEquals(List.of(track.key()), asked);
+		assertEquals(LyricsService.State.READY, service.state());
+		assertEquals(LyricsService.Note.NONE, service.snapshot().note());
+		assertTrue(service.lyrics().fromFile());
+		assertEquals("A made-up line from the file", firstLine(service));
 	}
 
 	@Test
