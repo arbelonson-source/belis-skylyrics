@@ -34,6 +34,12 @@ shot music-short-step-four
 key down
 sleep 0.4
 shot music-short-step-five
+resize 800x480
+sleep 2
+shot music-focus-after-resize
+key space
+expect sent key space to SkyLyricsScreen
+shot music-focus-toggle-after-resize
 key down
 sleep 0.4
 shot music-short-step-six
