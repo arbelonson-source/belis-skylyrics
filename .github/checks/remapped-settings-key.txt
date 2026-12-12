@@ -1,0 +1,11 @@
+# Both key presses go through the game's normal input path on its private Xvfb display.
+bind skylyrics.open_settings k
+expect key.skylyrics.open_settings is on key.keyboard.k
+xkey j
+sleep 1
+shot remap-old-key
+xkey k
+sleep 1
+shot remap-new-key
+key escape
+expect sent key escape to SkyLyricsScreen
