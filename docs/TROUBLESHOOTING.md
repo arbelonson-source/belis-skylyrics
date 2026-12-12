@@ -132,7 +132,7 @@ On a Mac the mod can see only two apps: **Spotify** and Apple's **Music** app. m
 
 **Allow your launcher to control Spotify and Music.** The first time, macOS shows a message like *"Minecraft" wants access to control "Spotify"*. Click **OK**. The name in the message is the app that started the game: Minecraft for the official launcher, but Prism Launcher, MultiMC, Modrinth App, CurseForge, Terminal or "java" for others. Until you answer, the Music tab says it is waiting for Spotify or Music.
 
-If **Music → Status** says **No Spotify or Music playing**, start a song in the Spotify or Apple Music desktop app. A browser tab on macOS will leave this status unchanged.
+If **Music → Status** says **No Spotify or Music playing**, start a song in the Spotify or Apple Music desktop app. Playing Spotify in a browser leaves that desktop-player status unchanged. To follow Spotify from a browser, phone or another computer, choose **Spotify Web** under **Music → Player** and follow the [Spotify Web setup steps](FAQ.md#can-it-follow-spotify-on-my-phone-or-another-computer).
 
 If you clicked **Don't Allow**, the Music tab says "Allow your launcher (Minecraft, Prism Launcher…) to control Spotify in System Settings → Privacy & Security → Automation". To fix it:
 

@@ -52,6 +52,8 @@ Yes. Open the settings with **J**, go to the **Music** tab and change **Player**
 
 ## Can it follow Spotify on my phone or another computer?
 
+On macOS, choose **Spotify Web** under **Music → Player** if you want SkyLyrics to follow Spotify in a browser. **Auto** checks the desktop apps.
+
 Yes, with **Spotify Web**. The mod then follows your Spotify account instead of a player on this computer, so it works when the song plays on your phone or another computer. Spotify makes you set up a small free app of your own once:
 
 1. Open the settings with **J**, go to the **Music** tab and set **Player** to **Spotify Web**. A **Spotify account** section appears.
