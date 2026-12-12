@@ -571,6 +571,16 @@ class LocalLrcTest {
 	}
 
 	@Test
+	void timedTxtIsUsedWhenLrcHasNoTimedLines() throws Exception {
+		Path audio = write(NAME + ".flac", "");
+		write(NAME + ".lrc", "An untimed lyric line");
+		write(NAME + ".txt", FILE_LINES);
+		playAndWaitForLyrics(address(audio));
+		assertEquals("A made-up line from the file", firstLine(service));
+		assertEquals(List.of(), asked);
+	}
+
+	@Test
 	void timedLrcTakesPriorityOverTimedTxt() throws Exception {
 		Path audio = write(NAME + ".flac", "");
 		write(NAME + ".lrc", FILE_LINES);
