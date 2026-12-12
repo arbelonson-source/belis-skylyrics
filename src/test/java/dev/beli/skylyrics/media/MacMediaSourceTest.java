@@ -13,6 +13,9 @@ import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
@@ -537,6 +540,33 @@ class MacMediaSourceTest {
 		assertEquals(1, a.players().size());
 		assertEquals(List.of(new MacMediaSource.Failure(MacMediaSource.SPOTIFY, -1743, "Not authorized to send Apple events to Spotify.")),
 				a.failures());
+	}
+
+	@Test
+	void leavingTheDemoRestoresThePreferredMacPlayer() throws Exception {
+		FakeRunner runner = new FakeRunner();
+		runner.answer(SPOTIFY_PLAYING + MUSIC_PAUSED);
+		runner.answer(SPOTIFY_PLAYING + MUSIC_PAUSED.replace("Song Two", "New Music track"));
+		AtomicBoolean demo = new AtomicBoolean();
+		MediaTracker tracker = new MediaTracker(new MacMediaSource(() -> "music", runner, 0), demo::get);
+		LinkedBlockingQueue<Track> changes = new LinkedBlockingQueue<>();
+		tracker.onTrackChange(changes::add);
+		try {
+			tracker.refresh();
+			assertEquals("Song Two", changes.poll(20, TimeUnit.SECONDS).title());
+			assertEquals("Apple Music", tracker.sourceName());
+
+			demo.set(true);
+			tracker.refresh();
+			assertEquals(DemoSource.PLAYER, changes.poll(20, TimeUnit.SECONDS).player());
+
+			demo.set(false);
+			tracker.refresh();
+			assertEquals("New Music track", changes.poll(20, TimeUnit.SECONDS).title());
+			assertEquals("Apple Music", tracker.sourceName());
+		} finally {
+			tracker.shutdown();
+		}
 	}
 
 	@Test
