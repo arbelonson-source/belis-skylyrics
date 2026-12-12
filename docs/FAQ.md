@@ -146,7 +146,7 @@ Yes. Turn on **View lock** under **Lyrics → Position**. The lyrics are pinned 
 
 ## How do I open the settings?
 
-Press **J** in game. If you have [Mod Menu](https://modrinth.com/mod/modmenu), you can also open them from the mod list: find Beli's SkyLyrics and click the settings button. Changes show right away on the lyrics behind the screen. The **Preview** button hides the settings for a moment so you can see the whole sky (click or press any key to come back). The **Music** tab also has previous, play/pause and next buttons, and you can click the progress bar to jump in the song.
+Press **J** in game, or use your **Open settings** key if you changed it. If the shortcut is unbound and you have [Mod Menu](https://modrinth.com/mod/modmenu), open the mod list, select **Beli's SkyLyrics**, and click the settings button. You can also assign a key under **Options → Controls → Key Binds → Beli's SkyLyrics**. Changes show right away on the lyrics behind the screen. The **Preview** button hides the settings for a moment so you can see the whole sky (click or press any key to come back). The **Music** tab also has previous, play/pause and next buttons, and you can click the progress bar to jump in the song.
 
 ## Can I use the settings with the keyboard?
 
