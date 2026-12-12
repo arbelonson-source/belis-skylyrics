@@ -21,7 +21,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.EnumSource;
 
 import dev.beli.skylyrics.media.Track;
 
@@ -749,9 +749,11 @@ class LocalLrcTest {
 		assertEquals(List.of(track.key()), asked);
 	}
 
-	@ParameterizedTest(name = "provider unavailable: {0}")
-	@ValueSource(booleans = {false, true})
-	void lateLookupDoesNotReplaceLyricsFromANewLocalFile(boolean unavailable) throws Exception {
+	private enum LateAnswer { NO_MATCH, UNAVAILABLE, MATCH }
+
+	@ParameterizedTest
+	@EnumSource(LateAnswer.class)
+	void lateLookupDoesNotReplaceLyricsFromANewLocalFile(LateAnswer answer) throws Exception {
 		Path audio = write(NAME + ".flac", "");
 		Track track = song(address(audio));
 		CompletableFuture<Void> lookupStarted = new CompletableFuture<>();
@@ -760,10 +762,11 @@ class LocalLrcTest {
 			asked.add(request.key());
 			lookupStarted.complete(null);
 			remoteAnswer.join();
-			if (unavailable) {
-				throw new IOException("the lyrics site is unavailable");
-			}
-			return LrclibClient.Result.NOT_FOUND;
+			return switch (answer) {
+				case NO_MATCH -> LrclibClient.Result.NOT_FOUND;
+				case UNAVAILABLE -> throw new IOException("the lyrics site is unavailable");
+				case MATCH -> new LrclibClient.Result(SITE_LINES, null, false);
+			};
 		}, cache, attempt -> 30, on::get);
 
 		try {
