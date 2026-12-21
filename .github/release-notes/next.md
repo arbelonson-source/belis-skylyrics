@@ -2,7 +2,7 @@
 
 ### In short
 
-This release makes the World lyrics readable with a shader pack and adds a "Look again" button for wrong lyrics. It also makes the song library, the settings search and the title-screen lyrics behave better, makes lyrics and song names come out right in more cases, makes the updater safer in modpacks and on Quilt, and keeps private details out of the game log.
+This release adds Minecraft 26.4, Japanese, Chinese and Korean menus and controller support in SkyLyrics' own screens, makes the World lyrics readable with a shader pack, makes the Minimal and Retro looks readable at noon, and adds a "Look again" button for wrong lyrics. It also keeps the lyrics in time with a player whose clock runs a little off, makes the song library, the settings search and the title-screen lyrics behave better, makes lyrics and song names come out right in more cases, makes the updater safer in modpacks and on Quilt, and keeps private details out of the game log.
 
 ### New
 
@@ -10,7 +10,7 @@ This release makes the World lyrics readable with a shader pack and adds a "Look
 - **Chinese (Simplified).** SkyLyrics' menus, tour and messages are now in Simplified Chinese. *(seen in a test game)*
 - **Korean.** SkyLyrics' menus, tour and messages are now in Korean. *(seen in a test game)*
 - **Minecraft 26.4.** SkyLyrics now also runs on Minecraft 26.4. *(seen in a test game)*
-- **Look again for lyrics.** The Lyrics row on the Music tab now has a "Look again" button when lyrics were found, not only when none were: if the lyrics shown are for the wrong song, or a lyrics site has since fixed them, it asks the sites once more for this song, and the saved copy is replaced only when the new search finds something. If it finds nothing or can't reach the sites, you keep the lyrics you had and the row says so. Nothing is asked in the background, only when you click. *(tested only)*
+- **Look again for lyrics.** The Lyrics row on the Music tab now has a "Look again" button when lyrics were found, not only when none were: if the lyrics shown are for the wrong song, or a lyrics site has since fixed them, it asks the sites once more for this song, and the saved copy is replaced only when the new search finds something. If it finds nothing or can't reach the sites, you keep the lyrics you had and the row says so. Nothing is asked in the background, only when you click. *(partly seen in a test game, the rest tested only)*
 - **Controllers.** SkyLyrics' settings and song library work with a controller (Controlify): the D-pad moves over the rows and covers, A presses, B goes back, and LB and RB change tab; with the Narrator on, each row, cover and tab the controller lands on is read out. *(partly seen in a test game, the rest tested only)*
 
 ### Changed
