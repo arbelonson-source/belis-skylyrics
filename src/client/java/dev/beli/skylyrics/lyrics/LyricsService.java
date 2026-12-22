@@ -810,7 +810,8 @@ public final class LyricsService {
 		}
 		if (result.plain() != null) {
 			Lyrics parsed = LrcParser.parsePlain(result.plain(), lengthMs);
-			if (!parsed.isEmpty()) {
+			// Words, or only markers like "(Instrumental)": an instrumental, as the same text timed is
+			if (!parsed.isEmpty() || parsed.instrumental()) {
 				return parsed;
 			}
 		}
