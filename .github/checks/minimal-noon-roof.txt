@@ -1,0 +1,41 @@
+# Release review finding 2 (Q-B17): Minimal and Retro darken the sung word near noon (D23) by the sun's height and rain
+# only, so under a roof or in a cave at noon the word may go near black on a dark background. Play on 1.21.11:
+#   gh workflow run screenshots.yml --ref <branch> -f version=1.21.11 -f script=.github/checks/minimal-noon-roof.txt
+# What to look for: roof-1-open-sky (Minimal at noon under the open sky: dark sung word, readable against the sky, as
+# D23 meant) and roof-2-under-roof (same moment under a stone roof: is the sung word near black against a dark screen?).
+# Expected since fix/noonRoofB267: under the roof the sung words keep Minimal's own pale colour and shadow and read clearly.
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+cmd weather clear
+look 0 -20
+sleep 4
+# Minimal (as themes236.txt)
+set layout LINES
+set colorMode FIXED
+set color 16777215
+set smoothFont false
+set scriptFont false
+set boldFont false
+set roundFont false
+set depth false
+set glow 0
+set glowPick false
+set glowColor 16748504
+set pulse false
+set opacity 0.85
+set sky OFF
+set skyStrength 0.7
+set size 0.75
+set animation FADE
+set uppercase false
+set worldFlow false
+sleep 3
+shot roof-1-open-sky
+cmd execute as @p at @s run fill ~-8 ~3 ~-8 ~8 ~3 ~8 minecraft:stone
+cmd execute as @p at @s run fill ~-8 ~ ~-8 ~8 ~2 ~-8 minecraft:stone
+cmd execute as @p at @s run fill ~-8 ~ ~8 ~8 ~2 ~8 minecraft:stone
+cmd execute as @p at @s run fill ~-8 ~ ~-8 ~-8 ~2 ~8 minecraft:stone
+cmd execute as @p at @s run fill ~8 ~ ~-8 ~8 ~2 ~8 minecraft:stone
+sleep 4
+shot roof-2-under-roof

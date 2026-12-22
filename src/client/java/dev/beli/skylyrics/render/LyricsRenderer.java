@@ -177,6 +177,11 @@ public final class LyricsRenderer {
 	static final float NEXT_ALPHA_NOON = 0.95f;
 	/** From this far into the blend the darkened words go without the drop shadow, which would smear dark letters. */
 	private static final float NOON_BARE = 0.75f;
+	/**
+	 * The noon darkening is for words seen against the bright sky, so it needs the open sky over the camera: none at this
+	 * sky light or less (under a roof, in a cave, deep in a forest), fully at 15 (nothing overhead), blended between.
+	 */
+	static final int OPEN_SKY_FROM = 11;
 	/** The light copy is this much brighter than the face. */
 	private static final float DEPTH_LIGHT = 1.035f;
 	/** How far apart the layers behind the text sit in the world, in text units. */
@@ -195,6 +200,8 @@ public final class LyricsRenderer {
 	private boolean light;
 	private float visibility;
 	private float daylight;
+	/** How much of the open sky the camera sees, 0 to 1, eased like the daylight so a doorway doesn't flicker. */
+	private float skyView = 1;
 	/** The noon darkening of the look in use, and the settings and time it was worked out for. */
 	private float lookInk;
 	private @Nullable SkyLyricsConfig lookInkCfg;
@@ -2007,7 +2014,7 @@ public final class LyricsRenderer {
 			this.wrapWidth = wrapWidth;
 			this.view = view;
 			this.base = LyricsFont.sky(cfg);
-			float blend = noonBlend(daylight);
+			float blend = noonBlend(daylight, skyView);
 			float dark = blend > 0 ? lookInk(cfg) : 0;
 			this.noon = dark > 0 ? blend : 0;
 			this.ink = blend * dark;
@@ -3112,6 +3119,7 @@ public final class LyricsRenderer {
 		ClientLevel level = mc.level;
 		float target = 0;
 		float sun = 0;
+		float view = 1;
 		if (level != null && SkyEffects.overworldSky(level)) {
 			float partial = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
 			float height = SkyEffects.sunHeight(level, camera, partial);
@@ -3119,8 +3127,10 @@ public final class LyricsRenderer {
 				target = daylight(height, level.getRainLevel(partial));
 			}
 			sun = sunUp(height);
+			view = skyView(Visibility.skyLight(level, camera.blockPosition()));
 		}
 		sunlight = approach(sunlight, sun, dt * 2f);
+		skyView = approach(skyView, view, dt * 2f);
 		daylight = approach(daylight, Math.max(target, BACKDROP * backdrop), dt * 2f);
 	}
 
@@ -3153,6 +3163,19 @@ public final class LyricsRenderer {
 	/** How far into the noon darkening a {@code day} of daylight is, 0 to 1. */
 	static float noonBlend(float day) {
 		return Mth.clamp((day - NOON_FROM) / (NOON_FULL - NOON_FROM), 0, 1);
+	}
+
+	/**
+	 * {@link #noonBlend(float)} for a camera that sees {@code view} of the open sky ({@link #skyView(int)}): under a roof
+	 * or in a cave at noon the screen behind the words is dark, so they keep their own pale colour and their shadow.
+	 */
+	static float noonBlend(float day, float view) {
+		return noonBlend(day) * Mth.clamp(view, 0, 1);
+	}
+
+	/** How much of the open sky a camera with this sky light (0 to 15) sees: 0 up to {@link #OPEN_SKY_FROM}, 1 at 15. */
+	static float skyView(int skyLight) {
+		return Mth.clamp((skyLight - OPEN_SKY_FROM) / (float) (15 - OPEN_SKY_FROM), 0, 1);
 	}
 
 	/** How far toward black the words of {@code look} go at noon; 0 for the looks that read as they are, and for Custom. */
