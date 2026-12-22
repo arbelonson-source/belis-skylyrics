@@ -222,7 +222,7 @@ In a file called `skylyrics.json` in the `config` folder of your Minecraft folde
 
 Two Minecraft games open at once can share one folder: when one saves, it keeps what the other changed. If Windows, an antivirus or OneDrive holds a file for a moment, the mod tries again, and settings are saved in the background, so the game doesn't pause while they are written; a settings file it still can't read is left alone, not overwritten with defaults.
 
-To share the settings between game folders, make `config/skylyrics.json` in each one a symbolic link to one shared file (the **Recently heard** list and the Spotify sign-in can be shared the same way). Saving keeps the link a link, also when the shared file isn't there yet: the first save makes it. A hard link becomes a file of its own at the first save, and so does a symbolic link whose folder isn't there (a drive that isn't plugged in).
+With separate game folders, each profile normally keeps its own settings. To share the settings between game folders, make `config/skylyrics.json` in each one a symbolic link to one shared file (the **Recently heard** list and the Spotify sign-in can be shared the same way). Saving keeps the link a link, also when the shared file isn't there yet: the first save makes it. A hard link becomes a file of its own at the first save, and so does a symbolic link whose folder isn't there (a drive that isn't plugged in).
 
 ## Can two Minecraft versions share one folder?
 
