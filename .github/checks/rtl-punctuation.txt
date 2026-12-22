@@ -1,0 +1,18 @@
+# Render fix (fix/renderHuntB264): in a Hebrew line, a piece with no Hebrew of its own ("2024," or "Hi!") put its
+# punctuation on the right; it belongs on the left (",2024" and "!Hi"). Play on 1.21.11 against main and the fix:
+#   gh workflow run screenshots.yml --ref <branch> -f version=1.21.11 -f mod_ref=<main or fix/renderHuntB264> -f script=.github/checks/rtl-punctuation.txt
+# What to look for in rtl-lines, rtl-arc, rtl-world: the comma after 2024 and the "!" after Hi on their left side with the fix.
+cmd time set midnight
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+look 0 -20
+lines שנה 2024, טובה | שלום Hi! עולם | שנה 2024, טובה
+set layout LINES
+sleep 4
+shot rtl-lines
+set layout ARC
+sleep 4
+shot rtl-arc
+set layout WORLD
+sleep 5
+shot rtl-world
