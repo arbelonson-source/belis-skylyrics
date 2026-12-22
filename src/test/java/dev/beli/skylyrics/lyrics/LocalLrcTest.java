@@ -11,6 +11,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -19,6 +20,8 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 import dev.beli.skylyrics.media.Track;
 
@@ -571,20 +574,291 @@ class LocalLrcTest {
 	}
 
 	@Test
+	void sameTitleWithADifferentAudioFileUsesItsOwnLyrics() throws Exception {
+		Track first = song(address(write("First Recording.flac", "")));
+		Track second = song(address(write("Second Recording.flac", "")));
+		write("First Recording.lrc", "[00:01.00]Words from the first recording");
+		write("Second Recording.lrc", "[00:01.00]Words from the second recording");
+
+		playAndWaitForLyrics(first);
+		assertEquals("Words from the first recording", firstLine(service));
+		service.load(second);
+		settle();
+
+		assertEquals(second, service.track());
+		assertEquals(LyricsService.State.READY, service.state());
+		assertEquals(LyricsService.Note.NONE, service.snapshot().note());
+		assertTrue(service.lyrics().fromFile());
+		assertEquals("Words from the second recording", firstLine(service));
+
+		service.load(first);
+		settle();
+		assertEquals(first, service.track());
+		assertEquals("Words from the first recording", firstLine(service));
+		assertTrue(asked.isEmpty());
+	}
+
+	@Test
+	void movedAudioUsesItsNewSidecarWithoutChangingTheSavedSiteResult() throws Exception {
+		Path original = write("Original.flac", "");
+		Track first = song(address(original));
+		playAndWaitForLyrics(first);
+		settle();
+		assertEquals("A made-up line from a site", firstLine(service));
+		assertEquals(1, savedFiles());
+
+		Path saved;
+		try (Stream<Path> files = Files.list(cache)) {
+			saved = files.filter(file -> file.toString().endsWith(".json")).findFirst().orElseThrow();
+		}
+		String before = Files.readString(saved);
+		Path renamed = Files.move(original, music.resolve("Café Recording.flac"));
+		write("Café Recording.lrc", FILE_LINES);
+		Track moved = song(address(renamed));
+		assertEquals(first.key(), moved.key());
+		service.load(moved);
+		settle();
+
+		assertEquals(moved, service.track());
+		assertEquals(LyricsService.State.READY, service.state());
+		assertTrue(service.lyrics().fromFile());
+		assertEquals("A made-up line from the file", firstLine(service));
+		assertEquals(List.of(first.key()), asked);
+		assertEquals(1, savedFiles());
+		assertEquals(before, Files.readString(saved));
+	}
+
+	@Test
 	void retryReadsTheFileAgain() throws Exception {
 		Path audio = write(NAME + ".flac", "");
 		write(NAME + ".lrc", FILE_LINES);
 		playAndWaitForLyrics(address(audio));
 		assertEquals("A made-up line from the file", firstLine(service));
-		write(NAME + ".lrc", "[00:02.00]An edited made-up line\n[00:06.00]One more edited line");
+		Path replacement = write(NAME + ".lrc.tmp", "[00:02.00]An edited made-up line\n[00:06.00]One more edited line");
+		Files.move(replacement, music.resolve(NAME + ".lrc"), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
 		service.retry();
-		waitFor(() -> "An edited made-up line".equals(firstLine(service)), "the edited file");
+		waitFor(() -> "An edited made-up line".equals(firstLine(service)), "the replacement file");
+		assertEquals(LyricsService.State.READY, service.state());
+		assertEquals(LyricsService.Note.NONE, service.snapshot().note());
+		assertTrue(service.lyrics().fromFile());
 		assertEquals(List.of(), asked);
 		// The file goes away: a Retry asks the sites, as for any song
 		Files.delete(music.resolve(NAME + ".lrc"));
 		service.retry();
 		waitFor(() -> "A made-up line from a site".equals(firstLine(service)), "the site's lyrics");
 		assertEquals(1, asked.size());
+		settle();
+		assertEquals(LyricsService.State.READY, service.state());
+		assertEquals(LyricsService.Note.NONE, service.snapshot().note());
+		assertFalse(service.lyrics().fromFile(), "the result should be shown as a site match");
+		assertTrue(service.lyrics().synced(), "the replacement is still timed");
+		assertEquals(1, savedFiles());
+	}
+
+	@Test
+	void noRemoteMatchAfterFileRemovalKeepsTheShownLyrics() throws Exception {
+		Path audio = write(NAME + ".flac", "");
+		Path sidecar = write(NAME + ".lrc", FILE_LINES);
+		Track track = song(address(audio));
+		service = new LyricsService(request -> {
+			asked.add(request.key());
+			return LrclibClient.Result.NOT_FOUND;
+		}, cache, attempt -> 30, on::get);
+
+		service.load(track);
+		settle();
+		assertEquals("A made-up line from the file", firstLine(service));
+		assertEquals(List.of(), asked);
+
+		Files.delete(sidecar);
+		service.retry();
+		settle();
+
+		assertEquals(List.of(track.key()), asked);
+		assertEquals(LyricsService.State.READY, service.state());
+		assertEquals(LyricsService.Note.NOTHING_NEWER, service.snapshot().note());
+		assertEquals("A made-up line from the file", firstLine(service));
+		assertEquals(0, savedFiles());
+
+		write(NAME + ".lrc", "[00:01.00]A restored line from the file\n[00:05.00]Another restored line");
+		service.retry();
+		settle();
+
+		assertEquals(track, service.track());
+		assertEquals(LyricsService.State.READY, service.state());
+		assertEquals(LyricsService.Note.NONE, service.snapshot().note());
+		assertTrue(service.lyrics().fromFile());
+		assertEquals("A restored line from the file", firstLine(service));
+		assertEquals(List.of(track.key()), asked);
+		assertEquals(0, savedFiles());
+	}
+
+	@Test
+	void unavailableRefreshKeepsShownLocalLyricsAndLeavesTheSiteCacheIntact() throws Exception {
+		Track track = song(address(write(NAME + ".flac", "")));
+		AtomicBoolean unavailable = new AtomicBoolean();
+		service = new LyricsService(request -> {
+			if (unavailable.get()) {
+				asked.add(request.key());
+				throw new IOException("the lyrics site is unavailable");
+			}
+			return site.find(request);
+		}, cache, attempt -> 30, on::get);
+		service.load(track);
+		settle();
+		assertEquals("A made-up line from a site", firstLine(service));
+
+		Path saved;
+		try (Stream<Path> files = Files.list(cache)) {
+			saved = files.filter(file -> file.toString().endsWith(".json")).findFirst().orElseThrow();
+		}
+		String before = Files.readString(saved);
+
+		Path sidecar = write(NAME + ".lrc", FILE_LINES);
+		service.retry();
+		settle();
+		assertEquals("A made-up line from the file", firstLine(service));
+
+		Files.delete(sidecar);
+		unavailable.set(true);
+		service.retry();
+		settle();
+
+		assertEquals(track, service.track());
+		assertEquals(LyricsService.State.READY, service.state());
+		assertEquals(LyricsService.Note.UNREACHABLE, service.snapshot().note());
+		assertTrue(service.lyrics().fromFile());
+		assertEquals("A made-up line from the file", firstLine(service));
+		assertEquals(List.of(track.key(), track.key()), asked);
+		assertEquals(1, savedFiles());
+		assertEquals(before, Files.readString(saved));
+	}
+
+	@Test
+	void localLyricsRecoverFromAFailedFirstLookup() throws Exception {
+		Track track = song(address(write(NAME + ".flac", "")));
+		service = new LyricsService(request -> {
+			asked.add(request.key());
+			throw new IOException("the lyrics site is unavailable");
+		}, cache, attempt -> 60_000, on::get);
+		service.load(track);
+		waitFor(() -> service.state() == LyricsService.State.ERROR, "the first lookup error");
+		assertTrue(service.lyrics().isEmpty());
+		assertEquals(List.of(track.key()), asked);
+
+		write(NAME + ".lrc", FILE_LINES);
+		service.retry();
+		settle();
+
+		assertEquals(track, service.track());
+		assertEquals(LyricsService.State.READY, service.state());
+		assertEquals(LyricsService.Note.NONE, service.snapshot().note());
+		assertTrue(service.lyrics().fromFile());
+		assertEquals("A made-up line from the file", firstLine(service));
+		assertEquals(List.of(track.key()), asked, "the local file answers without another site request");
+	}
+
+	@Test
+	void emptyIntermediateSaveKeepsLyricsUntilTheEditorFinishes() throws Exception {
+		Track track = song(address(write(NAME + ".flac", "")));
+		write(NAME + ".lrc", FILE_LINES);
+		service = new LyricsService(request -> {
+			asked.add(request.key());
+			return LrclibClient.Result.NOT_FOUND;
+		}, cache, attempt -> 30, on::get);
+		service.load(track);
+		settle();
+
+		write(NAME + ".lrc", "");
+		service.retry();
+		settle();
+
+		assertEquals(LyricsService.State.READY, service.state());
+		assertEquals(LyricsService.Note.NOTHING_NEWER, service.snapshot().note());
+		assertEquals("A made-up line from the file", firstLine(service));
+		assertEquals(List.of(track.key()), asked);
+
+		write(NAME + ".lrc", "[00:01.00]Words from the completed save");
+		service.retry();
+		settle();
+
+		assertEquals(track, service.track());
+		assertEquals(LyricsService.State.READY, service.state());
+		assertEquals(LyricsService.Note.NONE, service.snapshot().note());
+		assertTrue(service.lyrics().fromFile());
+		assertEquals("Words from the completed save", firstLine(service));
+		assertEquals(List.of(track.key()), asked);
+	}
+
+	private enum LateAnswer { NO_MATCH, UNAVAILABLE, MATCH }
+
+	@ParameterizedTest
+	@EnumSource(LateAnswer.class)
+	void lateLookupDoesNotReplaceLyricsFromANewLocalFile(LateAnswer answer) throws Exception {
+		Path audio = write(NAME + ".flac", "");
+		Track track = song(address(audio));
+		CompletableFuture<Void> lookupStarted = new CompletableFuture<>();
+		CompletableFuture<Void> remoteAnswer = new CompletableFuture<>();
+		service = new LyricsService(request -> {
+			asked.add(request.key());
+			lookupStarted.complete(null);
+			remoteAnswer.join();
+			return switch (answer) {
+				case NO_MATCH -> LrclibClient.Result.NOT_FOUND;
+				case UNAVAILABLE -> throw new IOException("the lyrics site is unavailable");
+				case MATCH -> new LrclibClient.Result(SITE_LINES, null, false);
+			};
+		}, cache, attempt -> 30, on::get);
+
+		try {
+			service.load(track);
+			lookupStarted.get(10, TimeUnit.SECONDS);
+			write(NAME + ".lrc", FILE_LINES);
+			service.retry();
+			assertEquals(LyricsService.State.LOADING, service.state());
+		} finally {
+			// The worker handles one request at a time. Release the canceled lookup before the retry can read the file.
+			remoteAnswer.complete(null);
+		}
+		settle();
+
+		assertEquals(List.of(track.key()), asked);
+		assertEquals(LyricsService.State.READY, service.state());
+		assertEquals(LyricsService.Note.NONE, service.snapshot().note());
+		assertTrue(service.lyrics().fromFile());
+		assertEquals("A made-up line from the file", firstLine(service));
+	}
+
+	@Test
+	void lateRemoteLyricsDoNotReplaceTheNextTracksLocalFile() throws Exception {
+		Track first = song("First Song", address(write("First Song.flac", "")));
+		Track next = song("Next Song", address(write("Next Song.flac", "")));
+		write("Next Song.lrc", FILE_LINES);
+		CompletableFuture<Void> lookupStarted = new CompletableFuture<>();
+		CompletableFuture<LrclibClient.Result> remoteAnswer = new CompletableFuture<>();
+		service = new LyricsService(request -> {
+			asked.add(request.key());
+			lookupStarted.complete(null);
+			return remoteAnswer.join();
+		}, cache, attempt -> 30, on::get);
+
+		try {
+			service.load(first);
+			lookupStarted.get(10, TimeUnit.SECONDS);
+			service.load(next);
+			assertEquals(next, service.track());
+			assertTrue(service.lyrics().isEmpty());
+		} finally {
+			remoteAnswer.complete(new LrclibClient.Result(SITE_LINES, null, false));
+		}
+		settle();
+
+		assertEquals(List.of(first.key()), asked);
+		assertEquals(next, service.track());
+		assertEquals(LyricsService.State.READY, service.state());
+		assertEquals(LyricsService.Note.NONE, service.snapshot().note());
+		assertTrue(service.lyrics().fromFile());
+		assertEquals("A made-up line from the file", firstLine(service));
 	}
 
 	@Test
@@ -604,6 +878,39 @@ class LocalLrcTest {
 		waitFor(() -> service.state() == LyricsService.State.READY, "the lyrics");
 		assertEquals("A made-up line from the file", firstLine(service));
 		assertEquals(List.of(), asked);
+	}
+
+	@Test
+	void aRemovedFileIsNotRevivedWhenTheSongStartsAgainWithLyricsOff() throws Exception {
+		Path audio = write(NAME + ".flac", "");
+		Path sidecar = write(NAME + ".lrc", FILE_LINES);
+		Track track = song(address(audio));
+		service = new LyricsService(request -> {
+			asked.add(request.key());
+			return LrclibClient.Result.NOT_FOUND;
+		}, cache, attempt -> 30, on::get);
+		service.load(track);
+		settle();
+		assertTrue(service.lyrics().fromFile());
+
+		on.set(false);
+		Files.delete(sidecar);
+		service.wake();
+		assertEquals(LyricsService.State.READY, service.state(), "the current track keeps its loaded lyrics");
+		service.load(Track.NONE);
+		service.load(track);
+		assertEquals(LyricsService.State.IDLE, service.state());
+		assertTrue(service.lyrics().isEmpty());
+		assertTrue(asked.isEmpty());
+
+		on.set(true);
+		service.wake();
+		settle();
+
+		assertEquals(List.of(track.key()), asked);
+		assertEquals(LyricsService.State.NOT_FOUND, service.state());
+		assertEquals(LyricsService.Note.NONE, service.snapshot().note());
+		assertTrue(service.lyrics().isEmpty());
 	}
 
 	private long savedFiles() throws IOException {
