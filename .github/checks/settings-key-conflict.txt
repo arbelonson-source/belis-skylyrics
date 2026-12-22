@@ -1,0 +1,28 @@
+# Deliberately share the default Jump key, then show the conflict in Minecraft Key Binds.
+gui 2
+bind skylyrics.open_settings space
+expect key.skylyrics.open_settings is on key.keyboard.space
+close
+pause
+sleep 1
+press Options
+sleep 1
+press Controls
+sleep 1
+click 400 47
+sleep 1
+scroll -100
+sleep 1
+shot settings-key-conflict-controls
+scroll -100
+sleep 1
+shot settings-key-conflict-bottom
+click 395 195
+key j
+sleep 1
+shot settings-key-conflict-cleared
+close
+xkey j
+sleep 1
+key escape
+expect sent key escape to SkyLyricsScreen

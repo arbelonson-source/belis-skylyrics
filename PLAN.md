@@ -252,3 +252,4 @@ What "left" usually means: an equivalent mistake (the code behaves the same eith
 - 2026-12-11 06:23: night shift: batch 260 landed on main through PR #63 (the 0.9.1 store drafts match the release: 26.4, controllers, lyrics staying in time; the 13 new gallery pictures listed).
 - 2026-12-11 08:51: night shift: batch 261 landed on main through PR #64 (the controller test game works on 1.21.x too: SkyLyrics' controller support seen on Fabric 1.21.11 with Controlify 3, 20 of 20 checks).
 - 2026-12-11 10:50: night shift: batch 262 landed on main through PR #65 (the test games play with current Sodium, Iris, Mod Menu and WTHIT builds; Mod Menu only from its own repository).
+- 2026-12-11 12:19: night shift: batch 263 landed on main through PR #66 (tests only: the Windows music reader tests no longer fail by chance on a slow Windows machine).

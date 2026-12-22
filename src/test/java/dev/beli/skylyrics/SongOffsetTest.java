@@ -34,12 +34,17 @@ class SongOffsetTest {
 	}
 
 	@Test
-	void backToZeroForgetsTheSong() {
+	void backToZeroForgetsTheSongButKeepsGlobalTiming() {
 		SkyLyricsConfig cfg = new SkyLyricsConfig();
+		cfg.syncOffsetMs = 200;
 		Track a = track("Paper Moon", "Nova Lane", "spotify");
 		cfg.setSongOffset(a, 300);
+		assertEquals(500, cfg.offsetFor(a));
+
 		cfg.setSongOffset(a, 0);
+
 		assertTrue(cfg.songOffsets.isEmpty());
+		assertEquals(200, cfg.offsetFor(a));
 	}
 
 	@Test

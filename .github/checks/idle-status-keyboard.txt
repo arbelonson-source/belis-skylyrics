@@ -1,0 +1,18 @@
+# Run with EMPTY_MEDIA_CHECK=true inside a fresh D-Bus session.
+resize 1280x960
+guiscale 4
+gui 2
+sleep 2
+key f ctrl
+sleep 0.5
+type status
+sleep 0.5
+key enter
+sleep 1
+shot idle-status-search-focused
+key escape
+expect sent key escape to SkyLyricsScreen
+sleep 1
+shot idle-status-after-clearing-search
+key escape
+expect sent key escape to SkyLyricsScreen

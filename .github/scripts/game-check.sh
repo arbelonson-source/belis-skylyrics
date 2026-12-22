@@ -23,6 +23,7 @@
 # The script file has one test hook command per line (the list is in the Javadoc of DevTestHook.java), plus:
 #   # ...              a comment; blank lines are skipped too
 #   sleep <seconds>    waits (decimals are fine)
+#   xkey <letter>     sends a real key on the private Xvfb display (requires xdotool)
 #   wait <text>        waits up to 120 s for a game log line with that text, e.g. "wait world line starts over"
 #   expect <text>      like wait, but the run FAILS if no log line with that text (plain text) comes within 30 s. It looks
 #                      at what the game logged since the commands before it were sent, so put it right after them,
@@ -30,7 +31,7 @@
 # Commands on lines next to each other go to the game together and run in the same game tick, in order; a sleep,
 # wait or expect line (or the end of the file) sends what came before it. After sending, this waits until the game has read
 # them, every `shot` picture is saved and every `burst` is written, and warns about commands the hook couldn't run.
-# The game always plays the demo song: a script that turns demoMode off is refused before the game starts.
+# The game plays the demo song by default. EMPTY_MEDIA_CHECK=true starts with demo off for an isolated media session.
 set -euo pipefail
 
 VER=${1:?usage: game-check.sh <minecraft version> <script file>}
@@ -126,7 +127,7 @@ SCREEN_H=$((BASH_REMATCH[2] > 1080 ? BASH_REMATCH[2] : 1080))
 mapfile -t LINES < <(sed 's/\r$//' "$SCRIPT")
 for raw in "${LINES[@]}"; do
 	line=$(trim "$raw")
-	if [[ ${line,,} =~ ^set[[:space:]]+demomode([[:space:]]+(.*))?$ ]] && [ "$(trim "${BASH_REMATCH[2]}")" != true ]; then
+	if [ "${EMPTY_MEDIA_CHECK:-}" != true ] && [[ ${line,,} =~ ^set[[:space:]]+demomode([[:space:]]+(.*))?$ ]] && [ "$(trim "${BASH_REMATCH[2]}")" != true ]; then
 		fail "the script turns the demo song off (\"$line\"); checks always play the demo song"
 	fi
 	if [[ $line =~ ^sleep[[:space:]]+ ]] && ! [[ $line =~ ^sleep[[:space:]]+[0-9]+(\.[0-9]+)?$ ]]; then
@@ -165,6 +166,8 @@ if [ -n "$RELEASE_JAR" ]; then
 	cat > "$RUN/config/skylyrics.json" <<'EOF'
 { "demoMode": true, "updates": "INSTALL" }
 EOF
+elif [ "${EMPTY_MEDIA_CHECK:-}" = true ]; then
+	printf '%s\n' '{ "demoMode": false, "updates": "OFF" }' > "$RUN/config/skylyrics.json"
 elif [ -n "$NEW_PLAYER" ]; then
 	# A file with no "introSeen" counts as an old player's (the tour is skipped), so the flag is written out as false
 	cat > "$RUN/config/skylyrics.json" <<'EOF'
@@ -265,6 +268,7 @@ export SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER=skip
 export ALSOFT_DRIVERS=null
 start_game() { # the game in the background, its console in $1
 	LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 ${SCREEN_W}x${SCREEN_H}x24" \
+		bash -c 'printf "%s\n" "$DISPLAY" "$XAUTHORITY" > "$1"; shift; exec "$@"' bash "$OUT/game-display" \
 		./gradlew --no-configuration-cache ":$VER:runProductionClient" ${QUICK_PLAY:+-PquickPlay="$QUICK_PLAY"} -PwindowSize="$SIZE" ${LOADER:+-Ploader="$LOADER"} ${EXTRA_MODS_DIR:+-Pextra_mods_dir="$EXTRA_MODS_DIR"} ${RELEASE_JAR:+-Pjar_from_mods=true} \
 		> "$1" 2>&1 &
 	GAME=$!
@@ -295,9 +299,13 @@ wait_log() { # extended regex, seconds, from line [-F for plain text]: waits for
 await_world() { # settle seconds, console log: the mod has started (demo song on) and the world is open
 	wait_log "Beli's SkyLyrics .* ready" 1200 0 || fail "the mod didn't start" "$2"
 	ready=$(grep -m1 "Beli's SkyLyrics .* ready" "$LOG")
+	local expected_demo=true
+	if [ "${EMPTY_MEDIA_CHECK:-}" = true ]; then
+		expected_demo=false
+	fi
 	case $ready in
-		*"demo true"*) ;;
-		*) fail "the demo song is off: $ready" ;;
+		*"demo $expected_demo"*) ;;
+		*) fail "expected demo mode $expected_demo: $ready" ;;
 	esac
 	if [ -n "$NEW_PLAYER" ] && [ "$2" = "$OUT/game.log" ]; then
 		# Stays on the title screen (where the tour opens); the script joins the world itself
@@ -305,7 +313,8 @@ await_world() { # settle seconds, console log: the mod has started (demo song on
 		sleep 15
 		return 0
 	fi
-	wait_log "joined the game" 600 0 || fail "the world didn't open" "$LOG"
+	# Newer versions translate the join message when the client hosts the game.
+	wait_log "joined the game|logged in with entity id [0-9]+ at" 600 0 || fail "the world didn't open" "$LOG"
 	echo "In the world; letting the chunks and the demo song settle"
 	sleep "$1"
 }
@@ -393,6 +402,14 @@ for raw in "${LINES[@]}"; do
 			text=$(trim "${line#expect}")
 			echo "expecting: $text"
 			wait_log "$text" 30 "$SENT_AT" -F || fail "the log did not show what the script expects: $text" "$LOG"
+			;;
+		xkey\ *)
+			send
+			key=$(trim "${line#xkey}")
+			[[ $key =~ ^[a-z]$ ]] || fail "xkey needs one lowercase letter"
+			mapfile -t display_env < "$OUT/game-display"
+			[[ ${display_env[0]} =~ ^:[0-9]+$ && -f ${display_env[1]} ]] || fail "no authorized private Xvfb display"
+			DISPLAY=${display_env[0]} XAUTHORITY=${display_env[1]} xdotool key --clearmodifiers "$key" || fail "could not send $key to the private Xvfb display"
 			;;
 		*) BATCH+=("$line") ;;
 	esac

@@ -1,0 +1,16 @@
+unbind skylyrics.open_settings
+expect unbound key.skylyrics.open_settings
+screen com.terraformersmc.modmenu.gui.ModsScreen
+sleep 2
+shot unbound-mod-menu-list
+click 626 58
+sleep 2
+shot unbound-mod-menu-settings
+key escape
+expect sent key escape to SkyLyricsScreen
+sleep 1
+shot mod-menu-after-escape
+key tab
+expect sent key tab to ModsScreen
+sleep 0.5
+shot mod-menu-keyboard-focus
