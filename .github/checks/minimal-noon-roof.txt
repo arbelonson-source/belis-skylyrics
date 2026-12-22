@@ -31,10 +31,10 @@ set uppercase false
 set worldFlow false
 sleep 3
 shot roof-1-open-sky
-cmd fill ~-8 ~3 ~-8 ~8 ~3 ~8 minecraft:stone
-cmd fill ~-8 ~ ~-8 ~8 ~2 ~-8 minecraft:stone
-cmd fill ~-8 ~ ~8 ~8 ~2 ~8 minecraft:stone
-cmd fill ~-8 ~ ~-8 ~-8 ~2 ~8 minecraft:stone
-cmd fill ~8 ~ ~-8 ~8 ~2 ~8 minecraft:stone
+cmd execute as @p at @s run fill ~-8 ~3 ~-8 ~8 ~3 ~8 minecraft:stone
+cmd execute as @p at @s run fill ~-8 ~ ~-8 ~8 ~2 ~-8 minecraft:stone
+cmd execute as @p at @s run fill ~-8 ~ ~8 ~8 ~2 ~8 minecraft:stone
+cmd execute as @p at @s run fill ~-8 ~ ~-8 ~-8 ~2 ~8 minecraft:stone
+cmd execute as @p at @s run fill ~8 ~ ~-8 ~8 ~2 ~8 minecraft:stone
 sleep 4
 shot roof-2-under-roof
