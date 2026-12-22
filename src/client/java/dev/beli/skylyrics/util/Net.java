@@ -44,11 +44,16 @@ public final class Net {
 			if ((b[0] & 0xFE) == 0xFC) {
 				return true; // fc00::/7 unique local
 			}
-			// ::a.b.c.d (old IPv4-compatible), 64:ff9b::/96 and 64:ff9b:1::/48 (NAT64) carry an IPv4 address in the last four bytes
+			// ::a.b.c.d (old IPv4-compatible), ::ffff:a.b.c.d (IPv4-mapped: DNS can answer with it, and a connection to it reaches
+			// the IPv4 address), ::ffff:0:a.b.c.d (IPv4-translated), 64:ff9b::/96 and 64:ff9b:1::/48 (NAT64) carry an IPv4 address
+			// in the last four bytes
 			boolean compat = true;
-			for (int i = 0; i < 12; i++) {
+			for (int i = 0; i < 8; i++) {
 				compat &= b[i] == 0;
 			}
+			boolean mapped = compat && b[8] == 0 && b[9] == 0 && b[10] == (byte) 0xFF && b[11] == (byte) 0xFF;
+			boolean translated = compat && b[8] == (byte) 0xFF && b[9] == (byte) 0xFF && b[10] == 0 && b[11] == 0;
+			compat = compat && b[8] == 0 && b[9] == 0 && b[10] == 0 && b[11] == 0 || mapped || translated;
 			boolean nat64 = (b[0] & 0xFF) == 0x00 && (b[1] & 0xFF) == 0x64 && (b[2] & 0xFF) == 0xFF && (b[3] & 0xFF) == 0x9B;
 			boolean nat64Local = nat64 && b[4] == 0 && b[5] == 1;
 			for (int i = 4; i < 12; i++) {

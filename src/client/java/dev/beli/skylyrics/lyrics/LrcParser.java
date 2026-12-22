@@ -361,6 +361,8 @@ public final class LrcParser {
 			return Lyrics.NONE;
 		}
 		List<String> rows = new ArrayList<>();
+		// A row like "(Instrumental)" or "♪" was seen: text of nothing else is an instrumental, as timed text of only those is
+		boolean marked = false;
 		for (String raw : lines(text)) {
 			if (rows.size() >= MAX_LINES) {
 				break;
@@ -369,7 +371,12 @@ public final class LrcParser {
 			if (!SECTION.matcher(row).matches()) {
 				// "[Chorus] words" shows only the words, as on a timed line
 				row = LEADING_TAG.matcher(row).replaceFirst("");
-				rows.add(NOTES.matcher(FORMAT.matcher(row).replaceAll("")).matches() ? "" : row);
+				// "(Instrumental)", "(Guitar Solo)", notes: a break, as on a timed line, not words floating in the sky
+				if (isMarkerOnly(row)) {
+					marked |= !FORMAT.matcher(row).replaceAll("").isBlank();
+					row = "";
+				}
+				rows.add(row);
 			}
 		}
 		// Blank lines before the first words or after the last would only be an empty pause
@@ -380,7 +387,7 @@ public final class LrcParser {
 			rows.removeLast();
 		}
 		if (rows.isEmpty()) {
-			return Lyrics.NONE;
+			return marked ? Lyrics.INSTRUMENTAL : Lyrics.NONE;
 		}
 		long length = durationMs > 0 ? durationMs : rows.size() * 3500L;
 		long intro = Math.min(8000, length / 12);
