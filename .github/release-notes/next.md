@@ -55,4 +55,4 @@ This release adds Minecraft 26.4 and 26.4.1, Japanese, Chinese and Korean menus 
 
 ### Not finished yet on Minecraft 26.4
 
-On 26.4 and 26.4.1 a lyrics bar or Record card at the bottom of the screen only guesses where F3's text is, the sky's glowing extras (aurora, nebula, sparkles, shooting stars) can hide clouds behind them and, with See through blocks off, bits of far-away Sky lyrics, and water, ice and stained glass may paint over lyrics drawn in the world behind them.
+On 26.4 and 26.4.1 SkyLyrics can't yet see where F3's text is: a lyrics bar or Record card at the bottom of the screen goes by where that text usually ends, and lines you set F3 to always show don't push a top bar or Record card down. The sky's glowing extras (aurora, nebula, sparkles, shooting stars) can hide clouds behind them and, with See through blocks off, bits of far-away Sky lyrics, and water, ice and stained glass may paint over lyrics you see through them.
