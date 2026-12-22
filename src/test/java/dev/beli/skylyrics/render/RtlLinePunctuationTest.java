@@ -40,6 +40,7 @@ class RtlLinePunctuationTest {
 		assertEquals("hello", drawn("hello", true));
 		assertEquals("Hi there", drawn("Hi there", true));
 		assertEquals("2024", drawn("2024", true));
+		assertEquals("", drawn("", true));
 		assertArrayEquals(new int[] {0, 1, 2, 3, 4}, LyricsRenderer.Display.of("hello", true).logical());
 	}
 }

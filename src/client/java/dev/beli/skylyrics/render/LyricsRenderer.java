@@ -2685,8 +2685,9 @@ public final class LyricsRenderer {
 			}
 			int[] cluster = TextCut.clusterStarts(row);
 			// Only text read left to right may skip the reordering: a piece of a right-to-left line with no Hebrew or
-			// Arabic of its own ("2024," or "Hi!") still puts its punctuation on the line's side, the left
-			if (rightBase != Boolean.TRUE && !Bidi.requiresBidi(row.toCharArray(), 0, row.length())) {
+			// Arabic of its own ("2024," or "Hi!") still puts its punctuation on the line's side, the left (an empty row has
+			// nothing to reorder, and the reordering would refuse it)
+			if (n == 0 || rightBase != Boolean.TRUE && !Bidi.requiresBidi(row.toCharArray(), 0, row.length())) {
 				return dropMarks(new Display(cps, logical, cluster));
 			}
 			int[] charToCp = new int[row.length() + 1];
