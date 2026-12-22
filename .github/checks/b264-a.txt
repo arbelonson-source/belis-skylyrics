@@ -1,0 +1,126 @@
+# Night-shift checker, batch 264 (2026-12-22), Minecraft 26.1.2 on main's mod: things that shipped but were never seen in a
+# game, after a plain boot check.
+# Run it: gh workflow run screenshots.yml --ref check/b264 -f version=26.1.2 -f mod_ref=<main's commit> -f script=.github/checks/b264-a.txt
+#
+# What to look for:
+# 1. arc-night .. library: as boot264.txt (lyrics in the sky in Arc, Lines and World at night and noon, the settings, the
+#    song library), no SkyLyrics errors in the log.
+# 2. big-on-1_00.._03, big-on-2_.. and big-off-1_.., big-off-2_.. (v0.7.7 "One big word", on by default): the same two
+#    World lines ("Every word is written in the stars", then "Paint the night in purple shadows") with One big word on
+#    and off. On: one longer word clearly bigger than the rest. Off: the words close in size.
+# 3. lookagain-music: the Music tab's Lyrics row with its "Look again" button over the demo's lyrics (hook "lookagain on";
+#    no lookup is made).
+# 4. he-look-top, he-look-style, he-search-opacity, he-search-drawontop: in Hebrew, the Opacity slider says "אטימות" (not
+#    "transparency") and Draw on top's first choice says "אוטומטי" (not the word for a car).
+
+# 1. boot264.txt, without its quit
+set growWord true
+cmd weather clear
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+cmd time set midnight
+set layout ARC
+set layer AUTO
+look 0 -12
+sleep 12
+where
+shot arc-night
+sleep 3
+shot arc-night-2
+cmd time set noon
+look 0 -12
+sleep 8
+shot arc-noon
+
+set layout LINES
+cmd time set midnight
+look 0 -28
+sleep 8
+shot lines-night
+cmd time set noon
+sleep 6
+shot lines-noon
+
+set layout WORLD
+cmd time set midnight
+look 0 8
+sleep 8
+shot world-night
+cmd time set noon
+sleep 8
+shot world-noon
+
+set layout ARC
+cmd time set midnight
+look 0 -12
+sleep 6
+gui 0
+sleep 4
+shot settings
+close
+set libraryView GRID
+screen dev.beli.skylyrics.gui.LibraryScreen
+sleep 4
+shot library
+close
+sleep 2
+
+# 2. One big word on and off, the same two World lines at night: from each line's start, 4 frames 1.1 s apart (each line
+# has 4 s, so _03 has nearly all its words)
+set growWord false
+set layout WORLD
+set worldBig true
+cmd time set midnight
+look 0 8
+sleep 3
+seek 21.5
+sleep 1
+burstat big-on-1 4 1100
+wait burst big-on-1 wrote
+seek 48.5
+sleep 1
+burstat big-on-2 4 1100
+wait burst big-on-2 wrote
+set worldBig false
+sleep 1
+seek 21.5
+sleep 1
+burstat big-off-1 4 1100
+wait burst big-off-1 wrote
+seek 48.5
+sleep 1
+burstat big-off-2 4 1100
+wait burst big-off-2 wrote
+set worldBig true
+
+# 3. Look again on the Music tab
+lookagain on
+gui 2
+sleep 4
+shot lookagain-music
+close
+lookagain off
+sleep 1
+
+# 4. The two Hebrew words, with the Arc layout so Draw on top shows
+set layout ARC
+lang he_il
+wait resources reloaded
+sleep 3
+gui 1
+sleep 4
+shot he-look-top
+scroll -15
+sleep 2
+shot he-look-style
+search אטימות
+sleep 3
+shot he-search-opacity
+search ציור מעל
+sleep 3
+shot he-search-drawontop
+close
+lang en_us
+wait resources reloaded
+sleep 2
+quit

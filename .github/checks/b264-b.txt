@@ -1,0 +1,143 @@
+# Night-shift checker, batch 264 (2026-12-22), Minecraft 26.3 on main's mod: a plain boot check, then the hats on your
+# own player after a respawn and in the Nether (hats.txt).
+# Run it: gh workflow run screenshots.yml --ref check/b264 -f version=26.3 -f mod_ref=<main's commit> -f script=.github/checks/b264-b.txt
+#
+# What to look for:
+# 1. arc-night .. library: as boot264.txt (lyrics in the sky in Arc, Lines and World at night and noon, the settings, the
+#    song library), no SkyLyrics errors in the log.
+# 2. hats-*: as hats.txt: each hat sits on top of the head (no head or helmet corners poking through), also after a
+#    respawn (hats-after-respawn) and in the Nether (hats-nether, hats-nether-back); hats-inventory shows the hat on the
+#    inventory's player (survival, so the paper doll is there).
+
+# 1. boot264.txt, without its quit
+set growWord true
+cmd weather clear
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+cmd time set midnight
+set layout ARC
+set layer AUTO
+look 0 -12
+sleep 12
+where
+shot arc-night
+sleep 3
+shot arc-night-2
+cmd time set noon
+look 0 -12
+sleep 8
+shot arc-noon
+
+set layout LINES
+cmd time set midnight
+look 0 -28
+sleep 8
+shot lines-night
+cmd time set noon
+sleep 6
+shot lines-noon
+
+set layout WORLD
+cmd time set midnight
+look 0 8
+sleep 8
+shot world-night
+cmd time set noon
+sleep 8
+shot world-noon
+
+set layout ARC
+cmd time set midnight
+look 0 -12
+sleep 6
+gui 0
+sleep 4
+shot settings
+close
+set libraryView GRID
+screen dev.beli.skylyrics.gui.LibraryScreen
+sleep 4
+shot library
+close
+sleep 2
+
+# 2. hats.txt (with survival before the inventory, so its player preview shows)
+cmd weather clear
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+cmd gamerule doImmediateRespawn true
+cmd gamerule immediate_respawn true
+cmd effect give @p minecraft:resistance 600 255 true
+set hatPulse true
+set hat TOP_HAT
+view 1
+look 0 25
+sleep 10
+shot hats-top-hat-back
+view 2
+look 0 -25
+sleep 3
+shot hats-top-hat-front
+
+cmd item replace entity @p armor.head with minecraft:player_head
+sleep 3
+shot hats-top-hat-player-head
+set hat FLOWER_CROWN
+sleep 3
+shot hats-flower-player-head
+set hat PROPELLER_CAP
+sleep 3
+shot hats-cap-player-head
+
+cmd item replace entity @p armor.head with minecraft:zombie_head
+set hat TOP_HAT
+sleep 3
+shot hats-top-hat-zombie-head
+set hat SHADES
+sleep 3
+shot hats-shades-zombie-head
+
+cmd item replace entity @p armor.head with minecraft:iron_helmet
+set hat TOP_HAT
+sleep 3
+shot hats-top-hat-helmet
+cmd item replace entity @p armor.head with minecraft:air
+
+set hat FLOWER_CROWN
+cmd kill @p
+sleep 4
+press Respawn
+sleep 5
+view 2
+look 0 -25
+sleep 3
+shot hats-after-respawn
+
+cmd effect give @p minecraft:resistance 600 255 true
+cmd execute in minecraft:the_nether run tp @p 0 100 0
+sleep 8
+cmd execute as @p at @p run fill ~-3 ~ ~-3 ~3 ~3 ~3 minecraft:air
+cmd execute as @p at @p run fill ~-3 ~-1 ~-3 ~3 ~-1 ~3 minecraft:obsidian
+sleep 4
+set hat PROPELLER_CAP
+view 2
+look 0 -25
+sleep 3
+shot hats-nether
+view 1
+look 0 25
+sleep 3
+shot hats-nether-back
+
+cmd gamemode survival @p
+sleep 1
+inventory
+sleep 3
+shot hats-inventory
+close
+cmd gamemode creative @p
+view 0
+set hat NONE
+sleep 2
+quit
