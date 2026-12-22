@@ -68,10 +68,16 @@ class NoonInkTest {
 
 	/** The letters of one frame halfway through a line, in the look's own colour. */
 	private List<Letter> drawn(SkyLyricsConfig cfg, float day) throws Exception {
+		return drawn(cfg, day, 1f);
+	}
+
+	/** As {@link #drawn(SkyLyricsConfig, float)}, with the camera seeing {@code view} of the open sky (0 under a roof). */
+	private List<Letter> drawn(SkyLyricsConfig cfg, float day, float view) throws Exception {
 		try (RendererRig rig = new RendererRig(cfg, dir)) {
 			rig.rgb = cfg.color;
 			rig.show(RendererRig.song(1, 3));
 			rig.daylight(day);
+			rig.skyView(view);
 			rig.frame(5100);
 			rig.now += 2_000_000_000L;
 			Looking look = new Looking();
@@ -127,6 +133,51 @@ class NoonInkTest {
 				}
 			}
 		}
+	}
+
+	@Test
+	void underARoofAtNoonTheWordsAreDrawnAsInTheLookItself() throws Exception {
+		// Under a stone roof or in a cave at noon the screen is dark: near-black words without their shadow vanished there
+		for (String id : new String[] {"minimal", "retro"}) {
+			SkyLyricsConfig look = theme(id).preview();
+			SkyLyricsConfig custom = theme(id).preview();
+			custom.color = look.color - 1;
+			List<Letter> a = drawn(look, 1f, 0f), b = drawn(custom, 1f, 0f);
+			assertEquals(b.size(), a.size(), id);
+			for (int i = 0; i < a.size(); i++) {
+				Letter x = a.get(i), y = b.get(i);
+				assertTrue(Wcag.ratio(x.rgb(), y.rgb()) < 1.05, id + ": " + x + " was " + y);
+				assertTrue(x.shadow(), id + ": " + x);
+			}
+		}
+	}
+
+	@Test
+	void halfTheSkyInViewDarkensLessAndKeepsTheShadow() throws Exception {
+		// A doorway or the edge of a roof: lighter than under the open sky, and the letters keep their shadow
+		List<Letter> open = drawn(theme("minimal").preview(), 1f, 1f), half = drawn(theme("minimal").preview(), 1f, 0.5f);
+		assertEquals(open.size(), half.size());
+		for (int i = 0; i < open.size(); i++) {
+			assertTrue(Wcag.ratio(half.get(i).rgb(), 0) >= Wcag.ratio(open.get(i).rgb(), 0), half.get(i) + " vs " + open.get(i));
+			assertTrue(half.get(i).shadow(), half.get(i).toString());
+		}
+		assertTrue(open.stream().anyMatch(l -> !l.shadow()), "the open sky still darkens: " + open);
+	}
+
+	@Test
+	void theSkyInViewFollowsTheSkyLightAtTheCamera() {
+		assertEquals(1f, LyricsRenderer.skyView(15), "open sky overhead");
+		assertEquals(0f, LyricsRenderer.skyView(0), "a closed room or a cave");
+		assertEquals(0f, LyricsRenderer.skyView(LyricsRenderer.OPEN_SKY_FROM));
+		float last = 0;
+		for (int light = 0; light <= 15; light++) {
+			float now = LyricsRenderer.skyView(light);
+			assertTrue(now >= last && now <= 1, "at sky light " + light);
+			last = now;
+		}
+		assertEquals(LyricsRenderer.noonBlend(1f), LyricsRenderer.noonBlend(1f, 1f));
+		assertEquals(0f, LyricsRenderer.noonBlend(1f, 0f));
+		assertEquals(0f, LyricsRenderer.noonBlend(LyricsRenderer.daylight(0f, 0f), 1f), "sunset");
 	}
 
 	@Test

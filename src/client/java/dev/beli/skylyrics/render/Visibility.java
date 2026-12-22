@@ -146,7 +146,7 @@ public final class Visibility {
 	}
 
 	/** The sky light at {@code at}, at any height the camera can reach (see {@link #skyLight(int, int, IntSupplier)}). */
-	private static int skyLight(ClientLevel level, BlockPos at) {
+	static int skyLight(ClientLevel level, BlockPos at) {
 		//? if >=1.21.2 {
 		int top = level.getMaxY();
 		//?} else {
