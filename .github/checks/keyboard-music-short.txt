@@ -1,6 +1,6 @@
 # Enter Music from Look by keyboard in a short window and capture its focus.
-resize 1000x570
-guiscale 3
+resize 1280x960
+guiscale 4
 gui 1
 sleep 2
 key tab
@@ -34,6 +34,17 @@ shot music-short-step-four
 key down
 sleep 0.4
 shot music-short-step-five
+key tab ctrl
+expect sent key tab ctrl to SkyLyricsScreen
+sleep 0.5
+shot music-short-left-tab
+key tab ctrl shift
+expect sent key tab ctrl shift to SkyLyricsScreen
+sleep 0.5
+shot music-short-restored-tab
+key space
+expect sent key space to SkyLyricsScreen
+shot music-short-restored-toggle
 resize 800x480
 sleep 2
 shot music-focus-after-resize
