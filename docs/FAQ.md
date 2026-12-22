@@ -210,7 +210,7 @@ The clock on the top bar writes the time the way your Minecraft language does, n
 
 ## Can I try it without music?
 
-Yes. Turn on **Demo song** in the **Music** tab. It plays a short built-in song with made-up lyrics, so you can try the settings. The top bar shows "Demo" next to the song while it plays, and turning **Demo song** on starts it from the top.
+Yes. Turn on **Demo song** in the **Music** tab. It plays a short built-in song with made-up lyrics, even when SkyLyrics sees no music player. Turn **Demo song** off to stop it and return to your usual player selection. The top bar shows "Demo" next to the song while it plays, and turning **Demo song** on starts it from the top.
 
 ## Does it need to be on the server?
 

@@ -30,7 +30,7 @@
 # Commands on lines next to each other go to the game together and run in the same game tick, in order; a sleep,
 # wait or expect line (or the end of the file) sends what came before it. After sending, this waits until the game has read
 # them, every `shot` picture is saved and every `burst` is written, and warns about commands the hook couldn't run.
-# The game always plays the demo song: a script that turns demoMode off is refused before the game starts.
+# The game plays the demo song by default. EMPTY_MEDIA_CHECK=true starts with demo off for an isolated media session.
 set -euo pipefail
 
 VER=${1:?usage: game-check.sh <minecraft version> <script file>}
@@ -126,7 +126,7 @@ SCREEN_H=$((BASH_REMATCH[2] > 1080 ? BASH_REMATCH[2] : 1080))
 mapfile -t LINES < <(sed 's/\r$//' "$SCRIPT")
 for raw in "${LINES[@]}"; do
 	line=$(trim "$raw")
-	if [[ ${line,,} =~ ^set[[:space:]]+demomode([[:space:]]+(.*))?$ ]] && [ "$(trim "${BASH_REMATCH[2]}")" != true ]; then
+	if [ "${EMPTY_MEDIA_CHECK:-}" != true ] && [[ ${line,,} =~ ^set[[:space:]]+demomode([[:space:]]+(.*))?$ ]] && [ "$(trim "${BASH_REMATCH[2]}")" != true ]; then
 		fail "the script turns the demo song off (\"$line\"); checks always play the demo song"
 	fi
 	if [[ $line =~ ^sleep[[:space:]]+ ]] && ! [[ $line =~ ^sleep[[:space:]]+[0-9]+(\.[0-9]+)?$ ]]; then
@@ -165,6 +165,8 @@ if [ -n "$RELEASE_JAR" ]; then
 	cat > "$RUN/config/skylyrics.json" <<'EOF'
 { "demoMode": true, "updates": "INSTALL" }
 EOF
+elif [ "${EMPTY_MEDIA_CHECK:-}" = true ]; then
+	printf '%s\n' '{ "demoMode": false, "updates": "OFF" }' > "$RUN/config/skylyrics.json"
 elif [ -n "$NEW_PLAYER" ]; then
 	# A file with no "introSeen" counts as an old player's (the tour is skipped), so the flag is written out as false
 	cat > "$RUN/config/skylyrics.json" <<'EOF'
@@ -295,9 +297,13 @@ wait_log() { # extended regex, seconds, from line [-F for plain text]: waits for
 await_world() { # settle seconds, console log: the mod has started (demo song on) and the world is open
 	wait_log "Beli's SkyLyrics .* ready" 1200 0 || fail "the mod didn't start" "$2"
 	ready=$(grep -m1 "Beli's SkyLyrics .* ready" "$LOG")
+	local expected_demo=true
+	if [ "${EMPTY_MEDIA_CHECK:-}" = true ]; then
+		expected_demo=false
+	fi
 	case $ready in
-		*"demo true"*) ;;
-		*) fail "the demo song is off: $ready" ;;
+		*"demo $expected_demo"*) ;;
+		*) fail "expected demo mode $expected_demo: $ready" ;;
 	esac
 	if [ -n "$NEW_PLAYER" ] && [ "$2" = "$OUT/game.log" ]; then
 		# Stays on the title screen (where the tour opens); the script joins the world itself

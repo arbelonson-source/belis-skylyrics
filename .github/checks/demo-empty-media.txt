@@ -1,0 +1,17 @@
+# Run with EMPTY_MEDIA_CHECK=true in a fresh D-Bus session without media players.
+gui 2
+sleep 2
+shot demo-no-player
+key f ctrl
+sleep 0.5
+type demo song
+sleep 0.5
+key enter
+sleep 0.5
+shot demo-toggle-focused
+key space
+sleep 2
+shot demo-started
+key space
+sleep 2
+shot demo-stopped
