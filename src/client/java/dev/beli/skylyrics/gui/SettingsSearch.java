@@ -50,12 +50,13 @@ public final class SettingsSearch {
 	}
 
 	/**
-	 * The text as it is compared: cleaned, lower case, without accents or niqqud, Hebrew final letters as plain ones,
+	 * The text as it is compared: cleaned, lower case, without accents or niqqud, full-width letters and digits and
+	 * half-width katakana as the usual ones (a Japanese or Chinese keyboard in full-width mode), Hebrew final letters as plain ones,
 	 * and letters a keyboard may type another way as one: ß as ss (Swiss keyboards have none), œ and æ as oe and ae,
 	 * Turkish ı as i, and every apostrophe (’ ʼ ‘) as ' (the Ukrainian labels have ’, keyboards type ' or ʼ).
 	 */
 	public static String fold(String s) {
-		String d = MARKS.matcher(java.text.Normalizer.normalize(clean(s), java.text.Normalizer.Form.NFD)).replaceAll("");
+		String d = MARKS.matcher(java.text.Normalizer.normalize(clean(s), java.text.Normalizer.Form.NFKD)).replaceAll("");
 		d = d.toLowerCase(Locale.ROOT);
 		StringBuilder out = new StringBuilder(d.length());
 		for (int i = 0; i < d.length(); i++) {
