@@ -1,0 +1,18 @@
+# Run with GAME_LANG=de_de. Search for the displayed label of Hide with F1.
+set hideWithF1 true
+gui 3
+sleep 2
+key f ctrl
+sleep 0.5
+type Mit F1 ausblenden
+sleep 1
+key enter
+expect sent key enter to SkyLyricsScreen
+shot german-search-focused
+key space
+expect sent key space to SkyLyricsScreen
+shot german-search-toggled
+key escape
+expect sent key escape to SkyLyricsScreen
+key escape
+expect sent key escape to SkyLyricsScreen
