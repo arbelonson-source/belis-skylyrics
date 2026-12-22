@@ -14,5 +14,13 @@ expect sent key space to SkyLyricsScreen
 shot hebrew-search-toggled
 key escape
 expect sent key escape to SkyLyricsScreen
+sleep 0.5
+shot hebrew-search-returned
+key down
+expect sent key down to SkyLyricsScreen
+sleep 0.5
+shot hebrew-search-next-row
+key space
+expect sent key space to SkyLyricsScreen
 key escape
 expect sent key escape to SkyLyricsScreen
