@@ -80,6 +80,42 @@ class WindowsPlayerChoicesTest {
 		}
 	}
 
+	@Test
+	void anotherPlayingAppTakesOverWhenThePreferredAppCloses() {
+		List<WindowsMediaSource.Session> both = pausedNextToAPlayingOne("Spotify.exe");
+		WindowsMediaSource.Session preferred = PlayerPicker.choose(both, WindowsMediaSource.Session::key,
+				s -> s.track().player(), WindowsMediaSource.Session::playing, "spotify", null);
+		assertEquals("Spotify.exe#1", preferred.key());
+
+		List<WindowsMediaSource.Session> remaining = List.of(both.getFirst());
+		WindowsMediaSource.Session fallback = PlayerPicker.choose(remaining, WindowsMediaSource.Session::key,
+				s -> s.track().player(), WindowsMediaSource.Session::playing, "spotify", preferred.key());
+		assertEquals("Plexamp.exe#0", fallback.key());
+	}
+
+	@Test
+	void autoSwitchesOnPauseAndStaysWhenThePreferredAppResumes() {
+		List<WindowsMediaSource.Session> paused = pausedNextToAPlayingOne("Spotify.exe");
+		String spotifyKey = "Spotify.exe#1";
+		WindowsMediaSource.Session auto = choose(paused, "", spotifyKey);
+		assertEquals("Plexamp.exe#0", auto.key());
+		assertEquals(spotifyKey, choose(paused, "spotify", spotifyKey).key());
+
+		JsonArray list = new JsonArray();
+		list.add(session(0, "Plexamp.exe", "Playing"));
+		list.add(session(1, "Spotify.exe", "Playing"));
+		JsonObject reply = new JsonObject();
+		reply.add("sessions", list);
+		List<WindowsMediaSource.Session> resumed = WindowsMediaSource.sessions(reply, 1_000_000);
+		assertEquals(auto.key(), choose(resumed, "", auto.key()).key());
+		assertEquals(spotifyKey, choose(resumed, "spotify", spotifyKey).key());
+	}
+
+	private static WindowsMediaSource.Session choose(List<WindowsMediaSource.Session> sessions, String preference, String current) {
+		return PlayerPicker.choose(sessions, WindowsMediaSource.Session::key, s -> s.track().player(),
+				WindowsMediaSource.Session::playing, preference, current);
+	}
+
 	/** The players the 10:55 hunt named, as the Status line ("Following …") and the bar show them. */
 	@Test
 	void wellKnownPlayersAreShownTheirOwnWay() {

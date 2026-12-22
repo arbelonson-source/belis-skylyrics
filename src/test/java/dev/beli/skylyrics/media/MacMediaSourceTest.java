@@ -580,6 +580,26 @@ class MacMediaSourceTest {
 	}
 
 	@Test
+	void followsThePlayingAppWhenThePreferredOneCloses() throws Exception {
+		FakeRunner runner = new FakeRunner();
+		String[] preferred = {""};
+		MacMediaSource source = new MacMediaSource(() -> preferred[0], runner, 0);
+
+		runner.answer(SPOTIFY_PLAYING + MUSIC_PAUSED);
+		assertEquals("Song One", source.poll().track().title());
+		assertEquals("Spotify", source.displayName());
+
+		preferred[0] = "music";
+		runner.answer(SPOTIFY_PLAYING + MUSIC_PAUSED);
+		assertEquals("Song Two", source.poll().track().title());
+		assertEquals("Apple Music", source.displayName());
+
+		runner.answer(SPOTIFY_PLAYING + "Music\tquit\n");
+		assertEquals("Song One", source.poll().track().title());
+		assertEquals("Spotify", source.displayName());
+	}
+
+	@Test
 	void followsAppsAndSendsControls() throws Exception {
 		FakeRunner runner = new FakeRunner();
 		String[] preferred = {""};
