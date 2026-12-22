@@ -23,6 +23,7 @@ This release adds Minecraft 26.4 and 26.4.1, Japanese, Chinese and Korean menus 
 
 ### Fixed
 
+- **"Can't read your music player" in your language.** On a slow start, this pop-up could come up over the loading screen before your Minecraft language was loaded, so it was always in English. It now waits until the loading screen is done and comes in your language, like the update news already did. *(tested only)*
 - **"(Instrumental)" in untimed lyrics.** When a song only has lyrics without timing, rows like "(Instrumental)", "(Guitar Solo)" or "♪ music ♪" no longer float in the sky as if they were sung: they are a pause, as they already were in timed lyrics, and lyrics made of nothing but such a row show the song as instrumental. *(tested only)*
 - **Lyrics staying in time.** A player running a little faster or slower than your computer's clock, or one that stalled for a moment, could leave the lyrics up to about a third of a second early or late; they are now brought back within about a sixth of a second, without ever stepping back. One old position from the player no longer throws the lyrics back a line and forward again. *(tested only)*
 - **Long Japanese and Chinese lines in the Arc layout.** A long line broke into many tiny pieces with gaps between them, each tilted and sized on its own. It now reads as continuous text along each curved row, a row never starts with a small kana or ー, and the karaoke highlight covers a phrase at a time. English and other spaced text looks as before. *(seen in a test game)*

@@ -42,6 +42,8 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.components.toasts.SystemToast;
 import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.locale.Language;
+import net.minecraft.client.resources.language.ClientLanguage;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import dev.beli.skylyrics.util.Steps;
@@ -314,6 +316,8 @@ public final class SkyLyricsClient implements ClientModInitializer {
 			ClientTickEvents.END_CLIENT_TICK.register(client -> Guard.run("test hook tick", () -> testHook.tick(client)));
 		}
 		ClientLifecycleEvents.CLIENT_STOPPING.register(client -> shutdown());
+		Language startsIn = Language.getInstance();
+		startLanguage = new StartLanguage(startsIn, startsIn instanceof ClientLanguage);
 		Updater.start(cfg.updatesAtStart(), version); // not the defaults of a settings file that could not be read
 		if (FabricLoader.getInstance().isModLoaded("exordium")) {
 			LOG.info("Exordium is installed: it redraws the HUD less often, so the lyrics may trail behind when you turn. Turn off Exordium's HUD buffering if they do.");
@@ -430,6 +434,9 @@ public final class SkyLyricsClient implements ClientModInitializer {
 		return presses.get(key).acts(drain(key), key.isDown());
 	}
 
+	/** Whether the player's language is loaded yet, for the music player pop-up (see {@link #playerNoticeDue}). */
+	private StartLanguage startLanguage;
+
 	/** The update news, kept for chat until a world is open. */
 	private Component updateLine;
 
@@ -504,12 +511,21 @@ public final class SkyLyricsClient implements ClientModInitializer {
 	}
 
 	private void playerNotice(Minecraft client) {
-		if (tracker.takeReadFailure()) {
+		if (playerNoticeDue(startLanguage.loaded(Language.getInstance()), tracker::takeReadFailure)) {
 			KeyMapping settingsKey = openSettingsKey();
 			Component title = Component.literal(tracker.networkDown() ? Tr.t("SkyLyrics can't reach the internet or Spotify") : Tr.t("SkyLyrics can't read your music player"));
 			Component body = Component.literal(Tr.t("Open the settings (%s) → Music to see why", settingsKey == null ? "J" : settingsKey.getTranslatedKeyMessage().getString()));
 			toast(client, Pop.PLAYER, title, body);
 		}
+	}
+
+	/**
+	 * Whether the "can't read your music player" pop-up comes now: {@code takeFailure} says whether it is due, and takes it
+	 * if so (it comes once). It comes ten seconds into failing reads, which on a slow start is still on the loading screen,
+	 * before the player's language is loaded: it waits for that, unused, like the update news, or its words were English.
+	 */
+	static boolean playerNoticeDue(boolean languageLoaded, java.util.function.BooleanSupplier takeFailure) {
+		return languageLoaded && takeFailure.getAsBoolean();
 	}
 
 	private void attackKey(Minecraft client) {
