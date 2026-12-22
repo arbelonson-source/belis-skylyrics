@@ -95,4 +95,21 @@ class TrackCleanTest {
 		assertEquals("\u0645\u06CC\u200C\u062E\u0648", of("\u0645\u06CC\u200C\u062E\u0648", "x", "x").title());
 		assertEquals("\uD83D\uDC69\u200D\uD83C\uDFA4", of("\uD83D\uDC69\u200D\uD83C\uDFA4", "x", "x").title());
 	}
+
+	/**
+	 * The England, Scotland and Wales flags are a black flag followed by invisible tag letters ("gbeng" and an end tag). The
+	 * tags sit next to the variation selectors in Minecraft's Unifont, which draws each as a dashed box with its name in it,
+	 * so a video named with the England flag showed a black flag and six boxes. They go, as the selectors do, leaving
+	 * the black flag (what a device without the flag draws too); the lyrics lookup already ignores them.
+	 */
+	@Test
+	void subdivisionFlagTagsThatDrawAsBoxesAreRemoved() {
+		String england = "\uD83C\uDFF4\uDB40\uDC67\uDB40\uDC62\uDB40\uDC65\uDB40\uDC6E\uDB40\uDC67\uDB40\uDC7F";
+		String blackFlag = "\uD83C\uDFF4";
+		assertEquals("Lion Song " + blackFlag, of("Lion Song " + england, "x", "x").title());
+		assertEquals("Harbour Choir " + blackFlag, of("x", "Harbour Choir " + england, "x").artist());
+		assertEquals("Go " + blackFlag + "!", Track.dropBoxes("Go " + england + "!")); // a lyric line
+		assertEquals("Tide", of("\uDB40\uDC01Tide", "x", "x").title()); // the old language tag, a box too
+		assertTrue(of("\uDB40\uDC67\uDB40\uDC7F", "x", "").isNone());
+	}
 }
