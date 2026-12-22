@@ -117,8 +117,10 @@ tasks.register<net.fabricmc.loom.task.prod.ClientProductionRunTask>("runProducti
 	if (project.hasProperty("quickPlay")) {
 		programArgs.addAll("--quickPlaySingleplayer", project.property("quickPlay").toString())
 	}
-	// Each version gets its own game folder, since worlds don't load in older versions
-	runDir = rootProject.file(if (mc == "1.21.11") "run-prod" else "run-prod-$mc")
+	// Each version gets its own game folder, since worlds don't load in older versions. Named after the node (26.4 for
+	// the node that plays 26.4.1): .github/scripts/game-check.sh looks for run-prod-<node>
+	val node = sc.current.project
+	runDir = rootProject.file(if (node == "1.21.11") "run-prod" else "run-prod-$node")
 }
 
 // -Ploader=quilt (the screenshots workflow's loader input) plays the same test game on Quilt Loader instead of Fabric

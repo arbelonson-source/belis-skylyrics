@@ -112,13 +112,17 @@ deps.jade = "26.3.5+fabric"
 deps.wthit = "fabric-21.1.0"
 
 # Minecraft 26.4 (released 2026-12-08). Mod Menu has no release for it yet, only the rc build.
+# Built, tested and played against 26.4.1 (settings.gradle.kts), the patch release of 2026-12-17: against 26.4 every class
+# and member the jar uses is the same (checked 2026-12-22), so the one jar, +26.4, is for both (like +26.1 for 26.1.x).
 ["26.4"]
 mod.mc_compat = "~26.4"
+mod.jar_mc = "26.4"
 # Not checked class by class like the others: the Fabric API this was built and tested with
 mod.fabric_api_min = ">=0.169.2"
 deps.fabric_api = "0.169.2+26.4"
 deps.modmenu = "22.0.0-rc.1"
 deps.sodium = "mc26.4-0.9.4-fabric"
-deps.iris = "1.12.4+26.4-fabric"
+# 1.12.5: 1.12.4 is listed for 26.4 only
+deps.iris = "1.12.5+26.4.1-fabric"
 deps.jade = "26.4.1+fabric"
 deps.wthit = "fabric-22.1.0"
