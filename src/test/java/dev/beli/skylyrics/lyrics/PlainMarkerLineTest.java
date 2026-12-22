@@ -13,7 +13,7 @@ import org.junit.jupiter.api.Test;
 class PlainMarkerLineTest {
 	@Test
 	void aMarkerRowBetweenWordsIsABreakAsInTimedLyrics() {
-		for (String marker : new String[] {"(Instrumental)", "(Guitar Solo)", "♪ instrumental ♪", "[Music]", "Instrumental break"}) {
+		for (String marker : new String[] {"(Instrumental)", "(Guitar Solo)", "♪ instrumental ♪", "（Instrumental）", "Instrumental break"}) {
 			assertTrue(LrcParser.parseSynced("[00:01.00]paper boats\n[00:05.00]" + marker + "\n[00:09.00]drift away").get(1).isBreak(), marker);
 			Lyrics plain = LrcParser.parsePlain("paper boats\n" + marker + "\ndrift away", 60_000);
 			assertEquals(3, plain.lines().size(), marker);
@@ -21,6 +21,12 @@ class PlainMarkerLineTest {
 			assertTrue(plain.get(1).isBreak(), marker + " shows as a sung line: " + plain.get(1).text());
 			assertEquals("drift away", plain.get(2).text());
 		}
+	}
+
+	@Test
+	void aSquareBracketedMarkerRowIsDroppedLikeAPartName() {
+		Lyrics plain = LrcParser.parsePlain("paper boats\n[Music]\ndrift away", 60_000);
+		assertTrue(plain.lines().stream().noneMatch(l -> l.text().contains("Music")));
 	}
 
 	@Test
