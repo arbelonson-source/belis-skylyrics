@@ -13,9 +13,14 @@ import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 /** Everything here runs without a Mac: osascript's answers are made up. */
 class MacMediaSourceTest {
@@ -537,6 +542,41 @@ class MacMediaSourceTest {
 		assertEquals(1, a.players().size());
 		assertEquals(List.of(new MacMediaSource.Failure(MacMediaSource.SPOTIFY, -1743, "Not authorized to send Apple events to Spotify.")),
 				a.failures());
+	}
+
+	@ParameterizedTest
+	@CsvSource({
+		"'', false, Song One, Spotify, New Spotify track, Spotify",
+		"music, false, Song Two, Apple Music, New Music track, Apple Music",
+		"music, true, Song Two, Apple Music, New Spotify track, Spotify"
+	})
+	void leavingTheDemoRestoresMacPlayerSelection(String preference, boolean musicClosed, String before,
+			String beforeApp, String after, String afterApp)
+			throws Exception {
+		FakeRunner runner = new FakeRunner();
+		runner.answer(SPOTIFY_PLAYING + MUSIC_PAUSED);
+		String musicAfter = musicClosed ? "Music\tquit\n" : MUSIC_PAUSED.replace("Song Two", "New Music track");
+		runner.answer(SPOTIFY_PLAYING.replace("Song One", "New Spotify track") + musicAfter);
+		AtomicBoolean demo = new AtomicBoolean();
+		MediaTracker tracker = new MediaTracker(new MacMediaSource(() -> preference, runner, 0), demo::get);
+		LinkedBlockingQueue<Track> changes = new LinkedBlockingQueue<>();
+		tracker.onTrackChange(changes::add);
+		try {
+			tracker.refresh();
+			assertEquals(before, changes.poll(20, TimeUnit.SECONDS).title());
+			assertEquals(beforeApp, tracker.sourceName());
+
+			demo.set(true);
+			tracker.refresh();
+			assertEquals(DemoSource.PLAYER, changes.poll(20, TimeUnit.SECONDS).player());
+
+			demo.set(false);
+			tracker.refresh();
+			assertEquals(after, changes.poll(20, TimeUnit.SECONDS).title());
+			assertEquals(afterApp, tracker.sourceName());
+		} finally {
+			tracker.shutdown();
+		}
 	}
 
 	@Test
