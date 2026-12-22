@@ -54,11 +54,12 @@ public final class ScreenFault {
 			return true;
 		}
 		failed = true;
-		LOG.error("Error in {} ({}); it closed back to the screen it was opened from", name, what, error);
+		// Scrubbed like Guard's: an error's text can hold a file path (the player's name) or a request, and players paste the log
+		LOG.error("Error in {} ({}); it closed back to the screen it was opened from\n{}", name, what, dev.beli.skylyrics.util.Guard.scrubbedTrace(error));
 		try {
 			leave.run();
 		} catch (RuntimeException | LinkageError e) {
-			LOG.error("{} could not close after its error: {}", name, e.toString());
+			LOG.error("{} could not close after its error: {}", name, dev.beli.skylyrics.util.LogText.of(e));
 		}
 		return true;
 	}
@@ -78,13 +79,13 @@ public final class ScreenFault {
 			more("closing", error);
 			return;
 		}
-		LOG.error("Error in {} while it closed", name, error);
+		LOG.error("Error in {} while it closed\n{}", name, dev.beli.skylyrics.util.Guard.scrubbedTrace(error));
 	}
 
 	private void more(String what, Throwable error) {
 		if (more < MORE_LOGGED) {
 			more++;
-			LOG.warn("Another error in {} ({}) after its first: {}", name, what, error.toString());
+			LOG.warn("Another error in {} ({}) after its first: {}", name, what, dev.beli.skylyrics.util.LogText.of(error));
 		}
 	}
 

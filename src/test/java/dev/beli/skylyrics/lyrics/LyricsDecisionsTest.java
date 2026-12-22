@@ -133,6 +133,41 @@ class LyricsDecisionsTest {
 	}
 
 	@Test
+	void aFailedLookupLogsNoHomeFolderOrToken() throws Exception {
+		// What a source throws can carry a path or a request's text: only the scrubbed error reaches the info and warn lines
+		for (Exception thrown : List.<Exception>of(new java.io.IOException("test: no answer for /home/zedsecret/x token=abcdefgh12345"),
+				new IllegalStateException("test: broke at /home/zedsecret/x token=abcdefgh12345"))) {
+			try (dev.beli.skylyrics.LogCapture log = new dev.beli.skylyrics.LogCapture()) {
+				CountDownLatch retried = new CountDownLatch(1);
+				LyricsService s = new LyricsService(t -> {
+					if (thrown instanceof java.io.IOException io) {
+						throw io;
+					}
+					throw (RuntimeException) thrown;
+				}, dir, n -> {
+					retried.countDown();
+					return 60_000;
+				});
+				try {
+					s.load(SONG);
+					if (thrown instanceof java.io.IOException) {
+						assertTrue(retried.await(10, TimeUnit.SECONDS));
+					} else {
+						assertTrue(s.awaitIdle(10, TimeUnit.SECONDS));
+					}
+				} finally {
+					s.shutdownAndWait(10, TimeUnit.SECONDS);
+				}
+				List<String> shown = log.lines().stream().filter(l -> l.startsWith("INFO") || l.startsWith("WARN") || l.startsWith("ERROR"))
+						.filter(l -> l.contains("lyrics")).toList();
+				assertEquals(1, shown.size(), log.lines().toString());
+				assertTrue(shown.get(0).contains("test: "), shown.get(0));
+				assertFalse(shown.get(0).contains("zedsecret") || shown.get(0).contains("abcdefgh12345"), shown.get(0));
+			}
+		}
+	}
+
+	@Test
 	void theLibrarysOwnWaitsGrowStepByStepAndRepeatTheLast() {
 		assertEquals(2_000, LyricsService.retryDelayMs(1));
 		assertEquals(5_000, LyricsService.retryDelayMs(2));
