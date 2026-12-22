@@ -55,6 +55,7 @@ This release adds Minecraft 26.4 and 26.4.1, Japanese, Chinese and Korean menus 
 - **Long Arabic names cut too early in the song library.** An Arabic song, artist or playlist name that fits under a cover (or in the line below the covers) is no longer cut with "…" short of the room: the cut now measures the letters joined into words, the way the game draws them. *(tested only)*
 - **A broken answer from the lyrics site is no longer "No lyrics found".** When the main lyrics site answered a search with something that was not a list of songs (an error message, say), the song was saved as having no lyrics for three days; it is now treated as a failed try and asked again soon. *(tested only)*
 - **Redirects into your home network.** A lyrics or cover site that sends SkyLyrics on to a name whose address is written in IPv6 dress around a home-network or this-computer address (`::ffff:192.168.1.1`, say) is now refused like a plain home-network address, so such a redirect can no longer reach your router or other devices at home. *(tested only)*
+- **Commas and full stops in Hebrew and Arabic lines.** A number or an English word with punctuation after it in a Hebrew or Arabic line ("2024," or "Hi!") now has the comma or "!" on its left, the way the line reads, instead of on its right, in every layout and in the top bar. *(tested only)*
 
 ### Not finished yet on Minecraft 26.4
 
