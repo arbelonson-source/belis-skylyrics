@@ -2316,6 +2316,11 @@ public final class SkyLyricsScreen extends Screen {
 				return true;
 			}
 		}
+		if (event.isLeft() || event.isRight()) {
+			// No row took it (a switch, Reset all, Done). The game's own arrow navigation (1.21.1 to 1.21.11) walked the
+			// controller tab bar, the screen's only child, and its second stray arrow switched the settings tab
+			return false;
+		}
 		return super.keyPressed(event);
 	}
 
