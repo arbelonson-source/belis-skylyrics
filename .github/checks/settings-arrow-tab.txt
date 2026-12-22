@@ -1,0 +1,52 @@
+# Batch 266: on Minecraft 1.21.x, a Left or Right that no settings row takes (a switch, Reset all, Done) must not switch
+# the settings tab (it did: the game's own arrow navigation walked the hidden controller tab bar). Play it on 1.21.11:
+#   gh workflow run screenshots.yml --ref <branch> -f version=1.21.11 -f script=.github/checks/settings-arrow-tab.txt
+# What to look for: arrow-1-before and arrow-1-after show the same tab (and the focused switch unchanged); the same for
+# arrow-2-* (the second row) and arrow-3-* (Shift+Tab from the first row: the bottom buttons); arrow-4-ctrl-tab shows the
+# next tab, so Ctrl+Tab still works. On a build without the fix, the -after shots show another tab.
+gui 0
+sleep 2
+key tab
+expect sent key tab to SkyLyricsScreen
+sleep 0.5
+shot arrow-1-before
+key right
+key right
+key right
+sleep 0.5
+key left
+key left
+key left
+sleep 1
+shot arrow-1-after
+key tab
+sleep 0.5
+shot arrow-2-before
+key right
+key right
+key right
+sleep 0.5
+key left
+key left
+key left
+sleep 1
+shot arrow-2-after
+gui 0
+sleep 2
+key tab
+sleep 0.5
+key tab shift
+sleep 0.5
+shot arrow-3-before
+key right
+key right
+sleep 0.5
+key left
+key left
+sleep 1
+shot arrow-3-after
+key tab ctrl
+sleep 1
+shot arrow-4-ctrl-tab
+key escape
+sleep 1
