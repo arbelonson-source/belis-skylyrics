@@ -21,14 +21,15 @@ import dev.beli.skylyrics.lyrics.Lyrics;
  * The caches the layout code keeps for the whole life of the game (not per song) stay at their stated size however many
  * different rows are drawn: the letters of a row in display order (three of them: default direction, forced right to
  * left, forced left to right: 256 rows each), each row's word ranks and word bounds (64 rows each), the measured widths
- * (256 texts) and the few colour styles (16). They are dropped least recently used first, so a 5,000-line song, 300
- * songs in a row or a 2,000-letter line push old rows out instead of growing them.
+ * (256 texts) and the colour styles (768: Two-tone needs one per letter). They are dropped least recently used first
+ * (the colour styles all at once when full), so a 5,000-line song, 300 songs in a row or a 2,000-letter line push old
+ * rows out instead of growing them.
  */
 class LayoutCachesBoundedTest {
 	@TempDir
 	Path dir;
 
-	static final int DISPLAY = 256, WORDS = 64, WIDTHS = 256, COLOURS = 16;
+	static final int DISPLAY = 256, WORDS = 64, WIDTHS = 256, COLOURS = 768;
 
 	@AfterEach
 	void defaults() throws Exception {

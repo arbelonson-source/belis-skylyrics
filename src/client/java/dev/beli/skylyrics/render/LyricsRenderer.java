@@ -1939,39 +1939,54 @@ public final class LyricsRenderer {
 	}
 
 	/**
-	 * Styles of one base in a few colours, each built once. The depth copies share one colour and the face colour repeats
-	 * from word to word and frame to frame, so most words find theirs here. Render thread only.
+	 * Styles of one base in many colours, each built once. The depth copies share one colour and the face colour repeats
+	 * from word to word and frame to frame, so most words find theirs here. Two-tone gives every letter of a line its own
+	 * colour and its glow another, so this holds a few whole lines of them, found by colour. Render thread only.
 	 */
 	static final class ColorStyles {
-		private static final int SIZE = 16;
+		/** Slots (a power of two): a long sung line and its two neighbours in Two-tone ask for about 250 colours. */
+		private static final int SIZE = 1024;
+		/** Kept under three quarters full, so a lookup finds its colour or an empty slot within a few steps. */
+		private static final int MOST = SIZE * 3 / 4;
 		private Style base;
 		private final int[] rgbs = new int[SIZE];
 		private final Style[] styles = new Style[SIZE];
-		private int count, next;
+		private int count;
+		/** How many Styles were asked for and how many had to be built (for the tests). */
+		int asked, made;
 
 		Style of(Style base, int rgb) {
+			asked++;
 			if (base != this.base) {
 				this.base = base;
-				count = 0;
-				next = 0;
+				clear();
 			}
-			for (int i = 0; i < count; i++) {
+			int i = slot(rgb);
+			for (Style found; (found = styles[i]) != null; i = (i + 1) & (SIZE - 1)) {
 				if (rgbs[i] == rgb) {
-					return styles[i];
+					return found;
 				}
 			}
 			Style made = base.withColor(rgb);
-			int at;
-			if (count < SIZE) {
-				at = count++;
-			} else {
-				// Oldest first; kept in range, as this lives as long as the game
-				at = next;
-				next = (next + 1) % SIZE;
+			this.made++;
+			if (count == MOST) {
+				// Full of colours gone by (a line being sung makes new ones as it fills): start again, as this lives as long as the game
+				clear();
+				i = slot(rgb);
 			}
-			rgbs[at] = rgb;
-			styles[at] = made;
+			rgbs[i] = rgb;
+			styles[i] = made;
+			count++;
 			return made;
+		}
+
+		private static int slot(int rgb) {
+			return (rgb * 0x9E3779B9) >>> (32 - Integer.numberOfTrailingZeros(SIZE));
+		}
+
+		private void clear() {
+			Arrays.fill(styles, null);
+			count = 0;
 		}
 	}
 
@@ -2492,12 +2507,20 @@ public final class LyricsRenderer {
 						float ga = (cfg.glow + 0.9f * fl) * alpha * Mth.lerp(day, 0.25f + 0.75f * highlight, 0.7f + 0.3f * highlight)
 								* f * haloWeight;
 						if (ga > 0.02f) {
+							// Two-tone: the glow follows the letters into the second colour; only its strength comes from the copy.
+							// Each letter's glow Style is found once here, not again by every copy
+							Style[] glowStyles = null;
+							if (tone >= 0) {
+								glowStyles = new Style[a1 - a0];
+								for (int v = a0; v < a1; v++) {
+									glowStyles[v - a0] = colors.of(base,
+											mix(halo, haloTo, letters < 2 ? 0 : (start + d.group[v]) / (float) (letters - 1)));
+								}
+							}
+							Style[] glowEach = glowStyles;
 							FormattedCharSequence glowSeq = sink -> {
 								for (int v = a0; v < a1; v++) {
-									// Two-tone: the glow follows the letters into the second colour; only its strength comes from the copy
-									Style glowStyle = tone < 0 ? base
-											: colors.of(base, mix(halo, haloTo, letters < 2 ? 0 : (start + d.group[v]) / (float) (letters - 1)));
-									if (!sink.accept(v, glowStyle, d.cps[v])) {
+									if (!sink.accept(v, glowEach == null ? base : glowEach[v - a0], d.cps[v])) {
 										return false;
 									}
 								}
