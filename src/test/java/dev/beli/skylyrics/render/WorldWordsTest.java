@@ -241,6 +241,52 @@ class WorldWordsTest {
 		assertEquals(-1, WorldWords.bigPiece("a b c d e", WorldWords.chunks("a b c d e"), 0.5f), "only words with a few letters");
 	}
 
+	/**
+	 * The big word is one longer word, as the setting promises, never two little words travelling together ("in the"):
+	 * a test game (26.1.2) showed "in the" as the big word of "Every word is written in the stars".
+	 */
+	@Test
+	void theBigWordIsALongerWordNotTwoLittleOnes() {
+		String line = "Every word is written in the stars";
+		List<int[]> pieces = WorldWords.chunks(line);
+		int[] cps = line.codePoints().toArray();
+		for (float roll = 0; roll < 1; roll += 0.05f) {
+			int big = WorldWords.bigPiece(line, pieces, roll);
+			assertTrue(big >= 1, "the line has longer words, so one of them is big");
+			String piece = new String(cps, pieces.get(big)[0], pieces.get(big)[1] - pieces.get(big)[0]);
+			int longest = 0;
+			for (String word : piece.split(" ")) {
+				longest = Math.max(longest, word.length());
+			}
+			assertTrue(longest > WorldWords.SHORT_WORD, "roll " + roll + " made \"" + piece + "\" the big word");
+		}
+		assertEquals(-1, WorldWords.bigPiece("in the sea of red", WorldWords.chunks("in the sea of red"), 0.5f),
+				"only little words: none is big");
+	}
+
+	/**
+	 * One big word off really is off: no piece of the line gets the boost, whichever piece was picked, so each card is
+	 * the size its letters give it. On, only the picked piece is {@link WorldWords#BIG} times its size. (Off, words still
+	 * differ: longer ones are bigger, and scattered cards land 6.5 to 15 blocks away, which alone makes the same card
+	 * look up to 2.3 times bigger near than far, more than the boost itself.)
+	 */
+	@Test
+	void oneBigWordOffMakesNoWordBigger() {
+		String line = "Every word is written in the stars";
+		List<int[]> pieces = WorldWords.chunks(line);
+		for (float roll = 0; roll < 1; roll += 0.1f) {
+			int big = WorldWords.bigPiece(line, pieces, roll);
+			for (int k = 0; k < pieces.size(); k++) {
+				assertEquals(1f, WorldWords.boost(false, big, k), "off: piece " + k);
+				assertEquals(k == big ? WorldWords.BIG : 1f, WorldWords.boost(true, big, k), "on: piece " + k);
+			}
+		}
+		for (int k = 0; k < pieces.size(); k++) {
+			assertEquals(1f, WorldWords.boost(true, -1, k), "a line with no big word stays even");
+		}
+		assertTrue(WorldWords.BIG >= 1.3f, "on, the big word is clearly bigger than its letters make it");
+	}
+
 	@Test
 	void cardsCutShortVanishQuickly() {
 		assertEquals(1, WorldWords.cutAlpha(0));
