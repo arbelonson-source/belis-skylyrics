@@ -198,7 +198,7 @@ class ControllerNavigationTest {
 	}
 
 	/** The song library on its playlists, with the made-up songs. */
-	private static final class Shelves implements AutoCloseable {
+	static final class Shelves implements AutoCloseable {
 		final LibraryScreen screen = SettingsScreenHarness.make(LibraryScreen.class);
 		private final LogCapture log = new LogCapture();
 
