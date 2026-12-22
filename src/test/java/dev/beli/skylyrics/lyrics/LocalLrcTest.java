@@ -122,7 +122,7 @@ class LocalLrcTest {
 
 	@Test
 	void namesWithSpacesOtherAlphabetsAndSymbolsAreDecoded() throws Exception {
-		for (String name : List.of("שיר ראשון - ירח נייר", "夜に駆ける - 紙の月", "Привет, мир - Луна", "100% Real #1 [Live] (a&b)")) {
+		for (String name : List.of("שיר ראשון - ירח נייר", "夜に駆ける - 紙の月", "Привет, мир - Луна", "100% Real #1 [Live] (a&b)", "Song.live")) {
 			Path audio;
 			try {
 				audio = write(name + ".flac", "");
@@ -629,6 +629,25 @@ class LocalLrcTest {
 	}
 
 	@Test
+	void timedTxtIsUsedWhenLrcHasNoTimedLines() throws Exception {
+		Path audio = write(NAME + ".flac", "");
+		write(NAME + ".lrc", "An untimed lyric line");
+		write(NAME + ".txt", FILE_LINES);
+		playAndWaitForLyrics(address(audio));
+		assertEquals("A made-up line from the file", firstLine(service));
+		assertEquals(List.of(), asked);
+	}
+
+	@Test
+	void timedLrcTakesPriorityOverTimedTxt() throws Exception {
+		Path audio = write(NAME + ".flac", "");
+		write(NAME + ".lrc", FILE_LINES);
+		write(NAME + ".txt", "[00:02.00]A different line from the text file");
+		playAndWaitForLyrics(address(audio));
+		assertEquals("A made-up line from the file", firstLine(service));
+	}
+
+	@Test
 	void retryReadsTheFileAgain() throws Exception {
 		Path audio = write(NAME + ".flac", "");
 		write(NAME + ".lrc", FILE_LINES);
@@ -642,10 +661,13 @@ class LocalLrcTest {
 		assertEquals(LyricsService.Note.NONE, service.snapshot().note());
 		assertTrue(service.lyrics().fromFile());
 		assertEquals(List.of(), asked);
-		// The file goes away: a Retry asks the sites, as for any song
+		// Look again falls back to the sites when the local file goes away.
 		Files.delete(music.resolve(NAME + ".lrc"));
 		service.retry();
 		waitFor(() -> "A made-up line from a site".equals(firstLine(service)), "the site's lyrics");
+		LyricsService.Snapshot fallback = service.snapshot();
+		assertEquals(LyricsService.State.READY, fallback.state());
+		assertFalse(fallback.lyrics().fromFile(), "the Music tab must no longer credit the local file");
 		assertEquals(1, asked.size());
 		settle();
 		assertEquals(LyricsService.State.READY, service.state());

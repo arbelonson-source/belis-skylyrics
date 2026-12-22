@@ -50,13 +50,16 @@ A few more things to know:
 
 ## My own .lrc file isn't used
 
-The mod reads your own lyrics file (0.9.0 and later, Linux only) when your music player plays a file from your computer and tells the mod where it is, and a "Song.lrc" sits next to "Song.flac" (a "Song.txt" works too when it has time stamps). If the lyrics still come from the lyrics sites, check:
+The mod reads your own lyrics file (0.9.0 and later, Linux only) when your music player plays a file from your computer and tells the mod where it is, and a "Song.lrc" sits next to "Song.flac" (a "Song.txt" works too when it has time stamps. If both files have timed lyrics, SkyLyrics uses the `.lrc` file. If the `.lrc` has no timed lines, it tries the timed `.txt` instead). If the lyrics still come from the lyrics sites, check:
 
 - **Lyrics** is on: with it off nothing is read.
-- The file has timed lyrics, is no bigger than 1 MB, is a real file (not a link to somewhere else, and not an address going up a folder), and its name matches the song file's name.
+- The file has timed lyrics, is no bigger than 1 MB, is a real file (not a link to somewhere else, and not an address going up a folder), and its name matches the song filename up to the final extension. For `Song.live.flac`, put `Song.live.lrc` or `Song.live.LRC` in the same folder. Match the capitalization of `Song.live` on Linux filesystems that distinguish uppercase and lowercase.
+- If the text looks garbled or the file is skipped, open it in a text editor and make sure the words look right there. Save it as UTF-8, keep the same filename, then press **Look again** or **Retry** in the Music tab. SkyLyrics also reads UTF-16 files with a byte order mark.
 - Your player is one that gives the mod the song's file (mpv, VLC, Amberol or Strawberry, say). Windows and macOS don't, so there the file is never read.
 
-When it is read, the **Music** tab says "Found, in the song's .lrc file". The file wins over lyrics saved earlier, and is not copied into the saved lyrics. After you edit it, press **Retry** and it is read again. Nothing about your files is sent anywhere.
+An `[offset:...]` tag shifts the timestamps in the lyrics file. For example, `[offset:+500]` moves each line half a second earlier. The **Timing** and **This song** sliders still apply on top of that. If you already corrected the timing in the file, you can set **This song** back to zero to remove that song’s extra adjustment.
+
+When it is read, the **Music** tab says "Found, in the song's .lrc file". The file wins over lyrics saved earlier, and is not copied into the saved lyrics. After you edit it, press **Look again** in the Music tab’s **Lyrics** row to reload it. When there is no usable local file, **Look again** skips the saved copy and searches the lyrics sites again. That applies after you remove the local file and when the current lyrics came from a site. If the search finds nothing newer, SkyLyrics keeps the current lyrics and shows “Nothing newer found. Keeping these lyrics.” The local file and its path stay on your computer.
 
 ## Check that your player can be seen
 
