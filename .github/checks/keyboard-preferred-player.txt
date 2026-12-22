@@ -1,4 +1,4 @@
-# Start the isolated VLC fixture immediately, and Spotify after player-auto-vlc.png is saved.
+# Start the isolated VLC fixture immediately, and Spotify after player-auto-vlc-before-return.png is saved.
 gui 2
 sleep 2
 key f ctrl
@@ -7,12 +7,16 @@ type which app to follow
 sleep 0.5
 key enter
 sleep 1
-shot player-auto-vlc
+shot player-auto-vlc-before-return
 sleep 5
 key right
 expect sent key right to SkyLyricsScreen
 sleep 4
 shot player-selected
+key left
+expect sent key left to SkyLyricsScreen
+sleep 3
+shot player-returned-auto
 key escape
 expect sent key escape to SkyLyricsScreen
 sleep 0.5
@@ -22,7 +26,7 @@ type status
 sleep 0.5
 key enter
 sleep 1
-shot player-status-spotify
+shot player-status-auto-return
 key escape
 expect sent key escape to SkyLyricsScreen
 key escape
