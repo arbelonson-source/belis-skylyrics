@@ -153,6 +153,56 @@ class UpdaterPackManagersTest {
 	}
 
 	@Test
+	void aJarPrismIndexedWithItsOwnSingleQuotesIsNotSwapped() throws Exception {
+		// Prism writes .pw.toml with toml++'s default formatter (launcher/modplatform/packwiz/Packwiz.cpp, `ss << tbl`), which
+		// prints plain strings as TOML literal strings in single quotes; packwiz itself writes "basic" strings
+		Path instance = root.resolve("prism-flame-literal");
+		Path game = instance.resolve(".minecraft");
+		Path jar = gameWithJar(game);
+		prism(instance, true);
+		put(game.resolve("mods/.index/belis-skylyrics.pw.toml"), "filename = '" + OLD + "'\nname = 'SkyLyrics'\nside = 'client'\n\n[download]\nhash = 'abc'\n");
+		assertKept(game, jar);
+	}
+
+	@Test
+	void aPwTomlFilenameReadsBothTomlStringForms() {
+		// packwiz's basic string, Prism's literal string, any spaces or tabs around '=' and a trailing comment
+		assertEquals(OLD, Updater.pwTomlFilename("filename = \"" + OLD + "\""));
+		assertEquals(OLD, Updater.pwTomlFilename("filename = '" + OLD + "'"));
+		assertEquals(OLD, Updater.pwTomlFilename("filename='" + OLD + "'"));
+		assertEquals(OLD, Updater.pwTomlFilename("  filename\t=\t\"" + OLD + "\"  "));
+		assertEquals(OLD, Updater.pwTomlFilename("filename   =   '" + OLD + "'   # from the pack"));
+		// basic strings escape; literal strings keep backslashes as they are
+		assertEquals("it's \"x\" \\ A.jar", Updater.pwTomlFilename("filename = \"it's \\\"x\\\" \\\\ \\u0041.jar\""));
+		assertEquals("caf\u00e9-\uD83C\uDFB5.jar", Updater.pwTomlFilename("filename = \"caf\\u00E9-\\U0001F3B5.jar\""));
+		assertEquals("a\\b.jar", Updater.pwTomlFilename("filename = 'a\\b.jar'"));
+		assertEquals("caf\u00e9.jar", Updater.pwTomlFilename("filename = 'caf\u00e9.jar'"));
+	}
+
+	@Test
+	void aPwTomlFilenameIgnoresOtherAndBrokenLines() {
+		for (String line : new String[] {"name = '" + OLD + "'", "filenames = '" + OLD + "'", "# filename = '" + OLD + "'",
+				"filename = " + OLD, "filename = '" + OLD, "filename = \"" + OLD, "filename = '" + OLD + "\"", "filename = \"" + OLD + "'",
+				"filename = 'a.jar' b", "filename 'a.jar'", "filename =", "filename = \"a\\q.jar\"", "filename = \"a\\u00G1.jar\"",
+				"filename = \"a\\u00e\"", "filename = \"a\\UFFFFFFFF.jar\"", "filename = \"a.jar\\\"", ""}) {
+			assertEquals(null, Updater.pwTomlFilename(line), line);
+		}
+	}
+
+	@Test
+	void anEscapedNameInAPrismIndexStillMatches() throws Exception {
+		// toml++ falls back to a basic string when the name holds a single quote
+		String odd = "belis-skylyrics-0.1.0+1.21.11 (Bob's copy).jar";
+		Path instance = root.resolve("prism-flame-odd");
+		Path game = instance.resolve(".minecraft");
+		put(game.resolve("mods").resolve(odd), "old");
+		Path jar = game.resolve("mods").resolve(odd);
+		prism(instance, true);
+		put(game.resolve("mods/.index/belis-skylyrics.pw.toml"), "filename = \"belis-skylyrics-0.1.0+1.21.11 (Bob\\u0027s copy).jar\"\n");
+		assertKept(game, jar);
+	}
+
+	@Test
 	void thePrismFilesWithoutManagedPackTrueInstallAsBefore() throws Exception {
 		Path instance = root.resolve("prism-own");
 		Path game = instance.resolve(".minecraft");
