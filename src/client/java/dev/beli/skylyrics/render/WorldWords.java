@@ -560,7 +560,7 @@ final class WorldWords {
 				letters++;
 			}
 		}
-		float size = SIZE * sizeFor(letters, 0.5f) * (big && bigPiece == k ? BIG : 1);
+		float size = SIZE * sizeFor(letters, 0.5f) * boost(big, bigPiece, k);
 		return at[at.length - 1] * size / 2;
 	}
 
@@ -815,7 +815,9 @@ final class WorldWords {
 
 	/**
 	 * Which piece of a line is drawn big, so each line has one word that stands out like a sung highlight: any piece
-	 * but the first with a few letters, picked by {@code roll} (0 to 1). Lines of fewer than three pieces have none.
+	 * but the first with a longer word in it (more than {@link #SHORT_WORD} letters; two little words travelling together,
+	 * like "in the", never count), or for Chinese and Japanese a few characters, picked by {@code roll} (0 to 1). Lines
+	 * of fewer than three pieces have none.
 	 */
 	static int bigPiece(String text, List<int[]> chunks, float roll) {
 		if (chunks.size() < 3) {
@@ -824,17 +826,31 @@ final class WorldWords {
 		int[] cps = text.codePoints().toArray();
 		List<Integer> fits = new ArrayList<>();
 		for (int i = 1; i < chunks.size(); i++) {
-			int letters = 0;
+			int letters = 0, word = 0, longest = 0;
+			boolean cjk = false;
 			for (int c = chunks.get(i)[0]; c < chunks.get(i)[1]; c++) {
-				if (Character.isLetterOrDigit(cps[c])) {
+				cjk |= cjk(cps[c]);
+				if (cps[c] == ' ') {
+					word = 0;
+				} else if (Character.isLetterOrDigit(cps[c])) {
 					letters++;
+					longest = Math.max(longest, ++word);
 				}
 			}
-			if (letters >= SHORT_LETTERS && letters <= BIG_MAX_LETTERS) {
+			boolean longer = cjk ? letters >= SHORT_LETTERS : longest > SHORT_WORD;
+			if (longer && letters <= BIG_MAX_LETTERS) {
 				fits.add(i);
 			}
 		}
 		return fits.isEmpty() ? -1 : fits.get(Math.min((int) (roll * fits.size()), fits.size() - 1));
+	}
+
+	/**
+	 * How many times its usual size piece {@code slot} of a line is drawn: {@link #BIG} for the line's big piece while
+	 * One big word is {@code on}, otherwise 1, so with the setting off no word gets bigger than its letters make it.
+	 */
+	static float boost(boolean on, int bigPiece, int slot) {
+		return on && bigPiece >= 0 && slot == bigPiece ? BIG : 1;
 	}
 
 	/** Glows in {@code rgb}, or in the words' own colour when it's -1. */
@@ -1531,7 +1547,7 @@ final class WorldWords {
 			// stretch's words fill that room and its last one doesn't stick out of it
 			roll = 0.5f;
 		}
-		float size = SIZE * sizeFor(letters, roll) * (big && bigPiece >= 0 && slot == bigPiece ? BIG : 1);
+		float size = SIZE * sizeFor(letters, roll) * boost(big, bigPiece, slot);
 		Vec3 eye = camera.position();
 		// Where the other cards are, as seen from here: yaw, pitch and half width/height, in degrees
 		List<float[]> taken = new ArrayList<>(cards.size());
