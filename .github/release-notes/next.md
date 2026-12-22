@@ -2,7 +2,7 @@
 
 ### In short
 
-This release makes the World lyrics readable with a shader pack and adds a "Look again" button for wrong lyrics. It also makes the song library, the settings search and the title-screen lyrics behave better, makes lyrics and song names come out right in more cases, makes the updater safer in modpacks and on Quilt, and keeps private details out of the game log.
+This release adds Minecraft 26.4 and 26.4.1, Japanese, Chinese and Korean menus and controller support in SkyLyrics' own screens, makes the World lyrics readable with a shader pack, makes the Minimal and Retro looks readable at noon, and adds a "Look again" button for wrong lyrics. It also keeps the lyrics in time with a player whose clock runs a little off, makes the song library, the settings search and the title-screen lyrics behave better, makes lyrics and song names come out right in more cases, makes the updater safer in modpacks and on Quilt, and keeps private details out of the game log.
 
 ### New
 
@@ -10,7 +10,7 @@ This release makes the World lyrics readable with a shader pack and adds a "Look
 - **Chinese (Simplified).** SkyLyrics' menus, tour and messages are now in Simplified Chinese. *(seen in a test game)*
 - **Korean.** SkyLyrics' menus, tour and messages are now in Korean. *(seen in a test game)*
 - **Minecraft 26.4 and 26.4.1.** SkyLyrics now also runs on Minecraft 26.4 and 26.4.1 (one jar for both). *(seen in test games on 26.4 and 26.4.1, also with a shader pack)*
-- **Look again for lyrics.** The Lyrics row on the Music tab now has a "Look again" button when lyrics were found, not only when none were: if the lyrics shown are for the wrong song, or a lyrics site has since fixed them, it asks the sites once more for this song, and the saved copy is replaced only when the new search finds something. If it finds nothing or can't reach the sites, you keep the lyrics you had and the row says so. Nothing is asked in the background, only when you click. *(tested only)*
+- **Look again for lyrics.** The Lyrics row on the Music tab now has a "Look again" button when lyrics were found, not only when none were: if the lyrics shown are for the wrong song, or a lyrics site has since fixed them, it asks the sites once more for this song, and the saved copy is replaced only when the new search finds something. If it finds nothing or can't reach the sites, you keep the lyrics you had and the row says so. Nothing is asked in the background, only when you click. *(seen in test games on 1.21.11 and 26.4)*
 - **Controllers.** SkyLyrics' settings and song library work with a controller (Controlify): the D-pad moves over the rows and covers, A presses, B goes back, and LB and RB change tab; with the Narrator on, each row, cover and tab the controller lands on is read out. *(partly seen in a test game, the rest tested only)*
 
 ### Changed
@@ -52,3 +52,7 @@ This release makes the World lyrics readable with a shader pack and adds a "Look
 - **Long Arabic names cut too early in the song library.** An Arabic song, artist or playlist name that fits under a cover (or in the line below the covers) is no longer cut with "…" short of the room: the cut now measures the letters joined into words, the way the game draws them. *(tested only)*
 - **A broken answer from the lyrics site is no longer "No lyrics found".** When the main lyrics site answered a search with something that was not a list of songs (an error message, say), the song was saved as having no lyrics for three days; it is now treated as a failed try and asked again soon. *(tested only)*
 - **Redirects into your home network.** A lyrics or cover site that sends SkyLyrics on to a name whose address is written in IPv6 dress around a home-network or this-computer address (`::ffff:192.168.1.1`, say) is now refused like a plain home-network address, so such a redirect can no longer reach your router or other devices at home. *(tested only)*
+
+### Not finished yet on Minecraft 26.4
+
+On 26.4 and 26.4.1 SkyLyrics can't yet see where F3's text is: a lyrics bar or Record card at the bottom of the screen goes by where that text usually ends, and lines you set F3 to always show don't push a top bar or Record card down. The sky's glowing extras (aurora, nebula, sparkles, shooting stars) can hide clouds behind them and, with See through blocks off, bits of far-away Sky lyrics, and water, ice and stained glass may paint over lyrics you see through them.
