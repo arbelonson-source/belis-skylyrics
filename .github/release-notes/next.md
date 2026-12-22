@@ -9,7 +9,7 @@ This release makes the World lyrics readable with a shader pack and adds a "Look
 - **Japanese.** SkyLyrics' menus, tour and messages are now in Japanese. *(seen in a test game)*
 - **Chinese (Simplified).** SkyLyrics' menus, tour and messages are now in Simplified Chinese. *(seen in a test game)*
 - **Korean.** SkyLyrics' menus, tour and messages are now in Korean. *(seen in a test game)*
-- **Minecraft 26.4.** SkyLyrics now also runs on Minecraft 26.4. *(seen in a test game)*
+- **Minecraft 26.4 and 26.4.1.** SkyLyrics now also runs on Minecraft 26.4 and 26.4.1 (one jar for both). *(seen in test games on 26.4 and 26.4.1, also with a shader pack)*
 - **Look again for lyrics.** The Lyrics row on the Music tab now has a "Look again" button when lyrics were found, not only when none were: if the lyrics shown are for the wrong song, or a lyrics site has since fixed them, it asks the sites once more for this song, and the saved copy is replaced only when the new search finds something. If it finds nothing or can't reach the sites, you keep the lyrics you had and the row says so. Nothing is asked in the background, only when you click. *(tested only)*
 - **Controllers.** SkyLyrics' settings and song library work with a controller (Controlify): the D-pad moves over the rows and covers, A presses, B goes back, and LB and RB change tab; with the Narrator on, each row, cover and tab the controller lands on is read out. *(partly seen in a test game, the rest tested only)*
 

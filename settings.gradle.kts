@@ -18,7 +18,10 @@ plugins {
 stonecutter {
 	create(rootProject) {
 		// Each one becomes its own jar. The code in git is written for vcsVersion.
-		versions("1.21.1", "1.21.4", "1.21.5", "1.21.8", "1.21.10", "1.21.11", "26.1.2", "26.2", "26.3", "26.4")
+		versions("1.21.1", "1.21.4", "1.21.5", "1.21.8", "1.21.10", "1.21.11", "26.1.2", "26.2", "26.3")
+		// The node keeps the name 26.4 (so :26.4:test, run-prod-26.4 and the CI shards stay) but builds, tests and plays
+		// Minecraft 26.4.1, the version players get; its jar is still +26.4 and claims ~26.4 (stonecutter.properties.toml)
+		version("26.4", "26.4.1")
 		vcsVersion = "1.21.11"
 	}
 }
