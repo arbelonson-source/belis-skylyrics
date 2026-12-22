@@ -1,4 +1,6 @@
 # Run with GAME_LANG=he_il. Search for the displayed label of Hide with F1.
+resize 800x480
+guiscale 2
 set hideWithF1 true
 gui 3
 sleep 2
