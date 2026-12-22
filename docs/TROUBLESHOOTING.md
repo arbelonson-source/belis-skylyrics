@@ -38,7 +38,7 @@ Go through these in order:
 
 Lyrics can be a little off when the version you're hearing is different from the one the lyrics were timed to. You can fix it for just this song, and the fix is remembered next time it plays.
 
-**In the settings:** open the **Music** tab while the song plays and move the **This song** slider. If the words come late, move it right. If they come early, move it left. It moves in steps of 0.05 seconds, up to 5 seconds either way.
+**In the settings:** open the **Music** tab while the song plays and move the **This song** slider. If the words come late, move it right toward a positive value to show them earlier. If they come early, move it left toward a negative value to delay them. The **Timing** slider uses the same direction for all songs. It moves in steps of 0.05 seconds, up to 5 seconds either way. To remove this song’s adjustment, set **This song** back to **0** while that song is playing. You can focus the slider and use **Left** or **Right** to reach zero. Your global **Timing** setting still applies.
 
 **With keys, without leaving the game:** in **Options → Controls → Key Binds → Beli's SkyLyrics**, give keys to **Lyrics are late (this song)** and **Lyrics are early (this song)**. Each press moves the lyrics by 0.1 seconds (hold the key to keep stepping), and a message above your hotbar shows the new timing.
 
