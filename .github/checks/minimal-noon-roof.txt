@@ -3,6 +3,7 @@
 #   gh workflow run screenshots.yml --ref <branch> -f version=1.21.11 -f script=.github/checks/minimal-noon-roof.txt
 # What to look for: roof-1-open-sky (Minimal at noon under the open sky: dark sung word, readable against the sky, as
 # D23 meant) and roof-2-under-roof (same moment under a stone roof: is the sung word near black against a dark screen?).
+# Expected since fix/noonRoofB267: under the roof the sung words keep Minimal's own pale colour and shadow and read clearly.
 cmd time set noon
 cmd gamerule doDaylightCycle false
 cmd gamerule advance_time false
