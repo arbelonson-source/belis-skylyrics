@@ -142,7 +142,7 @@ public final class SkyLyricsClient implements ClientModInitializer {
 	/** What a new song sets going, one step at a time: one failing step must not cost the song its lyrics or cover. */
 	public static void trackChanged(Track track, Runnable cover, Runnable heard, Runnable lyrics, Runnable flash) {
 		java.util.function.BiConsumer<String, RuntimeException> failed =
-				(step, e) -> LOG.warn("Track change step '{}' failed, going on with the rest: {}", step, e.toString());
+				(step, e) -> LOG.warn("Track change step '{}' failed, going on with the rest: {}", step, dev.beli.skylyrics.util.LogText.of(e));
 		// The tracker already shows the new title: the cover goes first, so the last song's is not drawn beside it while the rest runs
 		Steps.run("cover", cover, failed);
 		Steps.run("heard", heard, failed);
@@ -160,7 +160,7 @@ public final class SkyLyricsClient implements ClientModInitializer {
 		tracker.onDetailsChange(track -> trackChanged(track, () -> cover.accept(track), () -> heard.accept(track), () -> lyrics.accept(track), () -> { }));
 		tracker.onCoverChange(track -> {
 			java.util.function.BiConsumer<String, RuntimeException> failed =
-					(step, e) -> LOG.warn("Cover change step '{}' failed: {}", step, e.toString());
+					(step, e) -> LOG.warn("Cover change step '{}' failed: {}", step, dev.beli.skylyrics.util.LogText.of(e));
 			// The cover only: the lyrics and the song flash are already running for this song
 			Steps.run("cover", () -> cover.accept(track), failed);
 		});

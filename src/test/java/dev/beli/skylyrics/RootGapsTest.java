@@ -245,6 +245,21 @@ class RootGapsTest {
 		assertEquals(List.of("cover", "heard", "lyrics", "flash"), order);
 	}
 
+	@Test
+	void aFailedSongStepLogsNoHomeFolderOrToken() {
+		// A cover the player gives as a file path that can't be a path says the whole path in its error
+		Runnable broken = () -> {
+			throw new java.nio.file.InvalidPathException("/home/zedsecret/Music/a?b.jpg token=abcdefgh12345", "Illegal char <?>");
+		};
+		try (LogCapture log = new LogCapture()) {
+			SkyLyricsClient.trackChanged(null, broken, () -> { }, () -> { }, () -> { });
+			List<String> warnings = log.lines().stream().filter(l -> l.startsWith("WARN")).toList();
+			assertEquals(1, warnings.size(), log.lines().toString());
+			assertTrue(warnings.get(0).contains("'cover'") && warnings.get(0).contains("Illegal char"), warnings.get(0));
+			assertFalse(warnings.get(0).contains("zedsecret") || warnings.get(0).contains("abcdefgh12345"), warnings.get(0));
+		}
+	}
+
 	// Tr
 
 	@Test
