@@ -1,0 +1,11 @@
+# Media hunt fix (fix/mediaHuntB264): the England, Scotland and Wales flags are a black flag plus six hidden tag letters,
+# which the game's font may draw as boxes. Play on 1.21.11 against main and against the fix:
+#   gh workflow run screenshots.yml --ref <branch> -f version=1.21.11 -f mod_ref=<main or fix/mediaHuntB264> -f script=.github/checks/flag-tags.txt
+# What to look for: flag-bar (top bar) and flag-music (Music tab): on main, boxes after the black flag; with the fix, only the flag.
+sleep 3
+song Lion Song 🏴󠁧󠁢󠁥󠁮󠁧󠁿 | Mira Vale 🏴󠁧󠁢󠁥󠁮󠁧󠁿
+sleep 4
+shot flag-bar
+gui 2
+sleep 3
+shot flag-music
