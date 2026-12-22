@@ -313,7 +313,8 @@ await_world() { # settle seconds, console log: the mod has started (demo song on
 		sleep 15
 		return 0
 	fi
-	wait_log "logged in with entity id" 600 0 || fail "the world didn't open" "$LOG"
+	# Newer versions translate the join message when the client hosts the game.
+	wait_log "joined the game|logged in with entity id [0-9]+ at" 600 0 || fail "the world didn't open" "$LOG"
 	echo "In the world; letting the chunks and the demo song settle"
 	sleep "$1"
 }
