@@ -1467,6 +1467,17 @@ final class WorldWords {
 	/** For tests, which have no level: says whether a card at this spot is inside something solid. */
 	static java.util.function.@Nullable Predicate<Vec3> buriedHook;
 
+	/** A block's say on whether it is solid, by its block coordinates. */
+	interface Solid {
+		boolean at(int x, int y, int z);
+	}
+
+	/**
+	 * For tests, which have no level: says which blocks are solid in place of the level, a block at a time, so a test can
+	 * count the blocks a check looks at ({@link #buriedHook} answers for a whole card instead and wins over this).
+	 */
+	static @Nullable Solid solidHook;
+
 	private static java.util.function.ToDoubleFunction<String> measurer(Font font, Style style) {
 		java.util.function.ToDoubleFunction<String> hook = measureHook;
 		return hook != null ? hook : text -> LyricsFont.width(font, style, text);
@@ -2151,7 +2162,8 @@ final class WorldWords {
 		if (hook != null) {
 			return hook.test(pos);
 		}
-		if (level == null) {
+		Solid solid = solidHook;
+		if (level == null && solid == null) {
 			return false;
 		}
 		double flat = Math.sqrt(dir.x * dir.x + dir.z * dir.z);
@@ -2162,7 +2174,14 @@ final class WorldWords {
 		int across = Math.max(1, Mth.ceil(halfW / BURY_STEP)), down = Math.max(1, Mth.ceil(halfH / BURY_STEP));
 		for (int i = -across; i <= across; i++) {
 			for (int j = -down; j <= down; j++) {
-				BlockPos at = BlockPos.containing(pos.add(right.scale(i * halfW / across)).add(0, j * halfH / down, 0));
+				Vec3 p = pos.add(right.scale(i * halfW / across)).add(0, j * halfH / down, 0);
+				if (solid != null) {
+					if (solid.at(Mth.floor(p.x), Mth.floor(p.y), Mth.floor(p.z))) {
+						return true;
+					}
+					continue;
+				}
+				BlockPos at = BlockPos.containing(p);
 				if (!level.getBlockState(at).getCollisionShape(level, at).isEmpty()) {
 					return true;
 				}
