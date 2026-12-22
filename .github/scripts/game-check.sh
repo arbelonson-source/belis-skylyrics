@@ -23,6 +23,7 @@
 # The script file has one test hook command per line (the list is in the Javadoc of DevTestHook.java), plus:
 #   # ...              a comment; blank lines are skipped too
 #   sleep <seconds>    waits (decimals are fine)
+#   xkey <letter>     sends a real key on the private Xvfb display (requires xdotool)
 #   wait <text>        waits up to 120 s for a game log line with that text, e.g. "wait world line starts over"
 #   expect <text>      like wait, but the run FAILS if no log line with that text (plain text) comes within 30 s. It looks
 #                      at what the game logged since the commands before it were sent, so put it right after them,
@@ -267,6 +268,7 @@ export SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER=skip
 export ALSOFT_DRIVERS=null
 start_game() { # the game in the background, its console in $1
 	LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 ${SCREEN_W}x${SCREEN_H}x24" \
+		bash -c 'printf "%s\n" "$DISPLAY" "$XAUTHORITY" > "$1"; shift; exec "$@"' bash "$OUT/game-display" \
 		./gradlew --no-configuration-cache ":$VER:runProductionClient" ${QUICK_PLAY:+-PquickPlay="$QUICK_PLAY"} -PwindowSize="$SIZE" ${LOADER:+-Ploader="$LOADER"} ${EXTRA_MODS_DIR:+-Pextra_mods_dir="$EXTRA_MODS_DIR"} ${RELEASE_JAR:+-Pjar_from_mods=true} \
 		> "$1" 2>&1 &
 	GAME=$!
@@ -399,6 +401,14 @@ for raw in "${LINES[@]}"; do
 			text=$(trim "${line#expect}")
 			echo "expecting: $text"
 			wait_log "$text" 30 "$SENT_AT" -F || fail "the log did not show what the script expects: $text" "$LOG"
+			;;
+		xkey\ *)
+			send
+			key=$(trim "${line#xkey}")
+			[[ $key =~ ^[a-z]$ ]] || fail "xkey needs one lowercase letter"
+			mapfile -t display_env < "$OUT/game-display"
+			[[ ${display_env[0]} =~ ^:[0-9]+$ && -f ${display_env[1]} ]] || fail "no authorized private Xvfb display"
+			DISPLAY=${display_env[0]} XAUTHORITY=${display_env[1]} xdotool key --clearmodifiers "$key" || fail "could not send $key to the private Xvfb display"
 			;;
 		*) BATCH+=("$line") ;;
 	esac

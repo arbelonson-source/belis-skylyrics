@@ -180,6 +180,8 @@ Yes. In Minecraft go to **Options → Controls → Key Binds** and scroll to **B
 
 Each key acts once per press, except the two timing keys, which keep stepping while you hold them. If your song library key was on the same key as Iris's shader toggle (K), 0.9.0 moved it back to its own key (N) once, the first time you started after the update; if you had taken it off every key, it stays off.
 
+If Minecraft marks a SkyLyrics shortcut as shared in **Key Binds**, click the key next to that action and press a key that isn't already assigned. For example, assigning **Open settings** to Space can conflict with **Jump**.
+
 **Open settings** and **Open song library** can also go on a mouse button (like the side button, "Button 4"). Pressing that button again closes the settings or the song library. On the left button, which every click uses, clicks stay clicks and only **Esc** closes them.
 
 ## What if a song's lyrics have no timing, or come with a translation?
