@@ -35,7 +35,7 @@ import dev.beli.skylyrics.util.SafeFile;
  * Updating from 0.9.0: {@code upgrade/skylyrics-0.9.0.json} is a settings file as v0.9.0 writes it (its Gson, its field
  * order, {@code git show v0.9.0:src/client/java/dev/beli/skylyrics/config/SkyLyricsConfig.java}), written by hand with every
  * setting off its default (made-up songs and values). Each comes back as the same setting and survives a save; one unknown,
- * wrong-typed or out-of-range value resets only its own setting; and a song's timing 0.9.0 saved is still found where this
+ * wrong-typed or out-of-range value resets only its own setting (in 0.8.0's file too); and a song's timing 0.9.0 saved is still found where this
  * version names the song otherwise (Portuguese "Clipe Oficial" videos, other scripts' dashes, "Artist【Song】" uploads).
  */
 class Every090SettingTest {
@@ -195,11 +195,22 @@ class Every090SettingTest {
 		return out;
 	}
 
+	/** In a file 0.9.0 wrote, and in one 0.8.0 wrote ({@link OldSettingsFileTest}'s, which lacks the settings 0.9.0 added). */
 	@TestFactory
 	List<DynamicTest> oneBadValueResetsOnlyItsOwnSetting() throws Exception {
-		String text = resource("skylyrics-0.9.0.json");
+		List<DynamicTest> tests = new ArrayList<>();
+		for (String release : List.of("0.9.0", "0.8.0")) {
+			tests.addAll(oneBadValueIn(release));
+		}
+		return tests;
+	}
+
+	private List<DynamicTest> oneBadValueIn(String release) throws Exception {
+		String text = resource("skylyrics-" + release + ".json");
 		JsonObject old = JsonParser.parseString(text).getAsJsonObject();
 		JsonObject defaults = tree(new SkyLyricsConfig());
+		int timings = SkyLyricsConfig.parse(text).config().songOffsets.size();
+		assertTrue(timings > 0, release);
 		List<DynamicTest> tests = new ArrayList<>();
 		for (Field f : settings()) {
 			String name = f.getName();
@@ -207,12 +218,12 @@ class Every090SettingTest {
 				continue; // one bad timing: ConfigRepairTest
 			}
 			for (var bad : badValues(f)) {
-				tests.add(DynamicTest.dynamicTest(name + " as " + bad.getKey(), () -> {
+				tests.add(DynamicTest.dynamicTest(release + ": " + name + " as " + bad.getKey(), () -> {
 					JsonObject edited = old.deepCopy();
 					edited.add(name, bad.getValue());
 					SkyLyricsConfig c = load(edited.toString());
 					assertKept(old, c, name, name + " = " + bad.getValue());
-					assertEquals(5, c.songOffsets.size(), "the timings stay");
+					assertEquals(timings, c.songOffsets.size(), "the timings stay");
 					JsonElement is = tree(c).get(name);
 					assertNotNull(is, name);
 					if (bad.getKey().startsWith("far")) {
@@ -226,7 +237,7 @@ class Every090SettingTest {
 				}));
 			}
 		}
-		assertTrue(tests.size() > 150, "cases: " + tests.size());
+		assertTrue(tests.size() > 150, release + " cases: " + tests.size());
 		return tests;
 	}
 
