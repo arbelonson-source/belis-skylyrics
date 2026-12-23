@@ -1,0 +1,49 @@
+# The action bar message (the text a server shows above the hotbar) and a bottom bar, perf/hudGarbageB272. The branch
+# reads a showing message once a tick instead of every frame; a message is still seen when it comes, when a server
+# clears it with an empty one, and when its time runs out. Minecraft 1.21.11 and 26.4, the workflow's usual 1280x720.
+# Run it on the branch, and with -f mod_ref=main for the old code (the script then comes from the branch):
+#   gh workflow run screenshots.yml --ref perf/hudGarbageB272 -f version=1.21.11 -f script=.github/checks/actionbar-bar.txt
+#   gh workflow run screenshots.yml --ref perf/hudGarbageB272 -f version=1.21.11 -f mod_ref=main -f script=.github/checks/actionbar-bar.txt
+#   (and the same two with -f version=26.4)
+# The bar at the bottom, the Record card bottom left, GUI scale 3, paused on a line. A message stays about 3 s, so each
+# picture follows 1 s after its command (tight on the slow virtual screen: if -shown misses the message, the run, not
+# the mod, was too slow; compare with main's run).
+#
+# What to look for (the same on main and the branch):
+# 1. actionbar-none: no message; the bar and the card in their usual place above the hotbar.
+# 2. actionbar-shown: "Server message" above the hotbar; the bar and the card moved up above it.
+# 3. actionbar-cleared: the server sent an empty message; no text, the bar and the card back down as in 1.
+# 4. actionbar-shown-again: the same words again (a new message): up again as in 2.
+# 5. actionbar-timed-out: 6 s later the message is gone by itself; back down as in 1.
+# The game log must have no error from SkyLyrics.
+
+cmd weather clear
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+look 0 -20
+guiscale 3
+set barPosition BOTTOM
+set recordCard true
+set cardCorner BOTTOM_LEFT
+music pause
+seek 27.6
+sleep 6
+shot actionbar-none
+cmd title @p actionbar "Server message"
+sleep 1
+shot actionbar-shown
+cmd title @p actionbar ""
+sleep 1
+shot actionbar-cleared
+cmd title @p actionbar "Server message"
+sleep 1
+shot actionbar-shown-again
+sleep 5
+shot actionbar-timed-out
+
+# Back as the test world starts
+set barPosition TOP
+set recordCard false
+guiscale 0
+music play

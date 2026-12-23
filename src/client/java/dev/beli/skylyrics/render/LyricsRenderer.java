@@ -37,6 +37,7 @@ import net.minecraft.network.chat.Style;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.material.FogType;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.jspecify.annotations.Nullable;
@@ -200,8 +201,13 @@ public final class LyricsRenderer {
 	private boolean light;
 	private float visibility;
 	private float daylight;
-	/** How much of the open sky the camera sees, 0 to 1, eased like the daylight so a doorway doesn't flicker. */
+	/**
+	 * How much of the open sky is behind the words (see {@link BehindWords}), 0 to 1, eased like the daylight so a doorway
+	 * doesn't flicker.
+	 */
 	private float skyView = 1;
+	/** The sky light behind the words, looked at a few times a second. */
+	private final BehindWords behindWords = new BehindWords();
 	/** The noon darkening of the look in use, and the settings and time it was worked out for. */
 	private float lookInk;
 	private @Nullable SkyLyricsConfig lookInkCfg;
@@ -267,6 +273,7 @@ public final class LyricsRenderer {
 		SkyEffects.forgetStars();
 		WorldWords.forgetPlayers();
 		Visibility.forget();
+		behindWords.forget();
 	}
 
 	/** You joined a world: its first song title floats up again. A dimension change within a world doesn't count. */
@@ -276,6 +283,7 @@ public final class LyricsRenderer {
 		// The arc lines' spots belong to the last world's view too
 		arcAnchors.clear();
 		Visibility.forget();
+		behindWords.forget();
 	}
 
 	/** Forget where the lyrics were anchored, so the next frame starts them where you look now (Lazy follow). */
@@ -469,7 +477,7 @@ public final class LyricsRenderer {
 				&& !Visibility.hiddenByChoice(mc, cfg, tracker.playing()) && !Visibility.hidden(mc, cfg);
 		visibility = approach(visibility, want ? 1 : 0, dt * 3f);
 		updateColor(cfg, dt, now, shown.indexAt(time));
-		updateDaylight(mc, camera, dt);
+		updateDaylight(mc, cfg, camera, shown.indexAt(time), now, dt);
 		updateAnchor(cfg, camera, dt);
 		// Every layout, so the crosshair, sky and hat flashes follow the lines even where nothing here animates them
 		clock.frame(visibility > 0.01f && !shown.isEmpty(), shown.instrumental(), shown.indexAt(time), now, ANIM_NS);
@@ -855,8 +863,9 @@ public final class LyricsRenderer {
 
 	/**
 	 * Whether the title screen's lyrics are switched off (Lyrics, or Lyrics on the title screen) and have faded out: such a
-	 * frame keeps the song, the colour and the frame time in step but needs no frame rate (nothing is drawn, and the world
-	 * after it starts its count afresh) and no room under the buttons.
+	 * frame keeps the song, the colour and the frame time in step but counts no frame rate (nothing is drawn) and needs no
+	 * room under the buttons. It forgets the last world's count, so settings' "Right now" shows no stale number and the
+	 * next world counts afresh.
 	 */
 	static boolean menuOff(SkyLyricsConfig cfg, float visibility) {
 		return !(cfg.enabled && cfg.titleScreenLyrics) && visibility <= 0.01f;
@@ -866,7 +875,14 @@ public final class LyricsRenderer {
 		Minecraft mc = Minecraft.getInstance();
 		SkyLyricsConfig cfg = SkyLyricsConfig.get();
 		long now = System.nanoTime();
-		float dt = menuOff(cfg, visibility) ? frameTime(mc, now) : step(mc, cfg, now);
+		float dt;
+		if (menuOff(cfg, visibility)) {
+			dt = frameTime(mc, now);
+			budget.forgive();
+			light = cfg.effects == SkyLyricsConfig.Effects.LIGHT;
+		} else {
+			dt = step(mc, cfg, now);
+		}
 		long time = takeLyrics(cfg);
 		boolean want = cfg.enabled && cfg.titleScreenLyrics && hasLyrics && !(cfg.hideWhenPaused && !tracker.playing());
 		visibility = menuFade(visibility, want, dt, now - menuFrameAt);
@@ -885,6 +901,7 @@ public final class LyricsRenderer {
 		// The title screen's lines are sized to fit the room under the buttons: none scrolls
 		Draw draw = new Draw(new ScreenCanvas(g, mc.font), mc.font, cfg, rgb(), MENU_WRAP, Float.POSITIVE_INFINITY);
 		draw.noInk(); // no noon sky behind the title screen's lines
+		draw.openSky();
 		// A line that wraps to two rows, or has romaji, makes the stack taller: smaller to fit it whole, and centred in the room
 		float scale = menuScale(bottom - top, maxWidth, cfg.size);
 		float shift = 0;
@@ -2070,6 +2087,19 @@ public final class LyricsRenderer {
 			float dark = blend > 0 ? lookInk(cfg) : 0;
 			this.noon = dark > 0 ? blend : 0;
 			this.ink = blend * dark;
+			this.glowDay = daylight * Mth.clamp(skyView, 0, 1);
+		}
+
+		/**
+		 * How much of the day's dark glow this frame has: the daylight, but only as far as the words are over the open sky
+		 * ({@link #skyView}). Over a ceiling, a wall or the inside of a cave the screen behind them is dark, so the glow is
+		 * light there, as at night.
+		 */
+		private float glowDay;
+
+		/** Glow as under the open sky: the title screen has no roof, and its dark glow reads on any backdrop. */
+		void openSky() {
+			glowDay = daylight;
 		}
 
 		/** How far into the noon darkening this frame is (0 for looks without it), and how far toward black the words go. */
@@ -2363,7 +2393,7 @@ public final class LyricsRenderer {
 			Display d = Display.of(word, rtl);
 			int argb = Math.max(4, Math.round(alpha * 255)) << 24 | 0xFFFFFF;
 			if (cfg.glow > 0.01f) {
-				int halo = mix(glowOf(face), 0x000000, 0.75f * daylight);
+				int halo = mix(glowOf(face), 0x000000, 0.75f * glowDay);
 				glowRing(canvas, x, y, colored(d, halo), cfg.glow, alpha, halo, LyricsRenderer.this.light);
 			}
 			if (cfg.depth && withDepth) {
@@ -2424,15 +2454,15 @@ public final class LyricsRenderer {
 			int bright = mix(mix(color, 0xFFFFFF, 0.55f - 0.08f * day), 0x000000, ink);
 			int dim = mix(color, 0x000000, 0.45f - 0.4f * day); // dark words would sink into the dark halo
 			int secondary = mix(color, 0xFFFFFF, 0.25f - 0.25f * day);
-			int halo = mix(glowOf(color), 0x000000, 0.75f * day);
+			int halo = mix(glowOf(color), 0x000000, 0.75f * glowDay);
 			// Two-tone: the same shades of the second colour, blended in letter by letter along the line
 			int tone = cfg.twoTone ? cfg.toneColor : -1;
 			int brightTo = tone < 0 ? bright : mix(mix(tone, 0xFFFFFF, 0.55f - 0.08f * day), 0x000000, ink);
 			int dimTo = tone < 0 ? dim : mix(tone, 0x000000, 0.45f - 0.4f * day);
 			int secondaryTo = tone < 0 ? secondary : mix(tone, 0xFFFFFF, 0.25f - 0.25f * day);
-			int haloTo = tone < 0 ? halo : mix(glowOf(tone), 0x000000, 0.75f * day);
+			int haloTo = tone < 0 ? halo : mix(glowOf(tone), 0x000000, 0.75f * glowDay);
 			int letters = total;
-			float haloWeight = 1 + 0.9f * day;
+			float haloWeight = 1 + 0.9f * glowDay;
 			boolean byWord = !Float.isNaN(wordsT);
 			// The darkened sung letters go without the drop shadow; the pale ones still to come keep it
 			boolean bare = noon >= NOON_BARE && highlight > 0.5f;
@@ -2541,7 +2571,7 @@ public final class LyricsRenderer {
 							}
 							return true;
 						};
-						float ga = (cfg.glow + 0.9f * fl) * alpha * Mth.lerp(day, 0.25f + 0.75f * highlight, 0.7f + 0.3f * highlight)
+						float ga = (cfg.glow + 0.9f * fl) * alpha * Mth.lerp(glowDay, 0.25f + 0.75f * highlight, 0.7f + 0.3f * highlight)
 								* f * haloWeight;
 						if (ga > 0.02f) {
 							// Two-tone: the glow follows the letters into the second colour; only its strength comes from the copy.
@@ -3178,19 +3208,103 @@ public final class LyricsRenderer {
 		return dev.beli.skylyrics.util.LineBreaks.pieces(word);
 	}
 
-	private void updateDaylight(Minecraft mc, Camera camera, float dt) {
+	/**
+	 * Where the words being sung sit around the camera, as yaw and pitch: the Lines' spot ({@code linesYaw},
+	 * {@code linesPitch}), or in the Arc layout the line's own spot ({@code arc}, as last frame placed it). An Arc line
+	 * with no spot yet (on its first frame, and in a gap or a break between lines) is about to be put where you look, a
+	 * little above it, or with a compass direction or the View lock ({@code arcFixed}) by the Lines' spot. The World
+	 * words, and a spot that isn't a number, are where you look. An instrumental song's note line sits at the Lines'
+	 * spot in every layout.
+	 */
+	static float[] wordsDirection(Layout layout, boolean instrumental, @Nullable float[] arc, boolean arcFixed,
+			float linesYaw, float linesPitch, float camYaw, float camPitch) {
+		float yaw = linesYaw, pitch = linesPitch;
+		if (layout == Layout.ARC && !instrumental) {
+			if (arc != null) {
+				yaw = arc[0];
+				pitch = arc[1];
+			} else if (!arcFixed) {
+				yaw = camYaw;
+				pitch = camPitch - (ARC_ABOVE_MIN + ARC_ABOVE_MAX) / 2;
+			}
+		}
+		if (layout == Layout.WORLD && !instrumental || !Float.isFinite(yaw) || !Float.isFinite(pitch)) {
+			yaw = camYaw;
+			pitch = camPitch;
+		}
+		return new float[] {yaw, pitch};
+	}
+
+	/**
+	 * How far out to either side of their middle the side rays of {@link BehindWords#view} go for words {@code units}
+	 * wide, as a share of the words' distance: a third of their width each way, so each of the three rays stands for a
+	 * third of the words. {@code sky} and {@code size} are the Placement and Size; an Arc line's words are drawn smaller.
+	 */
+	static float sideReach(float units, boolean sky, float size, boolean arc) {
+		double unit = Math.tan(rowAngle(sky, size) * DEG) / ROW_H * (arc ? ARC_SIZE : 1);
+		float side = (float) (Math.max(0, units) / 3 * unit);
+		return Float.isFinite(side) ? side : 0;
+	}
+
+	/** How wide the words of line {@code index} are drawn, in text units, at most a whole row; half a row between lines. */
+	private float wordsWidth(Font font, SkyLyricsConfig cfg, int index) {
+		boolean sky = cfg.placement == Placement.SKY;
+		boolean arc = cfg.layout == Layout.ARC && !shown.instrumental();
+		float row = arc ? 2 * arcFitRoom : wrapCacheWidth > 0 ? wrapCacheWidth : sky ? SKY_WRAP : 190;
+		row = Math.min(row, sky ? SKY_WRAP : 190);
+		if (shown.get(index) == null || shown.instrumental()) {
+			return row / 2;
+		}
+		float width = LyricsFont.width(font, LyricsFont.sky(cfg), menuText(cfg, index));
+		return width > 0 ? Math.min(row, width) : row / 2;
+	}
+
+	/** The world's blocks for {@link BehindWords}, pointed at the frame's level while the daylight is worked out. */
+	private final BehindWords.LevelCells levelCells = new BehindWords.LevelCells();
+
+	private void updateDaylight(Minecraft mc, SkyLyricsConfig cfg, Camera camera, int index, long now, float dt) {
 		ClientLevel level = mc.level;
 		float target = 0;
 		float sun = 0;
-		float view = 1;
-		if (level != null && SkyEffects.overworldSky(level)) {
+		boolean overworld = level != null && SkyEffects.overworldSky(level);
+		if (overworld) {
 			float partial = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
 			float height = SkyEffects.sunHeight(level, camera, partial);
 			if (camera.getFluidInCamera() == FogType.NONE) {
 				target = daylight(height, level.getRainLevel(partial));
 			}
 			sun = sunUp(height);
-			view = skyView(Visibility.skyLight(level, camera.blockPosition()));
+		}
+		levelCells.level = overworld ? level : null;
+		Vec3 eye = camera.position();
+		daylightStep(overworld ? levelCells : null, eye.x, eye.y, eye.z, camera.yRot(), camera.xRot(), mc.font, cfg, index, now, dt,
+				target, sun);
+		levelCells.level = null;
+	}
+
+	/**
+	 * The daylight, the sun and how much of the open sky is behind the words after a frame of {@code dt} seconds, the
+	 * camera's eye at {@code x, y, z} looking along {@code camYaw} and {@code camPitch}. {@code cells} are the blocks of
+	 * a world under the overworld's sky, or null (no world, the Nether, the End), where only the daylight counts;
+	 * {@code target} is the daylight the sky asks for and {@code sun} how far the sun is up. By what is behind the words,
+	 * not the shade at the camera: from the shade of a hall the words may sit over the bright view outside, and under
+	 * the open sky over the dark inside of a cave.
+	 */
+	void daylightStep(BehindWords.@Nullable Cells cells, double x, double y, double z, float camYaw, float camPitch, Font font,
+			SkyLyricsConfig cfg, int index, long now, float dt, float target, float sun) {
+		float view = 1;
+		if (cells != null) {
+			if (behindWords.due(now)) {
+				ArcAnchor spot = cfg.layout == Layout.ARC ? arcAnchors.get(index) : null;
+				boolean fixed = ViewLock.applies(cfg) || cfg.placement == Placement.SKY && cfg.direction != SkyLyricsConfig.Direction.FOLLOW;
+				float[] at = wordsDirection(cfg.layout, shown.instrumental(), spot == null ? null : new float[] {spot.yaw, spot.pitch},
+						fixed, anchorYaw, anchorPitch, camYaw, camPitch);
+				float side = cfg.layout == Layout.WORLD && !shown.instrumental() ? 0
+						: sideReach(wordsWidth(font, cfg, index), cfg.placement == Placement.SKY, cfg.size,
+								cfg.layout == Layout.ARC && !shown.instrumental());
+				behindWords.view(BehindWords.view(cells, x, y, z, at[0], at[1], side));
+			}
+			view = behindWords.view();
 		}
 		sunlight = approach(sunlight, sun, dt * 2f);
 		skyView = approach(skyView, view, dt * 2f);

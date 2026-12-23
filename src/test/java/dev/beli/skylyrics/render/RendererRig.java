@@ -169,6 +169,11 @@ final class RendererRig implements AutoCloseable {
 		return field(name).get(lyrics);
 	}
 
+	/** Sets a field of the renderer, by name. */
+	void set(String name, Object value) throws Exception {
+		field(name).set(lyrics, value);
+	}
+
 	Map<?, ?> map(String name) throws Exception {
 		return (Map<?, ?>) get(name);
 	}

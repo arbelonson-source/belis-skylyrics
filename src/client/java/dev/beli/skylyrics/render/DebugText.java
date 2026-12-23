@@ -205,19 +205,35 @@ public final class DebugText {
 	/**
 	 * Both columns' line boxes, or null when the game hasn't drawn F3's text lately: a column it stopped drawing is taken
 	 * as gone (F3 closed, or a mod draws F3 its own way), one it drew in its last frame still counts on a slow game
-	 * ({@link DrawnLately}). The game draws F3 after the HUD, so the bar and the card always read the last frame's.
+	 * ({@link DrawnLately}). The game draws F3 after the HUD, so the bar and the card always read the last frame's. Don't
+	 * change the array it gives.
 	 */
 	static float @Nullable [][] recent(long now) {
 		boolean l = DrawnLately.drawn(now, leftAt, leftBefore), r = DrawnLately.drawn(now, rightAt, rightBefore);
 		if (!l && !r) {
 			return null;
 		}
-		float[][] a = l ? left : new float[0][], b = r ? right : new float[0][];
+		float[][] a = l ? left : NONE, b = r ? right : NONE;
+		// Each column's boxes stay the same array while its lines do, so both together are put side by side only when one
+		// of them changes, not every time the bar and the card look (up to three times a frame)
+		Recent kept = recent;
+		if (kept != null && kept.a == a && kept.b == b) {
+			return kept.both;
+		}
 		float[][] both = new float[a.length + b.length][];
 		System.arraycopy(a, 0, both, 0, a.length);
 		System.arraycopy(b, 0, both, a.length, b.length);
+		recent = new Recent(a, b, both);
 		return both;
 	}
+
+	/** No lines. */
+	private static final float[][] NONE = new float[0][];
+
+	/** The columns {@link #recent} last put together, and the boxes it gave: don't change them. */
+	private record Recent(float[][] a, float[][] b, float[][] both) {}
+
+	private static volatile @Nullable Recent recent;
 
 	/**
 	 * The least top at which something spanning {@code left} to {@code right} keeps {@link TopBarLayout#DODGE_GAP} below

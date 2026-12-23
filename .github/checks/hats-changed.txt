@@ -1,0 +1,117 @@
+# The four hats whose drawing perf/garbageB271 changed (their shapes now come from tables made once): Headphones, Cat
+# ears, Pumpkin and Devil horns, none of which hats.txt or hat263.txt wears. The vertices are meant to be the same to the
+# bit (HatGeometryTest), so every picture must match main's. Minecraft 1.21.11 and 26.4, the workflow's usual 1280x720.
+# Run it on the branch, and with -f mod_ref=main for the old code (the script then comes from the branch):
+#   gh workflow run screenshots.yml --ref perf/hudGarbageB272 -f version=1.21.11 -f script=.github/checks/hats-changed.txt
+#   gh workflow run screenshots.yml --ref perf/hudGarbageB272 -f version=1.21.11 -f mod_ref=main -f script=.github/checks/hats-changed.txt
+#   (and the same two with -f version=26.4)
+#
+# What to look for (main / branch: the same):
+# 1. hats4-<hat>-back (third person from behind, F5 once) and hats4-<hat>-front (third person from the front, F5
+#    twice): the hat sits on the head in the same place and shape as on main; Headphones' band over the top and a cup
+#    on each ear, Cat ears' glowing insides, the Pumpkin's glowing face at the front, the Devil horns curling with
+#    glowing tips.
+# 2. hats4-<hat>-first (first person, looking up) and hats4-<hat>-first-down (looking down): no piece of the hat floats
+#    in front of the camera.
+# 3. hats4-<hat>-inventory: the inventory's player preview wears the hat.
+# The game log must have no error from SkyLyrics.
+
+cmd weather clear
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+cmd effect give @p minecraft:resistance 600 255 true
+set hatPulse true
+
+# Headphones
+set hat HEADPHONES
+view 1
+look 0 25
+sleep 10
+shot hats4-headphones-back
+view 2
+look 0 -25
+sleep 3
+shot hats4-headphones-front
+view 0
+look 0 -60
+sleep 3
+shot hats4-headphones-first
+look 0 60
+sleep 3
+shot hats4-headphones-first-down
+inventory
+sleep 3
+shot hats4-headphones-inventory
+close
+
+# Cat ears
+set hat CAT_EARS
+view 1
+look 0 25
+sleep 3
+shot hats4-cat-ears-back
+view 2
+look 0 -25
+sleep 3
+shot hats4-cat-ears-front
+view 0
+look 0 -60
+sleep 3
+shot hats4-cat-ears-first
+look 0 60
+sleep 3
+shot hats4-cat-ears-first-down
+inventory
+sleep 3
+shot hats4-cat-ears-inventory
+close
+
+# Pumpkin
+set hat PUMPKIN
+view 1
+look 0 25
+sleep 3
+shot hats4-pumpkin-back
+view 2
+look 0 -25
+sleep 3
+shot hats4-pumpkin-front
+view 0
+look 0 -60
+sleep 3
+shot hats4-pumpkin-first
+look 0 60
+sleep 3
+shot hats4-pumpkin-first-down
+inventory
+sleep 3
+shot hats4-pumpkin-inventory
+close
+
+# Devil horns
+set hat DEVIL_HORNS
+view 1
+look 0 25
+sleep 3
+shot hats4-horns-back
+view 2
+look 0 -25
+sleep 3
+shot hats4-horns-front
+view 0
+look 0 -60
+sleep 3
+shot hats4-horns-first
+look 0 60
+sleep 3
+shot hats4-horns-first-down
+inventory
+sleep 3
+shot hats4-horns-inventory
+close
+
+# Back as the test world starts
+view 0
+look 0 0
+set hat NONE

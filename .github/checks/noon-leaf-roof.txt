@@ -1,0 +1,43 @@
+# Review of fix/noonBehindB271 (J57, F2): Minimal at noon under a roof of leaves 4 blocks thick, 17 x 17, its underside
+# 6 over the feet (a jungle, a dark forest). Leaves let the sky light through a little, but under four layers the screen
+# behind the words is the dark underside of the leaves. Play on 1.21.11:
+#   gh workflow run screenshots.yml --ref fix/noonBehindB271 -f version=1.21.11 -f script=.github/checks/noon-leaf-roof.txt
+# What to look for: leaf-1-open-sky (dark sung word, as before), leaf-2-under-leaves (looking up into the leaves at
+# Height 22: the sung word keeps Minimal's own pale colour; before J58 near black over the dark leaves) and
+# leaf-3-outside-looking-away (12 blocks east, out from under the leaves, facing away from them over the open land: dark
+# again, as under the open sky).
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+cmd weather clear
+look 0 0
+sleep 4
+# Minimal (as minimal-noon-roof.txt)
+set layout LINES
+set colorMode FIXED
+set color 16777215
+set smoothFont false
+set scriptFont false
+set boldFont false
+set roundFont false
+set depth false
+set glow 0
+set glowPick false
+set glowColor 16748504
+set pulse false
+set opacity 0.85
+set sky OFF
+set skyStrength 0.7
+set size 0.75
+set animation FADE
+set uppercase false
+set worldFlow false
+sleep 3
+shot leaf-1-open-sky
+cmd execute as @p at @s run fill ~-8 ~6 ~-8 ~8 ~9 ~8 minecraft:oak_leaves[persistent=true]
+sleep 5
+shot leaf-2-under-leaves
+cmd execute as @p at @s run tp @s ~12 ~ ~
+look -90 0
+sleep 4
+shot leaf-3-outside-looking-away
