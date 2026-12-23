@@ -1,0 +1,113 @@
+# World words owed after F1 that the line lets go of before they come up, fix/mixinWorldHuntB276 (J73; merged in
+# land/batch276). Minecraft 1.21.11, 1280x720, a clear night held at midnight, the World layout with Flow on, Keep the
+# line on, Hide with F1 on, the built-in demo song. The script comes from check/b277games, the mod from mod_ref:
+#   gh workflow run screenshots.yml --ref check/b277games -f version=1.21.11 -f mod_ref=fix/mixinWorldHuntB276 -f script=.github/checks/f1flash277.txt
+#   gh workflow run screenshots.yml --ref check/b277games -f version=1.21.11 -f mod_ref=872cc5c1 -f script=.github/checks/f1flash277.txt
+# (872cc5c1 is main before batch 276.)
+#
+# Each try: the song at about 0:25, "Every word is written in the stars" (0:24 to 0:28) being sung; F1 on (no lyrics)
+# for most of the rest of it; F1 off again just around 0:28, when "Neon skyline, keep it spinning" starts. The tries
+# show the lyrics again a little earlier or later each (about 0:27.75 to 0:28.25), as the timing of a sleep is loose;
+# the log's "Test hook: at ..." line right after each F1 off says where the song really was.
+# Pictures: f1flash277-<try>-before (just before F1), then f1flash277-<try>_00 to _13, one each rendered frame from the
+# frame F1 went off.
+# Look for: in a try whose F1 off came just before 0:28 (from about 0:27.8), main shows words of "Every word is written
+# in the stars" coming up in the frames after F1 off and then fading straight out, a stale line flashing up. The branch
+# never shows them in those frames: only "Neon skyline..." words come up. A try whose F1 off came after 0:28 shows
+# only the new line on both; one well before 0:28 shows the old line's words come up whole and stay until the line
+# ends on both (that is right: the line was still being sung).
+# The game log must have no error from SkyLyrics.
+
+cmd weather clear
+cmd time set midnight
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+set layout WORLD
+set layer WORLD
+set worldFlow true
+set worldHold true
+set worldTitle false
+set direction FOLLOW
+set hideWithF1 true
+hud on
+look 0 -8
+sleep 8
+# Try 1: F1 off about 2.75 s after F1 on at 0:25
+seek 23
+sleep 2
+shot f1flash277-t1-before
+where
+hud off
+sleep 2.75
+hud on
+where
+burst f1flash277-t1 14 0
+wait burst f1flash277-t1 wrote
+sleep 3
+
+# Try 2: F1 off about 2.85 s after F1 on at 0:25
+seek 23
+sleep 2
+shot f1flash277-t2-before
+where
+hud off
+sleep 2.85
+hud on
+where
+burst f1flash277-t2 14 0
+wait burst f1flash277-t2 wrote
+sleep 3
+
+# Try 3: F1 off about 2.95 s after F1 on at 0:25
+seek 23
+sleep 2
+shot f1flash277-t3-before
+where
+hud off
+sleep 2.95
+hud on
+where
+burst f1flash277-t3 14 0
+wait burst f1flash277-t3 wrote
+sleep 3
+
+# Try 4: F1 off about 3.05 s after F1 on at 0:25
+seek 23
+sleep 2
+shot f1flash277-t4-before
+where
+hud off
+sleep 3.05
+hud on
+where
+burst f1flash277-t4 14 0
+wait burst f1flash277-t4 wrote
+sleep 3
+
+# Try 5: F1 off about 3.15 s after F1 on at 0:25
+seek 23
+sleep 2
+shot f1flash277-t5-before
+where
+hud off
+sleep 3.15
+hud on
+where
+burst f1flash277-t5 14 0
+wait burst f1flash277-t5 wrote
+sleep 3
+
+# Try 6: F1 off about 3.25 s after F1 on at 0:25
+seek 23
+sleep 2
+shot f1flash277-t6-before
+where
+hud off
+sleep 3.25
+hud on
+where
+burst f1flash277-t6 14 0
+wait burst f1flash277-t6 wrote
+sleep 3
+set worldFlow false
+set worldTitle true
