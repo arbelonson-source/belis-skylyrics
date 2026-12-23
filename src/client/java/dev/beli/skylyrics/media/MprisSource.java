@@ -699,8 +699,8 @@ public final class MprisSource implements MediaSource {
 	/** The ending of a sound or video file's name ("Song.flac"). */
 	private static final Pattern MEDIA_ENDING = Pattern.compile("(?i)\\.(mp3|flac|ogg|oga|opus|m4a|m4b|aac|alac|wav|wave|wma|ape|wv|mpc|spx|tta"
 			+ "|aif|aiff|aifc|dsf|dff|ac3|dts|mka|mkv|mp4|m4v|webm|mov|avi|wmv|flv|mpg|mpeg|ts|3gp)$");
-	/** "Band - Song" in a file name. */
-	private static final Pattern FILE_DASH = Pattern.compile("\\s+[-\u2013\u2014]\\s+");
+	/** "Band - Song" in a file name: every dash the title cleaner splits a title at (hyphen U+2010, minus sign…). */
+	private static final Pattern FILE_DASH = TitleCleaner.SPACED_DASH;
 	/** "07" in "07 - Song.mp3": a track number, not a band. */
 	private static final Pattern TRACK_NUMBER = Pattern.compile("\\d{1,3}");
 
@@ -724,7 +724,10 @@ public final class MprisSource implements MediaSource {
 		return path == null ? "" : path.substring(path.lastIndexOf('/') + 1).strip();
 	}
 
-	private static final Pattern SPOTIFY_SONG_URL = Pattern.compile("https://open\\.spotify\\.com/(track|episode)/([A-Za-z0-9]+)(?:[?#].*)?");
+	/** The language part of a Spotify share link ("intl-de" in "https://open.spotify.com/intl-de/track/ID", or "intl-pt-BR"). */
+	static final String SPOTIFY_LANGUAGE = "intl-[a-z]{2}(?:-[A-Za-z]{2})?";
+	private static final Pattern SPOTIFY_SONG_URL = Pattern.compile("https://open\\.spotify\\.com/(?:" + SPOTIFY_LANGUAGE
+			+ "/)?(track|episode)/([A-Za-z0-9]+)(?:[?#].*)?");
 
 	/**
 	 * The song address to keep. Spotify's desktop app sends "https://open.spotify.com/track/ID" as xesam:url; it

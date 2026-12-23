@@ -301,6 +301,16 @@ class WindowsPickGapsTest {
 		assertEquals("Some Band - Some Song", shown.title());
 	}
 
+	/** The other dashes the title cleaner splits at (hyphen U+2010, minus sign, full-width hyphen…) split a file name too. */
+	@Test
+	void aSongNamedAfterItsFileSplitsAtEveryDashTheTitleCleanerKnows() {
+		for (String dash : new String[] {"\u2010", "\u2012", "\u2015", "\u2212", "\uFF0D"}) {
+			Track shown = WindowsMediaSource.fromFileName(new Track("Some Band " + dash + " Some Song.mp3", "", "", 0, "", "vlc"));
+			assertEquals("Some Song", shown.title(), "dash U+" + Integer.toHexString(dash.charAt(0)));
+			assertEquals("Some Band", shown.artist(), "dash U+" + Integer.toHexString(dash.charAt(0)));
+		}
+	}
+
 	@Test
 	void packagedAppIdsNameTheirPlayers() {
 		assertEquals("spotify", WindowsMediaSource.playerKey("SpotifyAB.SpotifyMusic_zpdnekdrzrea0"));

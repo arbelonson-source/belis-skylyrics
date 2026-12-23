@@ -39,6 +39,15 @@ final class KeptQuads {
 	}
 
 	/**
+	 * A positive key rounded to a step of under 1.6 % (six bits of its mantissa), for one that drifts a little every frame,
+	 * as the size of a screen pixel does while the field of view moves (sprinting, a spyglass): quads placed with the step
+	 * are then kept through most of those frames, at most 0.8 % off the exact size.
+	 */
+	static float coarse(float v) {
+		return Float.intBitsToFloat(Float.floatToIntBits(v) + (1 << 16) & ~((1 << 17) - 1));
+	}
+
+	/**
 	 * The fade below the horizon (as {@link SkyCanvas#horizonFade}) the corners were placed with; NaN until the last quad of a
 	 * placing is in. What is kept is checked against it, so a placing cut short by an error is done again on the next frame
 	 * instead of half of it being kept until what places the quads changes.

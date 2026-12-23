@@ -1,0 +1,43 @@
+# World words while the lyrics are hidden with F1, perf/hiddenPlaceB270 (Minecraft 1.21.11, the usual 1280x720, a clear
+# night held at midnight, the built-in demo song). While the lyrics are hidden no World word is placed any more (each
+# placing looks up blocks); showing them again puts up the words of the line being sung at once.
+# Run it on the branch, and with -f mod_ref=main for the old code (the script comes from --ref):
+#   gh workflow run screenshots.yml --ref perf/hiddenPlaceB270 -f version=1.21.11 -f script=.github/checks/world-hide-return.txt
+#   gh workflow run screenshots.yml --ref perf/hiddenPlaceB270 -f version=1.21.11 -f mod_ref=main -f script=.github/checks/world-hide-return.txt
+# Shots, the branch against main:
+# The demo song's "Up where the clouds are slowly drifting" (0:14) and "Neon skyline, can you hear it" (0:20) share no
+# word, so a card left over from shot 1 can't pass for a fresh one in shot 3.
+# 1. hide-before (0:15): "Up where the clouds..." being sung, its words scattered in front of you (the same on both).
+# 2. hide-hidden (0:16): F1 on, Hide with F1 on: no lyrics (both).
+# 3. hide-back (about 0:22.4, 0.4 s after F1 goes off again 7 s later): that line ended and "Neon skyline, can you
+#    hear it" began while hidden; its words sung so far fading in together. Branch: they all fade in at the same
+#    moment, in new spots. Main: the same words already there (placed while hidden). On both: no word of "Up where the
+#    clouds are slowly drifting", and no burst of extra words.
+# 4. hide-later (about 0:25.4): "Every word is written in the stars" going on word by word as usual, nothing left over
+#    (the same on both, apart from where the words landed).
+
+cmd weather clear
+cmd time set midnight
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+set layout WORLD
+set layer WORLD
+set worldFlow false
+set worldTitle false
+set direction FOLLOW
+set hideWithF1 true
+look 0 -8
+sleep 6
+seek 13
+sleep 2
+shot hide-before
+hud off
+sleep 1
+shot hide-hidden
+sleep 6
+hud on
+sleep 0.4
+shot hide-back
+sleep 3
+shot hide-later
+set worldTitle true

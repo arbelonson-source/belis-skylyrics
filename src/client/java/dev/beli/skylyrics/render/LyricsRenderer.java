@@ -971,6 +971,8 @@ public final class LyricsRenderer {
 			worldWords.rewind(now);
 		}
 		if (!dead) {
+			// Hidden, no word is placed (each costs block lookups); the ones still due come as the words show again
+			worldWords.visible(alpha > 0.01f);
 			worldWords.update(index, text, sungChars, over, fixedYaw, fixedPitch, camera, mc.level, mc.font, style, now);
 		}
 		if (alpha <= 0.01f) {

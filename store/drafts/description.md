@@ -27,7 +27,7 @@ It's free and open source, and it always will be.
 
 ### New in 0.9.1
 
-- **Minecraft 26.4.** SkyLyrics now runs on it too.
+- **Minecraft 26.4 and 26.4.1.** SkyLyrics now runs on them too (one jar for both).
 - **Controllers.** With [Controlify](https://modrinth.com/mod/controlify), the settings and song library work with a controller: the D-pad moves, **A** presses, **B** goes back, **LB** and **RB** change tab, and the Narrator reads along.
 - **Japanese, Chinese and Korean menus.** The settings, song library, top bar, Record card and welcome tour now also come in Japanese, Simplified Chinese and Korean, following your Minecraft language. Long Japanese, Chinese and Korean lines now wrap properly (Korean words move to the next line whole), and in **Arc** a long Japanese or Chinese line reads as continuous text instead of tiny pieces.
 - **Lyrics staying in time.** A music player running a little fast or slow, or stalling for a moment, could leave the lyrics up to about a third of a second off; they are now brought back to within about a sixth of a second, without stepping back.
@@ -64,7 +64,7 @@ Your settings, saved lyrics, Spotify sign-in, key bindings and per-song timings 
 
 ### Requirements
 
-- Minecraft 1.21.1, 1.21.4, 1.21.5, 1.21.6 to 1.21.8, 1.21.10, 1.21.11, 26.1, 26.2, 26.3 or 26.4 (one jar per version)
+- Minecraft 1.21.1, 1.21.4, 1.21.5, 1.21.6 to 1.21.8, 1.21.10, 1.21.11, 26.1, 26.2, 26.3, 26.4 or 26.4.1 (one jar per version; 26.4 and 26.4.1 share one)
 - Fabric Loader 0.17.0 or newer (Quilt Loader works too, with Fabric API; tested with Quilt Loader 0.30.2 on 1.21.11 and 26.3)
 - A recent [Fabric API](https://modrinth.com/mod/fabric-api) (if Minecraft says to update it, do)
 - Java 21 or newer for Minecraft 1.21.x, Java 25 for 26.x (the Minecraft launcher already includes it)

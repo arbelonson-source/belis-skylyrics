@@ -1495,6 +1495,39 @@ class WorldWordsTest {
 		assertEquals(1 + 2 + 3 + 4 + 5, calls[0]);
 	}
 
+	/**
+	 * Lyrics are untrusted text: a 300-letter word with no spaces (a link, "aaaa...") used to have every one of its
+	 * prefixes measured whole, about 45,000 letters in one frame. Placing it in the world now measures a few hundred.
+	 */
+	@Test
+	void aLongWordWithNoSpacesIsMeasuredInLinearTime() throws Exception {
+		long[] measured = {0};
+		WorldWords.measureHook = t -> {
+			measured[0] += t.length();
+			return t.length() * 4.0;
+		};
+		try {
+			for (boolean flow : new boolean[] {false, true}) {
+				measured[0] = 0;
+				WorldWords words = new WorldWords();
+				words.seed(12345);
+				words.tune(30, 6, 1, 1, 1, flow, true, false, 1);
+				words.players(false, false);
+				net.minecraft.client.Camera camera = new net.minecraft.client.Camera();
+				String line = "go " + "wxyz".repeat(75) + " now";
+				long ns = 1_000_000_000L;
+				for (int step = 0; step <= 4; step++) {
+					words.update(0, line, step * 100, false, Float.NaN, Float.NaN, camera, null, null,
+							net.minecraft.network.chat.Style.EMPTY, ns + step * 1000L);
+				}
+				assertTrue(standingWords(words) >= 2, "the long word is up (flow " + flow + ")");
+				assertTrue(measured[0] < 10_000, "measured " + measured[0] + " letters (flow " + flow + ")");
+			}
+		} finally {
+			WorldWords.measureHook = null;
+		}
+	}
+
 	@Test
 	void wholeWidthIsTheLastPrefixWidthFromOneMeasure() {
 		java.util.function.ToDoubleFunction<String> advance = t -> t.codePoints().mapToDouble(c -> 3.1 + c % 7 * 0.37).sum();
@@ -1504,13 +1537,19 @@ class WorldWordsTest {
 			float[] at = WorldWords.prefixWidths(cps, advance);
 			assertEquals(at[at.length - 1], WorldWords.wholeWidth(cps, advance), 0f, line.length() + " letters");
 		}
-		int[] cps = rap.codePoints().toArray();
+		int[] cps = "Hello, wide world of words".codePoints().toArray();
 		int[] calls = {0};
 		WorldWords.wholeWidth(cps, t -> {
 			calls[0]++;
 			return 1;
 		});
-		assertEquals(1, calls[0], "one measure for a whole line, not one per prefix");
+		assertEquals(1, calls[0], "one measure for a whole short line, not one per prefix");
+		calls[0] = 0;
+		WorldWords.wholeWidth(rap.codePoints().toArray(), t -> {
+			calls[0]++;
+			return 1;
+		});
+		assertEquals(rap.length(), calls[0], "a long line adds up its letters, one measure each");
 	}
 
 	@Test

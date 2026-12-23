@@ -54,7 +54,7 @@ abstract class LevelRendererMixin {
 			//?}
 			//? if >=26.4 {
 			/*boolean outline, CameraRenderState camera, GpuBufferSlice fog, boolean sectionOcclusion, CallbackInfo ci) {
-		ScreenLayer.capture(camera.viewRotationMatrix, camera.projectionMatrix);
+		Guard.run("world view matrices", () -> ScreenLayer.capture(camera.viewRotationMatrix, camera.projectionMatrix));
 			*///?} else if >=26.3 {
 			/*boolean outline, CameraRenderState camera, GpuBufferSlice fog, Vector4f fogColor, boolean sky,
 			boolean sectionOcclusion, CallbackInfo ci) {
