@@ -73,11 +73,11 @@ class DebugTextGroupsTest {
 	@Test
 	void aGroupsBoxIsItsBackgroundAndReachesTheEdgeWithAnAccentStrip() {
 		// The game fills one unit round the box it hands back
-		assertArrayEquals(new float[] {2, 1, 104, 39}, DebugText.groupBox(true, 3, 2, 100, 37, false, 426));
-		assertArrayEquals(new float[] {342, 1, 424, 39}, DebugText.groupBox(false, 343, 2, 80, 37, false, 426));
+		assertArrayEquals(new float[] {2, 1, 104, 39}, DebugText.groupBox(true, 3, 2, 100, 36, false, 426));
+		assertArrayEquals(new float[] {342, 1, 424, 39}, DebugText.groupBox(false, 343, 2, 80, 36, false, 426));
 		// and draws a group's accent colour as a strip at the screen's edge, from x 0 or up to the screen's width
-		assertArrayEquals(new float[] {0, 1, 104, 39}, DebugText.groupBox(true, 3, 2, 100, 37, true, 426));
-		assertArrayEquals(new float[] {342, 1, 426, 39}, DebugText.groupBox(false, 343, 2, 80, 37, true, 426));
+		assertArrayEquals(new float[] {0, 1, 104, 39}, DebugText.groupBox(true, 3, 2, 100, 36, true, 426));
+		assertArrayEquals(new float[] {342, 1, 426, 39}, DebugText.groupBox(false, 343, 2, 80, 36, true, 426));
 	}
 
 	@Test

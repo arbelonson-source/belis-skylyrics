@@ -3,11 +3,12 @@
 # text usually ends, and lines pinned to show with F3 closed didn't push a top bar or card down. Run at 1920x1080 on
 # 26.4 (the branch, then main for the before-pictures) and on 1.21.11 (the reference, where it always worked):
 #   gh workflow run screenshots.yml --ref feat/f3on264B278 -f version=26.4 -f mod_ref=feat/f3on264B278 -f script=.github/checks/f3on264B278.txt -f size=1920x1080
-#   gh workflow run screenshots.yml --ref feat/f3on264B278 -f version=26.4 -f mod_ref=main -f script=.github/checks/f3on264B278.txt -f size=1920x1080
+#   gh workflow run screenshots.yml --ref feat/f3on264B278 -f version=26.4 -f mod_ref=c4a8747f -f script=.github/checks/f3on264B278.txt -f size=1920x1080
 #   gh workflow run screenshots.yml --ref feat/f3on264B278 -f version=1.21.11 -f mod_ref=feat/f3on264B278 -f script=.github/checks/f3on264B278.txt -f size=1920x1080
-# main has no "debug where" or "debug scale": there those lines only open or close F3 (its default branch), so on main
-# read the pictures only; on the branch also the log lines "Test hook: debug where: ...". On 26.4 the branch's should
-# say "left N boxes down to ..., right ..." wherever F3 is open (or lines are pinned); main would have said "none seen".
+# c4a8747f (branch feat/f3on264B278-before) is main plus this branch's test hooks alone ("debug where", "debug scale"),
+# so the before-pictures have F3 at the same scale and their log says what main saw. Read the log lines "Test hook:
+# debug where: ...": on 26.4 the branch's should say "left N boxes down to ..., right ..." wherever F3 is open (or lines
+# are pinned), the before-run's "none seen lately"; 1.21.11's give the reference.
 # "debug scale -1" draws F3 at the game's GUI scale (26.4's Debug Options default is Auto, half the biggest GUI scale,
 # so at 1920x1080 and GUI scale 3 F3 is drawn at 2, smaller than the bar); 1.21.11 ignores it (F3 always at GUI scale).
 # The world is creative, so a bottom bar sits 50 above the bottom.
