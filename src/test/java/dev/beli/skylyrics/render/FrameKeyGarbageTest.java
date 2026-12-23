@@ -79,6 +79,23 @@ class FrameKeyGarbageTest {
 	}
 
 	/**
+	 * A message kept up above the hotbar (servers often show one all the time) is read once, not every frame, and a new
+	 * message is read again: an empty one is how servers clear it.
+	 */
+	@Test
+	void aShowingActionBarIsReadOnce() {
+		Component text = Component.translatable("Now playing %s", Component.literal("a song"));
+		assertTrue(NowPlayingHud.actionBarShowing(40, text));
+		long used = bytes(() -> NowPlayingHud.actionBarShowing(40, text));
+		System.out.println("actionBar showing bytes per 10000: " + used);
+		assertTrue(used < 100_000, "allocated " + used + " bytes for 10000 checks of the same message");
+		assertFalse(NowPlayingHud.actionBarShowing(40, Component.literal("")), "a new, empty message");
+		assertTrue(NowPlayingHud.actionBarShowing(40, text), "the first one again");
+		assertFalse(NowPlayingHud.actionBarShowing(0, text), "its time is up");
+		assertTrue(NowPlayingHud.actionBarShowing(40, Component.literal("Another")));
+	}
+
+	/**
 	 * The top bar's clock changes once a minute: a frame in between builds nothing, not even the time of day to see whether
 	 * the minute changed (it asked for one every frame, twice with debug lines pinned).
 	 */
