@@ -2764,7 +2764,9 @@ final class WorldWords {
 					}
 					looked = true;
 					c.lookedStep = step;
-					Vec3 to = here.subtract(eye);
+					// Seen from where the word stood at the start of the frame, as every push in it is: worked out again from where
+					// an earlier push put it, two opposite sideways pushes no longer cancel and a squeezed word drifts away for good
+					Vec3 to = new Vec3(tx, ty, tz);
 					// Sideways is across the line of sight, up is straight up; both as far as the angles ask at that distance
 					Vec3 side = sideStep(to, move[0]);
 					Vec3 up = new Vec3(0, far * Math.tan(-move[1] * DEG), 0);
