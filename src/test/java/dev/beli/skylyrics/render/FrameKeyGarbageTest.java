@@ -12,6 +12,7 @@ import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 import java.lang.management.ManagementFactory;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 import org.junit.jupiter.api.Test;
 
@@ -93,6 +94,24 @@ class FrameKeyGarbageTest {
 		assertTrue(NowPlayingHud.actionBarShowing(40, text), "the first one again");
 		assertFalse(NowPlayingHud.actionBarShowing(0, text), "its time is up");
 		assertTrue(NowPlayingHud.actionBarShowing(40, Component.literal("Another")));
+	}
+
+	/**
+	 * A client mod may keep one message object on the action bar and add to it or empty it in place (vanilla and servers
+	 * hand over a new one each time): it is read again within a tick, as the message's time left moves on, and still
+	 * read only once while the tick lasts.
+	 */
+	@Test
+	void anActionBarMessageChangedInPlaceIsReadAgainNextTick() {
+		MutableComponent text = Component.empty();
+		assertFalse(NowPlayingHud.actionBarShowing(40, text), "empty");
+		text.append("Hello");
+		assertTrue(NowPlayingHud.actionBarShowing(39, text), "the same object, now with words, a tick later");
+		long used = bytes(() -> NowPlayingHud.actionBarShowing(39, text));
+		System.out.println("actionBar changed-in-place bytes per 10000 in one tick: " + used);
+		assertTrue(used < 100_000, "allocated " + used + " bytes for 10000 checks within one tick");
+		text.getSiblings().clear();
+		assertFalse(NowPlayingHud.actionBarShowing(38, text), "the same object emptied in place, a tick later");
 	}
 
 	/**
