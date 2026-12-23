@@ -358,6 +358,10 @@ final class WorldWords {
 	private final int[] recent = {-1, -1};
 	private int line = Integer.MIN_VALUE;
 	private int spawned;
+	/** Whether the words are drawn this frame (see {@link #visible}). */
+	private boolean visible = true;
+	/** Whether a hidden frame left pieces of the line due but unplaced, for when the words show again. */
+	private boolean unplaced;
 	/** Pieces read left to right in rows (the Flowing line setting) instead of scattering. */
 	private boolean flow;
 	private boolean hold = true;
@@ -405,6 +409,8 @@ final class WorldWords {
 	private float rise = 1;
 	/** The line as given, to notice when it changes, and in capitals as shown. */
 	private @Nullable String lineRaw, lineText;
+	/** {@link #lineText}'s code points, taken once per line: every piece is cut out of them. */
+	private int[] lineCps = new int[0];
 	/** Whether new lines are written in capitals; a change shows from the next line on. */
 	private boolean capitals;
 	private List<int[]> lineChunks = List.of();
@@ -503,10 +509,12 @@ final class WorldWords {
 		spawned = 0;
 		lineRaw = null;
 		lineText = null;
+		lineCps = new int[0];
 		sentence = null;
 		last = null;
 		earlier.clear();
 		recent[0] = recent[1] = -1;
+		unplaced = false;
 	}
 
 	/** A piece's place in a stretch of the line that reads against its direction: none, first, in the middle, last. */
@@ -560,9 +568,9 @@ final class WorldWords {
 	}
 
 	/** Half the width, in text units times size, a piece will have: what a reversed stretch is measured with. */
-	private float nominalHalf(String text, List<int[]> chunks, int k, Font font, Style style) {
+	private float nominalHalf(List<int[]> chunks, int k, Font font, Style style) {
 		int[] c = chunks.get(k);
-		Display d = Display.of(new String(text.codePoints().toArray(), c[0], c[1] - c[0]), lineRtl);
+		Display d = Display.of(new String(lineCps, c[0], c[1] - c[0]), lineRtl);
 		float[] at = widths(d, font, style);
 		// spawn needs the same widths for this piece: keep them
 		lineDisplay[k] = d;
@@ -1153,7 +1161,7 @@ final class WorldWords {
 		lineAt = new float[lineChunks.size()][];
 		for (int k = 0; k < lineHalf.length; k++) {
 			if (lineRuns[k] != RUN_NONE) {
-				lineHalf[k] = nominalHalf(lineText, lineChunks, k, font, style);
+				lineHalf[k] = nominalHalf(lineChunks, k, font, style);
 			}
 		}
 	}
@@ -1168,6 +1176,7 @@ final class WorldWords {
 			line = index;
 			lineRaw = text;
 			lineText = text == null || !capitals ? text : capitals(text);
+			lineCps = lineText == null ? new int[0] : lineText.codePoints().toArray();
 			lineChunks = lineText == null ? List.of() : chunks(lineText);
 			bigPiece = lineText == null ? -1 : bigPiece(lineText, lineChunks, next());
 			lineWidth = Float.NaN;
@@ -1176,6 +1185,7 @@ final class WorldWords {
 			measureLine(font, style);
 			measuredAt = epoch;
 			spawned = 0;
+			unplaced = false;
 			startsOver(() -> "other: a new lyric line");
 			last = sentence;
 			sentence = null;
@@ -1194,7 +1204,31 @@ final class WorldWords {
 		while (due < lineChunks.size() && lineChunks.get(due)[0] <= sungChars) {
 			due++;
 		}
-		spawned = skipTo(spawned, due, fresh, over);
+		if (!visible) {
+			// Nothing is drawn (F1, Hide in caves, a screen open...): no word is placed, as placing one costs block lookups.
+			// The line goes on being followed, so the earlier words still leave as they would, and showing the words again
+			// places those still up in a run that never hid (see resumeFrom). A line that turns up half sung skips ahead
+			// as a shown one would, so it still catches up by CATCH_UP: the lyrics fade in from nothing, and whether their
+			// first frames count as hidden (a fast machine, a low opacity) must not change how many words pop up
+			if (fresh) {
+				spawned = skipTo(spawned, due, true, over);
+			}
+			if (due > spawned) {
+				unplaced = true;
+				if (!hold) {
+					letGo(now);
+				}
+				trim(Math.min(due - spawned, maxCards), now);
+			}
+			if (lineText == null || over) {
+				letGo(now);
+			}
+			expire(camera.position(), now);
+			return;
+		}
+		spawned = unplaced ? resumeFrom(spawned, due, over, !hold ? 1 : flow ? Integer.MAX_VALUE : maxCards)
+				: skipTo(spawned, due, fresh, over);
+		unplaced = false;
 		for (; spawned < due; spawned++) {
 			if (!hold) {
 				letGo(now);
@@ -1242,6 +1276,23 @@ final class WorldWords {
 			return Math.max(spawned, due);
 		}
 		return due - spawned > CATCH_UP ? due - CATCH_UP : spawned;
+	}
+
+	/**
+	 * Which piece to spawn from as the words show again after hiding: none if the line is already over (its words would
+	 * only flash), otherwise the last {@code keep} of those due that a run that never hid would still have up (one when
+	 * each word lets the last go, all of a flowing line kept whole, else the card limit).
+	 */
+	static int resumeFrom(int spawned, int due, boolean over, int keep) {
+		return over ? Math.max(spawned, due) : Math.max(spawned, due - keep);
+	}
+
+	/**
+	 * Whether the words are drawn this frame. While they aren't, {@link #update} places no new word (it only keeps up
+	 * with the line), and once they are again the words still due are placed together. Call before {@link #update}.
+	 */
+	void visible(boolean on) {
+		visible = on;
 	}
 
 	/** Whether Elytra mode carried the words with you last frame (see {@link #glide}). */
@@ -1505,6 +1556,23 @@ final class WorldWords {
 	/** For tests, which have no level: says whether a card at this spot is inside something solid. */
 	static java.util.function.@Nullable Predicate<Vec3> buriedHook;
 
+	/** A block's say on whether it is solid, by its block coordinates. */
+	interface Solid {
+		boolean at(int x, int y, int z);
+	}
+
+	/**
+	 * For tests, which have no level: says which blocks are solid in place of the level, a block at a time, so a test can
+	 * count the blocks a check looks at ({@link #buriedHook} answers for a whole card instead and wins over this).
+	 */
+	static @Nullable Solid solidHook;
+
+	/**
+	 * For tests: checks every spot the way it was before blocks were asked once (every half block, and a spot clearReach
+	 * found clear checked again), so a test can place the same words both ways, on the version it runs on, and compare.
+	 */
+	static boolean recheckHook;
+
 	private static java.util.function.ToDoubleFunction<String> measurer(Font font, Style style) {
 		java.util.function.ToDoubleFunction<String> hook = measureHook;
 		return hook != null ? hook : text -> LyricsFont.width(font, style, text);
@@ -1539,8 +1607,12 @@ final class WorldWords {
 		return at;
 	}
 
-	/** Lines up to this many letters measure every prefix whole, exactly as the game would; longer ones add up letters. */
-	private static final int WHOLE_PREFIXES = 400;
+	/**
+	 * Pieces up to this many letters measure every prefix whole, exactly as the game would; longer ones add up letters,
+	 * which is the same sum the game makes unless a formatting code ('§') sits in them. Kept small: measuring every
+	 * prefix costs the square of the length, and a 300-letter word with no spaces made the game stutter.
+	 */
+	private static final int WHOLE_PREFIXES = 32;
 
 	/**
 	 * Yaw and pitch new words gather round: where you look, or with a fixed direction that way, a little above the
@@ -1559,7 +1631,7 @@ final class WorldWords {
 
 	private void spawn(int[] chunk, float[] centre, Camera camera, @Nullable ClientLevel level, Font font, Style style,
 			long now) {
-		String piece = new String(lineText.codePoints().toArray(), chunk[0], chunk[1] - chunk[0]);
+		String piece = new String(lineCps, chunk[0], chunk[1] - chunk[0]);
 		int slot = lineChunks.indexOf(chunk);
 		Display d;
 		float[] at;
@@ -1653,7 +1725,11 @@ final class WorldWords {
 			pos = eye.add(dir.scale(distance));
 			halfW = w;
 			halfH = h;
-			if (buried(level, pos, dir, w * shrink, h * shrink)) {
+			// A spot clearReach brought the card in to was found clear there already, at the same size unless rounding says
+			// otherwise; only the spot it could not leave (blocked straight away) is still to be checked
+			boolean stuck = !recheckHook && distance > CLOSEST && w * distance / meant == w * shrink && h * distance / meant == h * shrink ? false
+					: buried(level, pos, dir, w * shrink, h * shrink);
+			if (stuck) {
 				if (sentence != null && (sentence != before || sentence.pieces <= 1)) {
 					// The line began with no clear place (a tunnel, a wall): it keeps lifting, it never starts over
 					sentence.startedBuried = true;
@@ -1707,17 +1783,20 @@ final class WorldWords {
 					if (crowding(yawOf(to), pitchOf(to), halfAngle(w, Math.sqrt(to.x * to.x + to.z * to.z)), halfAngle(h, to.length()), words) == 0) {
 						pos = lifted;
 						shrink = 1;
+						// Checked clear just above
+						stuck = false;
 						break;
 					}
 					if (roomy == null) {
 						roomy = lifted;
 					}
 				}
-				if (roomy != null && buried(level, pos, dir, w * shrink, h * shrink)) {
+				// Still where it was brought in to and found buried there, unless it was lifted clear
+				if (roomy != null && (recheckHook ? buried(level, pos, dir, w * shrink, h * shrink) : stuck)) {
 					// Only crowded places are in sight: better on top of another word (which makes way) than inside the roof
 					pos = roomy;
 					shrink = 1;
-				} else if (offView != null && pos.y > eye.y && buried(level, pos, dir, w * shrink, h * shrink)) {
+				} else if (offView != null && pos.y > eye.y && (recheckHook ? buried(level, pos, dir, w * shrink, h * shrink) : stuck)) {
 					pos = offView;
 					shrink = 1;
 				}
@@ -1746,7 +1825,12 @@ final class WorldWords {
 		int nth = lineChunks.indexOf(chunk);
 		card.along = nth < 0 || lineChunks.size() < 2 ? 0 : nth / (float) (lineChunks.size() - 1);
 		land(card, now);
-		int kept = 0;
+		trim(0, now);
+	}
+
+	/** Lets go of the cards past the card limit, with room left for {@code coming} newer ones still to be placed. */
+	private void trim(int coming, long now) {
+		int kept = coming;
 		for (int k = cards.size() - 1; k >= 0; k--) {
 			Card c = cards.get(k);
 			// A flowing line kept whole stays whole, however long, and goes all together when the next one starts
@@ -2189,19 +2273,39 @@ final class WorldWords {
 		if (hook != null) {
 			return hook.test(pos);
 		}
-		if (level == null) {
+		Solid solid = solidHook;
+		if (level == null && solid == null) {
 			return false;
 		}
 		double flat = Math.sqrt(dir.x * dir.x + dir.z * dir.z);
-		Vec3 right = flat < 1e-4 ? new Vec3(1, 0, 0) : new Vec3(-dir.z / flat, 0, dir.x / flat);
+		double rightX = flat < 1e-4 ? 1 : -dir.z / flat, rightZ = flat < 1e-4 ? 0 : dir.x / flat;
 		// A tilted word dips a corner, so keep a little room under and over it
 		halfH += BURY_STEP / 2;
-		// Check every half block across the face, so a step or a fence post between the corners still counts
-		int across = Math.max(1, Mth.ceil(halfW / BURY_STEP)), down = Math.max(1, Mth.ceil(halfH / BURY_STEP));
+		// Check every half block across the face, so a step or a fence post between the corners still counts. A card with
+		// no width (the line of sight) is one column, not three on the same spot.
+		boolean once = !recheckHook;
+		int across = halfW == 0 && once ? 0 : Math.max(1, Mth.ceil(halfW / BURY_STEP)), down = Math.max(1, Mth.ceil(halfH / BURY_STEP));
+		// Half a block apart, neighbouring spots often fall in the same block: each block is asked once. Across the face the
+		// blocks only ever step one way, and each row is at the same height in every column, so a column in the same block
+		// column as the one before asks nothing new, nor a spot in the same block as the one under it.
+		BlockPos.MutableBlockPos at = level != null && solid == null ? new BlockPos.MutableBlockPos() : null;
+		int lastX = 0, lastZ = 0;
 		for (int i = -across; i <= across; i++) {
+			double side = across == 0 ? 0 : i * halfW / across;
+			int x = Mth.floor(pos.x + rightX * side), z = Mth.floor(pos.z + rightZ * side);
+			if (once && i > -across && x == lastX && z == lastZ) {
+				continue;
+			}
+			lastX = x;
+			lastZ = z;
+			int lastY = 0;
 			for (int j = -down; j <= down; j++) {
-				BlockPos at = BlockPos.containing(pos.add(right.scale(i * halfW / across)).add(0, j * halfH / down, 0));
-				if (!level.getBlockState(at).getCollisionShape(level, at).isEmpty()) {
+				int y = Mth.floor(pos.y + j * halfH / down);
+				if (once && j > -down && y == lastY) {
+					continue;
+				}
+				lastY = y;
+				if (solid != null ? solid.at(x, y, z) : !level.getBlockState(at.set(x, y, z)).getCollisionShape(level, at).isEmpty()) {
 					return true;
 				}
 			}

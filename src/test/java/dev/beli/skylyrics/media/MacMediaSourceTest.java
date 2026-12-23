@@ -243,6 +243,27 @@ class MacMediaSourceTest {
 	}
 
 	@Test
+	void radioStreamTitleSplitsAtEveryDashTheCleanerKnows() {
+		// a station may write "Artist – Song" with an en dash, em dash or another look-alike, as the Linux and Windows readers split
+		for (String dash : List.of("‐", "‒", "–", "—", "―", "−", "－")) {
+			MacMediaSource.Reading r = MacMediaSource.parse("Music\tplaying\t\t\tNorth Wave FM\t\tNorth Wave FM\t\t\tThe Paper Gulls " + dash
+					+ " Lantern Weather\n").players().getFirst();
+			assertEquals("The Paper Gulls", r.track().artist(), "dash U+" + Integer.toHexString(dash.charAt(0)));
+			assertEquals("Lantern Weather", r.track().title(), "dash U+" + Integer.toHexString(dash.charAt(0)));
+			assertEquals("", r.track().album());
+		}
+		// only the first spaced dash splits; a dash inside a word does not
+		MacMediaSource.Reading r = MacMediaSource.parse("Music\tplaying\t\t\tStation\t\t\t\t\tMoss–Kite — Slow Tide – Live\n")
+				.players().getFirst();
+		assertEquals("Moss–Kite", r.track().artist());
+		assertEquals("Slow Tide – Live", r.track().title());
+		// a dash at an end is no split
+		r = MacMediaSource.parse("Music\tplaying\t\t\tStation\t\t\t\t\tLantern Weather —\n").players().getFirst();
+		assertEquals("", r.track().artist());
+		assertEquals("Lantern Weather —", r.track().title());
+	}
+
+	@Test
 	void scriptsReadTheNewFieldsOnTheirOwn() {
 		String sp = MacMediaSource.SPOTIFY.readScript();
 		assertTrue(sp.contains("set u to spotify url of t"));

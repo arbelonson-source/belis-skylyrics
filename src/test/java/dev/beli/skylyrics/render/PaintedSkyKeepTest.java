@@ -34,7 +34,8 @@ class PaintedSkyKeepTest {
 			SkyView view = f % 4 == 0 ? SkyView.ALL : SkyRecorder.looking(baseYaw + f * 5, f % 3 * 25 - 5);
 			SkyRecorder kept = new SkyRecorder(), drawn = new SkyRecorder();
 			now.draw(kept, radius, baseYaw, level, time, pixel, view);
-			before.draw(drawn, radius, baseYaw, level, time, pixel, view);
+			// Stars are sized in steps of a pixel's size (KeptQuads.coarse), so a moving field of view keeps them
+			before.draw(drawn, radius, baseYaw, level, time, KeptQuads.coarse(pixel), view);
 			SkyRecorder.assertSame(drawn, kept, name + " frame " + f);
 			fresh += kept.freshQuads();
 			old += drawn.freshQuads();

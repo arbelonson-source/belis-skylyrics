@@ -292,6 +292,8 @@ final class SynthwaveSky {
 	/** Small square stars, mixed into the sky colour behind them (so they stay opaque), twinkling. */
 	private void stars(SkyCanvas c, float r, float baseYaw, float level, double time, float pixel, SkyView view) {
 		float cos = (float) Math.cos(baseYaw * DEG), sin = (float) Math.sin(baseYaw * DEG);
+		// In steps, so a moving field of view doesn't place every star again each frame
+		pixel = KeptQuads.coarse(pixel);
 		if (!KeptQuads.same(baseYaw, starsYaw) || !KeptQuads.same(pixel, starsPixel) || !KeptQuads.same(r, starsRadius)
 				|| !KeptQuads.same(c.horizonFade(), starQuads.fade())) {
 			placeStars(c, r, baseYaw, pixel);

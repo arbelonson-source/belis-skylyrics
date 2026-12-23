@@ -241,6 +241,18 @@ class MprisPlayerQuirksTest {
 		assertEquals("Made Up Band", unescaped.artist());
 	}
 
+	/** The other dashes the title cleaner splits at (hyphen U+2010, minus sign, full-width hyphen…) split a file name too. */
+	@Test
+	void aFileNameSplitsAtEveryDashTheTitleCleanerKnows() {
+		for (String dash : new String[] {"\u2010", "\u2012", "\u2015", "\u2212", "\uFF0D"}) {
+			Track t = fileTrack(MPV, Map.of(
+					"xesam:title", new Variant<>("Made Up Band " + dash + " Made Up Song.mp3"),
+					"xesam:url", new Variant<>("/home/someone/Music/Made Up Band " + dash + " Made Up Song.mp3")));
+			assertEquals("Made Up Song", t.title(), "dash U+" + Integer.toHexString(dash.charAt(0)));
+			assertEquals("Made Up Band", t.artist(), "dash U+" + Integer.toHexString(dash.charAt(0)));
+		}
+	}
+
 	@Test
 	void aTaggedFileOrAStreamKeepsWhatThePlayerSays() {
 		// Tags: the title and artist stay as they are, whatever the file is called
