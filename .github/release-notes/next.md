@@ -72,6 +72,8 @@ This release adds Minecraft 26.4 and 26.4.1, Japanese, Chinese and Korean menus 
 - **Holding the D-pad with a controller.** On Minecraft 1.21.x with Controlify, holding the D-pad in the SkyLyrics settings and song library moved over the rows, covers and slider steps about three times as fast as in Minecraft's own menus, so it was easy to go past the one you wanted. It now repeats at the same pace as Minecraft's menus. *(tested only)*
 - **Recently heard: a song heard on another player.** On Linux, a song you heard in Spotify and later again on a player that gives no song address (KDE Connect showing your phone, say) now still starts in Spotify from Recently heard, instead of being asked of the other player, which can't play it. *(tested only)*
 - **Recently heard: the same video twice.** When a browser sends a video's artist a moment after its title, Recently heard now keeps the song once, with its artist, instead of a second copy without one. *(tested only)*
+- **Playing bars on the wrong song in the library.** The little moving bars that mark the song playing now went on every cover of the same song name whose artist merely had the playing artist's name inside theirs ("Intro" by Ana marked "Intro" by Dianara too). They now need the whole artist name. *(tested only)*
+- **Long song names on the Now playing card.** A song title or artist too long for the Music tab's Now playing card ends in "…", and in a small window that is after some ten letters; it now shows in full in a tooltip while the mouse is on the card, like the other settings rows. *(tested only)*
 
 ### Not finished yet on Minecraft 26.4
 
