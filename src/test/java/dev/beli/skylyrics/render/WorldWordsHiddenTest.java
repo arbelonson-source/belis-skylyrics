@@ -9,13 +9,15 @@ import java.util.List;
 import java.util.function.IntPredicate;
 import net.minecraft.client.Camera;
 import net.minecraft.network.chat.Style;
+import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 /**
  * World layout while the lyrics are hidden (F1, Hide in caves, a screen open...): no word is placed, so no block is
  * looked up, and showing the lyrics again puts up the same words of the line being sung as a run that never hid, with
- * none left over from a line that ended while they were hidden.
+ * none left over from a line that ended while they were hidden. Those words come up a few a frame
+ * ({@link WorldWords#RETURN_STEP}), so for a frame or two only the oldest of them are up yet.
  */
 class WorldWordsHiddenTest {
 	private static final long FRAME = 100_000_000L;
@@ -76,6 +78,44 @@ class WorldWordsHiddenTest {
 		return out;
 	}
 
+	/** Where the words up and not on their way out are, oldest first. */
+	private static List<Vec3> places(WorldWords words) throws ReflectiveOperationException {
+		List<Vec3> out = new ArrayList<>();
+		for (Object c : (List<?>) field(words, "cards")) {
+			if ((long) field(c, "goneAt") < 0 && (long) field(c, "cutAt") < 0 && !(boolean) field(c, "title")) {
+				out.add((Vec3) field(c, "pos"));
+			}
+		}
+		return out;
+	}
+
+	/** How many word cards were placed at {@code now}. */
+	private static int placedAt(WorldWords words, long now) throws ReflectiveOperationException {
+		int n = 0;
+		for (Object c : (List<?>) field(words, "cards")) {
+			if ((long) field(c, "born") == now) {
+				n++;
+			}
+		}
+		return n;
+	}
+
+	/** Frames after showing again by which every word due is up, at the most words these tests owe on return. */
+	private static final int CAUGHT_UP = 4;
+
+	/**
+	 * On a shown frame, {@code shownFor} frames in a row: the words up are the same as a never-hidden run's once caught
+	 * up, and before that the oldest of them, in the same order (the rest are still to come up).
+	 */
+	private static void caughtUp(String what, List<String> seen, List<String> hid, int shownFor) {
+		if (shownFor >= CAUGHT_UP) {
+			assertEquals(seen, hid, what + ": the same words are up as in a never-hidden run");
+		} else {
+			assertTrue(hid.size() <= seen.size() && seen.subList(0, hid.size()).equals(hid),
+					what + ", catching up: the oldest of a never-hidden run's words, in order: " + hid + " of " + seen);
+		}
+	}
+
 	private static Object field(Object o, String name) throws ReflectiveOperationException {
 		Class<?> type = o.getClass();
 		java.lang.reflect.Field f = type.getDeclaredField(name);
@@ -123,9 +163,11 @@ class WorldWordsHiddenTest {
 		Camera camera = new Camera();
 		WorldWords seen = words(flow, hold, maxCards);
 		WorldWords hid = words(flow, hold, maxCards);
+		int shownFor = 0;
 		for (int k = 0; k <= 60; k++) {
 			frame(seen, camera, k);
 			hid.visible(k < 12 || k > 44);
+			shownFor = k < 12 || k > 44 ? shownFor + 1 : 0;
 			frame(hid, camera, k);
 			if (k == 44) {
 				// Still hidden, well into the second line: the old code had placed the second line's words by now
@@ -133,7 +175,7 @@ class WorldWordsHiddenTest {
 						+ "and the first line's have faded out: " + all(hid));
 			}
 			if (k >= 45) {
-				assertEquals(standing(seen), standing(hid), "frame " + k + ": the same words are up as in a never-hidden run");
+				caughtUp("frame " + k, standing(seen), standing(hid), shownFor);
 				for (String w : all(hid)) {
 					assertFalse(FIRST.contains(w) && !SECOND.contains(w), "frame " + k + ": no word of the ended line: " + w);
 				}
@@ -165,12 +207,14 @@ class WorldWordsHiddenTest {
 					Camera camera = new Camera();
 					WorldWords seen = words(flow, hold, maxCards);
 					WorldWords hid = words(flow, hold, maxCards);
+					int shownFor = 0;
 					for (int k = 0; k < frames; k++) {
 						sing.at(seen, camera, k);
 						hid.visible(!hidden.test(k));
 						sing.at(hid, camera, k);
+						shownFor = hidden.test(k) ? 0 : shownFor + 1;
 						if (!hidden.test(k)) {
-							assertEquals(standing(seen), standing(hid), mode + ", frame " + k + ": the same words are up as in a never-hidden run");
+							caughtUp(mode + ", frame " + k, standing(seen), standing(hid), shownFor);
 						}
 					}
 				}
@@ -218,6 +262,41 @@ class WorldWordsHiddenTest {
 	void flickeringEveryOtherFrameMatchesANeverHiddenRun() throws Exception {
 		matchesNeverHidden("hidden every other frame of one line", line(LONG, 0, 1.5f, false), 60, k -> k % 2 == 1);
 		matchesNeverHidden("hidden every other frame across a line change", WorldWordsHiddenTest::frame, 60, k -> k % 2 == 1);
+	}
+
+	@Test
+	void showingAgainPlacesAFewWordsAFrameInTheSameOrderAndSpots() throws Exception {
+		// A Flowing line kept whole, hidden for most of it (F1, a screen): on return its eleven words due come up a few a
+		// frame instead of all in one frame (each placing looks up blocks, 0.05-0.5 ms a word), in the order and spots of a
+		// run that never hid, and all of them are up within a few frames
+		Sing sing = line(LONG, 0, 1.5f, false);
+		Camera camera = new Camera();
+		WorldWords seen = words(true, true, 7);
+		WorldWords hid = words(true, true, 7);
+		int most = 0, behind = 0;
+		for (int k = 0; k < 60; k++) {
+			sing.at(seen, camera, k);
+			hid.visible(k >= 40);
+			sing.at(hid, camera, k);
+			if (k >= 40) {
+				int placed = placedAt(hid, (k + 1) * FRAME);
+				assertTrue(placed <= WorldWords.RETURN_STEP, "frame " + k + ": at most " + WorldWords.RETURN_STEP
+						+ " words placed in a frame on return, not " + placed);
+				most = Math.max(most, placed);
+				caughtUp("frame " + k, standing(seen), standing(hid), k - 39);
+				if (!standing(seen).equals(standing(hid))) {
+					behind++;
+				}
+			}
+		}
+		assertEquals(WorldWords.RETURN_STEP, most, "the words owed come up a full step a frame");
+		assertTrue(behind > 0, "eleven words owed take more than one frame");
+		List<Vec3> want = places(seen), got = places(hid);
+		assertEquals(want.size(), got.size());
+		for (int i = 0; i < want.size(); i++) {
+			assertTrue(want.get(i).distanceTo(got.get(i)) < 1e-3, "word " + i + " in the same spot as a never-hidden run's: "
+					+ got.get(i) + " vs " + want.get(i));
+		}
 	}
 
 	@Test

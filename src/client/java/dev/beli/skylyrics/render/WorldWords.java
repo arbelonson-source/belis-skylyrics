@@ -101,6 +101,11 @@ final class WorldWords {
 	private static final float CUT_OWN = 0.1f;
 	/** After a jump in the song, at most this many of the skipped pieces are spawned (the latest ones). */
 	static final int CATCH_UP = 2;
+	/**
+	 * As the words show again after hiding, at most this many of those owed are placed a frame (each placing looks up
+	 * blocks), so a long line kept whole comes up over a few frames instead of in one long one.
+	 */
+	static final int RETURN_STEP = 3;
 	/** Once its words are over, a card fades out over this many seconds by default (the setting). */
 	static final float FADE = 1.2f;
 	/** ...and in the first of these seconds it pales towards a soft white, by this much, so it fades into the sky like a ghost
@@ -364,7 +369,7 @@ final class WorldWords {
 	private int spawned;
 	/** Whether the words are drawn this frame (see {@link #visible}). */
 	private boolean visible = true;
-	/** Whether a hidden frame left pieces of the line due but unplaced, for when the words show again. */
+	/** Whether pieces of the line are due but unplaced since a hidden frame, still to come up as the words show again. */
 	private boolean unplaced;
 	/** Pieces read left to right in rows (the Flowing line setting) instead of scattering. */
 	private boolean flow;
@@ -1232,8 +1237,12 @@ final class WorldWords {
 		}
 		spawned = unplaced ? resumeFrom(spawned, due, over, !hold ? 1 : flow ? Integer.MAX_VALUE : maxCards)
 				: skipTo(spawned, due, fresh, over);
-		unplaced = false;
-		for (; spawned < due; spawned++) {
+		// Words owed since the lyrics were hidden come up RETURN_STEP a frame, in order, until caught up: a long line kept
+		// whole doesn't place them all in one long frame. Each frame they are owed resumeFrom runs again, so a line that
+		// ends or moves on meanwhile drops them just as it would have on the frame the lyrics showed again
+		int until = unplaced ? Math.min(due, spawned + RETURN_STEP) : due;
+		unplaced = until < due;
+		for (; spawned < until; spawned++) {
 			if (!hold) {
 				letGo(now);
 			}
@@ -1293,7 +1302,8 @@ final class WorldWords {
 
 	/**
 	 * Whether the words are drawn this frame. While they aren't, {@link #update} places no new word (it only keeps up
-	 * with the line), and once they are again the words still due are placed together. Call before {@link #update}.
+	 * with the line), and once they are again the words still due are placed, {@link #RETURN_STEP} a frame. Call before
+	 * {@link #update}.
 	 */
 	void visible(boolean on) {
 		visible = on;
