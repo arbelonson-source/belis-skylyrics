@@ -18,6 +18,12 @@
 # only the new line on both; one well before 0:28 shows the old line's words come up whole and stay until the line
 # ends on both (that is right: the line was still being sung).
 # The game log must have no error from SkyLyrics.
+# Seen 2026-12-23 (runs 51429412175 branch, 51429420267 = 872cc5c1): INCONCLUSIVE. F1 off came at 27.4 to 28.5 s; in
+# the tries at about 28.0 the top bar changes line one frame after F1 off. Neither build ever showed a word sung while
+# hidden ("in the stars") in those frames, so the race the fix is for didn't happen on main either. On BOTH builds the
+# words placed before F1 ("Every word is written") fade back in with the lyrics for a few frames and then fade out
+# beside "Neon" (tries 2 to 7 on main, 3 to 9 on the branch): words the player saw before F1, so not what the fix
+# changes.
 
 cmd weather clear
 cmd time set midnight

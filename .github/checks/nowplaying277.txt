@@ -20,7 +20,9 @@
 #    mouse with the whole title and artist, joined with " · ". Main: no tooltip.
 # 4. np277-tooltip-320: a 320x220 window at GUI scale 1 (the smallest settings width, rows 184 wide): the title has
 #    some ten letters' room. Branch: the same tooltip, wrapped. Main: none.
-# 5. np277-short-320: the same window, the demo song's own short name: no tooltip on either (both fit).
+# 5. np277-short-320: the same window, the demo song's own name: at this width even "Neon Skyline" is cut ("Neon
+#    Skyl…"), so the branch shows "Neon Skyline · SkyLyrics Demo" in the tooltip; main none.
+# Seen 2026-12-23 (runs 51429398118 branch, 51429404766 main): all five as described above.
 # The game log must have no error from SkyLyrics.
 
 cmd weather clear
