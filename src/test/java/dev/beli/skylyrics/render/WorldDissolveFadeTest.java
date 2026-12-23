@@ -60,8 +60,8 @@ class WorldDissolveFadeTest {
 	}
 
 	/** The largest difference between each glyph's drawn alpha in steps and exactly; {@code stepped[0]} counts those that differ. */
-	private static int worst(WorldArrival arrival, WorldLeave leave, double from, double to, int[] stepped) {
-		WorldWords steps = WorldDissolveDrawsTest.sung(arrival, leave), exact = WorldDissolveDrawsTest.sung(arrival, leave);
+	private static int worst(WorldArrival arrival, WorldLeave leave, double until, double from, double to, int[] stepped) {
+		WorldWords steps = WorldDissolveDrawsTest.sung(arrival, leave, until), exact = WorldDissolveDrawsTest.sung(arrival, leave, until);
 		int worst = 0;
 		for (long t = (long) (from * NS); t <= (long) (to * NS); t += 16_000_000L) {
 			Map<String, List<Integer>> a = frame(steps, t, false), b = frame(exact, t, true);
@@ -95,7 +95,7 @@ class WorldDissolveFadeTest {
 	@Test
 	void dissolvingLettersStayWithinOneStepOfTheirExactFade() {
 		int[] stepped = new int[1];
-		int worst = worst(WorldArrival.POP, WorldLeave.DISSOLVE, 5.6, 7.4, stepped);
+		int worst = worst(WorldArrival.POP, WorldLeave.DISSOLVE, 4.0, 4.0, 5.2, stepped);
 		assertTrue(stepped[0] > 0, "the letters fade in steps");
 		assertTrue(worst <= STEP, "a letter drawn " + worst + " off its exact alpha (" + stepped[0] + " differ)");
 	}
@@ -103,7 +103,7 @@ class WorldDissolveFadeTest {
 	@Test
 	void typingLettersStayWithinOneStepOfTheirExactFade() {
 		int[] stepped = new int[1];
-		int worst = worst(WorldArrival.TYPE, WorldLeave.SHRINK, 4.0, 5.6, stepped);
+		int worst = worst(WorldArrival.TYPE, WorldLeave.SHRINK, 5.6, 4.0, 5.6, stepped);
 		assertTrue(stepped[0] > 0, "the letters fade in steps");
 		assertTrue(worst <= STEP, "a letter drawn " + worst + " off its exact alpha (" + stepped[0] + " differ)");
 	}
@@ -111,7 +111,7 @@ class WorldDissolveFadeTest {
 	@Test
 	void wholeCardsAreDrawnTheSameAsBefore() {
 		int[] stepped = new int[1];
-		assertEquals(0, worst(WorldArrival.POP, WorldLeave.SHRINK, 4.0, 7.4, stepped));
+		assertEquals(0, worst(WorldArrival.POP, WorldLeave.SHRINK, 4.0, 4.0, 5.2, stepped));
 		assertEquals(0, stepped[0]);
 	}
 }

@@ -3179,8 +3179,9 @@ final class WorldWords {
 	}
 
 	/**
-	 * Steps a fading letter goes through: 16 over a letter's quarter-second fade is about one a frame, too fine to see, and
-	 * lets neighbours on the same step merge into one draw instead of one per letter per copy.
+	 * Steps a fading letter goes through: 16 over a letter's quarter-second fade is about one a frame, too fine to see.
+	 * Neighbours on the same step merge into one draw, and a card keeps being split up the same way for a few frames, so
+	 * the runs it hands the game are kept ({@link Card#run}) instead of built again every frame.
 	 */
 	static final int FADE_STEPS = 16;
 	/** Tests only: each letter's fade as worked out, not in steps, to compare against. */
