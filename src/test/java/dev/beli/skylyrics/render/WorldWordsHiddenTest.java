@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.IntPredicate;
 import net.minecraft.client.Camera;
 import net.minecraft.network.chat.Style;
 import org.junit.jupiter.api.AfterEach;
@@ -21,6 +22,8 @@ class WorldWordsHiddenTest {
 	/** Made-up lines, never real lyrics. */
 	private static final String FIRST = "paper lanterns drift over quiet water";
 	private static final String SECOND = "seven small boats come home before the rain";
+	/** A longer made-up line, for hiding and showing again inside one line. */
+	private static final String LONG = "little copper bells ring softly while the morning fog rolls across green hills";
 
 	private int lookups;
 
@@ -125,7 +128,9 @@ class WorldWordsHiddenTest {
 			hid.visible(k < 12 || k > 44);
 			frame(hid, camera, k);
 			if (k == 44) {
-				assertTrue(all(hid).isEmpty(), "the first line's words left while hidden, none waits to flash: " + all(hid));
+				// Still hidden, well into the second line: the old code had placed the second line's words by now
+				assertTrue(all(hid).isEmpty(), "frame 44, still hidden: no word of the second line placed while hidden, "
+						+ "and the first line's have faded out: " + all(hid));
 			}
 			if (k >= 45) {
 				assertEquals(standing(seen), standing(hid), "frame " + k + ": the same words are up as in a never-hidden run");
@@ -135,5 +140,102 @@ class WorldWordsHiddenTest {
 			}
 		}
 		assertFalse(standing(hid).isEmpty(), "the second line's words are up");
+	}
+
+	/** Sings frame {@code k} of a run into {@code words}. */
+	private interface Sing {
+		void at(WorldWords words, Camera camera, int k);
+	}
+
+	/** One line (index 0), {@code from} letters sung at frame 0 and {@code perFrame} more each frame. */
+	private static Sing line(String text, float from, float perFrame, boolean over) {
+		return (words, camera, k) -> words.update(0, text, Math.min(text.length(), from + k * perFrame), over, 0f, 0f, camera,
+				null, null, Style.EMPTY, (k + 1) * FRAME);
+	}
+
+	/**
+	 * Runs the same lyrics twice in every Flow and Hold mode and with 7, 3 and 1 words at once, once never hidden and
+	 * once hidden on the frames {@code hidden} picks: on every shown frame the same words must be up in both.
+	 */
+	private void matchesNeverHidden(String what, Sing sing, int frames, IntPredicate hidden) throws Exception {
+		for (boolean flow : new boolean[] {false, true}) {
+			for (boolean hold : new boolean[] {true, false}) {
+				for (int maxCards : new int[] {7, 3, 1}) {
+					String mode = what + " (Flow " + (flow ? "on" : "off") + ", Hold " + (hold ? "on" : "off") + ", " + maxCards + " words)";
+					Camera camera = new Camera();
+					WorldWords seen = words(flow, hold, maxCards);
+					WorldWords hid = words(flow, hold, maxCards);
+					for (int k = 0; k < frames; k++) {
+						sing.at(seen, camera, k);
+						hid.visible(!hidden.test(k));
+						sing.at(hid, camera, k);
+						if (!hidden.test(k)) {
+							assertEquals(standing(seen), standing(hid), mode + ", frame " + k + ": the same words are up as in a never-hidden run");
+						}
+					}
+				}
+			}
+		}
+	}
+
+	@Test
+	void lyricsArrivingMidLineCatchUpTheSameWhetherTheirFirstFrameIsHiddenOrNot() throws Exception {
+		// The lyrics fade in from nothing, so their first frame counts as hidden on a fast machine or at a low opacity:
+		// that must not decide how many of the line's words pop up at once
+		Sing midLine = line(SECOND, 30, 1.5f, false);
+		matchesNeverHidden("first frame hidden", midLine, 20, k -> k == 0);
+		matchesNeverHidden("first four frames hidden", midLine, 20, k -> k < 4);
+		// Hidden at the end of one line and shown again just as the next turns up half sung (a seek): the same
+		Sing seek = (words, camera, k) -> {
+			if (k < 10) {
+				words.update(0, FIRST, k * 2.5f, false, 0f, 0f, camera, null, null, Style.EMPTY, (k + 1) * FRAME);
+			} else {
+				words.update(1, SECOND, 30 + (k - 10) * 1.5f, false, 0f, 0f, camera, null, null, Style.EMPTY, (k + 1) * FRAME);
+			}
+		};
+		matchesNeverHidden("hidden until a half-sung line turns up", seek, 30, k -> k >= 5 && k < 10);
+		// The words of a line that arrives half sung catch up by CATCH_UP, as on main, not by the card limit
+		WorldWords hid = words(false, true, 7);
+		Camera camera = new Camera();
+		hid.visible(false);
+		midLine.at(hid, camera, 0);
+		hid.visible(true);
+		midLine.at(hid, camera, 1);
+		assertEquals(WorldWords.CATCH_UP, standing(hid).size(), "a half-sung line first seen hidden: " + standing(hid));
+	}
+
+	@Test
+	void aLineAlreadyOverWhenTheLyricsArriveHiddenPutsUpNothing() throws Exception {
+		matchesNeverHidden("an ended line, first frame hidden", line(SECOND, SECOND.length(), 0, true), 10, k -> k == 0);
+	}
+
+	@Test
+	void hidingAndShowingInsideOneLineMatchesANeverHiddenRun() throws Exception {
+		matchesNeverHidden("hidden for frames 9-24 of one line", line(LONG, 0, 1.5f, false), 60, k -> k >= 9 && k <= 24);
+	}
+
+	@Test
+	void flickeringEveryOtherFrameMatchesANeverHiddenRun() throws Exception {
+		matchesNeverHidden("hidden every other frame of one line", line(LONG, 0, 1.5f, false), 60, k -> k % 2 == 1);
+		matchesNeverHidden("hidden every other frame across a line change", WorldWordsHiddenTest::frame, 60, k -> k % 2 == 1);
+	}
+
+	@Test
+	void flickerPlacesNoWordTwice() throws Exception {
+		// Hide in caves flipping at a cave mouth: a word already up is never placed again (each placing looks up blocks)
+		Camera camera = new Camera();
+		Sing sing = line(LONG, 0, 1.5f, false);
+		for (boolean flow : new boolean[] {false, true}) {
+			for (boolean hold : new boolean[] {true, false}) {
+				WorldWords hid = words(flow, hold, 7);
+				for (int k = 0; k < 60; k++) {
+					hid.visible(k % 2 == 0);
+					sing.at(hid, camera, k);
+					List<String> up = all(hid);
+					assertEquals(up.size(), up.stream().distinct().count(), "Flow " + flow + ", Hold " + hold + ", frame " + k
+							+ ": every word placed once (the line repeats none): " + up);
+				}
+			}
+		}
 	}
 }

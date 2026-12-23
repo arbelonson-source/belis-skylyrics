@@ -1143,6 +1143,7 @@ final class WorldWords {
 			measureLine(font, style);
 			measuredAt = epoch;
 			spawned = 0;
+			unplaced = false;
 			startsOver(() -> "other: a new lyric line");
 			last = sentence;
 			sentence = null;
@@ -1164,7 +1165,12 @@ final class WorldWords {
 		if (!visible) {
 			// Nothing is drawn (F1, Hide in caves, a screen open...): no word is placed, as placing one costs block lookups.
 			// The line goes on being followed, so the earlier words still leave as they would, and showing the words again
-			// places those still up in a run that never hid (see resumeFrom)
+			// places those still up in a run that never hid (see resumeFrom). A line that turns up half sung skips ahead
+			// as a shown one would, so it still catches up by CATCH_UP: the lyrics fade in from nothing, and whether their
+			// first frames count as hidden (a fast machine, a low opacity) must not change how many words pop up
+			if (fresh) {
+				spawned = skipTo(spawned, due, true, over);
+			}
 			if (due > spawned) {
 				unplaced = true;
 				if (!hold) {

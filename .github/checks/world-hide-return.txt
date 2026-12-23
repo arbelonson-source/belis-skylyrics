@@ -5,13 +5,16 @@
 #   gh workflow run screenshots.yml --ref perf/hiddenPlaceB270 -f version=1.21.11 -f script=.github/checks/world-hide-return.txt
 #   gh workflow run screenshots.yml --ref perf/hiddenPlaceB270 -f version=1.21.11 -f mod_ref=main -f script=.github/checks/world-hide-return.txt
 # Shots, the branch against main:
-# 1. hide-before: a line being sung, its words scattered in front of you (the same on both).
-# 2. hide-hidden: F1 on, Hide with F1 on: no lyrics (both).
-# 3. hide-back: F1 off again 7 s later, after the line changed while hidden, 0.4 s in: the words of the line now being
-#    sung fading in together. Branch: they all fade in at the same moment, in new spots. Main: the same words already
-#    there (placed while hidden). On both: no word of the line from shot 1, and no burst of extra words.
-# 4. hide-later: 3 s on: the line goes on word by word as usual, nothing left over (the same on both, apart from
-#    where the words landed).
+# The demo song's "Up where the clouds are slowly drifting" (0:14) and "Neon skyline, can you hear it" (0:20) share no
+# word, so a card left over from shot 1 can't pass for a fresh one in shot 3.
+# 1. hide-before (0:15): "Up where the clouds..." being sung, its words scattered in front of you (the same on both).
+# 2. hide-hidden (0:16): F1 on, Hide with F1 on: no lyrics (both).
+# 3. hide-back (about 0:22.4, 0.4 s after F1 goes off again 7 s later): that line ended and "Neon skyline, can you
+#    hear it" began while hidden; its words sung so far fading in together. Branch: they all fade in at the same
+#    moment, in new spots. Main: the same words already there (placed while hidden). On both: no word of "Up where the
+#    clouds are slowly drifting", and no burst of extra words.
+# 4. hide-later (about 0:25.4): "Every word is written in the stars" going on word by word as usual, nothing left over
+#    (the same on both, apart from where the words landed).
 
 cmd weather clear
 cmd time set midnight
@@ -25,7 +28,7 @@ set direction FOLLOW
 set hideWithF1 true
 look 0 -8
 sleep 6
-seek 21
+seek 13
 sleep 2
 shot hide-before
 hud off
