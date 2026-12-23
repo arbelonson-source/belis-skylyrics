@@ -410,7 +410,8 @@ public final class MprisSource implements MediaSource {
 	private record Answered(@Nullable Reading reading, long atNanos) {
 	}
 
-	private final ExecutorService readers = Executors.newCachedThreadPool(r -> {
+	/** Where the reads run; replaced in tests (to hold a read back before it has begun). */
+	ExecutorService readers = Executors.newCachedThreadPool(r -> {
 		Thread t = new Thread(r, "SkyLyrics MPRIS read");
 		t.setDaemon(true);
 		return t;
