@@ -425,10 +425,9 @@ public final class HatLayer extends RenderLayer<AvatarRenderState, PlayerModel> 
 		for (int side = -1; side <= 1; side += 2) {
 			box(p, vc, light, DARK, side * CUP_IN, CUP_Y - CUP_HALF, -CUP_HALF * 0.9f, side * CUP_OUT, CUP_Y + CUP_HALF, CUP_HALF * 0.9f);
 		}
-		float rx = (CUP_IN + CUP_OUT) / 2, ry = CUP_Y - BAND_TOP, t = 0.03f, w = 0.035f, line = 0.012f;
-		int n = SEGMENTS / 2;
-		for (int i = 0; i < n; i++) {
-			float[] a = bandPoint(i * Mth.PI / n, rx, ry), b = bandPoint((i + 1) * Mth.PI / n, rx, ry);
+		float t = 0.03f, w = 0.035f, line = 0.012f;
+		for (int i = 0; i < BAND_STEPS; i++) {
+			float[] a = BAND[i], b = BAND[i + 1];
 			float ax = a[0], ay = a[1], bx = b[0], by = b[1];
 			float ox0 = ax + a[2] * t, oy0 = ay + a[3] * t, ox1 = bx + b[2] * t, oy1 = by + b[3] * t;
 			face(p, vc, light, DARK, DARK, ax, ay, -w, bx, by, -w, bx, by, w, ax, ay, w);
@@ -438,6 +437,17 @@ public final class HatLayer extends RenderLayer<AvatarRenderState, PlayerModel> 
 			float e = t + 0.003f;
 			face(p, vc, FULL_BRIGHT, glow, glow, ax + a[2] * e, ay + a[3] * e, -line, bx + b[2] * e, by + b[3] * e, -line,
 					bx + b[2] * e, by + b[3] * e, line, ax + a[2] * e, ay + a[3] * e, line);
+		}
+	}
+
+	/** The headband's points from one ear to the other, worked out once (the headphones read them every frame). */
+	private static final int BAND_STEPS = SEGMENTS / 2;
+	private static final float[][] BAND = new float[BAND_STEPS + 1][];
+
+	static {
+		float rx = (CUP_IN + CUP_OUT) / 2, ry = CUP_Y - BAND_TOP;
+		for (int i = 0; i <= BAND_STEPS; i++) {
+			BAND[i] = bandPoint(i * Mth.PI / BAND_STEPS, rx, ry);
 		}
 	}
 
@@ -484,6 +494,9 @@ public final class HatLayer extends RenderLayer<AvatarRenderState, PlayerModel> 
 		}
 	}
 
+	/** The left ear then the right, worked out once. */
+	private static final float[][] EARS = {ear(-1), ear(1)};
+
 	/** One cat ear, side -1 or 1: base from x0 to x1 on top of the head, tip at (tipX, tipY), leaning out a little. */
 	static float[] ear(float side) {
 		float c = side * 0.15f;
@@ -493,8 +506,7 @@ public final class HatLayer extends RenderLayer<AvatarRenderState, PlayerModel> 
 	/** Two dark cat ears with glowing insides. */
 	private static void catEars(PoseStack.Pose p, VertexConsumer vc, int light, int glow) {
 		float base = HEAD_TOP + 0.01f, z = 0.02f;
-		for (float side : new float[] {-1, 1}) {
-			float[] e = ear(side);
+		for (float[] e : EARS) {
 			face(p, vc, light, EAR_DARK, EAR_DARK, e[0], base, z, e[1], base, z, e[2], e[3], z, e[2], e[3], z);
 			// The inside, a smaller triangle just in front
 			float in = 0.045f, mid = (e[0] + e[1]) / 2;
@@ -680,8 +692,7 @@ public final class HatLayer extends RenderLayer<AvatarRenderState, PlayerModel> 
 
 	/** Two ridged red horns that curl up from the top of the head, their tips glowing. */
 	private static void horns(PoseStack.Pose p, VertexConsumer vc, int light, int glow) {
-		for (float side : new float[] {-1, 1}) {
-			float[][] h = horn(side);
+		for (float[][] h : HORNS) {
 			for (int j = 0; j < HORN_STEPS; j++) {
 				float[] a = h[j], b = h[j + 1];
 				boolean tip = j >= HORN_STEPS - 2;
@@ -696,6 +707,9 @@ public final class HatLayer extends RenderLayer<AvatarRenderState, PlayerModel> 
 			}
 		}
 	}
+
+	/** The left horn then the right, worked out once. */
+	private static final float[][][] HORNS = {horn(-1), horn(1)};
 
 	/**
 	 * The middle of one horn from base to tip, as x, y, z, radius and the way it points (sideways, up) at each step.
@@ -740,14 +754,23 @@ public final class HatLayer extends RenderLayer<AvatarRenderState, PlayerModel> 
 		box(p, vc, light, STEM, -0.035f, top - 0.09f, -0.035f, 0.035f, top, 0.035f);
 		// The face, carved into the front (the side facing -z)
 		float z = -h - 0.004f;
-		for (float side : new float[] {-1, 1}) {
+		for (int side = -1; side <= 1; side += 2) {
 			float x0 = side * 0.05f, x1 = side * 0.18f;
 			face(p, vc, FULL_BRIGHT, glow, glow, x0, -0.22f, z, x1, -0.22f, z, (x0 + x1) / 2, -0.35f, z, (x0 + x1) / 2, -0.35f, z);
 		}
 		face(p, vc, FULL_BRIGHT, glow, glow, -0.03f, -0.15f, z, 0.03f, -0.15f, z, 0, -0.2f, z, 0, -0.2f, z);
 		for (int k = 0; k < GRIN_COLUMNS; k++) {
-			float[] g = grinColumn(k);
+			float[] g = GRIN[k];
 			face(p, vc, FULL_BRIGHT, glow, glow, g[0], g[2], z, g[1], g[3], z, g[1], g[5], z, g[0], g[4], z);
+		}
+	}
+
+	/** The grin's slices, left to right, worked out once. */
+	private static final float[][] GRIN = new float[GRIN_COLUMNS][];
+
+	static {
+		for (int k = 0; k < GRIN_COLUMNS; k++) {
+			GRIN[k] = grinColumn(k);
 		}
 	}
 

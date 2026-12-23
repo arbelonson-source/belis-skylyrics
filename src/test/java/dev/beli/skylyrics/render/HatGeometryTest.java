@@ -169,6 +169,38 @@ class HatGeometryTest {
 		assertTrue(used < 100_000, "allocated " + used + " bytes for 10000 quads");
 	}
 
+	/** Draws one hat {@code times} times; a method handle, so the call itself boxes nothing. */
+	private static void drawMany(java.lang.invoke.MethodHandle hat, PoseStack.Pose pose, Hasher h, int times) throws Throwable {
+		for (int i = 0; i < times; i++) {
+			hat.invokeExact(pose, (VertexConsumer) h, 0x7000A0, 0xFF80C0FF);
+		}
+	}
+
+	// red while the headphones, cat ears, pumpkin and horns worked out their fixed points into new arrays on every frame
+	@Test
+	void drawingAHatMakesNoObjectPerFrame() throws Throwable {
+		java.lang.invoke.MethodHandles.Lookup lookup = java.lang.invoke.MethodHandles.privateLookupIn(HatLayer.class,
+				java.lang.invoke.MethodHandles.lookup());
+		java.lang.invoke.MethodType type = java.lang.invoke.MethodType.methodType(void.class, PoseStack.Pose.class,
+				VertexConsumer.class, int.class, int.class);
+		ThreadMXBean mx = (ThreadMXBean) ManagementFactory.getThreadMXBean();
+		long id = Thread.currentThread().getId();
+		PoseStack.Pose pose = new PoseStack().last();
+		List<String> heavy = new ArrayList<>();
+		for (String name : new String[] {"headphones", "catEars", "pumpkin", "horns"}) {
+			java.lang.invoke.MethodHandle hat = lookup.findStatic(HatLayer.class, name, type);
+			Hasher h = new Hasher();
+			drawMany(hat, pose, h, 20_000); // warm up so the JIT has done what it can
+			long before = mx.getThreadAllocatedBytes(id);
+			drawMany(hat, pose, h, 1_000);
+			long used = mx.getThreadAllocatedBytes(id) - before;
+			if (used >= 50_000) {
+				heavy.add(name + " " + used + " bytes");
+			}
+		}
+		assertTrue(heavy.isEmpty(), "allocated for 1000 frames: " + heavy);
+	}
+
 	private static final String EXPECTED = "headphones:896:-4383612270723956635\n" + "conical:1920:1906977578429016421\n" + "crown:448:949804495659095717\n"
 			+ "catEars:32:9111017345221581989\n" + "pumpkin:280:-4035086064048593211\n" + "topHat:2560:8522529602080991589\n"
 			+ "horns:1280:1552910835880054501\n" + "shades:288:4775260355629271493\n" + "propellerCap:3328:3269606867118089829\n"
