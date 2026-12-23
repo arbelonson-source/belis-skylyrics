@@ -23,10 +23,11 @@ jobs:
         os: [ubuntu-24.04, windows-2025, macos-15]
         # The test tasks take most of the time, and nine of them on one machine run only three or four at once. So a
         # branch splits the versions over three machines per system (buildShard in stonecutter.gradle.kts picks them).
-        # main builds everything on one: it is the run that saves the Gradle cache, which then holds all versions
+        # main builds everything on one: it is the run that saves the Gradle cache, which then holds all versions.
+        # Each part gets one of the three versions that also run the @SameOnEveryVersion tests
         shard: ${{ fromJSON(github.ref == 'refs/heads/main' && '["all"]' || '["1","2","3"]') }}
-        # GitHub has few macOS machines (in December 2026 jobs waited for one), so a branch uses two there: the tests
-        # marked @SameOnEveryVersion run on three versions only, which left a third of a macOS job's work
+        # GitHub has few macOS machines (in December 2026 jobs waited for one), so a branch uses two there. That is
+        # enough since the tests marked @SameOnEveryVersion (most of the slow ones) run on three versions only
         exclude:
           - os: macos-15
             shard: '3'
