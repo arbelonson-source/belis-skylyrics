@@ -16,7 +16,8 @@ import net.minecraft.client.Minecraft;
  * depends on the game version and the mods (on 1.21.1 its left column nearly fills a GUI scale 3 screen, on 1.21.11 it
  * stops well above a bottom bar at GUI scale 2), so it is measured as the game draws each column, not guessed. From 26.3
  * F3 can be drawn smaller than the rest of the game ({@link #f3Scale}); its lines are then measured in its own units and
- * shrunk to GUI units as the game shrinks them.
+ * shrunk to GUI units as the game shrinks them. From 26.4 F3 is drawn in groups (titled boxes of facts and lines) and
+ * each group is kept as one box ({@link #groupDrawn}).
  */
 public final class DebugText {
 	/** The game puts each line this far below the one before, its first 2 down and 2 in from its side of the screen. */
@@ -41,6 +42,89 @@ public final class DebugText {
 		long now = System.nanoTime();
 		Frame frame = frame(mc, guiWidth, mc.getWindow().getGuiScaledHeight());
 		record((leftColumn ? LEFT : RIGHT).boxes(lines, leftColumn, frame, width, now), leftColumn, now);
+	}
+
+	/**
+	 * Called as the game starts laying out F3's columns (26.4 and later, DebugScreenOverlayMixin): from 26.4 F3 is drawn in
+	 * groups, each a titled box of facts and lines ({@link #groupDrawn}), and the boxes of one frame are kept once it ends
+	 * ({@link #groupsDone}). It only collects while a bar or a Record card could need it ({@link #measures}).
+	 */
+	public static void groupsStarted(int guiWidth) {
+		Minecraft mc = Minecraft.getInstance();
+		if (measures(SkyLyricsConfig.get(), NowPlayingHud.f3Open(mc))) {
+			GROUPS.start(frame(mc, guiWidth, mc.getWindow().getGuiScaledHeight()));
+		}
+	}
+
+	/**
+	 * Called as the game draws one of F3's groups (26.4 and later): its box as the game gives it back (left, top, width and
+	 * height of its text, in F3's units), its column, and whether it has a coloured strip at the screen's edge.
+	 */
+	public static void groupDrawn(boolean leftColumn, int x, int y, int w, int h, boolean accent) {
+		GROUPS.add(leftColumn, x, y, w, h, accent);
+	}
+
+	/** Called once the game has drawn F3 for this frame (26.4 and later): keeps the groups' boxes it drew. */
+	public static void groupsDone() {
+		GROUPS.end(System.nanoTime());
+	}
+
+	/** F3's groups of the frame being drawn (render thread only). */
+	static final Groups GROUPS = new Groups();
+
+	/**
+	 * F3's groups as 26.4 draws them, one box each, gathered over a frame and kept for both columns at its end. A column
+	 * with the same boxes as the frame before keeps the same array, so {@link #recent} doesn't put them together again.
+	 */
+	static final class Groups {
+		private final java.util.ArrayList<float[]> left = new java.util.ArrayList<>(), right = new java.util.ArrayList<>();
+		private float[][] lastLeft = new float[0][], lastRight = new float[0][];
+		private @Nullable Frame frame;
+
+		void start(Frame frame) {
+			this.frame = frame;
+			left.clear();
+			right.clear();
+		}
+
+		void add(boolean leftColumn, int x, int y, int w, int h, boolean accent) {
+			if (frame != null) {
+				(leftColumn ? left : right).add(groupBox(leftColumn, x, y, w, h, accent, frame.width()));
+			}
+		}
+
+		void end(long now) {
+			Frame f = frame;
+			if (f == null) {
+				return;
+			}
+			frame = null;
+			lastLeft = same(lastLeft, inGui(left.toArray(new float[0][]), f.shrink()));
+			lastRight = same(lastRight, inGui(right.toArray(new float[0][]), f.shrink()));
+			record(lastLeft, true, now);
+			record(lastRight, false, now);
+		}
+
+		private static float[][] same(float[][] before, float[][] now) {
+			return java.util.Arrays.deepEquals(before, now) ? before : now;
+		}
+	}
+
+	/**
+	 * One of 26.4's F3 groups as the game draws it, in F3's units: the game hands back the box of its title and text
+	 * ({@code x}, {@code y}, {@code w}, {@code h}) and fills a background one unit wider all round; a group with an accent
+	 * colour also has a strip at the very edge of the screen on its side, which the box then reaches.
+	 */
+	static float[] groupBox(boolean leftColumn, int x, int y, int w, int h, boolean accent, int f3Width) {
+		float l = x - 1, r = x + w + 1;
+		if (accent) {
+			if (leftColumn) {
+				l = 0;
+			} else {
+				r = f3Width;
+			}
+		}
+		return new float[] {l, y - 1, r, y + h + 1};
 	}
 
 	/** How long a line's width is trusted while its text stays the same: a font change shows within this. */
