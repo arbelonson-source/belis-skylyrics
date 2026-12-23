@@ -228,6 +228,10 @@ final class WorldWords {
 		/** When separation found no free way for it (boxed in on both sides), and where it and the eye were then; -1 if not. */
 		long blockedAt = -1;
 		Vec3 blockedPos = Vec3.ZERO, blockedEye = Vec3.ZERO;
+		/** The 50 ms step in which separation last looked for blocks in its way, so it looks at most once a step. */
+		long lookedStep = Long.MIN_VALUE;
+		/** Its patch of sky for separation, filled again each frame (see {@link #footprint(float[], double, double, double, float, float, float)}). */
+		final float[] print = new float[4];
 		final float nod, lean, size;
 		/** The way the card faces, turned along with you while you travel. */
 		float face;
@@ -2638,18 +2642,29 @@ final class WorldWords {
 	 * The width is in yaw, which a card high up in the sky spans more of than one on the horizon.
 	 */
 	static float[] footprint(Vec3 to, float risen, float halfWidth, float halfHeight) {
-		Vec3 now = to.add(0, risen, 0);
-		float from = pitchOf(to), at = pitchOf(now);
-		double far = to.length();
-		double flat = Math.sqrt(to.x * to.x + to.z * to.z);
-		return new float[] {yawOf(to), (from + at) / 2, halfAngle(halfWidth, flat), halfAngle(halfHeight, far) + Math.abs(from - at) / 2};
+		return footprint(new float[4], to.x, to.y, to.z, risen, halfWidth, halfHeight);
+	}
+
+	/** {@link #footprint(Vec3, float, float, float)} for a card at (x, y, z) from the eye, written into {@code out}: nothing new per frame. */
+	static float[] footprint(float[] out, double x, double y, double z, float risen, float halfWidth, float halfHeight) {
+		double far = Math.sqrt(x * x + y * y + z * z), up = y + risen;
+		float from = (float) -Math.toDegrees(Math.asin(Mth.clamp(y / far, -1, 1)));
+		float at = (float) -Math.toDegrees(Math.asin(Mth.clamp(up / Math.sqrt(x * x + up * up + z * z), -1, 1)));
+		out[0] = (float) Math.toDegrees(Math.atan2(-x, z));
+		out[1] = (from + at) / 2;
+		out[2] = halfAngle(halfWidth, Math.sqrt(x * x + z * z));
+		out[3] = halfAngle(halfHeight, far) + Math.abs(from - at) / 2;
+		return out;
 	}
 
 	/** For tests, which have no level: the other players' boxes as {@link #players(ClientLevel, Vec3)} gives them, seen from the eye. */
 	static java.util.function.@Nullable Function<Vec3, List<float[]>> playersHook;
 
-	/** Scratch lists for {@link #separate}: filled and read inside one call, never kept (render thread only). */
-	private final List<float[]> nudgeSeen = new ArrayList<>();
+	/**
+	 * Scratch lists for {@link #separate}: filled and read inside one call, never kept (render thread only). The first
+	 * holds what each word keeps clear of: the other players, then (with Slide apart) each word already placed.
+	 */
+	private final List<float[]> nudgeAvoid = new ArrayList<>();
 	private final List<Card> nudgeOrder = new ArrayList<>();
 
 	/**
@@ -2663,9 +2678,15 @@ final class WorldWords {
 		Minecraft mc = Minecraft.getInstance();
 		ClientLevel level = mc == null ? null : mc.level; // no game in the tests
 		java.util.function.Function<Vec3, List<float[]>> spots = playersHook;
-		List<float[]> people = !avoidPlayers ? List.of() : spots != null ? spots.apply(eye) : players(level, eye);
-		List<float[]> seen = nudgeSeen;
-		seen.clear();
+		List<float[]> avoid = nudgeAvoid;
+		avoid.clear();
+		if (avoidPlayers) {
+			avoid.addAll(spots != null ? spots.apply(eye) : players(level, eye));
+		}
+		// A word looks for blocks in its way at most once a game tick's worth of time (50 ms), as players() looks for
+		// who is in sight: someone walking through the words would otherwise cost 65 to 175 lookups a word, every frame.
+		// A word pushed again later in the same step waits for the next one, at most a tick later.
+		long step = Math.floorDiv(now, LOOK_STEP_NS);
 		// Words still being sung go first, so a fading word glides out of a new one's way instead of shoving it up the sky
 		List<Card> order = nudgeOrder;
 		order.clear();
@@ -2685,24 +2706,31 @@ final class WorldWords {
 			if (c.fellAt >= 0 || c.cutAt >= 0 || c.goneAt >= 0 && goneAlpha((now - c.goneAt) / 1e9f, fade) < 0.1f) {
 				continue;
 			}
-			Vec3 to = c.pos.add(c.slide).subtract(eye);
-			if (to.length() < 1e-3) {
+			double tx = c.pos.x + c.slide.x - eye.x, ty = c.pos.y + c.slide.y - eye.y, tz = c.pos.z + c.slide.z - eye.z;
+			double far = Math.sqrt(tx * tx + ty * ty + tz * tz);
+			if (far < 1e-3) {
 				continue;
 			}
 			float halfW = c.display.cps().length == 0 ? 0 : c.at[c.at.length - 1] * c.size * wordScale / 2;
-			float[] mine = footprint(to, riseAfter((now - c.born) / 1e9f, rise) * c.lift + leftUp(c, now, 0), halfW, 5 * c.size * wordScale);
-			for (float[] o : join(people, nudge ? seen : List.of())) {
-				float[] move = push(o, mine);
+			float[] mine = footprint(c.print, tx, ty, tz, riseAfter((now - c.born) / 1e9f, rise) * c.lift + leftUp(c, now, 0), halfW, 5 * c.size * wordScale);
+			boolean looked = false;
+			for (int k = 0, n = avoid.size(); k < n; k++) {
+				float[] move = push(avoid.get(k), mine);
 				if (move[0] != 0 || move[1] != 0) {
-					double far = to.length(), flat = Math.sqrt(to.x * to.x + to.z * to.z);
-					// Sideways is across the line of sight, up is straight up; both as far as the angles ask at that distance
-					Vec3 side = sideStep(to, move[0]);
-					Vec3 up = new Vec3(0, far * Math.tan(-move[1] * DEG), 0);
-					Vec3 dir = to.normalize();
 					Vec3 here = c.pos.add(c.slide);
 					if (stillBlocked(c.blockedAt, c.blockedPos, c.blockedEye, now, here, eye)) {
 						continue; // boxed in a moment ago and nothing moved: skip the block lookups
 					}
+					if (c.lookedStep == step && !looked) {
+						continue; // looked earlier in this step: it moves in the next one
+					}
+					looked = true;
+					c.lookedStep = step;
+					Vec3 to = here.subtract(eye);
+					// Sideways is across the line of sight, up is straight up; both as far as the angles ask at that distance
+					Vec3 side = sideStep(to, move[0]);
+					Vec3 up = new Vec3(0, far * Math.tan(-move[1] * DEG), 0);
+					Vec3 dir = to.normalize();
 					float halfBlocks = c.at[c.at.length - 1] * c.size * wordScale / 2, tall = 5 * c.size * wordScale;
 					if (buried(level, c.pos.add(c.slide).add(side).add(up), dir, halfBlocks, tall)) {
 						// That way is into the ground or a wall: go over the top instead, or stay put
@@ -2722,7 +2750,9 @@ final class WorldWords {
 					mine[1] += move[1];
 				}
 			}
-			seen.add(mine);
+			if (nudge) {
+				avoid.add(mine);
+			}
 		}
 		float ease = glideEase(dt, Calm.motion());
 		for (Card c : cards) {
@@ -2742,6 +2772,9 @@ final class WorldWords {
 	}
 
 	private static final long BLOCKED_NS = 500_000_000L;
+
+	/** How long a game tick takes: a word separation moves looks for blocks in its way at most once in each. */
+	static final long LOOK_STEP_NS = 50_000_000L;
 
 	/** Knocks the nearest word under the crosshair away from you; it spins, squashes and springs back. */
 	private void knockAt(Vec3 eye, Vec3 look, long now) {
@@ -2790,15 +2823,6 @@ final class WorldWords {
 			return 0;
 		}
 		return (float) (Math.exp(-KNOCK_DAMP * seconds) * Math.sin(KNOCK_RATE * seconds));
-	}
-
-	private static List<float[]> join(List<float[]> a, List<float[]> b) {
-		if (a.isEmpty()) {
-			return b;
-		}
-		List<float[]> both = new ArrayList<>(a);
-		both.addAll(b);
-		return both;
 	}
 
 	/**

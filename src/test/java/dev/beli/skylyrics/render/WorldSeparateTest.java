@@ -148,13 +148,13 @@ class WorldSeparateTest {
 	 */
 	@Test
 	void aWordBlockedToTheSideStillGoesOverTheTop() {
-		java.util.function.Predicate<Vec3> wall = p -> p.y < 0.05; // anything not lifted is in the wall
+		java.util.function.Predicate<Vec3> wall = p -> Math.hypot(p.x, p.z) > 0.05; // walls on both sides, open above
 		for (int frames : new int[] {1, 20}) {
-			Vec3 moved = dodged(frames, 0.5f, 3, wall);
+			Vec3 moved = dodged(frames, 0.5f, 30, wall);
 			assertTrue(moved.y > 0.05, "over the top: " + moved);
 			assertEquals(0, Math.hypot(moved.x, moved.z), 1e-9, "not into the wall: " + moved);
 		}
-		Vec3 open = dodged(20, 0.5f, 3, p -> false);
+		Vec3 open = dodged(20, 0.5f, 30, p -> false);
 		assertTrue(Math.hypot(open.x, open.z) > 0.05 && Math.abs(open.y) < 1e-9, "with no wall it steps aside: " + open);
 	}
 }
