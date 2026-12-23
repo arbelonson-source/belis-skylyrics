@@ -28,6 +28,7 @@ This release adds Minecraft 26.4 and 26.4.1, Japanese, Chinese and Korean menus 
 
 ### Fixed
 
+- **Narrator after a settings search that found nothing.** Pressing Enter in the settings search box when nothing matched left the box, and the Narrator then read out the setting the keyboard had been on before the search (a row that isn't on the Search page) or said nothing. It now says "Nothing matches, try another word", in your language; Esc still takes you back to that setting. *(tested only)*
 - **Glow under a roof at noon.** In the Lines and Arc layouts with a glow on, the lyrics' glow by day is darkened so it shows against the bright sky; where the words sit over a ceiling, a wall or the inside of a cave (dark on the screen) it was darkened all the same and could hardly be seen. There it now shines as it does at night; over the open sky, also seen from the shade of a hall, it stays dark as before. *(seen in a test game)*
 - **A very long word.** A line with a very long word and no spaces in it (a web address, say) no longer makes the game stutter for a moment in the World layout when that word appears. *(tested only)*
 - **"Can't read your music player" in your language.** On a slow start, this pop-up could come up over the loading screen before your Minecraft language was loaded, so it was always in English. It now waits until the loading screen is done and comes in your language, like the update news already did. *(tested only)*
