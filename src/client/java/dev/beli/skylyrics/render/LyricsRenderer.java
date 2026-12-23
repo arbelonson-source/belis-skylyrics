@@ -855,8 +855,9 @@ public final class LyricsRenderer {
 
 	/**
 	 * Whether the title screen's lyrics are switched off (Lyrics, or Lyrics on the title screen) and have faded out: such a
-	 * frame keeps the song, the colour and the frame time in step but needs no frame rate (nothing is drawn, and the world
-	 * after it starts its count afresh) and no room under the buttons.
+	 * frame keeps the song, the colour and the frame time in step but counts no frame rate (nothing is drawn) and needs no
+	 * room under the buttons. It forgets the last world's count, so settings' "Right now" shows no stale number and the
+	 * next world counts afresh.
 	 */
 	static boolean menuOff(SkyLyricsConfig cfg, float visibility) {
 		return !(cfg.enabled && cfg.titleScreenLyrics) && visibility <= 0.01f;
@@ -866,7 +867,14 @@ public final class LyricsRenderer {
 		Minecraft mc = Minecraft.getInstance();
 		SkyLyricsConfig cfg = SkyLyricsConfig.get();
 		long now = System.nanoTime();
-		float dt = menuOff(cfg, visibility) ? frameTime(mc, now) : step(mc, cfg, now);
+		float dt;
+		if (menuOff(cfg, visibility)) {
+			dt = frameTime(mc, now);
+			budget.forgive();
+			light = cfg.effects == SkyLyricsConfig.Effects.LIGHT;
+		} else {
+			dt = step(mc, cfg, now);
+		}
 		long time = takeLyrics(cfg);
 		boolean want = cfg.enabled && cfg.titleScreenLyrics && hasLyrics && !(cfg.hideWhenPaused && !tracker.playing());
 		visibility = menuFade(visibility, want, dt, now - menuFrameAt);
