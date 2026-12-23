@@ -268,6 +268,10 @@ final class WorldWords {
 		private int faceRgb, haloRgb;
 		/** Its whole word in the style of each kind of copy ({@link #SHADOW}, {@link #HALO}, {@link #FACE}), as last drawn. */
 		private final @Nullable Run[] runs = new Run[3];
+		/** While its word is split up (dissolving or typing in): the part starting at each letter, for each kind of copy, as last drawn. */
+		private final @Nullable Run[][] parts = new Run[3][];
+		/** How much of each of its letters shows this frame while it dissolves or types in (see {@link #letterFades}), or null. */
+		private float @Nullable [] fades;
 
 		Style faceStyle(Style base, int rgb) {
 			if (faceStyle == null || base != faceBase || rgb != faceRgb) {
@@ -290,7 +294,16 @@ final class WorldWords {
 		/** Letters {@code from} to {@code to} in {@code style}: the kept run when that is the whole word, else a new one. */
 		Run run(int kind, int from, int to, Style style) {
 			if (from != 0 || to != display.cps().length) {
-				return new Run(display, from, to, style); // dissolving or typing in: the word is split up
+				// Dissolving or typing in: the word is split up, the same way for many frames in a row
+				Run[] split = parts[kind];
+				if (split == null) {
+					parts[kind] = split = new Run[display.cps().length];
+				}
+				Run part = split[from];
+				if (part == null || part.to() != to || part.style() != style) {
+					split[from] = part = new Run(display, from, to, style);
+				}
+				return part;
 			}
 			Run kept = runs[kind];
 			if (kept == null || kept.style() != style) {
@@ -2969,6 +2982,7 @@ final class WorldWords {
 			float face = seenFromBehind(x, z, c.face) ? c.face + 180 : c.face;
 			int shown = shownLetters(c.display.logical(), flow || !popping, age);
 			float typed = arrival == WorldArrival.TYPE ? age : -1;
+			float[] fades = letterFades(c, melt, typed);
 			int own = c.title ? rgb : toned(rgb, toneRgb, c.along);
 			int colour = c.goneAt < 0 ? mix(own, 0xFFFFFF, landingFlash(c.flashes, age) * flashing)
 					: paled(keptColour(c, own), gone);
@@ -2986,10 +3000,10 @@ final class WorldWords {
 			if (!soft) {
 				// A fading card loses its shadow sooner, so it melts into the sky instead of leaving a dark smudge
 				float shade = a * shadowOpacity(day) * wane;
-				draw(pose, out, c, shown, melt, typed, SHADOW, shadowStyle, shade, x0 + SHADOW_X, y0 + SHADOW_Y, SHADOW_Z, mode);
+				draw(pose, out, c, shown, fades, SHADOW, shadowStyle, shade, x0 + SHADOW_X, y0 + SHADOW_Y, SHADOW_Z, mode);
 				float edge = a * edgeOpacity(day) * wane;
 				for (int k = 0, n4 = outlineCopies(light, edge); k < n4; k++) {
-					draw(pose, out, c, shown, melt, typed, SHADOW, shadowStyle, edge, x0 + (k < 2 ? -OUTLINE : OUTLINE),
+					draw(pose, out, c, shown, fades, SHADOW, shadowStyle, edge, x0 + (k < 2 ? -OUTLINE : OUTLINE),
 							y0 + (k % 2 == 0 ? -OUTLINE : OUTLINE), SHADOW_Z, mode);
 				}
 			}
@@ -2999,10 +3013,10 @@ final class WorldWords {
 			Style haloStyle = copies > 0 && ring * 255 >= 4 ? c.haloStyle(style, halo) : null;
 			for (int k = 0; k < copies && ring * 255 >= 4; k++) {
 				float turn = k * Mth.TWO_PI / copies + 0.5f;
-				draw(pose, out, c, shown, melt, typed, HALO, haloStyle, ring, x0 + Mth.cos(turn) * GLOW_RADIUS, y0 + Mth.sin(turn) * GLOW_RADIUS,
+				draw(pose, out, c, shown, fades, HALO, haloStyle, ring, x0 + Mth.cos(turn) * GLOW_RADIUS, y0 + Mth.sin(turn) * GLOW_RADIUS,
 						GLOW_Z, mode);
 			}
-			draw(pose, out, c, shown, melt, typed, FACE, c.faceStyle(style, colour), a, x0, y0, FACE_Z, mode);
+			draw(pose, out, c, shown, fades, FACE, c.faceStyle(style, colour), a, x0, y0, FACE_Z, mode);
 			pose.popPose();
 		}
 	}
@@ -3106,10 +3120,9 @@ final class WorldWords {
 	}
 
 	/**
-	 * Draws the first {@code shown} letters of card {@code c}; {@code melt} is how far it has dissolved and {@code typed} how long
-	 * ago it began typing in (below 0: neither).
+	 * Draws the first {@code shown} letters of card {@code c}, each as much as {@code fades} says (null: all of them whole).
 	 */
-	private static void draw(PoseStack pose, Out out, Card c, int shown, float melt, float typed, int kind, Style coloured,
+	private static void draw(PoseStack pose, Out out, Card c, int shown, float @Nullable [] fades, int kind, Style coloured,
 			float alpha, float x0, float y0, float z, Font.DisplayMode mode) {
 		int alphaByte = Math.round(alpha * 255);
 		if (alphaByte < 4) { // text this faint would be drawn fully opaque
@@ -3120,14 +3133,14 @@ final class WorldWords {
 		pose.pushPose();
 		pose.translate(0, 0, z);
 		for (int from = 0; from < n; ) {
-			int each = letterByte(c, from, melt, typed, alpha, alphaByte);
+			int each = letterByte(fades, from, alpha, alphaByte);
 			if (d.group()[from] >= shown || each < 4) {
 				from++;
 				continue;
 			}
 			// Letters just as faint go in one draw, so a dissolving card only splits up round the letters on their way out
 			int to = from + 1;
-			while (to < n && d.group()[to] < shown && letterByte(c, to, melt, typed, alpha, alphaByte) == each) {
+			while (to < n && d.group()[to] < shown && (fades == null || fades[to] == fades[from])) {
 				to++;
 			}
 			FormattedCharSequence seq = c.run(kind, from, to, coloured);
@@ -3138,18 +3151,45 @@ final class WorldWords {
 	}
 
 	/**
-	 * How opaque glyph {@code v} of card {@code c} is drawn, 0-255: {@code alphaByte}, less on a dissolving card as its letter goes
-	 * and on a typing card until its letter is in.
+	 * How much of each glyph of card {@code c} shows, 0-1, while it dissolves ({@code melt} of the way) or types in (began
+	 * {@code typed} seconds ago), or null when neither (every glyph whole). Worked out once a frame for all of the card's
+	 * copies, in {@link #FADE_STEPS} steps, so neighbouring letters about as far gone go to the game in one draw.
 	 */
-	private static int letterByte(Card c, int v, float melt, float typed, float alpha, int alphaByte) {
+	private static float @Nullable [] letterFades(Card c, float melt, float typed) {
 		if (melt < 0 && typed < 0) {
-			return alphaByte;
+			return null;
 		}
-		// By character: a vowel or tone mark dissolves and types in together with its letter
-		int letter = c.display.group()[v];
-		float left = melt < 0 ? 1 : letterLeft(c.born, letter, melt);
-		float in = typed < 0 ? 1 : typedIn(letter, typed);
-		return Math.round(alpha * left * in * 255);
+		int[] group = c.display.group();
+		float[] fades = c.fades;
+		if (fades == null) {
+			c.fades = fades = new float[group.length];
+		}
+		for (int v = 0; v < group.length; v++) {
+			// By character: a vowel or tone mark dissolves and types in together with its letter
+			int letter = group[v];
+			if (v > 0 && letter == group[v - 1]) {
+				fades[v] = fades[v - 1];
+				continue;
+			}
+			float left = melt < 0 ? 1 : letterLeft(c.born, letter, melt);
+			float in = typed < 0 ? 1 : typedIn(letter, typed);
+			fades[v] = exactFades ? left * in : Math.round(left * in * FADE_STEPS) / (float) FADE_STEPS;
+		}
+		return fades;
+	}
+
+	/**
+	 * Steps a fading letter goes through: 16 over a letter's quarter-second fade is about one a frame, too fine to see.
+	 * Neighbours on the same step merge into one draw, and a card keeps being split up the same way for a few frames, so
+	 * the runs it hands the game are kept ({@link Card#run}) instead of built again every frame.
+	 */
+	static final int FADE_STEPS = 16;
+	/** Tests only: each letter's fade as worked out, not in steps, to compare against. */
+	static boolean exactFades;
+
+	/** How opaque glyph {@code v} is drawn, 0-255: {@code alphaByte}, or less by its {@link #letterFades} share. */
+	private static int letterByte(float @Nullable [] fades, int v, float alpha, int alphaByte) {
+		return fades == null ? alphaByte : Math.round(alpha * fades[v] * 255);
 	}
 
 	/**
