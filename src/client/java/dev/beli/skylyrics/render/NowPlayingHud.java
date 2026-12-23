@@ -347,6 +347,26 @@ public final class NowPlayingHud {
 		flash();
 	}
 
+	/**
+	 * Whether the bar is switched off (Lyrics or the bar itself) and has faded out: then a frame only keeps the frame time
+	 * and the loading screen in step, so turning it on again fades in from nothing as it always did.
+	 */
+	static boolean off(SkyLyricsConfig cfg, float alpha) {
+		return !(cfg.enabled && cfg.nowPlayingHud) && alpha <= 0.01f;
+	}
+
+	/** The bar has faded out: it starts afresh when it shows again. */
+	private void gone() {
+		bottomBox = null;
+		topBox = null;
+		content = null;
+		old = null;
+		shownReading = null;
+		width = -1;
+		widthSpeed = 0;
+		top = -1;
+	}
+
 	public void render(GuiGraphics g, DeltaTracker delta) {
 		Guard.run("now-playing bar", () -> draw(g, delta));
 	}
@@ -361,11 +381,18 @@ public final class NowPlayingHud {
 			LyricsFont.fontsReloaded(); // also moves LyricsFont.reloadCount(), which keys every laid-out line
 		}
 		wasLoading = loading;
+		// Even with the bar off: the World words' widths are measured again only once this notices a font switch
 		LyricsFont.checkFonts(mc.font);
-		guiScale = mc.getWindow().getGuiScale();
 		long gap = lastFrame == 0 ? 0 : now - lastFrame;
 		float dt = TopBarLayout.frameStep(gap);
 		lastFrame = now;
+		if (off(cfg, alpha)) {
+			// Switched off and faded out: nothing to work out until it is switched on again, which fades in from nothing
+			alpha = 0;
+			gone();
+			return;
+		}
+		guiScale = mc.getWindow().getGuiScale();
 
 		Track track = tracker.track();
 		LyricsService.Snapshot snap = service.snapshot().forSong(track);
@@ -395,14 +422,7 @@ public final class NowPlayingHud {
 				//?}
 		alpha = TopBarLayout.fade(alpha, want, gap, gameFrameNs(delta));
 		if (alpha <= 0.01f) {
-			bottomBox = null;
-			topBox = null;
-			content = null;
-			old = null;
-			shownReading = null;
-			width = -1;
-			widthSpeed = 0;
-			top = -1;
+			gone();
 			return;
 		}
 

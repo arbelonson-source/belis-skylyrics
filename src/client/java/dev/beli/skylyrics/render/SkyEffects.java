@@ -316,6 +316,14 @@ public final class SkyEffects {
 	 * more (the last sky setting just turned off) is no reason on its own: presence heads down then, so what shows fades
 	 * out like after any other change instead of vanishing in one frame.
 	 */
+	/**
+	 * Whether the sky is switched off (every sky feature, or Lyrics) and has faded out: then a frame looks at nothing in the
+	 * world, as nothing would show. Turning it on again fades in from nothing, as it always did.
+	 */
+	static boolean off(boolean switchedOn, float presence) {
+		return !switchedOn && presence <= 0;
+	}
+
 	static boolean skyGone(float presence, boolean wanted, boolean open) {
 		return presence <= 0 || !open;
 	}
@@ -522,6 +530,12 @@ public final class SkyEffects {
 		lyrics.backdrop(0);
 		SkyTint.painted(0, 0);
 		boolean wanted = cfg.sky != SkyEffect.OFF || cfg.constellations || cfg.shootingStars || cfg.twinkle;
+		if (off(wanted && cfg.enabled, presence)) {
+			// Switched off and faded out: the sky is already hidden (see skyGone), and the next sky picked when it is on again
+			skyStars = Float.NaN;
+			hideSky();
+			return;
+		}
 		SkyEffect next = pick(cfg.sky, tracker.track());
 		// A new sky (a new song's random pick or a changed setting) waits for the old one to fade out
 		boolean swapping = waitsForFade(effect, next, presence);
