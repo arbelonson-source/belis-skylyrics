@@ -196,6 +196,13 @@ class WorldSeparateTest {
 		return (Vec3) get(card, "slide");
 	}
 
+	/**
+	 * How close to the old code's place a word must end. The places were taken on 1.21.11; Minecraft 26.4.1 works sine and
+	 * cosine out a little differently (as WorldPlaceLookupsTest found), which moves a word by about 0.0002 of a block there.
+	 * A real mistake moves it far more: the drift this test guards against is blocks, a missed push about 0.04.
+	 */
+	private static final double OLD_WITHIN = 1e-3;
+
 	private static void near(Vec3 want, Vec3 got, double within, String what) {
 		String msg = String.format(java.util.Locale.ROOT, "%s: want %.6f %.6f %.6f, got %.6f %.6f %.6f", what, want.x, want.y, want.z, got.x, got.y, got.z);
 		assertTrue(Math.abs(want.x - got.x) <= within && Math.abs(want.y - got.y) <= within && Math.abs(want.z - got.z) <= within, msg);
@@ -230,7 +237,7 @@ class WorldSeparateTest {
 			Vec3 second = slide(card);
 			frames(words, 20, 40, framesPerTick);
 			near(second, slide(card), 1e-6, framesPerTick + " frames a tick: the same place after 1 s and after 2 s");
-			near(OLD_BETWEEN, slide(card), 1e-4, framesPerTick + " frames a tick: where the old code put it");
+			near(OLD_BETWEEN, slide(card), OLD_WITHIN, framesPerTick + " frames a tick: where the old code put it");
 			assertEquals(far, at(card).length(), 0.1, "about as far from the eye as it started");
 		}
 	}
@@ -253,11 +260,11 @@ class WorldSeparateTest {
 			WorldWords.buriedHook = q -> false;
 			WorldWords.playersHook = eye -> one;
 			separate(words, T0);
-			near(OLD_BOTH_FIRST_A, slide(a), 1e-4, framesPerTick + " frames a tick: the older word after the first frame");
-			near(OLD_BOTH_FIRST_B, slide(b), 1e-4, framesPerTick + " frames a tick: the newer word after the first frame");
+			near(OLD_BOTH_FIRST_A, slide(a), OLD_WITHIN, framesPerTick + " frames a tick: the older word after the first frame");
+			near(OLD_BOTH_FIRST_B, slide(b), OLD_WITHIN, framesPerTick + " frames a tick: the newer word after the first frame");
 			frames(words, 1, 20, framesPerTick);
-			near(OLD_BOTH_A, slide(a), 1e-4, framesPerTick + " frames a tick: the older word after 1 s");
-			near(OLD_BOTH_B, slide(b), 1e-4, framesPerTick + " frames a tick: the newer word after 1 s");
+			near(OLD_BOTH_A, slide(a), OLD_WITHIN, framesPerTick + " frames a tick: the older word after 1 s");
+			near(OLD_BOTH_B, slide(b), OLD_WITHIN, framesPerTick + " frames a tick: the newer word after 1 s");
 		}
 	}
 
@@ -275,7 +282,7 @@ class WorldSeparateTest {
 			WorldWords.playersHook = eye -> List.of();
 			frames(words, 0, 20, 20);
 			near(Vec3.ZERO, slide(a), 1e-9, "the older word stays");
-			near(apart ? OLD_APART : Vec3.ZERO, slide(b), apart ? 1e-4 : 1e-9, apart ? "the newer word, as before" : "Slide apart off: it stays too");
+			near(apart ? OLD_APART : Vec3.ZERO, slide(b), apart ? OLD_WITHIN : 1e-9, apart ? "the newer word, as before" : "Slide apart off: it stays too");
 		}
 	}
 
@@ -300,7 +307,7 @@ class WorldSeparateTest {
 		Vec3 second = slide(c);
 		frames(words, 20, 40, 20);
 		near(second, slide(c), 1e-6, "the same place after 1 s and after 2 s");
-		near(OLD_SQUEEZED, slide(c), 1e-4, "where the old code put it");
+		near(OLD_SQUEEZED, slide(c), OLD_WITHIN, "where the old code put it");
 		assertEquals(far, at(c).length(), 0.1, "about as far from the eye as it started");
 	}
 
