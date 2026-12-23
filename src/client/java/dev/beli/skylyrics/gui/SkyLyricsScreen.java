@@ -1304,6 +1304,11 @@ public final class SkyLyricsScreen extends Screen {
 		if (typing) {
 			return Narration.join(Tr.t("Search"), Tr.t("text box"), query, searchSaid);
 		}
+		if (tab == SEARCH_TAB && (focus == null || !ring().stops().contains(focus))) {
+			// On the Search page on no result (Enter after a search that found nothing): what the search found, like "Nothing
+			// matches, try another word", not the row of the tab the search started from that Esc goes back to, nor silence
+			return searchSaid;
+		}
 		return focusedNarration();
 	}
 
