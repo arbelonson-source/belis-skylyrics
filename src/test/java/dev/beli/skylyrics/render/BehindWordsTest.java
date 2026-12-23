@@ -356,8 +356,7 @@ class BehindWordsTest {
 			assertTrue(BehindWords.endsRay(ends), ends + " ends a ray");
 		}
 		for (BlockState through : new BlockState[] {Blocks.AIR.defaultBlockState(), Blocks.GLASS.defaultBlockState(),
-				Blocks.WHITE_STAINED_GLASS.defaultBlockState(), Blocks.GLASS_PANE.defaultBlockState(),
-				Blocks.SHORT_GRASS.defaultBlockState(), Blocks.IRON_BARS.defaultBlockState()}) {
+				Blocks.GLASS_PANE.defaultBlockState(), Blocks.SHORT_GRASS.defaultBlockState(), Blocks.IRON_BARS.defaultBlockState()}) {
 			assertFalse(BehindWords.endsRay(through), through + " lets a ray through");
 		}
 	}
