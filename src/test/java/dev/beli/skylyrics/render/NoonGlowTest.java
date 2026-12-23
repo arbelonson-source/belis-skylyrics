@@ -20,7 +20,7 @@ import dev.beli.skylyrics.config.Themes;
 class NoonGlowTest {
 	private static final float NIGHT = LyricsRenderer.daylight(-1f, 0f);
 
-	/** The glow copies of one frame, as their colour and opacity (0xAARRGGBB). */
+	/** The glow copies of one frame, as their colour and opacity (0xAARRGGBB); the depth copies (2) are left out. */
 	private static final class Glow implements LyricsRenderer.Canvas {
 		final List<Integer> copies = new ArrayList<>();
 
@@ -34,7 +34,8 @@ class NoonGlowTest {
 
 		@Override
 		public void letters(float x, float y, FormattedCharSequence seq, boolean shadow, int argb, int behind) {
-			if (behind == 1) {
+			// Lines draw their glow copies one step behind the words, the Arc (Retro) its glow ring three steps behind
+			if (behind == 1 || behind == 3) {
 				copies.add(argb);
 			}
 		}
