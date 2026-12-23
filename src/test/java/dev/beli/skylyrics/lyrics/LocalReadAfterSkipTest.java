@@ -16,6 +16,8 @@ class LocalReadAfterSkipTest {
 	@Test
 	void aReadStoppedBeforeItStartedDoesNotTurnAwayLaterReads() throws InterruptedException {
 		LocalLrc.Timed timed = new LocalLrc.Timed(uri -> "lines", LocalLrc.READ_TIMEOUT_MS);
+		// Loads the classes (and the logger) first, as the game has long before any skip: loading them on an interrupted thread fails
+		assertEquals("lines", timed.read("file:///music/Song.flac"));
 		for (int i = 0; i < 200; i++) {
 			Thread.currentThread().interrupt(); // the song changed just as its file was to be read
 			timed.read("file:///music/Song.flac");
