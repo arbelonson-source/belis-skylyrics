@@ -331,6 +331,11 @@ public final class SkyLyricsClient implements ClientModInitializer {
 	}
 
 	private void drawTitle(Screen screen, GuiGraphics g) {
+		// The buttons are walked only on frames that draw a line under them
+		renderer.renderMenu(g, () -> titleSpace(screen));
+	}
+
+	private static LyricsRenderer.MenuSpace titleSpace(Screen screen) {
 		int bottom = screen.height - TITLE_FOOTER;
 		java.util.List<int[]> buttons = new java.util.ArrayList<>();
 		//? if >=26.1 {
@@ -343,7 +348,7 @@ public final class SkyLyricsClient implements ClientModInitializer {
 			}
 		}
 		MenuRoom.Room room = MenuRoom.of(screen.width, bottom, buttons.toArray(new int[0][]));
-		renderer.renderMenu(g, room.top() + 4, bottom, room.maxWidth());
+		return new LyricsRenderer.MenuSpace(room.top() + 4, bottom, room.maxWidth());
 	}
 
 	/** Room left at the bottom of the title screen for the version and copyright lines. */

@@ -626,6 +626,21 @@ public final class LyricsRenderer {
 		return Math.tan(fovDeg * DEG / 2) * aspect;
 	}
 
+	/**
+	 * Time since the last frame, in seconds, keeping up with resource reloads (see {@link #step}) but not the frame rate:
+	 * for frames that draw nothing.
+	 */
+	private float frameTime(Minecraft mc, long now) {
+		long gap = lastFrame == 0 ? 0 : now - lastFrame;
+		lastFrame = now;
+		boolean reloading = loadingScreenUp(mc);
+		if (reloading || wasReloading) {
+			LyricsFont.fontsReloaded();
+		}
+		wasReloading = reloading;
+		return Math.min(0.1f, gap / 1e9f);
+	}
+
 	/** Time since the last frame, in seconds, and whether the effects have to be light this frame. */
 	private float step(Minecraft mc, SkyLyricsConfig cfg, long now) {
 		long gap = lastFrame == 0 ? 0 : now - lastFrame;
@@ -762,9 +777,15 @@ public final class LyricsRenderer {
 	 * Title screen: no world is drawn there, so the lines go flat in the gap between the lowest button
 	 * ({@code top}) and the copyright text ({@code bottom}), sized to fit it.
 	 */
-	public void renderMenu(GuiGraphics g, float top, float bottom, float maxWidth) {
-		Guard.run("lyrics on the title screen", () -> drawMenu(g, top, bottom, maxWidth));
+	public void renderMenu(GuiGraphics g, java.util.function.Supplier<MenuSpace> space) {
+		Guard.run("lyrics on the title screen", () -> drawMenu(g, space));
 	}
+
+	/**
+	 * The room the title screen has for its lines: between {@code top} (under the lowest button) and {@code bottom} (above
+	 * the copyright text), at most {@code maxWidth} wide. Asked for only on frames that draw a line: finding it walks the buttons.
+	 */
+	public record MenuSpace(float top, float bottom, float maxWidth) {}
 
 	/** The title screen lyrics' size: what fits the height under the buttons and the width beside them, at most 1.5 x Size. */
 	static float menuScale(float height, float maxWidth, float size) {
@@ -832,18 +853,32 @@ public final class LyricsRenderer {
 		return sinceNs < 0 || sinceNs > MENU_AWAY_NS ? 0 : approach(visibility, want ? 1 : 0, dt * 3f);
 	}
 
-	private void drawMenu(GuiGraphics g, float top, float bottom, float maxWidth) {
+	/**
+	 * Whether the title screen's lyrics are switched off (Lyrics, or Lyrics on the title screen) and have faded out: such a
+	 * frame keeps the song, the colour and the frame time in step but needs no frame rate (nothing is drawn, and the world
+	 * after it starts its count afresh) and no room under the buttons.
+	 */
+	static boolean menuOff(SkyLyricsConfig cfg, float visibility) {
+		return !(cfg.enabled && cfg.titleScreenLyrics) && visibility <= 0.01f;
+	}
+
+	private void drawMenu(GuiGraphics g, java.util.function.Supplier<MenuSpace> space) {
 		Minecraft mc = Minecraft.getInstance();
 		SkyLyricsConfig cfg = SkyLyricsConfig.get();
 		long now = System.nanoTime();
-		float dt = step(mc, cfg, now);
+		float dt = menuOff(cfg, visibility) ? frameTime(mc, now) : step(mc, cfg, now);
 		long time = takeLyrics(cfg);
 		boolean want = cfg.enabled && cfg.titleScreenLyrics && hasLyrics && !(cfg.hideWhenPaused && !tracker.playing());
 		visibility = menuFade(visibility, want, dt, now - menuFrameAt);
 		menuFrameAt = now;
 		updateColor(cfg, dt, now, shown.indexAt(time));
 		daylight = approach(daylight, 1, dt * 2f); // menus have no time of day, and the dark halo reads on any backdrop
-		if (visibility <= 0.01f || shown.isEmpty() && !shown.instrumental() || menuScale(bottom - top, maxWidth, cfg.size) < MENU_MIN_SCALE) {
+		if (visibility <= 0.01f || shown.isEmpty() && !shown.instrumental()) {
+			return;
+		}
+		MenuSpace room = space.get();
+		float top = room.top(), bottom = room.bottom(), maxWidth = room.maxWidth();
+		if (menuScale(bottom - top, maxWidth, cfg.size) < MENU_MIN_SCALE) {
 			return;
 		}
 		wrapAt(mc, cfg, MENU_WRAP);
