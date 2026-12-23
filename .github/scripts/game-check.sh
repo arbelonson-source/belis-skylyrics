@@ -54,6 +54,38 @@ QUICK_PLAY=SkyTest
 [[ $GAME_LANG =~ ^[a-z]{2,3}_[a-z]{2,4}$ ]] || { echo "::error title=game check::GAME_LANG must look like he_il, not $GAME_LANG"; exit 1; }
 UPDATE_TO=${UPDATE_TO:-}
 REPO=${GITHUB_REPOSITORY:-arbelonson-source/belis-skylyrics}
+
+# The Java the game plays on, checked before anything is downloaded or any folder is made. Gradle (which starts the game;
+# build.gradle.kts sets no toolchain) runs on JAVA_HOME's java when JAVA_HOME is set, else on the java on PATH, and the
+# world below is made with that same java. The oldest Java a version starts on is build.gradle.kts's requiredJava:
+# 25 for 26.1 and newer, 21 before. .github/scripts/test-game-check-java.sh tests this part.
+refuse() { # message: stops at once, before $OUT or the game folders exist (fail would make them)
+	echo "::error title=game check $VER::$1"
+	echo "**Failed:** $1" >> "$SUMMARY"
+	exit 1
+}
+if [ -n "${JAVA_HOME:-}" ]; then
+	JAVA=$JAVA_HOME/bin/java
+	if [ ! -f "$JAVA" ] || [ ! -x "$JAVA" ]; then
+		refuse "JAVA_HOME is $JAVA_HOME, but it has no runnable bin/java: point JAVA_HOME at a JDK, or unset it to use the java on PATH"
+	fi
+else
+	JAVA=$(command -v java || true)
+	[ -n "$JAVA" ] || refuse "no Java: JAVA_HOME is not set and there is no java on PATH"
+fi
+[[ $JAVA == /* ]] || JAVA=$PWD/$JAVA # the world is made from another folder
+java_exit=0
+java_says=$(timeout 60 "$JAVA" -version 2>&1) || java_exit=$?
+[ "$java_exit" = 0 ] || refuse "\"$JAVA -version\" failed (exit $java_exit): $(head -n 1 <<< "$java_says")"
+java_re='version "([0-9]+)(\.([0-9]+))?'
+[[ $java_says =~ $java_re ]] || refuse "could not read a Java version from \"$JAVA -version\": $(head -n 1 <<< "$java_says")"
+JAVA_MAJOR=${BASH_REMATCH[1]}
+[ "$JAVA_MAJOR" != 1 ] || JAVA_MAJOR=${BASH_REMATCH[3]:-1} # Java 8 and older say 1.8.0
+NEED_JAVA=21
+if [[ $VER =~ ^([0-9]+)\. ]] && ((BASH_REMATCH[1] >= 26)); then NEED_JAVA=25; fi
+((JAVA_MAJOR >= NEED_JAVA)) || refuse "Minecraft $VER needs Java $NEED_JAVA; found $JAVA_MAJOR ($JAVA)"
+echo "Java $JAVA_MAJOR: $JAVA"
+
 mkdir -p "$OUT" "$WORK" "$RUN/saves" "$RUN/config"
 : > "$OUT/hook-warnings.txt"
 
@@ -152,7 +184,7 @@ if [ ! -f "$RUN/saves/SkyTest/level.dat" ]; then
 			difficulty=peaceful spawn-protection=0 > server.properties
 		# Keep the server's input open until the world is ready, then tell it to stop
 		( for _ in $(seq 450); do grep -q 'Done (' server.log 2>/dev/null && break; sleep 2; done; echo stop; sleep 15 ) \
-			| timeout 900 java -Xmx2G -jar server.jar --nogui > server.log 2>&1 || true
+			| timeout 900 "$JAVA" -Xmx2G -jar server.jar --nogui > server.log 2>&1 || true
 	)
 	[ -f "$WORK/server/SkyTest/level.dat" ] || fail "the server didn't make a world" "$WORK/server/server.log"
 	rm -rf "$RUN/saves/SkyTest"
