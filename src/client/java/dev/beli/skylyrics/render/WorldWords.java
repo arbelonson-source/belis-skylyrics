@@ -358,6 +358,10 @@ final class WorldWords {
 	private final int[] recent = {-1, -1};
 	private int line = Integer.MIN_VALUE;
 	private int spawned;
+	/** Whether the words are drawn this frame (see {@link #visible}). */
+	private boolean visible = true;
+	/** Whether a hidden frame left pieces of the line due but unplaced, for when the words show again. */
+	private boolean unplaced;
 	/** Pieces read left to right in rows (the Flowing line setting) instead of scattering. */
 	private boolean flow;
 	private boolean hold = true;
@@ -507,6 +511,7 @@ final class WorldWords {
 		last = null;
 		earlier.clear();
 		recent[0] = recent[1] = -1;
+		unplaced = false;
 	}
 
 	/** A piece's place in a stretch of the line that reads against its direction: none, first, in the middle, last. */
@@ -1176,6 +1181,7 @@ final class WorldWords {
 			measureLine(font, style);
 			measuredAt = epoch;
 			spawned = 0;
+			unplaced = false;
 			startsOver(() -> "other: a new lyric line");
 			last = sentence;
 			sentence = null;
@@ -1194,7 +1200,31 @@ final class WorldWords {
 		while (due < lineChunks.size() && lineChunks.get(due)[0] <= sungChars) {
 			due++;
 		}
-		spawned = skipTo(spawned, due, fresh, over);
+		if (!visible) {
+			// Nothing is drawn (F1, Hide in caves, a screen open...): no word is placed, as placing one costs block lookups.
+			// The line goes on being followed, so the earlier words still leave as they would, and showing the words again
+			// places those still up in a run that never hid (see resumeFrom). A line that turns up half sung skips ahead
+			// as a shown one would, so it still catches up by CATCH_UP: the lyrics fade in from nothing, and whether their
+			// first frames count as hidden (a fast machine, a low opacity) must not change how many words pop up
+			if (fresh) {
+				spawned = skipTo(spawned, due, true, over);
+			}
+			if (due > spawned) {
+				unplaced = true;
+				if (!hold) {
+					letGo(now);
+				}
+				trim(Math.min(due - spawned, maxCards), now);
+			}
+			if (lineText == null || over) {
+				letGo(now);
+			}
+			expire(camera.position(), now);
+			return;
+		}
+		spawned = unplaced ? resumeFrom(spawned, due, over, !hold ? 1 : flow ? Integer.MAX_VALUE : maxCards)
+				: skipTo(spawned, due, fresh, over);
+		unplaced = false;
 		for (; spawned < due; spawned++) {
 			if (!hold) {
 				letGo(now);
@@ -1242,6 +1272,23 @@ final class WorldWords {
 			return Math.max(spawned, due);
 		}
 		return due - spawned > CATCH_UP ? due - CATCH_UP : spawned;
+	}
+
+	/**
+	 * Which piece to spawn from as the words show again after hiding: none if the line is already over (its words would
+	 * only flash), otherwise the last {@code keep} of those due that a run that never hid would still have up (one when
+	 * each word lets the last go, all of a flowing line kept whole, else the card limit).
+	 */
+	static int resumeFrom(int spawned, int due, boolean over, int keep) {
+		return over ? Math.max(spawned, due) : Math.max(spawned, due - keep);
+	}
+
+	/**
+	 * Whether the words are drawn this frame. While they aren't, {@link #update} places no new word (it only keeps up
+	 * with the line), and once they are again the words still due are placed together. Call before {@link #update}.
+	 */
+	void visible(boolean on) {
+		visible = on;
 	}
 
 	/** Whether Elytra mode carried the words with you last frame (see {@link #glide}). */
@@ -1770,7 +1817,12 @@ final class WorldWords {
 		int nth = lineChunks.indexOf(chunk);
 		card.along = nth < 0 || lineChunks.size() < 2 ? 0 : nth / (float) (lineChunks.size() - 1);
 		land(card, now);
-		int kept = 0;
+		trim(0, now);
+	}
+
+	/** Lets go of the cards past the card limit, with room left for {@code coming} newer ones still to be placed. */
+	private void trim(int coming, long now) {
+		int kept = coming;
 		for (int k = cards.size() - 1; k >= 0; k--) {
 			Card c = cards.get(k);
 			// A flowing line kept whole stays whole, however long, and goes all together when the next one starts
