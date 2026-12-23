@@ -1086,6 +1086,41 @@ public final class SkyLyricsScreen extends Screen {
 		}
 	}
 
+	/**
+	 * The first search result whose name is what is in the search box (ignoring case, accents and spaces), in the game's
+	 * language or in English; null when none is. Enter goes there instead of to the first result.
+	 */
+	private @Nullable Row namedResult() {
+		String typed = SettingsSearch.fold(query).strip();
+		for (Card card : tabs.get(SEARCH_TAB)) {
+			for (Row row : card.rows()) {
+				if (!row.label.isEmpty() && (typed.equals(SettingsSearch.fold(row.label).strip())
+						|| typed.equals(SettingsSearch.fold(dev.beli.skylyrics.Tr.english(row.label)).strip()))) {
+					return row;
+				}
+			}
+		}
+		return null;
+	}
+
+	/** Puts the keyboard on {@code row}, one of this tab's, as a Tab press that lands there does; false if it can't be. */
+	private boolean focusResult(Row row) {
+		layout();
+		Ring ring = ring();
+		int at = ring.stops().indexOf(row);
+		if (at < 0 || !ring.available()[at]) {
+			return false;
+		}
+		focus = row;
+		focusAt = at;
+		focusVisible = true;
+		announcement = landing(row);
+		tabFocus[tab] = row;
+		scrollIntoView(row);
+		afterKeyboardAction();
+		return true;
+	}
+
 	private void scrollIntoView(Row row) {
 		// From the view's top, where the rows are cut off (the first row starts 2 px below it)
 		int top = row.y - viewY + Math.round(scroll[tab]);
@@ -2220,7 +2255,12 @@ public final class SkyLyricsScreen extends Screen {
 			} else if (event.isConfirmation()) {
 				typing = false;
 				if (!tabs.get(SEARCH_TAB).isEmpty()) {
-					moveFocus(1, true);
+					// The row named what was typed, if one is: in Hebrew "נגן" (Player) is also in "מתנגן" (playing), so
+					// the Now playing card came first and Enter never reached the Player row
+					Row named = namedResult();
+					if (named == null || !focusResult(named)) {
+						moveFocus(1, true);
+					}
 				}
 				// held, its repeats pressed the first result: flipped it on and off
 				holdKey(event.key());
