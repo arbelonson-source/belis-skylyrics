@@ -63,6 +63,8 @@ class OldSongNameTimingTest {
 			text = new String(in.readAllBytes(), StandardCharsets.UTF_8);
 		}
 		List<DynamicTest> tests = new ArrayList<>();
+		// How many songs reached a timing check: a reader that named no song at all would otherwise pass every case
+		java.util.concurrent.atomic.AtomicInteger checked = new java.util.concurrent.atomic.AtomicInteger();
 		int number = 0;
 		for (String line : text.split("\r?\n")) {
 			number++;
@@ -83,13 +85,19 @@ class OldSongNameTimingTest {
 					// v0.8.0 named this version ("Song (Sped Up)", "Song (Instrumental)") like the song itself, so the timing it
 					// saved may be the song's: today they are two recordings, and the version doesn't take it
 					assertEquals(0, c.songOffset(now), "a version doesn't take the timing v0.8.0 saved under the song's name");
+					checked.incrementAndGet();
 					return;
 				}
+				checked.incrementAndGet();
 				assertEquals(700, c.songOffset(now), "v0.8.0 saved it as \"" + Config080.makeKey(named[0], named[1])
 						+ "\", today it is \"" + SkyLyricsConfig.songKey(now) + "\"");
 			}));
 		}
 		assertTrue(tests.size() > 150, "corpus songs: " + tests.size());
+		int songs = tests.size();
+		// Dynamic tests run in this order, so this one comes after every song's
+		tests.add(DynamicTest.dynamicTest("most songs are named then and now", () ->
+				assertTrue(checked.get() >= songs * 3 / 4, checked.get() + " of " + songs + " songs had a timing to check")));
 		return tests;
 	}
 

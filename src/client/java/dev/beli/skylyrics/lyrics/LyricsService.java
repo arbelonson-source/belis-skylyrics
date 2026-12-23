@@ -538,14 +538,14 @@ public final class LyricsService {
 				return;
 			}
 			if (lookAgain) {
-				LOG.info("Couldn't look again for lyrics: {}", e.toString());
+				LOG.info("Couldn't look again for lyrics: {}", dev.beli.skylyrics.util.LogText.of(e));
 				LOG.debug("That was for {}", t.key());
 				keepShownLyrics(gen, temporary(e) ? Note.UNREACHABLE : Note.NOTHING_NEWER); // no retry loop behind lyrics that are fine
 				return;
 			}
 			if (!temporary(e)) {
 				// The site answered (an odd status) or something broke here: not the internet's fault, so it isn't blamed
-				LOG.warn("Couldn't get lyrics: {}", e.toString());
+				LOG.warn("Couldn't get lyrics: {}", dev.beli.skylyrics.util.LogText.of(e));
 				LOG.debug("That was for {}", t.key());
 				setNotFound(gen);
 				return;
@@ -553,7 +553,7 @@ public final class LyricsService {
 			// Keep trying while the song plays; never saved to the cache, so it isn't "no lyrics"
 			long delay = delayFor(e, retryDelayMs.applyAsLong(failures + 1));
 			if (failures == 0) {
-				LOG.info("Couldn't get lyrics yet: {}. Trying again while it plays.", e.toString());
+				LOG.info("Couldn't get lyrics yet: {}. Trying again while it plays.", dev.beli.skylyrics.util.LogText.of(e));
 				LOG.debug("That was for {}", t.key());
 			} else {
 				LOG.debug("Still no lyrics for {} ({}), try {} in {} ms", t.key(), e.toString(), failures + 2, delay);

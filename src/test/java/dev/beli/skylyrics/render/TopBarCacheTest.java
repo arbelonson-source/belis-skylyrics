@@ -148,4 +148,42 @@ class TopBarCacheTest {
 		assertSame(kept, cache.get(1000, k -> new Object()));
 		assertTrue(builds.get() == 300);
 	}
+
+	/** One frame's short texts: the bar (clock, frame rate, title, artist) and a three-line Record card. */
+	private static List<String> frameKeys(int frame) {
+		int second = frame / 60;
+		int song = frame < 300 ? 0 : 1;
+		List<String> keys = new java.util.ArrayList<>(List.of(
+				"clock " + (12 * 60 + second / 60), "fps " + (55 + second % 7),
+				"title " + song, "artist " + song,
+				"card title " + song, "card artist " + song, "card album " + song,
+				"card at " + second, "card left " + (200 - second)));
+		if (frame >= 300 && frame < 311) { // the 180 ms crossfade also draws the old song's bar and card
+			keys.addAll(List.of("title 0", "artist 0", "card title 0", "card artist 0"));
+		}
+		return keys;
+	}
+
+	@Test
+	void theBarAndCardTextsStayKeptThroughACrossfadeAndEachSecond() {
+		SmallCache<String, Object> visual = new SmallCache<>(NowPlayingHud.VISUAL_SLOTS);
+		java.util.Set<String> lastFrame = java.util.Set.of();
+		int misses = 0;
+		int keptKeyMissed = 0;
+		for (int frame = 0; frame < 600; frame++) {
+			List<String> keys = frameKeys(frame);
+			for (String key : keys) {
+				if (visual.find(key) == null) {
+					misses++;
+					if (lastFrame.contains(key)) {
+						keptKeyMissed++;
+					}
+					visual.put(key, new Object());
+				}
+			}
+			lastFrame = java.util.Set.copyOf(keys);
+		}
+		System.out.println("visual order over 600 frames: misses " + misses + ", texts drawn the frame before that missed " + keptKeyMissed);
+		assertEquals(0, keptKeyMissed, "a text drawn the frame before was ordered again");
+	}
 }

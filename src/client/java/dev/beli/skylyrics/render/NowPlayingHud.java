@@ -235,7 +235,8 @@ public final class NowPlayingHud {
 	private static final VisualKey VISUAL_PROBE = new VisualKey("", Style.EMPTY, null);
 
 	/** The game's visual order of short texts (the clock, the frame rate, a title), kept while they stay the same. */
-	private static final SmallCache<VisualKey, FormattedCharSequence> VISUAL = new SmallCache<>(12);
+	static final int VISUAL_SLOTS = 24; // the bar and a three-line card draw up to 13 at once during a crossfade
+	private static final SmallCache<VisualKey, FormattedCharSequence> VISUAL = new SmallCache<>(VISUAL_SLOTS);
 
 	/** The note in the round space for a missing cover. */
 	private static final String NOTE = "♪";
@@ -801,15 +802,47 @@ public final class NowPlayingHud {
 	/** The measured sidebar box, kept while nothing that sizes it has changed (the vanilla scoreboard has no change counter). */
 	static final class SidebarCache {
 		private static final long MAX_AGE_NANOS = 1_000_000_000L;
+		/** How often the scoreboard is walked for its signature: about once a game tick, not once a frame. */
+		private static final long CHECK_NANOS = 50_000_000L;
 		private long signature;
 		private long storedAt;
 		private float[] box;
 		private long pending;
+		// identities only, so a left world's scoreboard isn't kept alive by this
+		private int checkedBoard;
+		private int checkedObjective;
+		private int checkedFont;
+		private int checkedW;
+		private int checkedH;
+		private long checkedAt = Long.MIN_VALUE; // nothing checked yet
+		private long checkedSig;
 		int measures;
+		int walks;
 
-		/** The kept box when the scoreboard looks the same as when it was measured, else null (call {@link #store} next). */
+		/**
+		 * The kept box when the scoreboard looks the same as when it was measured, else null (call {@link #store} next).
+		 * The scoreboard itself is walked at most once a tick (it can hold thousands of entries); a different board,
+		 * objective, font or GUI size checks again at once.
+		 */
 		float[] lookup(Scoreboard scoreboard, Objective objective, Object font, int guiW, int guiH, long now) {
-			long sig = signature(scoreboard, objective, font, guiW, guiH);
+			long sig;
+			int board = System.identityHashCode(scoreboard);
+			int shown = System.identityHashCode(objective);
+			int fontId = System.identityHashCode(font);
+			if (board == checkedBoard && shown == checkedObjective && fontId == checkedFont && guiW == checkedW
+					&& guiH == checkedH && now - checkedAt >= 0 && now - checkedAt < CHECK_NANOS) {
+				sig = checkedSig;
+			} else {
+				sig = signature(scoreboard, objective, font, guiW, guiH);
+				walks++;
+				checkedBoard = board;
+				checkedObjective = shown;
+				checkedFont = fontId;
+				checkedW = guiW;
+				checkedH = guiH;
+				checkedAt = now;
+				checkedSig = sig;
+			}
 			pending = sig;
 			return box != null && sig == signature && now - storedAt < MAX_AGE_NANOS ? box : null;
 		}

@@ -23,6 +23,7 @@ import org.junit.jupiter.api.Test;
 class SidebarBoxCacheTest {
 	private static final Object FONT = new Object();
 	private static final long T0 = 5_000_000_000L;
+	private static final long TICK = 50_000_000L;
 
 	@BeforeAll
 	static void bootstrap() {
@@ -72,23 +73,42 @@ class SidebarBoxCacheTest {
 		NowPlayingHud.SidebarCache cache = new NowPlayingHud.SidebarCache();
 		float[] first = box(cache, sb, o[0], T0);
 		score(sb, o[0], "player1", 123456); // a wider number
-		float[] second = box(cache, sb, o[0], T0);
+		float[] second = box(cache, sb, o[0], T0 + TICK);
 		assertEquals(2, cache.measures);
 		assertTrue(second[2] - second[0] > first[2] - first[0]);
 		score(sb, o[0], "someone with a long name", 1);
-		float[] third = box(cache, sb, o[0], T0);
+		float[] third = box(cache, sb, o[0], T0 + 2 * TICK);
 		assertEquals(3, cache.measures);
 		assertTrue(third[3] - third[1] > second[3] - second[1]);
 		o[0].setDisplayName(Component.literal("A much much longer title for the board"));
-		float[] fourth = box(cache, sb, o[0], T0);
+		float[] fourth = box(cache, sb, o[0], T0 + 3 * TICK);
 		assertEquals(4, cache.measures);
 		assertTrue(fourth[2] - fourth[0] > third[2] - third[0]);
 		PlayerTeam team = sb.addPlayerTeam("t");
 		sb.addPlayerToTeam("player0", team);
-		box(cache, sb, o[0], T0);
+		box(cache, sb, o[0], T0 + 4 * TICK);
 		team.setPlayerPrefix(Component.literal("[Admin of everything] "));
-		box(cache, sb, o[0], T0);
+		box(cache, sb, o[0], T0 + 5 * TICK);
 		assertEquals(6, cache.measures);
+	}
+
+	@Test
+	void aBigScoreboardIsWalkedAtMostOncePerTick() {
+		Objective[] o = new Objective[1];
+		Scoreboard sb = board(o, 1000);
+		NowPlayingHud.SidebarCache cache = new NowPlayingHud.SidebarCache();
+		float[] first = box(cache, sb, o[0], T0);
+		for (int frame = 1; frame < 20; frame++) { // 20 frames inside one 50 ms game tick
+			assertSame(first, box(cache, sb, o[0], T0 + frame * 2_000_000L));
+		}
+		assertEquals(1, cache.walks, "scoreboard walks over 20 frames in one tick");
+		assertEquals(1, cache.measures);
+		// the next tick still sees a change
+		score(sb, o[0], "player7", 99999999);
+		float[] next = box(cache, sb, o[0], T0 + TICK);
+		assertEquals(2, cache.walks);
+		assertEquals(2, cache.measures);
+		assertTrue(next[2] - next[0] > first[2] - first[0]);
 	}
 
 	@Test
