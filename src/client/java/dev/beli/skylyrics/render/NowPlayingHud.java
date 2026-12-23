@@ -193,9 +193,11 @@ public final class NowPlayingHud {
 	private @Nullable SongSource songSource;
 	private @Nullable Content songContent;
 
-	/** What the bar says: a lyric line, or the song's title and artist. */
-	/** {@code through} is how far the song is through the line's time, 0 to 1, karaoke or not. */
-	private record Content(String key, boolean lyric, String text, String sub, float sung, float through) {}
+	/**
+	 * What the bar says: a lyric line, or the song's title and artist. {@code sung} is the share of the line's letters
+	 * sung (1 without karaoke); a line's content is only made again when it would colour another word (see {@link #lineAt}).
+	 */
+	private record Content(String key, boolean lyric, String text, String sub, float sung) {}
 
 	/** A laid-out line with what each word is drawn from, built once per {@link LineKey}. */
 	private record Laid(LineLayout layout, FormattedCharSequence[] seqs) {}
@@ -203,7 +205,8 @@ public final class NowPlayingHud {
 	/** What a lyric line's bar text is worked out from, and the content key and text it gives. */
 	private record LineSource(int index, LyricLine line, boolean uppercase) {}
 
-	private record LineText(LineSource source, String key, String text) {}
+	/** {@code letters} is how many letters (not spaces) the text has, as {@link LineLayout} counts them. */
+	private record LineText(LineSource source, String key, String text, int letters) {}
 
 	/** What the song info is worked out from. */
 	private record SongSource(String title, String artist, String source, LyricsService.State state, Object language, boolean demo) {}
@@ -749,9 +752,28 @@ public final class NowPlayingHud {
 		//?}
 	}
 
+	/** The subtitles' box as last measured: their texts are measured again only when one comes or goes. */
+	private static final SubtitleReach SUBTITLES = new SubtitleReach(new SubtitleReach.Read() {
+		@Override
+		public Object text(Object entry) {
+			return ((SubtitleTextAccessor) entry).skylyrics$getText();
+		}
+
+		@Override
+		public int width(Object font, Object text) {
+			return ((Font) font).width((Component) text);
+		}
+
+		@Override
+		public int margin(Object font) {
+			Font f = (Font) font;
+			return f.width("<") + f.width(" ") + f.width(">") + f.width(" ");
+		}
+	});
+
 	/**
 	 * The box the game's subtitles cover (left, top, right, bottom), from the entries it showed last frame (it drops expired
-	 * ones as it draws): null when none show. If they can't be read, one narrow box is assumed.
+	 * ones as it draws): null when none show. If they can't be read, one narrow box is assumed. Don't change the array it gives.
 	 */
 	static float[] subtitleBox(Minecraft mc, int guiW, int guiH) {
 		try {
@@ -761,17 +783,7 @@ public final class NowPlayingHud {
 			SubtitleOverlay overlay = ((GuiOverlayAccessor) mc.gui).skylyrics$getSubtitleOverlay();
 			//?}
 			List<?> shown = ((SubtitleOverlayAccessor) overlay).skylyrics$getAudibleSubtitles();
-			int count = shown.size();
-			if (count == 0) {
-				return null;
-			}
-			int widest = 0;
-			for (int i = 0; i < count; i++) {
-				Component text = ((SubtitleTextAccessor) shown.get(i)).skylyrics$getText();
-				widest = Math.max(widest, mc.font.width(text));
-			}
-			int margin = mc.font.width("<") + mc.font.width(" ") + mc.font.width(">") + mc.font.width(" ");
-			return TopBarLayout.subtitleBox(guiW, guiH, count, widest, margin);
+			return SUBTITLES.box(shown, mc.font, Language.getInstance(), LyricsFont.reloadCount(), guiW, guiH);
 		} catch (RuntimeException | LinkageError e) {
 			return TopBarLayout.subtitleBoxGuess(guiW, guiH);
 		}
@@ -1020,10 +1032,27 @@ public final class NowPlayingHud {
 		}
 	}
 
-	/** The time is checked first, so no string is built for the text while no message is showing. */
+	/**
+	 * The time is checked first, so no string is built for the text while no message is showing; while one shows, its
+	 * text is read once, not every frame (the bar and the card ask up to four times a frame, and servers keep one up).
+	 */
 	static boolean actionBarShowing(int ticksLeft, Component text) {
-		return ticksLeft > 0 && text != null && actionBarShowing(ticksLeft, text.getString());
+		if (ticksLeft <= 0 || text == null) {
+			return false;
+		}
+		Object language = Language.getInstance();
+		if (text != actionBarText || language != actionBarLanguage) {
+			actionBarSays = actionBarShowing(ticksLeft, text.getString());
+			actionBarText = text;
+			actionBarLanguage = language;
+		}
+		return actionBarSays;
 	}
+
+	/** The last action bar message read, the language it was read in, and whether it says something. Render thread only. */
+	private static @Nullable Component actionBarText;
+	private static @Nullable Object actionBarLanguage;
+	private static boolean actionBarSays;
 
 	/** An action bar message shows while it has time left and says something: servers send an empty one to clear it. */
 	static boolean actionBarShowing(int ticksLeft, String text) {
@@ -1686,7 +1715,7 @@ public final class NowPlayingHud {
 	/** How far the song is through the line being sung, 0 to 1 (0 between lines). */
 	float singingThrough(SkyLyricsConfig cfg) {
 		Content line = currentLine(cfg, lyricsNow());
-		return line == null ? 0 : line.through();
+		return line == null ? 0 : lineThrough;
 	}
 
 	/**
@@ -1786,6 +1815,11 @@ public final class NowPlayingHud {
 	private long lineTime;
 	private boolean lineKaraoke, lineUpper;
 	private @Nullable Content lineMade;
+	/** How far the song is through the line {@link #lineMade} shows, 0 to 1, karaoke or not: it moves every millisecond. */
+	private float lineThrough;
+	/** The last lyric line's content and the letters sung in it ({@link #sungLetters}): kept while the same words are sung. */
+	private @Nullable Content lineContent;
+	private int lineSung;
 
 	private @Nullable Content lineAt(SkyLyricsConfig cfg, Lyrics lyrics, long time) {
 		int i = lyrics.sungIndexAt(time);
@@ -1810,10 +1844,30 @@ public final class NowPlayingHud {
 			*///?} else {
 			String text = cfg.uppercase ? WorldWords.capitals(line.text()) : line.text();
 			//?}
-			shown = new LineText(new LineSource(i, line, cfg.uppercase), "L" + i + text, text.strip());
+			String stripped = text.strip();
+			shown = new LineText(new LineSource(i, line, cfg.uppercase), "L" + i + text, stripped, LineLayout.letters(stripped));
 			lineText = shown;
 		}
-		return new Content(shown.key(), true, shown.text(), "", sung, through);
+		lineThrough = through;
+		// The song moves on every millisecond, but what the bar shows only when another word is sung
+		int sungNow = sungLetters(sung, shown.letters());
+		Content kept = lineContent;
+		if (kept != null && kept.key() == shown.key() && sungNow == lineSung) {
+			return kept;
+		}
+		Content made = new Content(shown.key(), true, shown.text(), "", sung);
+		lineContent = made;
+		lineSung = sungNow;
+		return made;
+	}
+
+	/**
+	 * Which words a share of a line's letters colours, as a number: a word counts as sung when the letters before it are
+	 * at most {@code sung * letters} ({@link LineLayout#sung}), and they are a whole number, so only the whole part
+	 * matters. -1 for the whole line.
+	 */
+	static int sungLetters(float sung, int letters) {
+		return sung >= 1 ? -1 : (int) (sung * letters);
 	}
 
 	private Content songInfo(Track track, LyricsService.State state) {
@@ -1856,7 +1910,7 @@ public final class NowPlayingHud {
 		};
 		sub = subText(sub, status, demo ? Tr.t("Demo") : "");
 		String title = track.title().isEmpty() ? Tr.t("Unknown song") : track.title();
-		return new Content("S" + title + "\n" + sub, false, title, sub, 1, 1);
+		return new Content("S" + title + "\n" + sub, false, title, sub, 1);
 	}
 
 	/** The text's width on screen, in GUI units. */

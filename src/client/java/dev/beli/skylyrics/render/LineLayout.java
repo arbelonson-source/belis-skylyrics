@@ -45,11 +45,17 @@ final class LineLayout {
 		return seen[i] <= sungShare * letters || sungShare >= 1;
 	}
 
-	static LineLayout build(String text, float scale, float gap, Measure measure) {
+	/** How many of the text's characters are not spaces: what {@link #sung}'s share is a share of. */
+	static int letters(String text) {
 		int letters = 0;
 		for (int i = 0; i < text.length(); i++) {
 			letters += text.charAt(i) == ' ' ? 0 : 1;
 		}
+		return letters;
+	}
+
+	static LineLayout build(String text, float scale, float gap, Measure measure) {
+		int letters = letters(text);
 		List<TopBarWords.Piece> parts = TopBarWords.split(text);
 		int n = parts.size();
 		boolean rtl = n > 0 && TopBarWords.baseRtl(text);
