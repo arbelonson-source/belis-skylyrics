@@ -598,8 +598,9 @@ public final class MacMediaSource implements MediaSource {
 				artist090 = then[0];
 				title090 = then[1];
 				// Internet radio: the "song" is the station and the artist is empty; the stream title is "Artist - Song", split as
-				// on Linux and Windows. Music gives no stream address, so the station's own name stands in for its server's
-				if (TitleCleaner.streamSplit(stream, title) instanceof String[] split) {
+				// on Linux and Windows. Music gives no stream address, so the line is the station's own only when it starts with the
+				// station's own name
+				if (TitleCleaner.stationStreamSplit(stream, title) instanceof String[] split) {
 					artist = split[0];
 					title = split[1];
 				} else {

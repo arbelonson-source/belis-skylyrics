@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -144,7 +145,7 @@ public final class TitleCleaner {
 	}
 
 	/**
-	 * Whether {@code station} (a stream's server, or on the Mac the station's own name) is named for {@code name}, as
+	 * Whether {@code station}, a stream's server, is named for {@code name}, as
 	 * "stream.radioparadise.com" is for "Radio Paradise": a title "Radio Paradise - Commercial-free" is then the station's, not a
 	 * song by an artist of that name.
 	 */
@@ -154,12 +155,51 @@ public final class TitleCleaner {
 	}
 
 	/**
-	 * A web radio station's "Artist - Song" line as {artist, song}, or null when it is no such line: no spaced dash, a version
-	 * after it ("Lantern Weather - Live"), or the station's own line ("North Wave FM - Only Good Songs", when {@code station}
-	 * is named for its first part). A track number in front ("01 - Intro") names no artist: {"", "Intro"}. {@code station} is
-	 * the stream's server on Linux and Windows, the station's own name on the Mac.
+	 * A radio word or a frequency in a station's name: "FM", "Radio", "Stream", "98.7", "101.5 MHz". Taken out of the name, what
+	 * is left is what the station calls itself ("North Wave" for "North Wave FM 101.5").
 	 */
-	static String @Nullable [] streamSplit(String line, String station) {
+	private static final Pattern RADIO_WORD = Pattern.compile("(?iu)(?<![\\p{L}\\p{N}])(?:r[a\u00E1]dio|fm|am|dab\\+?|hd|stream"
+			+ "|online|web|internet|\\d+(?:[.,]\\d+)?\\s*(?:fm|am|mhz|khz)?)(?![\\p{L}\\p{N}])");
+
+	/** {@code name}'s key without its radio words and frequencies. */
+	private static String bareStationKey(String name) {
+		return key(RADIO_WORD.matcher(capped(name)).replaceAll(" "));
+	}
+
+	/**
+	 * Whether {@code name}, a stream line's first part, is the station {@code station}'s own name (on the Mac, where Music names
+	 * the station): the same name, or one of the two with a radio word or a frequency more ("North Wave" on "North Wave FM").
+	 * Only containing it is not enough there: "Queen" on a station called "Exclusively Queen" is the band it plays.
+	 */
+	private static boolean isStation(String name, String station) {
+		String k = key(name);
+		if (!k.isEmpty() && k.equals(key(station))) {
+			return true;
+		}
+		String bare = bareStationKey(name);
+		return !bare.isEmpty() && bare.equals(bareStationKey(station));
+	}
+
+	/**
+	 * A web radio station's "Artist - Song" line as {artist, song}, or null when it is no such line: no spaced dash, a version
+	 * after it ("Lantern Weather - Live"), or the station's own line ("Radio Paradise - Main Mix", when the stream's server
+	 * {@code server} is named for its first part). A track number in front ("01 - Intro") names no artist: {"", "Intro"}. For
+	 * Linux and Windows, which know the stream's address.
+	 */
+	static String @Nullable [] streamSplit(String line, String server) {
+		return streamSplit(line, part -> stationNamed(part, server));
+	}
+
+	/**
+	 * {@link #streamSplit(String, String)} on the Mac, where Music gives the station's own name {@code station} and no address:
+	 * the line is the station's own ("North Wave FM - Only Good Songs") only when its first part is that name (see
+	 * {@link #isStation}), so a station named after the band it plays ("Exclusively Queen") still splits its songs.
+	 */
+	static String @Nullable [] stationStreamSplit(String line, String station) {
+		return streamSplit(line, part -> isStation(part, station));
+	}
+
+	private static String @Nullable [] streamSplit(String line, Predicate<String> stationsOwn) {
 		String[] parts = SPACED_DASH.split(line, 2);
 		if (parts.length != 2 || parts[0].isBlank() || parts[1].isBlank() || VERSION_TAG.matcher(parts[1].strip()).matches()
 				|| versionEnd(parts[1].strip())) {
@@ -169,7 +209,7 @@ public final class TitleCleaner {
 		if (TRACK_NUMBER.matcher(parts[0].strip()).matches()) {
 			return new String[] {"", parts[1].strip()};
 		}
-		return stationNamed(parts[0], station) ? null : new String[] {parts[0].strip(), parts[1].strip()};
+		return stationsOwn.test(parts[0]) ? null : new String[] {parts[0].strip(), parts[1].strip()};
 	}
 
 	public static Track clean(Track track) {
