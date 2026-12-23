@@ -340,4 +340,37 @@ class WorldWordsHiddenTest {
 			}
 		}
 	}
+
+	@Test
+	void wordsOwedThatLeaveBeforeTheyComeUpAreNeverDrawn() throws Exception {
+		// Shown again (F1 off, a screen closed) one frame before the line moves on or ends: half the words owed are placed,
+		// undrawn, then the line lets them go. They must not come up now just to fade out (a stale line flashing up)
+		Sing nextLine = WorldWordsHiddenTest::frame;
+		Sing lineEnds = (words, camera, k) -> words.update(0, FIRST, Math.min(FIRST.length(), k * 2.5f), k >= 20, 0f, 0f,
+				camera, null, null, Style.EMPTY, (k + 1) * FRAME);
+		for (Sing sing : List.of(nextLine, lineEnds)) {
+			String what = sing == nextLine ? "the next line starts" : "the line ends";
+			for (boolean flow : new boolean[] {false, true}) {
+				Camera camera = new Camera();
+				WorldWords hid = words(flow, true, 7);
+				java.util.Set<Object> seenUp = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+				for (int k = 0; k < 30; k++) {
+					hid.visible(k >= 19);
+					sing.at(hid, camera, k);
+					for (Object c : (List<?>) field(hid, "cards")) {
+						if ((boolean) field(c, "waiting")) {
+							continue;
+						}
+						if (shown(c)) {
+							seenUp.add(c);
+						} else {
+							int[] cps = ((LyricsRenderer.Display) field(c, "display")).cps();
+							assertTrue(seenUp.contains(c), what + " (Flow " + flow + "), frame " + k + ": \""
+									+ new String(cps, 0, cps.length) + "\" is drawn for the first time already on its way out");
+						}
+					}
+				}
+			}
+		}
+	}
 }
