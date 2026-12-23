@@ -68,9 +68,10 @@ public final class SongNames080 {
 	/**
 	 * Whether 0.8.0's name is today's without one of its brackets, by the same artist: 0.8.0 dropped "(Official Instrumental)"
 	 * or "[Karaoke Video]" whole, where today a track without the singing keeps "(Instrumental)" in its name. 0.8.0 named that
-	 * video as the sung song, so its timing may be the sung song's. Today drops every other bracket 0.8.0 did.
+	 * video as the sung song, so its timing may be the sung song's. Today drops every other bracket 0.8.0 did. {@link SongNames090}
+	 * asks the same of 0.9.0's name, which dropped "(Official Remix)" whole where today keeps "(Remix)".
 	 */
-	private static boolean withoutAKeptBracket(Track then, Track today) {
+	static boolean withoutAKeptBracket(Track then, Track today) {
 		if (!then.artist().equalsIgnoreCase(today.artist())) {
 			return false;
 		}
