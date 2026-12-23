@@ -130,10 +130,20 @@ class EntryPointGuardTest {
 					}
 				}
 				guardedCalls += calls.size();
+				// Inside a Guard lambda that runs over several lines: the brackets still open since its first line
+				int guardOpen = 0;
 				for (int i = 0; i < lines.size(); i++) {
 					String line = lines.get(i).strip();
-					if (line.startsWith("*") || line.startsWith("/**") || line.startsWith("//") || line.contains("Guard.")) {
-						continue; // a comment, or the call under its Guard
+					if (guardOpen > 0) {
+						guardOpen += depth(line);
+						continue;
+					}
+					if (line.contains("Guard.")) {
+						guardOpen = Math.max(0, depth(line)); // the call under its Guard, or a Guard lambda opening here
+						continue;
+					}
+					if (line.startsWith("*") || line.startsWith("/**") || line.startsWith("//")) {
+						continue; // a comment
 					}
 					for (String call : calls) {
 						if (line.contains(call)) {
@@ -145,6 +155,19 @@ class EntryPointGuardTest {
 		}
 		assertTrue(guardedCalls >= 8, "found only " + guardedCalls / 2 + " guarded calls; the scan is not reading the mixins");
 		assertEquals(List.of(), bare, "a call guarded in one version's branch of a mixin and bare in another");
+	}
+
+	/** How many more brackets a line opens than it closes. */
+	private static int depth(String line) {
+		int d = 0;
+		for (char ch : line.toCharArray()) {
+			if (ch == '(' || ch == '{') {
+				d++;
+			} else if (ch == ')' || ch == '}') {
+				d--;
+			}
+		}
+		return d;
 	}
 
 	/**
