@@ -497,6 +497,11 @@ demo_after=$(grep -o '"demoMode"[^,}]*' "$RUN/config/skylyrics.json" || true)
 	echo "- mod: $(git rev-parse --short HEAD 2>/dev/null || echo '?'), script: \`$SCRIPT\`, window $SIZE"
 	echo "- graphics: $(grep -m1 -o "graphics backend.*" "$LOG" || true) $(grep -m1 -o "GPU: .*" "$LOG" || echo '?')"
 	echo "- frame rate: $FPS"
+	# the hook's frames measurements, one per line, so an A/B check can be read from the run page
+	if grep -q 'FRAMES label=' "$LOG" 2>/dev/null; then
+		echo "- frame times (ms):"
+		grep -o 'FRAMES label=.*' "$LOG" | sed 's/^/  - /' || true
+	fi
 	echo "- pictures: $pictures; settings file at the end: $demo_after"
 	if [ -s "$OUT/hook-warnings.txt" ]; then
 		echo "- hook warnings:"

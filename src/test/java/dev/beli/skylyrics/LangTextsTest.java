@@ -5,8 +5,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
+import com.google.gson.stream.JsonReader;
 import java.io.IOException;
 import java.io.Reader;
+import java.io.StringReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -112,6 +114,44 @@ class LangTextsTest {
 			}
 		}));
 		assertEquals(List.of(), wrong, "the game fills these in with the wrong values or none, or can't fill them in at all");
+	}
+
+	/** The keys {@code json} names more than once, in the order the second copies come. */
+	static List<String> repeatedKeys(Reader json) throws IOException {
+		List<String> repeated = new ArrayList<>();
+		Set<String> seen = new TreeSet<>();
+		try (JsonReader r = new JsonReader(json)) {
+			r.beginObject();
+			while (r.hasNext()) {
+				String key = r.nextName();
+				if (!seen.add(key)) {
+					repeated.add(key);
+				}
+				r.skipValue();
+			}
+			r.endObject();
+		}
+		return repeated;
+	}
+
+	/**
+	 * A key written twice in one file shows only its last text (Gson and the game keep the last copy), so an edit to the first
+	 * copy is lost without a word, and every test above only ever sees the last one.
+	 */
+	@Test
+	void everyFileNamesEachKeyOnce() throws IOException {
+		assertEquals(List.of("skylyrics.ui.pulse"),
+				repeatedKeys(new StringReader("{\"skylyrics.ui.pulse\": \"Pulse\", \"skylyrics.ui.zoom\": \"Zoom\", \"skylyrics.ui.pulse\": \"Puls\"}")),
+				"a repeated key is found");
+		List<String> repeated = new ArrayList<>();
+		try (Stream<Path> list = Files.list(LANG)) {
+			for (Path f : (Iterable<Path>) list.filter(f -> f.toString().endsWith(".json")).sorted()::iterator) {
+				try (Reader r = Files.newBufferedReader(f, StandardCharsets.UTF_8)) {
+					repeatedKeys(r).forEach(k -> repeated.add(f.getFileName() + " " + k));
+				}
+			}
+		}
+		assertEquals(List.of(), repeated, "keys written twice: the game shows only the last copy's text");
 	}
 
 	/** Made-up values of the types the English of a text takes, the way the code passes them. */
