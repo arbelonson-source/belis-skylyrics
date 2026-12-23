@@ -113,4 +113,16 @@ class SettingsSearchTest {
 		assertTrue(SettingsSearch.matches("Glow", "GLOW"));
 		assertFalse(SettingsSearch.matches("Lyrics", "lyr\u0131x"));
 	}
+
+	@Test
+	void fullWidthLettersFromAJapaneseOrChineseKeyboardFindThePlainOnes() {
+		// With the input method in full-width mode, Latin letters and digits come out full width: "ｓｐｏｔｉｆｙ"
+		assertTrue(SettingsSearch.matches("Spotify", "ｓｐｏｔｉｆｙ"), "full-width letters find plain ones");
+		assertTrue(SettingsSearch.matches("Spotify", "ＳＰＯＴＩＦＹ"), "and full-width capitals");
+		assertTrue(SettingsSearch.matches("Opacity 100%", "１００"), "full-width digits find plain ones");
+		// Half-width katakana find the usual ones, and the other way round
+		assertTrue(SettingsSearch.matches("カラー", "ｶﾗｰ"), "half-width katakana find katakana");
+		assertTrue(SettingsSearch.matches("ｶﾗｰ", "カラー"));
+		assertFalse(SettingsSearch.matches("Spotify", "ｓｐｏｔｉｆｘ"));
+	}
 }

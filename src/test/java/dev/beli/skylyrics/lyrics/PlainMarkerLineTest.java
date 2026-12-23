@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
+
 import org.junit.jupiter.api.Test;
 
 /**
@@ -26,7 +28,8 @@ class PlainMarkerLineTest {
 	@Test
 	void aSquareBracketedMarkerRowIsDroppedLikeAPartName() {
 		Lyrics plain = LrcParser.parsePlain("paper boats\n[Music]\ndrift away", 60_000);
-		assertTrue(plain.lines().stream().noneMatch(l -> l.text().contains("Music")));
+		// the words on both sides stay: a parser that stopped at the bracket (or read nothing) would also show no "Music"
+		assertEquals(List.of("paper boats", "drift away"), plain.lines().stream().map(LyricLine::text).toList());
 	}
 
 	@Test

@@ -2233,6 +2233,11 @@ public final class LibraryScreen extends Screen {
 			activate(shelf, selected);
 			return true;
 		}
+		if (arrow) {
+			// Left/Right while typing (the search has no caret). The game's own arrow navigation (1.21.1 to 1.21.11) walked
+			// the controller tab bar, the screen's only child, and its second stray arrow switched the section
+			return false;
+		}
 		return super.keyPressed(event);
 	}
 
