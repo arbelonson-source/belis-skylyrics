@@ -752,9 +752,28 @@ public final class NowPlayingHud {
 		//?}
 	}
 
+	/** The subtitles' box as last measured: their texts are measured again only when one comes or goes. */
+	private static final SubtitleReach SUBTITLES = new SubtitleReach(new SubtitleReach.Read() {
+		@Override
+		public Object text(Object entry) {
+			return ((SubtitleTextAccessor) entry).skylyrics$getText();
+		}
+
+		@Override
+		public int width(Object font, Object text) {
+			return ((Font) font).width((Component) text);
+		}
+
+		@Override
+		public int margin(Object font) {
+			Font f = (Font) font;
+			return f.width("<") + f.width(" ") + f.width(">") + f.width(" ");
+		}
+	});
+
 	/**
 	 * The box the game's subtitles cover (left, top, right, bottom), from the entries it showed last frame (it drops expired
-	 * ones as it draws): null when none show. If they can't be read, one narrow box is assumed.
+	 * ones as it draws): null when none show. If they can't be read, one narrow box is assumed. Don't change the array it gives.
 	 */
 	static float[] subtitleBox(Minecraft mc, int guiW, int guiH) {
 		try {
@@ -764,17 +783,7 @@ public final class NowPlayingHud {
 			SubtitleOverlay overlay = ((GuiOverlayAccessor) mc.gui).skylyrics$getSubtitleOverlay();
 			//?}
 			List<?> shown = ((SubtitleOverlayAccessor) overlay).skylyrics$getAudibleSubtitles();
-			int count = shown.size();
-			if (count == 0) {
-				return null;
-			}
-			int widest = 0;
-			for (int i = 0; i < count; i++) {
-				Component text = ((SubtitleTextAccessor) shown.get(i)).skylyrics$getText();
-				widest = Math.max(widest, mc.font.width(text));
-			}
-			int margin = mc.font.width("<") + mc.font.width(" ") + mc.font.width(">") + mc.font.width(" ");
-			return TopBarLayout.subtitleBox(guiW, guiH, count, widest, margin);
+			return SUBTITLES.box(shown, mc.font, Language.getInstance(), LyricsFont.reloadCount(), guiW, guiH);
 		} catch (RuntimeException | LinkageError e) {
 			return TopBarLayout.subtitleBoxGuess(guiW, guiH);
 		}
