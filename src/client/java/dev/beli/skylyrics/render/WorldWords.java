@@ -850,15 +850,24 @@ final class WorldWords {
 
 	/**
 	 * A vowel sign, virama or other mark of a script's own (Hindi "ि", "्", "ं"): part of how long a word is, as a letter
-	 * is. Marks shared by every script (a Latin accent typed apart from its letter) don't count.
+	 * is. A mark that takes room of its own counts in any script; one drawn on a letter only in the Indic scripts, where
+	 * it is part of the syllable. Marks shared by every script (a Latin accent typed apart from its letter) and Hebrew,
+	 * Arabic or Thai points above and below a letter ("שֶׁל" is still a little word) don't count.
 	 */
 	private static boolean sign(int cp) {
 		int type = Character.getType(cp);
-		if (type != Character.NON_SPACING_MARK && type != Character.COMBINING_SPACING_MARK) {
+		Character.UnicodeScript script = Character.UnicodeScript.of(cp);
+		if (script == Character.UnicodeScript.INHERITED || script == Character.UnicodeScript.COMMON) {
 			return false;
 		}
-		Character.UnicodeScript script = Character.UnicodeScript.of(cp);
-		return script != Character.UnicodeScript.INHERITED && script != Character.UnicodeScript.COMMON;
+		return type == Character.COMBINING_SPACING_MARK || type == Character.NON_SPACING_MARK && indic(script);
+	}
+
+	private static boolean indic(Character.UnicodeScript script) {
+		return switch (script) {
+			case DEVANAGARI, BENGALI, GURMUKHI, GUJARATI, ORIYA, TAMIL, TELUGU, KANNADA, MALAYALAM, SINHALA -> true;
+			default -> false;
+		};
 	}
 
 	/**
