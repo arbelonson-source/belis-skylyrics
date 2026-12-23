@@ -71,9 +71,13 @@ class SwitchedOffFramesTest {
 		}
 	}
 
-	/** The options, counting how often the frame rate's first question (VSync) is asked. */
+	/**
+	 * The options, counting how often the frame rate's first question (VSync) is asked. The glyph options the font check
+	 * reads every frame are off.
+	 */
 	static final class CountingOptions extends Options {
 		int vsyncAsks;
+		OptionInstance<Boolean> no;
 
 		private CountingOptions() {
 			super((Minecraft) null, (java.io.File) null);
@@ -83,6 +87,16 @@ class SwitchedOffFramesTest {
 		public OptionInstance<Boolean> enableVsync() {
 			vsyncAsks++;
 			return null;
+		}
+
+		@Override
+		public OptionInstance<Boolean> forceUnicodeFont() {
+			return no;
+		}
+
+		@Override
+		public OptionInstance<Boolean> japaneseGlyphVariants() {
+			return no;
 		}
 	}
 
@@ -125,6 +139,8 @@ class SwitchedOffFramesTest {
 		set(Minecraft.class, game, "gui", make(Gui.class));
 		set(Minecraft.class, game, "font", RendererRig.FONT);
 		options = make(CountingOptions.class);
+		options.no = make(OptionInstance.class);
+		set(OptionInstance.class, options.no, "value", false);
 		set(Minecraft.class, game, "options", options);
 		instance = Minecraft.class.getDeclaredField("instance");
 		instance.setAccessible(true);
