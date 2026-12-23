@@ -5,6 +5,7 @@ import java.util.function.IntConsumer;
 import java.util.function.IntSupplier;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.gui.ComponentPath;
 import net.minecraft.client.gui.components.AbstractWidget;
 //? if >=26.2 {
 /*import net.minecraft.client.gui.components.tabs.MenuTabBar;
@@ -17,6 +18,7 @@ import net.minecraft.client.gui.layouts.Layout;
 import net.minecraft.client.gui.navigation.FocusNavigationEvent;
 import net.minecraft.client.gui.navigation.ScreenDirection;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
 import org.jspecify.annotations.Nullable;
@@ -50,6 +52,17 @@ public final class ControllerNav {
 				: direction == ScreenDirection.DOWN ? InputConstants.KEY_DOWN
 				: direction == ScreenDirection.LEFT ? InputConstants.KEY_LEFT : InputConstants.KEY_RIGHT;
 		return new KeyEvent(key, 0, 0);
+	}
+
+	/**
+	 * What a screen hands back for a D-pad press it took: a path to the screen itself, which moves no focus when the
+	 * controller mod applies it (a screen told it has the focus does nothing). The screens keep their own focus, so they
+	 * used to hand back nothing, but Controlify (3.x, for 1.21.x) counts a press as a move only when it gets a path: with
+	 * none it never waited its repeat delay, so a held D-pad ran over the rows, covers and slider steps once every game
+	 * tick, three times as fast as on Minecraft's own screens.
+	 */
+	static ComponentPath moved(Screen screen) {
+		return ComponentPath.leaf(screen);
 	}
 
 	/**

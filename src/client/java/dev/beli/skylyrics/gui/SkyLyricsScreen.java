@@ -1195,15 +1195,16 @@ public final class SkyLyricsScreen extends Screen {
 	}
 
 	/**
-	 * Where a controller's D-pad takes the keyboard: it does what the arrow keys do. The game's own keys and opening the
-	 * screen don't ask here (they use the inherited method), so this moves nothing for them.
+	 * Where a controller's D-pad takes the keyboard: it does what the arrow keys do, and hands back a path that moves no
+	 * focus (see {@link ControllerNav#moved}). The game's own keys and opening the screen don't ask here (they use the
+	 * inherited method), so this moves nothing for them.
 	 */
 	@Override
 	public @Nullable ComponentPath nextFocusPath(FocusNavigationEvent event) {
 		try {
 			if (event instanceof FocusNavigationEvent.TabNavigation tabbing) {
 				moveFocus(tabbing.forward() ? 1 : -1);
-				return null;
+				return ControllerNav.moved(this);
 			}
 			KeyEvent arrow = ControllerNav.arrow(event);
 			if (arrow != null) {
@@ -1213,6 +1214,8 @@ public final class SkyLyricsScreen extends Screen {
 				} else {
 					onKey(arrow);
 				}
+				// Moves no focus, but a controller mod waits its repeat delay before the next move of a held D-pad
+				return ControllerNav.moved(this);
 			}
 		} catch (RuntimeException | LinkageError e) {
 			fault.failed("a controller", e);
