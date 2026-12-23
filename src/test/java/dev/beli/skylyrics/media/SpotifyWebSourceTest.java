@@ -38,9 +38,7 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import dev.beli.skylyrics.SameOnEveryVersion;
 
-@SameOnEveryVersion
 class SpotifyWebSourceTest {
 	private static final String ID = "0123456789abcdef0123456789abcdef";
 

@@ -30,14 +30,12 @@ import org.junit.jupiter.api.io.TempDir;
 
 import dev.beli.skylyrics.Fuzz;
 import dev.beli.skylyrics.media.Track;
-import dev.beli.skylyrics.SameOnEveryVersion;
 
 /**
  * Lyrics come from anyone who can upload to a lyrics site, through two sites' JSON, and back from files on disk: random
  * and damaged text, answers and files must never throw out of the parser or the clients (other than the IOException
  * that means "try again"), hang, or give lines the rest of the mod can't draw.
  */
-@SameOnEveryVersion
 class LyricsFuzzTest {
 	private static final Duration BOUND = Duration.ofSeconds(20);
 	/**

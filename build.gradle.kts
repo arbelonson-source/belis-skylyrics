@@ -175,9 +175,10 @@ tasks.test {
 	// access violation (2026-11-22). A test that tries fails with IllegalCallerException; give it a pure-Java stand-in instead
 	jvmArgs("--illegal-native-access=deny")
 	// A class marked @SameOnEveryVersion runs only on the versions fullTestNodes names (stonecutter.gradle.kts), or on any
-	// version when --tests picks tests by hand. SameOnEveryVersionTest compares this version's Stonecutter output with src/.
+	// version when --tests (either spelling: "--tests Name" or "--tests=Name") picks tests by hand.
+	// SameOnEveryVersionTest compares this version's Stonecutter output with src/.
 	val fullTests = sc.current.project in rootProject.extra["fullTestNodes"] as List<*>
-	val byHand = gradle.startParameter.taskRequests.any { "--tests" in it.args }
+	val byHand = gradle.startParameter.taskRequests.any { r -> r.args.any { it == "--tests" || it.startsWith("--tests=") } }
 	systemProperty("skylyrics.sameOnEveryVersion", if (fullTests || byHand) "run" else "skip")
 	systemProperty("skylyrics.activeVersion", sc.current.isActive)
 	systemProperty("skylyrics.generatedSources", layout.buildDirectory.dir("generated").get().asFile.absolutePath)

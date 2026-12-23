@@ -14,10 +14,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import dev.beli.skylyrics.media.Track;
-import dev.beli.skylyrics.SameOnEveryVersion;
 
 /** Which songs share a saved lyrics file, what a file name can be made of, and saved text that isn't a lyrics file. */
-@SameOnEveryVersion
 class LyricsCacheKeyTest {
 	@TempDir
 	Path cache;

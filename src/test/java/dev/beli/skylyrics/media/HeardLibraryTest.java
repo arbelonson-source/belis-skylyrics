@@ -15,9 +15,7 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import dev.beli.skylyrics.SameOnEveryVersion;
 
-@SameOnEveryVersion
 class HeardLibraryTest {
 	@TempDir
 	Path dir;

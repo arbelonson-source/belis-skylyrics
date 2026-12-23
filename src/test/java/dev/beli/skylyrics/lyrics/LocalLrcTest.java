@@ -24,7 +24,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
 import dev.beli.skylyrics.media.Track;
-import dev.beli.skylyrics.SameOnEveryVersion;
 
 /**
  * A player with its own music library reports a local file (MPRIS xesam:url, "file:///.../Song.flac"). The "Song.lrc" beside
@@ -32,7 +31,6 @@ import dev.beli.skylyrics.SameOnEveryVersion;
  * saved answer, is not copied into the lyrics folder, and is read again on a Retry. Only a plain file in the song's own folder
  * counts, up to 1 MB, and only when it has timed lines. Everything here is made up in a temp folder; no real music is read.
  */
-@SameOnEveryVersion
 class LocalLrcTest {
 	private static final String FILE_LINES = "[00:01.00]A made-up line from the file\n[00:05.00]Another made-up line from the file";
 	private static final String SITE_LINES = "[00:01.00]A made-up line from a site\n[00:05.00]Another made-up line from a site";

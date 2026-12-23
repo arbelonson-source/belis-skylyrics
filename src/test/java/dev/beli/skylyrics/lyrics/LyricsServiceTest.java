@@ -28,9 +28,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import dev.beli.skylyrics.media.Track;
-import dev.beli.skylyrics.SameOnEveryVersion;
 
-@SameOnEveryVersion
 class LyricsServiceTest {
 	private static final String SYNCED = "[00:01.00]A made-up line\\n[00:05.00]Another made-up line";
 

@@ -14,10 +14,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import dev.beli.skylyrics.media.Track;
-import dev.beli.skylyrics.SameOnEveryVersion;
 
 /** The lyrics folder on disk: what stays when it is trimmed, two games sharing it, and a folder that can't be written. */
-@SameOnEveryVersion
 class LyricsCacheSafetyTest {
 	private static final LrclibClient.Result FOUND = new LrclibClient.Result("[00:01.00]A made-up line", null, false);
 

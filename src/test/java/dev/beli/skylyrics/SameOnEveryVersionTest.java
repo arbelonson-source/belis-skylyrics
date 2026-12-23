@@ -30,16 +30,23 @@ import org.junit.jupiter.api.Test;
 /**
  * Runs on every version and checks that each class marked {@link SameOnEveryVersion} really is the same here as in src/:
  * neither it nor any of the mod's classes it reaches (read from the compiled classes, so nothing is missed) names a
- * Minecraft, Mojang, Fabric, Mixin or LWJGL class or a file that differs per version, and Stonecutter left every one of
+ * Minecraft, Mojang, Fabric, Mixin or LWJGL class, a library the game brings in a version of its own (ICU, Gson and the
+ * others in PER_VERSION) or a file that differs per version, and Stonecutter left every one of
  * their source files exactly as written. Only then may the class skip this version. The one exception is Tr (the
  * translated texts), which the tests in CHECKED_ON_EVERY_VERSION check on every version instead.
  */
 class SameOnEveryVersionTest {
 	private static final String OWN = "dev/beli/skylyrics/";
 	private static final Pattern OWN_CLASS = Pattern.compile("dev[/.]beli[/.]skylyrics[/.][A-Za-z0-9_$/.]*[A-Za-z0-9_$]");
-	// Anything that is built per version: the game and its loader, and the files processResources changes per version
+	// Anything that is built per version: the game and its loader, the libraries the game brings in a version of its own
+	// (ICU, Gson, Guava, fastutil, Apache Commons, JOML, JNA, Netty: ICU's Traditional-to-Simplified table or Gson's
+	// reading of odd JSON can change with them), and the files processResources changes per version. The game's logging
+	// (SLF4J, Log4j) changes too, but only writes the log, so reaching it is fine.
 	private static final List<String> PER_VERSION = List.of("net/minecraft", "net.minecraft", "com/mojang", "com.mojang",
 		"net/fabricmc", "net.fabricmc", "org/lwjgl", "org.lwjgl", "org/spongepowered", "org.spongepowered",
+		"com/ibm/icu", "com.ibm.icu", "com/google/gson", "com.google.gson", "com/google/common", "com.google.common",
+		"it/unimi/dsi/fastutil", "it.unimi.dsi.fastutil", "org/apache/commons", "org.apache.commons", "org/joml", "org.joml",
+		"com/sun/jna", "com.sun.jna", "io/netty", "io.netty",
 		"fabric.mod.json", "mixins.json", "shaders/", "versions/");
 	private static final List<String> SOURCE_SETS = List.of("src/client/java", "src/main/java", "src/test/java");
 	// The one way in to Minecraft a marked class may have, with the tests that check it on every version instead. Tr asks

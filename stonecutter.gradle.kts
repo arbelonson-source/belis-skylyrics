@@ -143,9 +143,13 @@ stonecutter parameters {
 }
 
 // Test classes marked @SameOnEveryVersion run only on these versions: the oldest and newest (the oldest and newest
-// libraries Minecraft brings, Java 21 and 25) and the one src/ is written for (the one people test by hand)
-val fullTestNodes = listOfNotNull(stonecutter.versions.first(), stonecutter.current, stonecutter.versions.last())
-	.map { it.project }.distinct()
+// libraries Minecraft brings, Java 21 and 25) and the one src/ is written for (the one people test by hand). When that
+// one is itself the oldest or newest, the version halfway takes its place, so there are always three, one per CI part.
+val allNodes = stonecutter.versions.map { it.project }
+val middleNode = stonecutter.current?.project?.takeIf { it != allNodes.first() && it != allNodes.last() }
+	?: allNodes[allNodes.size / 2]
+val fullTestNodes = listOf(allNodes.first(), middleNode, allNodes.last()).distinct()
+check(fullTestNodes.size == minOf(3, allNodes.size)) { "marked tests would run on only $fullTestNodes" }
 extra["fullTestNodes"] = fullTestNodes
 
 // -Pshard=2/3 builds and tests the second third of the versions: GitHub's build splits them over several machines.

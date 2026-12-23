@@ -12,7 +12,6 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Predicate;
 
 import org.junit.jupiter.api.Test;
-import dev.beli.skylyrics.SameOnEveryVersion;
 
 /**
  * A Linux player that never says where its song is (a browser tab: it reads 0 every time) is followed on the song clock
@@ -23,7 +22,6 @@ import dev.beli.skylyrics.SameOnEveryVersion;
  * The test waits for the answers it means, not for a number of polls: on a loaded machine (GitHub's Windows one) an
  * answer can miss a poll's wait, and that poll goes on with what the player said before, or with nothing yet.
  */
-@SameOnEveryVersion
 class MprisNoPositionStallTest {
 	private static final String BUS = "org.mpris.MediaPlayer2.firefox";
 	private static final String TITLE = "Made Up Song";

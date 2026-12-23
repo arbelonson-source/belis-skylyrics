@@ -12,10 +12,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import dev.beli.skylyrics.util.SafeFile;
-import dev.beli.skylyrics.SameOnEveryVersion;
 
 /** The "Recently heard" file stays small however long the game is played and however long the song names are. */
-@SameOnEveryVersion
 class HeardLibraryBoundTest {
 	@TempDir
 	Path dir;
