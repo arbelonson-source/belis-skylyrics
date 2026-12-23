@@ -55,6 +55,23 @@ class SongOffsetTest {
 		assertEquals(0, cfg.songOffset(Track.NONE));
 	}
 
+	/**
+	 * A reader gives an advert, or a player that sends no title, as a song with no name of its own (not {@link Track#NONE}
+	 * itself). A timing key pressed then was saved under "-", and every later advert and nameless song took it on.
+	 */
+	@Test
+	void aSongWithNoNameIsNoSongForTiming() {
+		SkyLyricsConfig cfg = new SkyLyricsConfig();
+		Track advert = new Track("", "", "", 0, "", "spotify");
+		Track untitled = new Track("", "Nova Lane", "", 0, "", "firefox");
+		assertTrue(advert.isNone() && untitled.isNone());
+		cfg.setSongOffset(advert, 300);
+		cfg.setSongOffset(untitled, 200);
+		assertTrue(cfg.songOffsets.isEmpty(), "saved: " + cfg.songOffsets);
+		cfg.songOffsets.put(SkyLyricsConfig.songKey(advert), 300); // one an earlier version saved
+		assertEquals(0, cfg.songOffset(new Track("", "", "", 0, "", "spotify")));
+	}
+
 	@Test
 	void oldestSongsAreDroppedFirst() {
 		SkyLyricsConfig cfg = new SkyLyricsConfig();

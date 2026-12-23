@@ -612,7 +612,7 @@ public final class SkyLyricsClient implements ClientModInitializer {
 	/** Fixes the timing of just the song playing now, and says so above the hotbar. */
 	private void nudgeTiming(Minecraft client, int ms) {
 		Track track = tracker.track();
-		if (track == Track.NONE) {
+		if (track.isNone()) { // also an advert, or a song its player sends no title for
 			tell(client, Component.translatable("skylyrics.timing.none"));
 			return;
 		}

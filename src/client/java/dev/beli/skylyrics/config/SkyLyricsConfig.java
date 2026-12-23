@@ -952,8 +952,9 @@ public final class SkyLyricsConfig {
 		return (track.artist() + " - " + track.title()).toLowerCase(Locale.ROOT).strip();
 	}
 
+	/** 0 for no song, and for one with no name of its own (an advert, a player that sends no title): those share one key. */
 	public int songOffset(Track track) {
-		return track == Track.NONE ? 0 : songOffsets.getOrDefault(savedKey(track), 0);
+		return track.isNone() ? 0 : songOffsets.getOrDefault(savedKey(track), 0);
 	}
 
 	/** Global timing plus this song's own. */
@@ -962,7 +963,7 @@ public final class SkyLyricsConfig {
 	}
 
 	public void setSongOffset(Track track, int ms) {
-		if (track == Track.NONE) {
+		if (track.isNone()) {
 			return;
 		}
 		String key = savedKey(track);
@@ -1242,6 +1243,11 @@ public final class SkyLyricsConfig {
 	 * changed since then put over it (per song for the song timings). Null when nothing needs merging.
 	 */
 	private JsonObject mergeWithDisk(Path file, JsonObject mine, JsonObject baseOrNull) {
+		if (dev.beli.skylyrics.util.SafeFile.tooBig(file, dev.beli.skylyrics.util.SafeFile.MAX_SETTINGS_FILE)) {
+			// Not ours, and never read whole (see load, which kept a copy): what it holds written back would keep it too big,
+			// so every start would refuse it again and the player's changes would never survive a restart
+			return null;
+		}
 		String disk;
 		try {
 			disk = dev.beli.skylyrics.util.SafeFile.readText(file, reader != null ? reader : dev.beli.skylyrics.util.SafeFile::readText, 1, 0);
