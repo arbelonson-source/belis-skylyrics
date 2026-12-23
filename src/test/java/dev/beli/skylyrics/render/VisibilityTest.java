@@ -120,11 +120,11 @@ class VisibilityTest {
 
 	@Test
 	void forgettingDropsTheOldWorldsCaveAnswer() throws Exception {
-		set("checkedAt", System.nanoTime());
-		set("underground", true);
+		Object level = new Object();
+		long now = System.nanoTime();
+		assertTrue(cover().underground(level, now, was -> true), "the old world: in a cave");
 		Visibility.forget();
-		assertFalse((boolean) get("underground"));
-		assertTrue(System.nanoTime() - (long) get("checkedAt") >= 250_000_000L, "the next frame must ask again");
+		assertAskedAfresh(level, now + 1);
 	}
 
 	@Test
@@ -135,22 +135,31 @@ class VisibilityTest {
 		@SuppressWarnings("unchecked")
 		java.util.Map<Integer, Object> anchors = (java.util.Map<Integer, Object>) f.get(r);
 		anchors.put(3, new Object());
-		set("checkedAt", System.nanoTime());
-		set("underground", true);
+		Object level = new Object();
+		long now = System.nanoTime();
+		assertTrue(cover().underground(level, now, was -> true), "the old world: in a cave");
 		r.onJoinWorld();
 		assertTrue(anchors.isEmpty(), "the old world's arc spots stay");
-		assertFalse((boolean) get("underground"), "the old world's cave answer stays");
+		assertAskedAfresh(level, now + 1);
 	}
 
-	private static void set(String name, Object v) throws Exception {
-		java.lang.reflect.Field f = Visibility.class.getDeclaredField(name);
+	/** The cave answer kept for every level ({@code Visibility.COVER}). */
+	private static Visibility.Cover cover() throws Exception {
+		java.lang.reflect.Field f = Visibility.class.getDeclaredField("COVER");
 		f.setAccessible(true);
-		f.set(null, v);
+		return (Visibility.Cover) f.get(null);
 	}
 
-	private static Object get(String name) throws Exception {
-		java.lang.reflect.Field f = Visibility.class.getDeclaredField(name);
-		f.setAccessible(true);
-		return f.get(null);
+	/** The next frame, even within the 250 ms and in the same level, asks again, without the old answer. */
+	private static void assertAskedAfresh(Object level, long now) throws Exception {
+		boolean[] asked = {false};
+		boolean[] was = {true};
+		assertFalse(cover().underground(level, now, w -> {
+			asked[0] = true;
+			was[0] = w;
+			return w;
+		}), "the old world's cave answer stays");
+		assertTrue(asked[0], "the next frame must ask again");
+		assertFalse(was[0], "the old world's cave answer is handed on");
 	}
 }
