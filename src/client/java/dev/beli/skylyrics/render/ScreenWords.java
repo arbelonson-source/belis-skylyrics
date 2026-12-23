@@ -30,6 +30,8 @@ final class ScreenWords implements WorldWords.Out {
 	private final List<Run> runs = new ArrayList<>();
 	private int count;
 	private final Vector3f at = new Vector3f();
+	/** A run's corner and the two points along its text axes, on screen; kept so a frame projects them into nothing new. */
+	private final Vector3f o = new Vector3f(), ex = new Vector3f(), ey = new Vector3f();
 	private final Matrix3x2f plane = new Matrix3x2f();
 
 	/** Forgets last frame's runs; the world pass calls this before it records. */
@@ -60,13 +62,11 @@ final class ScreenWords implements WorldWords.Out {
 		try {
 			for (int i = 0; i < count; i++) {
 				Run r = runs.get(i);
-				Vector3f o = ScreenLayer.project(r.model.transformPosition(r.x, r.y, 0, at), w, h);
-				if (o == null) {
+				if (!ScreenLayer.project(r.model.transformPosition(r.x, r.y, 0, at), w, h, o)) {
 					continue; // behind you
 				}
-				Vector3f ex = ScreenLayer.project(r.model.transformPosition(r.x + SPAN, r.y, 0, at), w, h);
-				Vector3f ey = ScreenLayer.project(r.model.transformPosition(r.x, r.y + SPAN, 0, at), w, h);
-				if (ex == null || ey == null) {
+				if (!ScreenLayer.project(r.model.transformPosition(r.x + SPAN, r.y, 0, at), w, h, ex)
+						|| !ScreenLayer.project(r.model.transformPosition(r.x, r.y + SPAN, 0, at), w, h, ey)) {
 					continue;
 				}
 				plane.set((ex.x - o.x) / SPAN, (ex.y - o.y) / SPAN, (ey.x - o.x) / SPAN, (ey.y - o.y) / SPAN, o.x, o.y);
