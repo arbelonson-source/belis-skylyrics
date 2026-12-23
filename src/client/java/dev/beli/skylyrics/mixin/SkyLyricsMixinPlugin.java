@@ -10,13 +10,18 @@ import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
 
 /** Leaves out mixins that another installed mod already does the job of, so the two don't fight over the same code. */
 public final class SkyLyricsMixinPlugin implements IMixinConfigPlugin {
-	/** False for a mixin whose target class this Minecraft version does not have (the "Now Playing" toast came in 1.21.8). */
+	/**
+	 * False for a mixin whose target this Minecraft version does not have (the "Now Playing" toast came in 1.21.8, the
+	 * text submitting SubmitTextMixin goes into in 26.4).
+	 */
 	public static boolean existsOnThisVersion(String mixinSimpleName) {
 		//? if <1.21.8 {
-		/*return !mixinSimpleName.equals("NowPlayingToastMixin");
-		*///?} else {
-		return true;
-		//?}
+		/*return !mixinSimpleName.equals("NowPlayingToastMixin") && !mixinSimpleName.equals("SubmitTextMixin");
+		*///?} else if <26.4 {
+		return !mixinSimpleName.equals("SubmitTextMixin");
+		//?} else {
+		/*return true;
+		*///?}
 	}
 
 	@Override

@@ -384,7 +384,8 @@ public final class LyricsRenderer {
 	 * On 26.1 the solid and translucent feature passes run, and the submit nodes are cleared, before END_MAIN fires,
 	 * so anything submitted there is never drawn. There the words must be submitted at COLLECT_SUBMITS (26.2+ and
 	 * the 1.21.x line still draw what END_MAIN submits). 26.4's END_MAIN hands over no way to submit at all, so there the
-	 * words are submitted at COLLECT_SUBMITS too, and water, ice and stained glass may paint over them.
+	 * words are submitted at COLLECT_SUBMITS too, and their text is moved to the phase 26.4 draws after water, ice and
+	 * stained glass (see {@link TextAfterWater}).
 	 */
 	//? if >=26.4 {
 	/*private static final boolean LATE_SUBMITS_LOST = true;
@@ -400,6 +401,13 @@ public final class LyricsRenderer {
 	public void renderEarly(WorldRenderContext context) {
 	//?}
 		if (ScreenLayer.shadersOn() || LATE_SUBMITS_LOST) {
+			//? if >=26.4 {
+			/*if (!ScreenLayer.shadersOn()) {
+				// Their text still goes after water, ice and stained glass, as on the other versions (see TextAfterWater)
+				TextAfterWater.run(() -> guardedRender(context));
+				return;
+			}
+			*///?}
 			guardedRender(context);
 		}
 	}

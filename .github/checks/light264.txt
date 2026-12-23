@@ -1,0 +1,87 @@
+# Minecraft 26.4: the sky's added light and the lyrics behind water, ice and stained glass, feat/light264B278 (1280x720,
+# GUI scale 2 as the test world starts, the demo song, no shader pack). Play it on 26.4 for the branch and for main, and
+# on 1.21.11 as the reference the branch should now match:
+#   gh workflow run screenshots.yml -R arbelonson-source/belis-skylyrics --ref feat/light264B278 -f version=26.4 -f script=.github/checks/light264.txt
+#   gh workflow run screenshots.yml -R arbelonson-source/belis-skylyrics --ref feat/light264B278 -f version=26.4 -f mod_ref=main -f script=.github/checks/light264.txt
+#   gh workflow run screenshots.yml -R arbelonson-source/belis-skylyrics --ref feat/light264B278 -f version=1.21.11 -f script=.github/checks/light264.txt
+# What to look for:
+# 1. light264-1-aurora-clouds, light264-1-nebula-clouds (night, render distance 6, fancy clouds, looking up past the
+#    curtains / the nebula's clouds): the vanilla clouds go on behind them on the branch (as on 1.21.11); on main the
+#    clouds stop in the shape of each curtain or nebula cloud in front of them.
+# 2. light264-2-sky-lyrics-behind-aurora (See through blocks off, Distance 160, so the Sky lyrics hang behind the
+#    aurora): every letter whole on the branch; on main the letters lose the bits a curtain, a sparkle or a shooting
+#    star crosses.
+# 3. A wall 10 blocks north between you and the Sky lyrics: red stained glass on the left, ice in the middle, water
+#    (held in by barriers) on the right.
+#    light264-3-glass-see-through (See through blocks on): the words drawn over all three, untinted, on all three runs.
+#    light264-3-glass-blocked (See through blocks off): on the branch and 1.21.11 the glass, ice and water hide the words
+#    behind them like any block; on main the words show through them, tinted red, pale or blue: the glass and water
+#    painted over them.
+#    light264-3-glass-blocked-fading (a burst of 10 frames 150 ms apart, See through blocks off; a line change may or
+#    may not fall in it): any frame where words fade, the same as light264-3-glass-blocked on each ref.
+# The game log must have no error from SkyLyrics.
+
+# A clear night that stays night; the lyrics pinned to the north
+cmd weather clear
+cmd time set midnight
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+set direction NORTH
+set layout LINES
+set placement SKY
+set sky AURORA
+set skyStrength 0.8
+set constellations false
+set shootingStars false
+set twinkle false
+set skyPulse false
+option clouds fancy
+option renderDistance 6
+sleep 15
+
+# 1. The clouds behind the aurora and the nebula
+look 258 -40
+sleep 4
+shot light264-1-aurora-clouds
+set sky NEBULA
+sleep 6
+shot light264-1-nebula-clouds
+
+# 2. The Sky lyrics behind the aurora
+set sky AURORA
+set shootingStars true
+set seeThroughBlocks false
+set distance 160
+look 180 -20
+sleep 6
+shot light264-2-sky-lyrics-behind-aurora
+set shootingStars false
+set distance 64
+set sky OFF
+option clouds off
+
+# 3. Up on a slab at y 120, a wall 10 blocks north: red stained glass, ice, and water held in by barriers
+cmd execute at @p run fill ~-2 119 ~-2 ~2 119 ~2 minecraft:stone
+cmd execute as @p at @s run tp @s ~ 120 ~ 180 -20
+sleep 4
+cmd execute at @p run fill ~-21 ~ ~-10 ~-8 ~40 ~-10 minecraft:red_stained_glass
+cmd execute at @p run fill ~-7 ~ ~-10 ~6 ~40 ~-10 minecraft:ice
+cmd execute at @p run fill ~7 ~-1 ~-11 ~22 ~41 ~-9 minecraft:barrier
+cmd execute at @p run fill ~8 ~ ~-10 ~21 ~40 ~-10 minecraft:water
+look 180 -25
+sleep 6
+set seeThroughBlocks true
+sleep 3
+shot light264-3-glass-see-through
+set seeThroughBlocks false
+sleep 3
+shot light264-3-glass-blocked
+burst light264-3-glass-blocked-fading 10 150
+wait burst light264-3-glass-blocked-fading wrote
+
+# Back as the test world starts
+set seeThroughBlocks true
+set direction FOLLOW
+option renderDistance 6
+look 0 -28
+sleep 2
