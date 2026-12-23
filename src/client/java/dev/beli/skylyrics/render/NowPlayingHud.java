@@ -1034,24 +1034,27 @@ public final class NowPlayingHud {
 
 	/**
 	 * The time is checked first, so no string is built for the text while no message is showing; while one shows, its
-	 * text is read once, not every frame (the bar and the card ask up to four times a frame, and servers keep one up).
+	 * text is read once a tick, not every frame (the bar and the card ask up to four times a frame, and servers keep one
+	 * up). Once a tick, as the time left moves on, so a message a mod changes in place is seen within a tick too.
 	 */
 	static boolean actionBarShowing(int ticksLeft, Component text) {
 		if (ticksLeft <= 0 || text == null) {
 			return false;
 		}
 		Object language = Language.getInstance();
-		if (text != actionBarText || language != actionBarLanguage) {
+		if (text != actionBarText || language != actionBarLanguage || ticksLeft != actionBarTicks) {
 			actionBarSays = actionBarShowing(ticksLeft, text.getString());
 			actionBarText = text;
 			actionBarLanguage = language;
+			actionBarTicks = ticksLeft;
 		}
 		return actionBarSays;
 	}
 
-	/** The last action bar message read, the language it was read in, and whether it says something. Render thread only. */
+	/** The last action bar message read, the language and time left it was read at, and whether it says something. Render thread only. */
 	private static @Nullable Component actionBarText;
 	private static @Nullable Object actionBarLanguage;
+	private static int actionBarTicks;
 	private static boolean actionBarSays;
 
 	/** An action bar message shows while it has time left and says something: servers send an empty one to clear it. */
