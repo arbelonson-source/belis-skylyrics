@@ -409,6 +409,8 @@ final class WorldWords {
 	private float rise = 1;
 	/** The line as given, to notice when it changes, and in capitals as shown. */
 	private @Nullable String lineRaw, lineText;
+	/** {@link #lineText}'s code points, taken once per line: every piece is cut out of them. */
+	private int[] lineCps = new int[0];
 	/** Whether new lines are written in capitals; a change shows from the next line on. */
 	private boolean capitals;
 	private List<int[]> lineChunks = List.of();
@@ -507,6 +509,7 @@ final class WorldWords {
 		spawned = 0;
 		lineRaw = null;
 		lineText = null;
+		lineCps = new int[0];
 		sentence = null;
 		last = null;
 		earlier.clear();
@@ -565,9 +568,9 @@ final class WorldWords {
 	}
 
 	/** Half the width, in text units times size, a piece will have: what a reversed stretch is measured with. */
-	private float nominalHalf(String text, List<int[]> chunks, int k, Font font, Style style) {
+	private float nominalHalf(List<int[]> chunks, int k, Font font, Style style) {
 		int[] c = chunks.get(k);
-		Display d = Display.of(new String(text.codePoints().toArray(), c[0], c[1] - c[0]), lineRtl);
+		Display d = Display.of(new String(lineCps, c[0], c[1] - c[0]), lineRtl);
 		float[] at = widths(d, font, style);
 		// spawn needs the same widths for this piece: keep them
 		lineDisplay[k] = d;
@@ -1158,7 +1161,7 @@ final class WorldWords {
 		lineAt = new float[lineChunks.size()][];
 		for (int k = 0; k < lineHalf.length; k++) {
 			if (lineRuns[k] != RUN_NONE) {
-				lineHalf[k] = nominalHalf(lineText, lineChunks, k, font, style);
+				lineHalf[k] = nominalHalf(lineChunks, k, font, style);
 			}
 		}
 	}
@@ -1173,6 +1176,7 @@ final class WorldWords {
 			line = index;
 			lineRaw = text;
 			lineText = text == null || !capitals ? text : capitals(text);
+			lineCps = lineText == null ? new int[0] : lineText.codePoints().toArray();
 			lineChunks = lineText == null ? List.of() : chunks(lineText);
 			bigPiece = lineText == null ? -1 : bigPiece(lineText, lineChunks, next());
 			lineWidth = Float.NaN;
@@ -1603,8 +1607,12 @@ final class WorldWords {
 		return at;
 	}
 
-	/** Lines up to this many letters measure every prefix whole, exactly as the game would; longer ones add up letters. */
-	private static final int WHOLE_PREFIXES = 400;
+	/**
+	 * Pieces up to this many letters measure every prefix whole, exactly as the game would; longer ones add up letters,
+	 * which is the same sum the game makes unless a formatting code ('§') sits in them. Kept small: measuring every
+	 * prefix costs the square of the length, and a 300-letter word with no spaces made the game stutter.
+	 */
+	private static final int WHOLE_PREFIXES = 32;
 
 	/**
 	 * Yaw and pitch new words gather round: where you look, or with a fixed direction that way, a little above the
@@ -1623,7 +1631,7 @@ final class WorldWords {
 
 	private void spawn(int[] chunk, float[] centre, Camera camera, @Nullable ClientLevel level, Font font, Style style,
 			long now) {
-		String piece = new String(lineText.codePoints().toArray(), chunk[0], chunk[1] - chunk[0]);
+		String piece = new String(lineCps, chunk[0], chunk[1] - chunk[0]);
 		int slot = lineChunks.indexOf(chunk);
 		Display d;
 		float[] at;

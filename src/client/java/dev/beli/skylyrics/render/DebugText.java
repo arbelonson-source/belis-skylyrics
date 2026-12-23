@@ -38,12 +38,56 @@ public final class DebugText {
 		if (!measures(SkyLyricsConfig.get(), NowPlayingHud.f3Open(mc))) {
 			return;
 		}
-		int[] widths = new int[lines.size()];
-		for (int i = 0; i < widths.length; i++) {
-			String line = lines.get(i);
-			widths[i] = line == null || line.isEmpty() ? -1 : width.applyAsInt(line);
+		long now = System.nanoTime();
+		Frame frame = frame(mc, guiWidth, mc.getWindow().getGuiScaledHeight());
+		record((leftColumn ? LEFT : RIGHT).boxes(lines, leftColumn, frame, width, now), leftColumn, now);
+	}
+
+	/** How long a line's width is trusted while its text stays the same: a font change shows within this. */
+	static final long REMEASURE_NS = 100_000_000L;
+
+	/** The left and right column's last widths (render thread only). */
+	static final Column LEFT = new Column(), RIGHT = new Column();
+
+	/**
+	 * One column's lines as last measured, so a frame of F3 only measures the lines whose text changed (the game has just
+	 * measured them all itself): most of F3 stays the same from one frame to the next. Every line is measured again at
+	 * least every {@link #REMEASURE_NS}, so a new font can't leave old widths behind.
+	 */
+	static final class Column {
+		private String[] lines = new String[0];
+		private int[] widths = new int[0];
+		private long measuredAt;
+		private @Nullable Frame frame;
+		private float[][] boxes = new float[0][];
+
+		/** This column's line boxes for the game's {@code lines} in {@code frame}, the same as {@link DebugText#boxes(int[], boolean, Frame)}. */
+		float[][] boxes(List<String> lines, boolean leftColumn, Frame frame, ToIntFunction<String> width, long now) {
+			int n = lines.size();
+			boolean fresh = this.frame != null && now - measuredAt < REMEASURE_NS && n == this.lines.length;
+			if (!fresh) {
+				this.lines = new String[n];
+				measuredAt = now;
+			}
+			int[] widths = new int[n];
+			boolean same = fresh && frame.equals(this.frame);
+			for (int i = 0; i < n; i++) {
+				String line = lines.get(i);
+				if (fresh && java.util.Objects.equals(line, this.lines[i])) {
+					widths[i] = this.widths[i];
+					continue;
+				}
+				widths[i] = line == null || line.isEmpty() ? -1 : width.applyAsInt(line);
+				this.lines[i] = line;
+				same = same && widths[i] == this.widths[i];
+			}
+			if (!same) {
+				this.boxes = DebugText.boxes(widths, leftColumn, frame);
+				this.widths = widths;
+				this.frame = frame;
+			}
+			return this.boxes;
 		}
-		record(boxes(widths, leftColumn, frame(mc, guiWidth, mc.getWindow().getGuiScaledHeight())), leftColumn, System.nanoTime());
 	}
 
 	/**
