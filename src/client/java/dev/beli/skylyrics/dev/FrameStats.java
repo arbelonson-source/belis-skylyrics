@@ -5,7 +5,8 @@ import java.util.Locale;
 
 /**
  * The test hook's {@code frames <label> <seconds>}: the time between successive rendered frames, kept free of Minecraft so
- * the arithmetic can be tested. The 95th percentile is the nearest rank: sorted, the value 95 % of the frames are at or under.
+ * the arithmetic can be tested. Percentiles are the nearest rank: sorted, the 95th is the value 95 % of the frames are at or
+ * under; the 50th is the median.
  */
 final class FrameStats {
 	static final int MAX_SECONDS = 600;
@@ -61,13 +62,24 @@ final class FrameStats {
 	}
 
 	double percentile95Ms() {
+		return percentileMs(95);
+	}
+
+	/** The nearest-rank percentile ({@code 1..100}) of the frames in milliseconds; 0 with no frames. */
+	double percentileMs(int percent) {
 		if (count == 0) {
 			return 0;
 		}
 		long[] sorted = Arrays.copyOf(nanos, count);
 		Arrays.sort(sorted);
-		int rank = (int) Math.ceil(0.95 * count); // 1-based nearest rank
-		return sorted[rank - 1] / 1_000_000.0;
+		return nearestRank(sorted, percent) / 1_000_000.0;
+	}
+
+	/** The value at the 1-based rank ceil(percent/100 * n) of a sorted array (at least the first). */
+	private static long nearestRank(long[] sorted, int percent) {
+		// whole-number maths: 0.95 * 100 in doubles is 94.99999..., which would round a rank down
+		int rank = (int) ((percent * (long) sorted.length + 99) / 100);
+		return sorted[Math.max(rank, 1) - 1];
 	}
 
 	double maxMs() {
@@ -78,10 +90,23 @@ final class FrameStats {
 		return max / 1_000_000.0;
 	}
 
-	/** The one line a check reads: {@code FRAMES label=x frames=1200 avg_ms=8.31 p95_ms=11.02 max_ms=40.12}. */
+	/**
+	 * The one line a check reads: {@code FRAMES label=x frames=1200 avg_ms=8.31 p95_ms=11.02 max_ms=40.12 p50_ms=8.02
+	 * p99_ms=19.70}. The median and the 99th come last, so older checks' patterns on the first fields still match.
+	 */
 	String line(String label) {
-		return String.format(Locale.ROOT, "FRAMES label=%s frames=%d avg_ms=%.2f p95_ms=%.2f max_ms=%.2f",
-				label, count, averageMs(), percentile95Ms(), maxMs());
+		double p50 = 0;
+		double p95 = 0;
+		double p99 = 0;
+		if (count > 0) {
+			long[] sorted = Arrays.copyOf(nanos, count);
+			Arrays.sort(sorted); // once for all three
+			p50 = nearestRank(sorted, 50) / 1_000_000.0;
+			p95 = nearestRank(sorted, 95) / 1_000_000.0;
+			p99 = nearestRank(sorted, 99) / 1_000_000.0;
+		}
+		return String.format(Locale.ROOT, "FRAMES label=%s frames=%d avg_ms=%.2f p95_ms=%.2f max_ms=%.2f p50_ms=%.2f p99_ms=%.2f",
+				label, count, averageMs(), p95, maxMs(), p50, p99);
 	}
 
 	/**
