@@ -1,5 +1,6 @@
 package dev.beli.skylyrics.render;
 
+import java.lang.ref.WeakReference;
 import java.util.function.IntSupplier;
 
 import net.minecraft.client.Camera;
@@ -27,16 +28,52 @@ public final class Visibility {
 	static final int HIDE_AT = 6;
 	static final int SHOW_AT = 9;
 	private static final long CHECK_NS = 250_000_000L;
-	private static long checkedAt;
-	private static boolean underground;
+	private static final Cover COVER = new Cover();
 
 	private Visibility() {
 	}
 
 	/** Forget the cached cave answer (joining or leaving a world), so the next frame asks the new world. */
 	static void forget() {
-		checkedAt = System.nanoTime() - CHECK_NS;
-		underground = false;
+		COVER.forget();
+	}
+
+	/** One step of the cave answer: the new answer, given the last one in the same level ({@code was}). */
+	@FunctionalInterface
+	interface Step {
+		boolean next(boolean was);
+	}
+
+	/**
+	 * The cave answer, worked out at most every {@link #CHECK_NS} and kept with the level it was worked out in. The
+	 * hysteresis of {@link #underground(boolean, int)} is about walking out of a cave: it holds only in the same level. A
+	 * dimension change brings a new level (the Nether, the End and back are each a new one), and a cave you left the
+	 * Overworld from said nothing about where you came back: from a stronghold through the End to your bed under a tree,
+	 * or out of another portal under a partial roof, Hide in caves kept the lyrics hidden at sky light 7 and 8 until 9.
+	 * The level is held weakly, so one left behind can still be freed while the answer isn't asked there.
+	 */
+	static final class Cover {
+		private WeakReference<Object> level = new WeakReference<>(null);
+		private long checkedAt;
+		private boolean underground;
+
+		boolean underground(Object in, long now, Step step) {
+			boolean sameLevel = level.get() == in;
+			if (!sameLevel || now - checkedAt >= CHECK_NS) {
+				if (!sameLevel) {
+					level = new WeakReference<>(in);
+				}
+				checkedAt = now;
+				underground = step.next(sameLevel && underground);
+			}
+			return underground;
+		}
+
+		/** Start over: the next answer is worked out fresh, without the last one. */
+		void forget() {
+			level = new WeakReference<>(null);
+			underground = false;
+		}
 	}
 
 	/**
@@ -124,14 +161,11 @@ public final class Visibility {
 	}
 
 	private static boolean underground(ClientLevel level, Camera camera) {
-		long now = System.nanoTime();
-		if (now - checkedAt >= CHECK_NS) {
-			checkedAt = now;
+		return COVER.underground(level, System.nanoTime(), was -> {
 			BlockPos at = camera.blockPosition();
 			boolean inWater = camera.getFluidInCamera() == FogType.WATER;
-			underground = underground(underground, skyLight(level, at), inWater, inWater ? surfaceSkyLight(level, at) : 0);
-		}
-		return underground;
+			return underground(was, skyLight(level, at), inWater, inWater ? surfaceSkyLight(level, at) : 0);
+		});
 	}
 
 	private static final int SURFACE_SEARCH = 64;
