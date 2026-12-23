@@ -200,8 +200,13 @@ public final class LyricsRenderer {
 	private boolean light;
 	private float visibility;
 	private float daylight;
-	/** How much of the open sky the camera sees, 0 to 1, eased like the daylight so a doorway doesn't flicker. */
+	/**
+	 * How much of the open sky is behind the words (see {@link BehindWords}), 0 to 1, eased like the daylight so a doorway
+	 * doesn't flicker.
+	 */
 	private float skyView = 1;
+	/** The sky light behind the words, looked at a few times a second. */
+	private final BehindWords behindWords = new BehindWords();
 	/** The noon darkening of the look in use, and the settings and time it was worked out for. */
 	private float lookInk;
 	private @Nullable SkyLyricsConfig lookInkCfg;
@@ -267,6 +272,7 @@ public final class LyricsRenderer {
 		SkyEffects.forgetStars();
 		WorldWords.forgetPlayers();
 		Visibility.forget();
+		behindWords.forget();
 	}
 
 	/** You joined a world: its first song title floats up again. A dimension change within a world doesn't count. */
@@ -276,6 +282,7 @@ public final class LyricsRenderer {
 		// The arc lines' spots belong to the last world's view too
 		arcAnchors.clear();
 		Visibility.forget();
+		behindWords.forget();
 	}
 
 	/** Forget where the lyrics were anchored, so the next frame starts them where you look now (Lazy follow). */
@@ -469,7 +476,7 @@ public final class LyricsRenderer {
 				&& !Visibility.hiddenByChoice(mc, cfg, tracker.playing()) && !Visibility.hidden(mc, cfg);
 		visibility = approach(visibility, want ? 1 : 0, dt * 3f);
 		updateColor(cfg, dt, now, shown.indexAt(time));
-		updateDaylight(mc, camera, dt);
+		updateDaylight(mc, cfg, camera, shown.indexAt(time), now, dt);
 		updateAnchor(cfg, camera, dt);
 		// Every layout, so the crosshair, sky and hat flashes follow the lines even where nothing here animates them
 		clock.frame(visibility > 0.01f && !shown.isEmpty(), shown.instrumental(), shown.indexAt(time), now, ANIM_NS);
@@ -3141,7 +3148,27 @@ public final class LyricsRenderer {
 		return dev.beli.skylyrics.util.LineBreaks.pieces(word);
 	}
 
-	private void updateDaylight(Minecraft mc, Camera camera, float dt) {
+	/**
+	 * Where the words being sung sit around the camera, as yaw and pitch: the Lines' anchor, or the Arc line's own spot
+	 * (as last frame placed them). Where there is none yet, or for the World words, where you look.
+	 */
+	private float[] wordsDirection(SkyLyricsConfig cfg, Camera camera, int index) {
+		float yaw = anchorYaw, pitch = anchorPitch;
+		if (cfg.layout == Layout.ARC) {
+			ArcAnchor at = arcAnchors.get(index);
+			if (at != null) {
+				yaw = at.yaw;
+				pitch = at.pitch;
+			}
+		}
+		if (cfg.layout == Layout.WORLD || !Float.isFinite(yaw) || !Float.isFinite(pitch)) {
+			yaw = camera.yRot();
+			pitch = camera.xRot();
+		}
+		return new float[] {yaw, pitch};
+	}
+
+	private void updateDaylight(Minecraft mc, SkyLyricsConfig cfg, Camera camera, int index, long now, float dt) {
 		ClientLevel level = mc.level;
 		float target = 0;
 		float sun = 0;
@@ -3153,7 +3180,13 @@ public final class LyricsRenderer {
 				target = daylight(height, level.getRainLevel(partial));
 			}
 			sun = sunUp(height);
-			view = skyView(Visibility.skyLight(level, camera.blockPosition()));
+			// By what is behind the words, not the shade at the camera: from the shade of a hall the words may sit over
+			// the bright view outside, and under the open sky over the dark inside of a cave
+			if (behindWords.due(now)) {
+				float[] at = wordsDirection(cfg, camera, index);
+				behindWords.light(BehindWords.behind(level, camera, at[0], at[1]));
+			}
+			view = skyView(behindWords.light());
 		}
 		sunlight = approach(sunlight, sun, dt * 2f);
 		skyView = approach(skyView, view, dt * 2f);
