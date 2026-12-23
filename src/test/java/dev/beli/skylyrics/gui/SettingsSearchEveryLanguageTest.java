@@ -49,6 +49,10 @@ class SettingsSearchEveryLanguageTest {
 		java.lang.reflect.Field f = dev.beli.skylyrics.SkyLyricsClient.class.getDeclaredField("spotify");
 		f.setAccessible(true);
 		f.set(s.get("mod"), spotify);
+		// The Performance card's Right now row reads the lyrics' frame rate from it: none drawn yet
+		dev.beli.skylyrics.render.LyricsRenderer renderer = SettingsScreenHarness.make(dev.beli.skylyrics.render.LyricsRenderer.class);
+		set(renderer, "budget", SettingsScreenHarness.make(Class.forName("dev.beli.skylyrics.render.FrameBudget")));
+		set(s.get("mod"), "renderer", renderer);
 		List<Found> out = new ArrayList<>();
 		List<List<Controls.Card>> tabs = new ArrayList<>();
 		for (int t = 0; t < TABS.length; t++) {
@@ -82,41 +86,112 @@ class SettingsSearchEveryLanguageTest {
 		Map<String, List<String>> sameNames = new LinkedHashMap<>();
 		int checked = 0;
 		Path dir = Files.createTempDirectory("skylyrics-search");
-		for (String code : languages()) {
-			dev.beli.skylyrics.media.SpotifyWebSource spotify = new dev.beli.skylyrics.media.SpotifyWebSource(() -> "", dir.resolve("login.json"));
-			try (InLanguage lang = InLanguage.of(code); SettingsScreenHarness s = new SettingsScreenHarness()) {
-				List<Found> rows = everyRow(s, spotify);
-				assertTrue(rows.size() > 50, code + ": only " + rows.size() + " rows");
-				Map<String, Integer> names = new HashMap<>();
-				for (Found f : rows) {
-					names.merge(key(f.row.label), 1, Integer::sum);
-				}
-				List<String> same = names.entrySet().stream().filter(e -> e.getValue() > 1).map(Map.Entry::getKey).sorted().toList();
-				if (!same.isEmpty()) {
-					sameNames.put(code, same);
-				}
-				for (Found f : rows) {
-					if (!f.row.shown() && !f.row.searchWhenHidden()) {
-						continue; // waits on another setting and is left out of the search on purpose
-					}
-					for (Map.Entry<String, String> typed : typings(f.row.label).entrySet()) {
-						checked++;
-						String problem = tryRow(s, f, typed.getValue());
-						if (problem != null) {
-							wrong.add(code + " " + f.where() + " typed " + typed.getKey() + " '" + typed.getValue() + "': " + problem);
-						}
-					}
-				}
-				if (!s.errors().isEmpty()) {
-					wrong.add(code + ": errors " + s.errors());
-				}
-			} finally {
-				spotify.close();
+		java.lang.reflect.Field instance = null;
+		for (java.lang.reflect.Field f : net.minecraft.client.Minecraft.class.getDeclaredFields()) {
+			if (java.lang.reflect.Modifier.isStatic(f.getModifiers()) && f.getType() == net.minecraft.client.Minecraft.class) {
+				f.setAccessible(true);
+				instance = f;
 			}
+		}
+		Object gameBefore = instance.get(null);
+		try {
+			for (String code : languages()) {
+				checked += checkLanguage(code, dir.resolve("login.json"), instance, wrong, sameNames);
+			}
+		} finally {
+			instance.set(null, gameBefore);
 		}
 		System.out.println("Settings search: " + checked + " names typed; the same name on several rows: " + sameNames);
 		assertTrue(checked > 21 * 50, "only " + checked + " names typed");
 		assertTrue(wrong.isEmpty(), wrong.size() + " misses:\n" + String.join("\n", wrong));
+	}
+
+	/** Every row's name typed in language {@code code}; how many were typed. */
+	private static int checkLanguage(String code, Path login, java.lang.reflect.Field instance, List<String> wrong,
+			Map<String, List<String>> sameNames) throws Exception {
+		int checked = 0;
+		dev.beli.skylyrics.media.SpotifyWebSource spotify = new dev.beli.skylyrics.media.SpotifyWebSource(() -> "", login);
+		try (InLanguage lang = InLanguage.of(code); SettingsScreenHarness s = new SettingsScreenHarness()) {
+			instance.set(null, game(s));
+			List<Found> rows = everyRow(s, spotify);
+			assertTrue(rows.size() > 50, code + ": only " + rows.size() + " rows");
+			Map<String, Integer> names = new HashMap<>();
+			for (Found f : rows) {
+				names.merge(key(f.row.label), 1, Integer::sum);
+			}
+			List<String> same = names.entrySet().stream().filter(e -> e.getValue() > 1).map(Map.Entry::getKey).sorted().toList();
+			if (!same.isEmpty()) {
+				sameNames.put(code, same);
+			}
+			for (Found f : rows) {
+				if (!f.row.shown() && !f.row.searchWhenHidden()) {
+					continue; // waits on another setting and is left out of the search on purpose
+				}
+				for (Map.Entry<String, String> typed : typings(f.row.label).entrySet()) {
+					checked++;
+					String problem = tryRow(s, f, typed.getValue());
+					if (problem != null) {
+						wrong.add(code + " " + f.where() + " typed " + typed.getKey() + " '" + typed.getValue() + "': " + problem);
+					}
+				}
+			}
+		} finally {
+			spotify.close();
+		}
+		return checked;
+	}
+
+	/**
+	 * The harness's game with what the Distance slider reads as it is laid out (its blocks follow the render distance, the
+	 * field of view and the window), so it can be on the search results' page.
+	 */
+	private static net.minecraft.client.Minecraft game(SettingsScreenHarness s) throws Exception {
+		java.lang.reflect.Field g = SettingsScreenHarness.class.getDeclaredField("game");
+		g.setAccessible(true);
+		net.minecraft.client.Minecraft game = (net.minecraft.client.Minecraft) g.get(s);
+		net.minecraft.client.Options options = SettingsScreenHarness.make(net.minecraft.client.Options.class);
+		set(options, "renderDistance", option(12));
+		set(options, "fov", option(70));
+		set(game, "options", options);
+		Object window = game.getWindow();
+		for (String size : new String[] {"width", "framebufferWidth", "screenWidth"}) {
+			trySet(window, size, 1280);
+		}
+		for (String size : new String[] {"height", "framebufferHeight", "screenHeight"}) {
+			trySet(window, size, 720);
+		}
+		return game;
+	}
+
+	@SuppressWarnings("unchecked")
+	private static net.minecraft.client.OptionInstance<Integer> option(int value) throws Exception {
+		net.minecraft.client.OptionInstance<Integer> option = SettingsScreenHarness.make(net.minecraft.client.OptionInstance.class);
+		set(option, "value", value);
+		return option;
+	}
+
+	private static void set(Object on, String name, Object value) throws Exception {
+		java.lang.reflect.Field f = null;
+		for (Class<?> c = on.getClass(); f == null && c != null; c = c.getSuperclass()) {
+			try {
+				f = c.getDeclaredField(name);
+			} catch (NoSuchFieldException e) {
+				// look in its parent
+			}
+		}
+		if (f == null) {
+			throw new NoSuchFieldException(name);
+		}
+		f.setAccessible(true);
+		f.set(on, value);
+	}
+
+	private static void trySet(Object on, String name, Object value) throws Exception {
+		try {
+			set(on, name, value);
+		} catch (NoSuchFieldException e) {
+			// this version's window hasn't got it
+		}
 	}
 
 	/** Types {@code text} in the search box on the first tab and presses Enter; what went wrong, or null. */
@@ -127,14 +202,21 @@ class SettingsSearchEveryLanguageTest {
 		List<Controls.Card> results = s.<List<List<Controls.Card>>>get("tabs").get(5);
 		boolean listed = results.stream().anyMatch(c -> c.rows().contains(f.row));
 		String problem = null;
+		int errors = s.errors().size();
 		if (!listed) {
 			problem = "not in the results";
 		} else {
 			s.key(SettingsScreenHarness.ENTER);
+			s.release(SettingsScreenHarness.ENTER); // or the next name's Enter is taken for this one held down
 			Object at = s.focus();
 			if (at != f.row && !(at instanceof Controls.Row r && key(r.label).equals(key(f.row.label)))) {
-				problem = "Enter went to " + (at instanceof Controls.Row r ? "'" + r.label + "'" : at);
+				problem = "Enter went to " + (at instanceof Controls.Row r ? "'" + r.label + "'" : at) + " (results: "
+						+ results.stream().flatMap(c -> c.rows().stream()).map(r -> r.label).toList() + ")";
 			}
+		}
+		if (s.errors().size() > errors) {
+			String e = s.errors().get(errors);
+			problem = (problem == null ? "" : problem + "; ") + "error: " + e.substring(0, Math.min(400, e.length()));
 		}
 		s.call("clearSearch");
 		s.set("focus", null);
