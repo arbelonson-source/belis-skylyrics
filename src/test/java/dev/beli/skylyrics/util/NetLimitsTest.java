@@ -22,12 +22,14 @@ import java.util.concurrent.atomic.AtomicLong;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import dev.beli.skylyrics.SameOnEveryVersion;
 
 /**
  * What the game's web requests do against a server that misbehaves, end to end over a real socket: one that accepts and says
  * nothing, one that trickles an endless body, one that sends an endless body at full speed. Every wait must end, and a big
  * body must be cut while it is read, not after it is all in memory.
  */
+@SameOnEveryVersion
 class NetLimitsTest {
 	private ServerSocket server;
 	private volatile boolean stop;

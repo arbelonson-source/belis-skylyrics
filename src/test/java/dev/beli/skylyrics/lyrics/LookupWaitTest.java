@@ -17,11 +17,13 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import dev.beli.skylyrics.media.Track;
+import dev.beli.skylyrics.SameOnEveryVersion;
 
 /**
  * A new song waits a short while before the lyrics site is asked, so skipping quickly through songs doesn't ask about every
  * song passed. The wait is a service setting, so these tests use their own (a long one where it must never end).
  */
+@SameOnEveryVersion
 class LookupWaitTest {
 	private static final String SYNCED = "[00:01.00]A made-up line\n[00:05.00]Another made-up line";
 	private static final long WAIT_MS = 1_500;

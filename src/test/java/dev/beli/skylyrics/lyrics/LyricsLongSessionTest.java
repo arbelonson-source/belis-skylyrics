@@ -14,8 +14,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import dev.beli.skylyrics.media.Track;
+import dev.beli.skylyrics.SameOnEveryVersion;
 
 /** 300 songs back to back: no collection the service holds (found by reflection, so a new one is checked too) grows with the song count. */
+@SameOnEveryVersion
 class LyricsLongSessionTest {
 	private static int held(LyricsService service) throws Exception {
 		int total = 0;

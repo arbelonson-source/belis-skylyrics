@@ -10,8 +10,10 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.Test;
+import dev.beli.skylyrics.SameOnEveryVersion;
 
 /** close() runs on the shutdown thread while the media thread may still be inside poll(). */
+@SameOnEveryVersion
 class MprisSourceCloseTest {
 	private static final String SLOW = "org.mpris.MediaPlayer2.slowapp";
 	private static final String GOOD = "org.mpris.MediaPlayer2.mpv";

@@ -26,11 +26,13 @@ import com.google.gson.JsonParser;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
+import dev.beli.skylyrics.SameOnEveryVersion;
 
 /**
  * The Windows reader when things come in an awkward order: a helper started again mid-song, a control pressed while the
  * first start is slow, a new song's timeline before its title, a pause written before its Paused.
  */
+@SameOnEveryVersion
 class WindowsMediaEdgeCasesTest {
 	private static final boolean WINDOWS = System.getProperty("os.name", "").toLowerCase(Locale.ROOT).startsWith("windows");
 

@@ -17,12 +17,14 @@ import org.junit.jupiter.api.io.TempDir;
 
 import dev.beli.skylyrics.media.DemoSource;
 import dev.beli.skylyrics.media.Track;
+import dev.beli.skylyrics.SameOnEveryVersion;
 
 /**
  * A browser or a Linux player often sends the song's length (or album) a moment after its title and artist. The song is
  * then asked about again with it, but it is still the same song: the lyrics on show stay while that runs, the same
  * lyrics again are kept as they are (the line on show doesn't start over), and other lyrics replace them cleanly.
  */
+@SameOnEveryVersion
 class LateDetailsTest {
 	private static final String ONE = "[00:01.00]A made-up line\n[00:05.00]Another made-up line";
 	private static final String TWO = "[00:02.00]A made-up line, other version\n[00:06.00]Another one";

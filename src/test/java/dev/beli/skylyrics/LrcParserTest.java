@@ -11,6 +11,7 @@ import dev.beli.skylyrics.lyrics.LrcParser;
 import dev.beli.skylyrics.lyrics.Lyrics;
 import dev.beli.skylyrics.media.DemoSource;
 
+@SameOnEveryVersion
 class LrcParserTest {
 	@Test
 	void parsesTimestampsInOrder() {

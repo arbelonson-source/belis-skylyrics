@@ -174,6 +174,13 @@ tasks.test {
 	// No unit test may load a native library (LWJGL's memory and image code): one that did crashed a Windows test JVM with an
 	// access violation (2026-11-22). A test that tries fails with IllegalCallerException; give it a pure-Java stand-in instead
 	jvmArgs("--illegal-native-access=deny")
+	// A class marked @SameOnEveryVersion runs only on the versions fullTestNodes names (stonecutter.gradle.kts), or on any
+	// version when --tests picks tests by hand. SameOnEveryVersionTest compares this version's Stonecutter output with src/.
+	val fullTests = sc.current.project in rootProject.extra["fullTestNodes"] as List<*>
+	val byHand = gradle.startParameter.taskRequests.any { "--tests" in it.args }
+	systemProperty("skylyrics.sameOnEveryVersion", if (fullTests || byHand) "run" else "skip")
+	systemProperty("skylyrics.activeVersion", sc.current.isActive)
+	systemProperty("skylyrics.generatedSources", layout.buildDirectory.dir("generated").get().asFile.absolutePath)
 	// Name every test in the log, so CI shows that the Windows ones really ran there
 	testLogging {
 		events("passed", "skipped", "failed")

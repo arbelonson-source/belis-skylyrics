@@ -23,6 +23,7 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.Test;
+import dev.beli.skylyrics.SameOnEveryVersion;
 
 /**
  * On a Mac (GitHub's macOS build), the real scripts: the main script with its {@code clean} handler, the app parts and
@@ -31,6 +32,7 @@ import org.junit.jupiter.api.Test;
  * build here. Spotify isn't installed on a test Mac and Music is closed, so Finder (always open on a Mac) stands in for a
  * running app, with made-up parts. Everything here skips itself off a Mac.
  */
+@SameOnEveryVersion
 class MacAppleScriptTest {
 	private static final String FINDER = "Finder";
 	/** A stand-in part starts like the real ones: an app that quit meanwhile is not asked anything. */

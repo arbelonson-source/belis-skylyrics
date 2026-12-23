@@ -22,6 +22,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import dev.beli.skylyrics.Fuzz;
+import dev.beli.skylyrics.SameOnEveryVersion;
 
 /**
  * What the music players hand over (D-Bus properties on Linux, the Windows helper's JSON lines, the Mac script's tab
@@ -29,6 +30,7 @@ import dev.beli.skylyrics.Fuzz;
  * positions and lengths of any size or sign. None of it may throw out of the readers or give a song the rest of the
  * mod can't show.
  */
+@SameOnEveryVersion
 class PlayerFuzzTest {
 	private static final Duration BOUND = Duration.ofSeconds(20);
 	/**

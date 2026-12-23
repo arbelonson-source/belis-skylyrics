@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import dev.beli.skylyrics.SameOnEveryVersion;
 
 /**
  * The painted skies (Synthwave, Moonlight) are built in layers: a dome with the plain colours of the sky, and nearer
@@ -19,6 +20,7 @@ import org.junit.jupiter.api.Test;
  * <p>
  * Left out: the stars, the Synthwave sun's face and the moon itself, small shapes of their own drawn over the sky.
  */
+@SameOnEveryVersion
 class PaintedSkyEvenFadeTest {
 	private static final float RADIUS = 100, PIXEL = 0.0012f;
 

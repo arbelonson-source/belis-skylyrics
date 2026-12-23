@@ -25,6 +25,11 @@ jobs:
         # branch splits the versions over three machines per system (buildShard in stonecutter.gradle.kts picks them).
         # main builds everything on one: it is the run that saves the Gradle cache, which then holds all versions
         shard: ${{ fromJSON(github.ref == 'refs/heads/main' && '["all"]' || '["1","2","3"]') }}
+        # GitHub has few macOS machines (in December 2026 jobs waited for one), so a branch uses two there: the tests
+        # marked @SameOnEveryVersion run on three versions only, which left a third of a macOS job's work
+        exclude:
+          - os: macos-15
+            shard: '3'
     runs-on: ${{ matrix.os }}
     # A stuck runner would otherwise hang for hours. In December 2026 a build took 18 (Linux), 20 (Windows) and 21-24
     # (macOS) minutes, and a slow macOS runner went over the old 30 twice on one pull request
@@ -52,7 +57,8 @@ jobs:
           if [ "${{ matrix.shard }}" = "all" ]; then
             ./gradlew build
           else
-            ./gradlew buildShard -Pshard=${{ matrix.shard }}/3
+            parts=3; [ "$RUNNER_OS" = "macOS" ] && parts=2
+            ./gradlew buildShard -Pshard=${{ matrix.shard }}/$parts
           fi
       - name: test the release latest-mark script
         if: matrix.os == 'ubuntu-24.04' && (matrix.shard == 'all' || matrix.shard == '1')
@@ -60,45 +66,19 @@ jobs:
       - name: check the music helper tests really ran
         if: matrix.os != 'macos-15'
         # The tests that drive the real PowerShell helper skip themselves when PowerShell isn't found, so check by name
-        # that they ran (on Windows also the test of the real Windows media controls). Counting skips broke each time
-        # a test with a POSIX stand-in helper (skipped on Windows) was added.
+        # that they ran (on Windows also the test of the real Windows media controls)
         run: |
           py=$(command -v python3 || command -v python)
           must="talksToTheHelper coversThatHangNeverMakeAPollLate aCoverIsReadAgainAfterAFewSeconds controlsNeverReachAnotherApp"
           if [ "$RUNNER_OS" = "Windows" ]; then must="$must readsTheRealWindowsMediaControls startsInAGameFolderWithALongPath savesCoversInAGameFolderWithALongPath startsInAGameFolderWithANonEnglishName savesCoversInAGameFolderWithANonEnglishName"; fi
-          for report in versions/*/build/test-results/test/TEST-dev.beli.skylyrics.media.WindowsMediaSourceTest.xml; do
-            grep -o '<testsuite [^>]*>' "$report"
-            "$py" - "$report" $must <<'PY'
-          import sys, xml.etree.ElementTree as ET
-          root = ET.parse(sys.argv[1]).getroot()
-          cases = {c.get('name').split('(')[0]: c for c in root.iter('testcase')}  # reports say "name()"
-          bad = [n for n in sys.argv[2:] if n not in cases or cases[n].find('skipped') is not None]
-          broken = [n for n, c in cases.items() if c.find('failure') is not None or c.find('error') is not None]
-          if bad or broken:
-              print('not run:', bad, 'failed:', broken)
-              sys.exit(1)
-          PY
-          done
+          "$py" .github/scripts/check-tests-ran.py WindowsMediaSourceTest $must
       - name: check the Mac script tests really ran
         if: matrix.os == 'macos-15'
         # The tests that run the real AppleScript through osascript skip themselves off a Mac (and when Music is open or
         # Finder isn't running), so check by name that they really ran here
         run: |
-          for pair in "MacMediaSourceTest:runsTheRealAppleScript musicPartLeavesAClosedMusicClosed limitedPartRunsOnAMac" \
-              "MacAppleScriptTest:mainWithNoAppsPrintsNothing mainLeavesAClosedMusicClosed aRealPollWhileMusicIsClosedShowsNothing mainCleansTheFieldsAPartReturns aPartThatFailsComesBackAsAnErrorLine theTimeLimitCutsAnAppThatIsSlowToAnswer theButtonScriptsCompileAndLeaveAClosedMusicClosed"; do
-            for report in versions/*/build/test-results/test/TEST-dev.beli.skylyrics.media.${pair%%:*}.xml; do
-              grep -o '<testsuite [^>]*>' "$report"
-              python3 - "$report" ${pair#*:} <<'PY'
-          import sys, xml.etree.ElementTree as ET
-          root = ET.parse(sys.argv[1]).getroot()
-          cases = {c.get('name').split('(')[0]: c for c in root.iter('testcase')}  # reports say "name()"
-          bad = [n for n in sys.argv[2:] if n not in cases or cases[n].find('skipped') is not None]
-          if bad:
-              print('not run:', bad)
-              sys.exit(1)
-          PY
-            done
-          done
+          python3 .github/scripts/check-tests-ran.py MacMediaSourceTest runsTheRealAppleScript musicPartLeavesAClosedMusicClosed limitedPartRunsOnAMac
+          python3 .github/scripts/check-tests-ran.py MacAppleScriptTest mainWithNoAppsPrintsNothing mainLeavesAClosedMusicClosed aRealPollWhileMusicIsClosedShowsNothing mainCleansTheFieldsAPartReturns aPartThatFailsComesBackAsAnErrorLine theTimeLimitCutsAnAppThatIsSlowToAnswer theButtonScriptsCompileAndLeaveAClosedMusicClosed
       - name: show failed tests as annotations
         # The annotations can be read through GitHub's API, which is easier to reach than the full log
         if: failure()

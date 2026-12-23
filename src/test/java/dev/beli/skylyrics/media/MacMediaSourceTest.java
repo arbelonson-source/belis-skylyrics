@@ -21,8 +21,10 @@ import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import dev.beli.skylyrics.SameOnEveryVersion;
 
 /** Everything here runs without a Mac: osascript's answers are made up. */
+@SameOnEveryVersion
 class MacMediaSourceTest {
 	/**
 	 * On a Mac (CI), the real thing: the AppleScript must compile and run. Spotify and Music aren't open on a

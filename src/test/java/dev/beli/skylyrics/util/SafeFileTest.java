@@ -19,7 +19,9 @@ import java.nio.file.attribute.PosixFilePermissions;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import dev.beli.skylyrics.SameOnEveryVersion;
 
+@SameOnEveryVersion
 class SafeFileTest {
 	@TempDir
 	Path dir;
