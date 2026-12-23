@@ -1478,6 +1478,12 @@ final class WorldWords {
 	 */
 	static @Nullable Solid solidHook;
 
+	/**
+	 * For tests: checks every spot the way it was before blocks were asked once (every half block, and a spot clearReach
+	 * found clear checked again), so a test can place the same words both ways, on the version it runs on, and compare.
+	 */
+	static boolean recheckHook;
+
 	private static java.util.function.ToDoubleFunction<String> measurer(Font font, Style style) {
 		java.util.function.ToDoubleFunction<String> hook = measureHook;
 		return hook != null ? hook : text -> LyricsFont.width(font, style, text);
@@ -1628,7 +1634,7 @@ final class WorldWords {
 			halfH = h;
 			// A spot clearReach brought the card in to was found clear there already, at the same size unless rounding says
 			// otherwise; only the spot it could not leave (blocked straight away) is still to be checked
-			boolean stuck = distance > CLOSEST && w * distance / meant == w * shrink && h * distance / meant == h * shrink ? false
+			boolean stuck = !recheckHook && distance > CLOSEST && w * distance / meant == w * shrink && h * distance / meant == h * shrink ? false
 					: buried(level, pos, dir, w * shrink, h * shrink);
 			if (stuck) {
 				if (sentence != null && (sentence != before || sentence.pieces <= 1)) {
@@ -1693,11 +1699,11 @@ final class WorldWords {
 					}
 				}
 				// Still where it was brought in to and found buried there, unless it was lifted clear
-				if (roomy != null && stuck) {
+				if (roomy != null && (recheckHook ? buried(level, pos, dir, w * shrink, h * shrink) : stuck)) {
 					// Only crowded places are in sight: better on top of another word (which makes way) than inside the roof
 					pos = roomy;
 					shrink = 1;
-				} else if (offView != null && pos.y > eye.y && stuck) {
+				} else if (offView != null && pos.y > eye.y && (recheckHook ? buried(level, pos, dir, w * shrink, h * shrink) : stuck)) {
 					pos = offView;
 					shrink = 1;
 				}
@@ -2179,7 +2185,8 @@ final class WorldWords {
 		halfH += BURY_STEP / 2;
 		// Check every half block across the face, so a step or a fence post between the corners still counts. A card with
 		// no width (the line of sight) is one column, not three on the same spot.
-		int across = halfW == 0 ? 0 : Math.max(1, Mth.ceil(halfW / BURY_STEP)), down = Math.max(1, Mth.ceil(halfH / BURY_STEP));
+		boolean once = !recheckHook;
+		int across = halfW == 0 && once ? 0 : Math.max(1, Mth.ceil(halfW / BURY_STEP)), down = Math.max(1, Mth.ceil(halfH / BURY_STEP));
 		// Half a block apart, neighbouring spots often fall in the same block: each block is asked once. Across the face the
 		// blocks only ever step one way, and each row is at the same height in every column, so a column in the same block
 		// column as the one before asks nothing new, nor a spot in the same block as the one under it.
@@ -2188,7 +2195,7 @@ final class WorldWords {
 		for (int i = -across; i <= across; i++) {
 			double side = across == 0 ? 0 : i * halfW / across;
 			int x = Mth.floor(pos.x + rightX * side), z = Mth.floor(pos.z + rightZ * side);
-			if (i > -across && x == lastX && z == lastZ) {
+			if (once && i > -across && x == lastX && z == lastZ) {
 				continue;
 			}
 			lastX = x;
@@ -2196,7 +2203,7 @@ final class WorldWords {
 			int lastY = 0;
 			for (int j = -down; j <= down; j++) {
 				int y = Mth.floor(pos.y + j * halfH / down);
-				if (j > -down && y == lastY) {
+				if (once && j > -down && y == lastY) {
 					continue;
 				}
 				lastY = y;

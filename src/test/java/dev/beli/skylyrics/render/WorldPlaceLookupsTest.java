@@ -160,37 +160,45 @@ class WorldPlaceLookupsTest {
 		}
 	}
 
-	/** A short fingerprint of the exact spots, so a single bit off anywhere shows. */
-	private static String fingerprint(String spots) {
-		long h = 1125899906842597L;
-		for (int i = 0; i < spots.length(); i++) {
-			h = 31 * h + spots.charAt(i);
-		}
-		return spots.chars().filter(c -> c == ';').count() + " words #" + Long.toHexString(h);
-	}
-
-	/** The spots and lookups the old checks gave for these runs (flowing seeds 1, 2, then scattered 1, 2). */
-	private static final String[] SPOTS = {"14 words #b336b415924405fa", "14 words #8ee25cab563149fb", "14 words #b21942b6689ee73e",
-			"14 words #fee3efde37424442"};
-	private static final long[] OLD_LOOKUPS = {226, 403, 370, 310};
-
+	/**
+	 * Every word placed by the old checks (each spot asked on its own, a spot found clear asked again) and by the new ones,
+	 * on the Minecraft version the test runs on. The spots can't be written down once: 26.4's Mth.sin and Mth.cos round
+	 * to the nearest table entry where 1.21.11's cut down, so the same seed points a word a hair differently there.
+	 */
 	@Test
 	void wordsLandWhereTheyDidWithFewerLookups() throws Exception {
 		StringBuilder report = new StringBuilder();
 		boolean same = true, fewer = true, busy = true;
+		String firstMoved = null;
 		for (int run = 0; run < 4; run++) {
-			long[] lookups = {0};
+			// Flowing seeds 1, 2, then scattered 1, 2
+			long[] oldLookups = {0}, lookups = {0};
+			String was;
+			WorldWords.recheckHook = true;
+			try {
+				was = sing(run < 2, run % 2 + 1, oldLookups);
+			} finally {
+				WorldWords.recheckHook = false;
+			}
 			String spots = sing(run < 2, run % 2 + 1, lookups);
-			String print = fingerprint(spots);
-			report.append("\n  run ").append(run).append(": \"").append(print).append("\" lookups ").append(lookups[0])
-					.append(" (was ").append(OLD_LOOKUPS[run]).append(')');
-			same &= print.equals(SPOTS[run]);
-			fewer &= lookups[0] < OLD_LOOKUPS[run];
+			report.append("\n  run ").append(run).append(": ").append(spots.chars().filter(c -> c == ';').count())
+					.append(" words, lookups ").append(lookups[0]).append(" (was ").append(oldLookups[0]).append(')');
+			if (!spots.equals(was) && firstMoved == null) {
+				String[] a = was.split(";"), b = spots.split(";");
+				for (int k = 0; k < Math.max(a.length, b.length) && firstMoved == null; k++) {
+					String before = k < a.length ? a[k] : "none", after = k < b.length ? b[k] : "none";
+					if (!before.equals(after)) {
+						firstMoved = "\n  run " + run + " word " + k + ": was " + before + ", now " + after;
+					}
+				}
+			}
+			same &= spots.equals(was);
+			fewer &= lookups[0] < oldLookups[0];
 			// The hill and the wall are in the way of some words, so the checks have work to do
-			busy &= lookups[0] > 100;
+			busy &= lookups[0] > 100 && was.chars().filter(c -> c == ';').count() >= 10;
 		}
-		assertTrue(same, "spots moved:" + report);
+		assertTrue(same, "spots moved:" + report + firstMoved);
 		assertTrue(fewer, "no fewer lookups:" + report);
-		assertTrue(busy, "too few lookups to say anything:" + report);
+		assertTrue(busy, "too few words or lookups to say anything:" + report);
 	}
 }
