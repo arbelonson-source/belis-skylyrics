@@ -1,0 +1,30 @@
+# Lyrics off for 10 s and on again, with the top bar and a night sky (Aurora) on (perf/offB271, J49: the bar and the sky
+# skip their per-frame work while off). Run on the branch and on main (this file is on neither):
+#   gh workflow run screenshots.yml --ref check/caveB267 -f version=1.21.11 -f mod_ref=perf/offB271 -f script=.github/checks/off-on.txt
+#   gh workflow run screenshots.yml --ref check/caveB267 -f version=1.21.11 -f mod_ref=main -f script=.github/checks/off-on.txt
+# off-1-on: before (bar with the line, Aurora). off-2-off: 3 s after Lyrics off: no bar line, no sky. off-3-back: 0.4 s
+# after Lyrics on again: bar and sky fading in with the CURRENT line (no line from before), same on both. off-4-later:
+# 3 s on: all back, the same as on main.
+cmd weather clear
+cmd time set midnight
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+set enabled true
+set layout LINES
+set sky AURORA
+set nowPlayingHud true
+set hudOnlyOnChange false
+set barLyrics true
+set recordCard false
+look 0 -25
+sleep 8
+shot off-1-on
+set enabled false
+sleep 3
+shot off-2-off
+sleep 7
+set enabled true
+sleep 0.4
+shot off-3-back
+sleep 3
+shot off-4-later
