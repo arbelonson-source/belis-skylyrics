@@ -842,7 +842,9 @@ final class WorldWords {
 	 * Which piece of a line is drawn big, so each line has one word that stands out like a sung highlight: any piece
 	 * but the first with a longer word in it (more than {@link #SHORT_WORD} letters; two little words travelling together,
 	 * like "in the", never count; a word's vowel signs count as letters), or for Chinese, Japanese and Korean a few
-	 * characters, picked by {@code roll} (0 to 1). Lines of fewer than three pieces have none.
+	 * characters, picked by {@code roll} (0 to 1). Hebrew and Arabic write no short vowels, so there a word of
+	 * {@link #SHORT_WORD} letters standing alone as its piece counts too ("ירח", "قمر"), but never in a pair ("אל ההר").
+	 * Lines of fewer than three pieces have none.
 	 */
 	static int bigPiece(String text, List<int[]> chunks, float roll) {
 		if (chunks.size() < 3) {
@@ -852,12 +854,14 @@ final class WorldWords {
 		List<Integer> fits = new ArrayList<>();
 		for (int i = 1; i < chunks.size(); i++) {
 			int letters = 0, word = 0, longest = 0;
-			boolean cjk = false;
+			boolean cjk = false, abjad = false, pair = false;
 			for (int c = chunks.get(i)[0]; c < chunks.get(i)[1]; c++) {
 				// A Hangul block is a whole syllable, so Korean counts like Chinese and Japanese
 				cjk |= cjk(cps[c]) || Character.UnicodeScript.of(cps[c]) == Character.UnicodeScript.HANGUL;
+				abjad |= abjad(cps[c]);
 				if (cps[c] == ' ') {
 					word = 0;
+					pair = true;
 				} else if (Character.isLetterOrDigit(cps[c])) {
 					letters++;
 					longest = Math.max(longest, ++word);
@@ -865,12 +869,20 @@ final class WorldWords {
 					longest = Math.max(longest, ++word);
 				}
 			}
-			boolean longer = cjk ? letters >= SHORT_LETTERS : longest > SHORT_WORD;
+			boolean longer = cjk ? letters >= SHORT_LETTERS : longest > SHORT_WORD || abjad && !pair && longest >= SHORT_WORD;
 			if (longer && letters <= BIG_MAX_LETTERS) {
 				fits.add(i);
 			}
 		}
 		return fits.isEmpty() ? -1 : fits.get(Math.min((int) (roll * fits.size()), fits.size() - 1));
+	}
+
+	/** A letter of a script written without its short vowels (Hebrew, Arabic, Syriac), whose three-letter words are whole words. */
+	private static boolean abjad(int cp) {
+		return switch (Character.UnicodeScript.of(cp)) {
+			case HEBREW, ARABIC, SYRIAC -> Character.isLetter(cp);
+			default -> false;
+		};
 	}
 
 	/**
