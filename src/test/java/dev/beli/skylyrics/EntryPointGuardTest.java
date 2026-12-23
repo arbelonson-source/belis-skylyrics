@@ -103,6 +103,50 @@ class EntryPointGuardTest {
 		assertEquals(List.of(), bare, "mixin handlers the game calls with neither Guard nor an '// unguarded: <why>' note");
 	}
 
+	/** A call a mixin makes under Guard: {@code Guard.run("name", () -> Owner.method(} or {@code Guard.run("name", Owner::method}. */
+	private static final Pattern GUARDED_CALL = Pattern.compile("Guard\\.(?:run|test)\\(\"[^\"]*\",\\s*(?:\\(\\)\\s*->\\s*([A-Z]\\w*\\.\\w+)\\(|([A-Z]\\w*::\\w+))");
+
+	/**
+	 * The scan above takes a handler as covered when any of its version branches has a Guard, so one version's branch could
+	 * drop it unseen (26.4's world-view hook captured the matrices bare while every other version guarded that call, and
+	 * the guarded fog line in the same handler made it pass). A call a mixin guards in one branch is guarded in every other.
+	 */
+	@Test
+	void aCallGuardedInOneVersionsBranchIsGuardedInEveryBranch() throws IOException {
+		List<String> bare = new ArrayList<>();
+		int guardedCalls = 0;
+		try (Stream<Path> files = Files.list(SOURCES.resolve("mixin"))) {
+			for (Path file : files.filter(f -> f.toString().endsWith(".java")).sorted().toList()) {
+				String className = file.getFileName().toString().replace(".java", "");
+				List<String> lines = Files.readAllLines(file, StandardCharsets.UTF_8);
+				Set<String> calls = new java.util.TreeSet<>();
+				for (String line : lines) {
+					Matcher m = GUARDED_CALL.matcher(line);
+					while (m.find()) {
+						String call = m.group(1) != null ? m.group(1) + "(" : m.group(2);
+						calls.add(call);
+						// a method reference and a call of the same method are the same call
+						calls.add(call.endsWith("(") ? call.substring(0, call.length() - 1).replace(".", "::") : call.replace("::", ".") + "(");
+					}
+				}
+				guardedCalls += calls.size();
+				for (int i = 0; i < lines.size(); i++) {
+					String line = lines.get(i).strip();
+					if (line.startsWith("*") || line.startsWith("/**") || line.startsWith("//") || line.contains("Guard.")) {
+						continue; // a comment, or the call under its Guard
+					}
+					for (String call : calls) {
+						if (line.contains(call)) {
+							bare.add(className + ":" + (i + 1) + " " + call + " without Guard");
+						}
+					}
+				}
+			}
+		}
+		assertTrue(guardedCalls >= 8, "found only " + guardedCalls / 2 + " guarded calls; the scan is not reading the mixins");
+		assertEquals(List.of(), bare, "a call guarded in one version's branch of a mixin and bare in another");
+	}
+
 	/**
 	 * Fabric's registrations in the client initializer. Each one's text runs from its {@code .register(} to the next one (at
 	 * most 700 characters; the sources hold every version's branch in comments, so brackets can't be matched).
