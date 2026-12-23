@@ -1,0 +1,39 @@
+# Minimal at noon from the back of a big open hall (9 wide, 6 tall, open to the south; player 6 blocks inside, sky light
+# about 9), words over the bright view. Batch 267 (fix/noonRoofB267) keeps Minimal's sung word pale when the camera is
+# under a roof; is it still readable over the bright view? Run on main and on main before batch 267:
+#   gh workflow run screenshots.yml --ref check/caveB267 -f version=1.21.11 -f mod_ref=main -f script=.github/checks/minimal-hall.txt
+#   gh workflow run screenshots.yml --ref check/caveB267 -f version=1.21.11 -f mod_ref=<main before 267> -f script=.github/checks/minimal-hall.txt
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+cmd weather clear
+look 0 0
+sleep 4
+set layout LINES
+set colorMode FIXED
+set color 16777215
+set smoothFont false
+set scriptFont false
+set boldFont false
+set roundFont false
+set depth false
+set size 0.75
+set glow 0
+set glowPick false
+set glowColor 16748504
+set pulse false
+set opacity 0.85
+set sky OFF
+set skyStrength 0.7
+set animation FADE
+set uppercase false
+set worldFlow false
+sleep 3
+shot mhall-1-open-sky
+cmd execute as @p at @s run fill ~-5 ~-1 ~-2 ~5 ~6 ~6 minecraft:stone
+cmd execute as @p at @s run fill ~-4 ~ ~-1 ~4 ~5 ~6 minecraft:air
+sleep 4
+shot mhall-2-looking-out
+look 180 0
+sleep 3
+shot mhall-3-looking-in
