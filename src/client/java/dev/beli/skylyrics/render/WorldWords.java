@@ -2645,6 +2645,9 @@ final class WorldWords {
 		return new float[] {yawOf(to), (from + at) / 2, halfAngle(halfWidth, flat), halfAngle(halfHeight, far) + Math.abs(from - at) / 2};
 	}
 
+	/** For tests, which have no level: the other players' boxes as {@link #players(ClientLevel, Vec3)} gives them, seen from the eye. */
+	static java.util.function.@Nullable Function<Vec3, List<float[]>> playersHook;
+
 	/** Scratch lists for {@link #separate}: filled and read inside one call, never kept (render thread only). */
 	private final List<float[]> nudgeSeen = new ArrayList<>();
 	private final List<Card> nudgeOrder = new ArrayList<>();
@@ -2659,7 +2662,8 @@ final class WorldWords {
 		// Players come first and never move, so a word in front of someone glides off them, even as they walk about
 		Minecraft mc = Minecraft.getInstance();
 		ClientLevel level = mc == null ? null : mc.level; // no game in the tests
-		List<float[]> people = avoidPlayers ? players(level, eye) : List.of();
+		java.util.function.Function<Vec3, List<float[]>> spots = playersHook;
+		List<float[]> people = !avoidPlayers ? List.of() : spots != null ? spots.apply(eye) : players(level, eye);
 		List<float[]> seen = nudgeSeen;
 		seen.clear();
 		// Words still being sung go first, so a fading word glides out of a new one's way instead of shoving it up the sky
