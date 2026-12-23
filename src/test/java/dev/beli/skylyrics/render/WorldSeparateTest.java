@@ -132,7 +132,7 @@ class WorldSeparateTest {
 
 	/**
 	 * A player standing still on a word: it dodges to the same place whatever the frame rate, and as far as before
-	 * (one push of the shorter way, up past a wide box). Numbers are what the old every-frame code gave.
+	 * (one push of the shorter way, up past a wide box).
 	 */
 	@Test
 	void aWordStillDodgesAPlayerTheSameWay() {
@@ -157,4 +157,155 @@ class WorldSeparateTest {
 		Vec3 open = dodged(20, 0.5f, 30, p -> false);
 		assertTrue(Math.hypot(open.x, open.z) > 0.05 && Math.abs(open.y) < 1e-9, "with no wall it steps aside: " + open);
 	}
+	// Two things in a word's way at once: the word must end where the old every-frame code put it. The pinned slides
+	// are what that code (before the once-a-tick change) gave for these very scenes.
+
+	/** A sung line's words, placed with nobody about, then keeping clear of players. */
+	private static WorldWords wordsOf(String line) {
+		WorldWords.measureHook = t -> t.length() * 4.0;
+		WorldWords words = new WorldWords();
+		words.seed(12345);
+		words.tune(7, 6, 1, 1, 1, false, true, false, 1);
+		words.players(false, false);
+		Camera camera = new Camera();
+		for (int c = 0; c <= line.length(); c++) {
+			words.update(0, line, c, false, Float.NaN, Float.NaN, camera, null, null, Style.EMPTY, 1_000_000_000L + c * 50_000_000L);
+		}
+		words.players(true, false);
+		return words;
+	}
+
+	private static void set(Object target, String name, Object value) {
+		try {
+			var f = target.getClass().getDeclaredField(name);
+			f.setAccessible(true);
+			f.set(target, value);
+		} catch (ReflectiveOperationException e) {
+			throw new AssertionError(e);
+		}
+	}
+
+	/** The card's patch of sky (yaw, pitch, half width, half height in degrees) seen from the eye, not risen. */
+	private static float[] patch(WorldWords words, Object card) {
+		float[] at = (float[]) get(card, "at");
+		float size = (Float) get(card, "size"), scale = (Float) get(words, "wordScale");
+		return WorldWords.footprint(at(card), 0, at[at.length - 1] * size * scale / 2, 5 * size * scale);
+	}
+
+	private static Vec3 slide(Object card) {
+		return (Vec3) get(card, "slide");
+	}
+
+	private static void near(Vec3 want, Vec3 got, double within, String what) {
+		String msg = String.format(java.util.Locale.ROOT, "%s: want %.6f %.6f %.6f, got %.6f %.6f %.6f", what, want.x, want.y, want.z, got.x, got.y, got.z);
+		assertTrue(Math.abs(want.x - got.x) <= within && Math.abs(want.y - got.y) <= within && Math.abs(want.z - got.z) <= within, msg);
+	}
+
+	/** Frames for whole ticks {@code from} (inclusive) to {@code to} (exclusive), {@code framesPerTick} frames each. */
+	private static void frames(WorldWords words, int from, int to, int framesPerTick) {
+		for (int t = from; t < to; t++) {
+			for (int f = 0; f < framesPerTick; f++) {
+				separate(words, T0 + t * TICK + f * (TICK / framesPerTick));
+			}
+		}
+	}
+
+	/**
+	 * A word between two players who stand closer together than it is wide: it can't get clear, so it settles where the
+	 * two pushes meet and stays there, as before (red before the fix: each frame's second push started from where the
+	 * first one put it, and the word drifted away from the eye for good, 8.1 to 10.6 blocks in a second).
+	 */
+	@Test
+	void aWordBetweenTwoPlayersStaysPut() {
+		for (int framesPerTick : new int[] {1, 20}) {
+			WorldWords words = oneWord();
+			Object card = cards(words).get(0);
+			float[] p = patch(words, card);
+			float off = p[2] * 0.5f + 2.5f;
+			List<float[]> two = List.of(new float[] {p[0] - off, p[1], 2.5f, 8.5f}, new float[] {p[0] + off - 1, p[1], 2.5f, 8.5f});
+			WorldWords.buriedHook = q -> false;
+			WorldWords.playersHook = eye -> two;
+			double far = at(card).length();
+			frames(words, 0, 20, framesPerTick);
+			Vec3 second = slide(card);
+			frames(words, 20, 40, framesPerTick);
+			near(second, slide(card), 1e-6, framesPerTick + " frames a tick: the same place after 1 s and after 2 s");
+			near(OLD_BETWEEN, slide(card), 1e-4, framesPerTick + " frames a tick: where the old code put it");
+			assertEquals(far, at(card).length(), 0.1, "about as far from the eye as it started");
+		}
+	}
+
+	/**
+	 * A word on top of an older word, with a player just past it: in its first frame it is pushed by both, one after
+	 * the other, and lands where the old code put it (red if the second push in a frame waits for the next step).
+	 */
+	@Test
+	void aWordUnderAPlayerAndAWordMovesForBothAtOnce() {
+		for (int framesPerTick : new int[] {1, 20}) {
+			WorldWords words = wordsOf("glowing ember");
+			List<Object> cs = cards(words);
+			assertTrue(cs.size() >= 2, "two words placed");
+			Object a = cs.get(0), b = cs.get(1);
+			Vec3 base = (Vec3) get(a, "pos");
+			set(b, "pos", base.add(WorldWords.sideStep(base, 2)));
+			float[] pb = patch(words, b);
+			List<float[]> one = List.of(new float[] {pb[0] + pb[2] + 1, pb[1], 2.5f, 8.5f});
+			WorldWords.buriedHook = q -> false;
+			WorldWords.playersHook = eye -> one;
+			separate(words, T0);
+			near(OLD_BOTH_FIRST_A, slide(a), 1e-4, framesPerTick + " frames a tick: the older word after the first frame");
+			near(OLD_BOTH_FIRST_B, slide(b), 1e-4, framesPerTick + " frames a tick: the newer word after the first frame");
+			frames(words, 1, 20, framesPerTick);
+			near(OLD_BOTH_A, slide(a), 1e-4, framesPerTick + " frames a tick: the older word after 1 s");
+			near(OLD_BOTH_B, slide(b), 1e-4, framesPerTick + " frames a tick: the newer word after 1 s");
+		}
+	}
+
+	/** Two words on top of each other, nobody near: with Slide apart the newer one glides clear, without it neither moves. */
+	@Test
+	void slideApartAloneStillPartsTwoWords() {
+		for (boolean apart : new boolean[] {true, false}) {
+			WorldWords words = wordsOf("glowing ember");
+			words.nudge(apart);
+			List<Object> cs = cards(words);
+			Object a = cs.get(0), b = cs.get(1);
+			Vec3 base = (Vec3) get(a, "pos");
+			set(b, "pos", base.add(WorldWords.sideStep(base, 2)));
+			WorldWords.buriedHook = q -> false;
+			WorldWords.playersHook = eye -> List.of();
+			frames(words, 0, 20, 20);
+			near(Vec3.ZERO, slide(a), 1e-9, "the older word stays");
+			near(apart ? OLD_APART : Vec3.ZERO, slide(b), apart ? 1e-4 : 1e-9, apart ? "the newer word, as before" : "Slide apart off: it stays too");
+		}
+	}
+
+	/**
+	 * Slide apart alone: a third word squeezed between two others that leave it no room settles where the old code
+	 * put it and stays there (red before the fix: it drifted away from the eye, 8.2 to 9.3 blocks in a second).
+	 */
+	@Test
+	void aWordSqueezedBetweenTwoWordsStaysPut() {
+		WorldWords words = wordsOf("glowing ember tides");
+		List<Object> cs = cards(words);
+		assertTrue(cs.size() >= 3, "three words placed");
+		Object a = cs.get(0), b = cs.get(1), c = cs.get(2);
+		Vec3 base = (Vec3) get(a, "pos");
+		float[] pa = patch(words, a);
+		set(b, "pos", base.add(WorldWords.sideStep(base, pa[2] * 2.6f)));
+		set(c, "pos", base.add(WorldWords.sideStep(base, pa[2] * 1.3f)));
+		WorldWords.buriedHook = q -> false;
+		WorldWords.playersHook = eye -> List.of();
+		double far = at(c).length();
+		frames(words, 0, 20, 20);
+		Vec3 second = slide(c);
+		frames(words, 20, 40, 20);
+		near(second, slide(c), 1e-6, "the same place after 1 s and after 2 s");
+		near(OLD_SQUEEZED, slide(c), 1e-4, "where the old code put it");
+		assertEquals(far, at(c).length(), 0.1, "about as far from the eye as it started");
+	}
+
+	/** Where the old every-frame code put the moved word in each scene above (the same at 1 and at 20 frames a tick). */
+	private static final Vec3 OLD_BETWEEN = new Vec3(0.626804, 0, 0.171946), OLD_SQUEEZED = new Vec3(0.312796, 0, 0.135824),
+			OLD_BOTH_FIRST_A = new Vec3(0.290967, 0, 0.079441), OLD_BOTH_FIRST_B = new Vec3(-0.913870, 0, -0.284131),
+			OLD_BOTH_A = OLD_BOTH_FIRST_A, OLD_BOTH_B = new Vec3(-1.613518, 0, -0.598685), OLD_APART = new Vec3(-1.202368, 0, -0.373828);
 }
