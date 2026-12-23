@@ -50,6 +50,29 @@ class ConfigOddFilesTest {
 		assertTrue(Files.exists(f), "the original stays until the next save");
 	}
 
+	/**
+	 * A file too big to load was still read whole by every save, to keep the settings it holds that this version doesn't
+	 * know: a huge one of those was written back each time, so the next start found the file too big again and every
+	 * change the player made was gone after a restart. Mutation: drop the size check in mergeWithDisk.
+	 */
+	@Test
+	void aSaveOverAFileFarBiggerThanSettingsSurvivesARestart() throws Exception {
+		Path f = dir.resolve("skylyrics.json");
+		Files.writeString(f, "{\"size\": 2.0, \"fromSomeTool\": \"" + "x".repeat((int) SafeFile.MAX_SETTINGS_FILE + 1000) + "\"}");
+		SkyLyricsConfig c = SkyLyricsConfig.load(f, SafeFile::readText);
+		c.size = 1.5f;
+		boolean[] read = {false};
+		c.reader = p -> {
+			read[0] = true;
+			return SafeFile.readText(p);
+		};
+		c.save(f);
+		assertFalse(read[0], "an oversized file is not read into memory by a save either");
+		assertFalse(SafeFile.tooBig(f, SafeFile.MAX_SETTINGS_FILE), "the save replaced it with a settings-sized file");
+		assertEquals(1.5f, SkyLyricsConfig.load(f, SafeFile::readText).size, 1e-6f, "the change is there after a restart");
+		assertTrue(Files.exists(dir.resolve("skylyrics.json.bad")), "the oversized file was kept as a copy at load");
+	}
+
 	/** The biggest file the game can write must stay under the limit, or a full settings file would be thrown away. */
 	@Test
 	void theBiggestSettingsFileTheGameWritesIsUnderTheLimit() throws Exception {
