@@ -1242,6 +1242,11 @@ public final class SkyLyricsConfig {
 	 * changed since then put over it (per song for the song timings). Null when nothing needs merging.
 	 */
 	private JsonObject mergeWithDisk(Path file, JsonObject mine, JsonObject baseOrNull) {
+		if (dev.beli.skylyrics.util.SafeFile.tooBig(file, dev.beli.skylyrics.util.SafeFile.MAX_SETTINGS_FILE)) {
+			// Not ours, and never read whole (see load, which kept a copy): what it holds written back would keep it too big,
+			// so every start would refuse it again and the player's changes would never survive a restart
+			return null;
+		}
 		String disk;
 		try {
 			disk = dev.beli.skylyrics.util.SafeFile.readText(file, reader != null ? reader : dev.beli.skylyrics.util.SafeFile::readText, 1, 0);
