@@ -56,7 +56,7 @@ class FrameStatsTest {
 	@Test
 	void noFramesGivesZeros() {
 		FrameStats stats = new FrameStats();
-		assertEquals("FRAMES label=none frames=0 avg_ms=0.00 p95_ms=0.00 max_ms=0.00", stats.line("none"));
+		assertEquals("FRAMES label=none frames=0 avg_ms=0.00 p95_ms=0.00 max_ms=0.00 p50_ms=0.00 p99_ms=0.00", stats.line("none"));
 	}
 
 	@Test
@@ -67,10 +67,48 @@ class FrameStatsTest {
 			FrameStats stats = new FrameStats();
 			stats.add(8_310_000L);
 			stats.add(11_020_000L);
-			assertEquals("FRAMES label=heavy frames=2 avg_ms=9.67 p95_ms=11.02 max_ms=11.02", stats.line("heavy"));
+			assertEquals("FRAMES label=heavy frames=2 avg_ms=9.67 p95_ms=11.02 max_ms=11.02 p50_ms=8.31 p99_ms=11.02", stats.line("heavy"));
 		} finally {
 			java.util.Locale.setDefault(before);
 		}
+	}
+
+	@Test
+	void medianAndNinetyNinthAreNearestRanks() {
+		FrameStats stats = new FrameStats();
+		for (int i = 1; i <= 200; i++) { // 1..200 ms: the median is the 100th, the 99th percentile the 198th
+			stats.add(i * MS);
+		}
+		assertEquals(100.0, stats.percentileMs(50), 1e-9);
+		assertEquals(198.0, stats.percentileMs(99), 1e-9);
+		assertEquals(190.0, stats.percentileMs(95), 1e-9);
+		assertEquals(2.0, stats.percentileMs(1), 1e-9); // ceil(0.01 * 200) = 2nd
+		assertEquals(200.0, stats.percentileMs(100), 1e-9);
+		assertEquals("FRAMES label=x frames=200 avg_ms=100.50 p95_ms=190.00 max_ms=200.00 p50_ms=100.00 p99_ms=198.00", stats.line("x"));
+	}
+
+	@Test
+	void oneSlowFrameInAHundredShowsInTheNinetyNinthNotTheMedian() {
+		FrameStats stats = new FrameStats();
+		for (int i = 0; i < 98; i++) {
+			stats.add(5 * MS);
+		}
+		stats.add(40 * MS);
+		stats.add(41 * MS);
+		// 100 frames: the 99th smallest is the 40 ms spike, the median stays at 5
+		assertEquals(5.0, stats.percentileMs(50), 1e-9);
+		assertEquals(40.0, stats.percentileMs(99), 1e-9);
+		assertEquals(5.0, stats.percentileMs(95), 1e-9);
+	}
+
+	@Test
+	void anOddCountsMedianIsTheMiddleFrame() {
+		FrameStats stats = new FrameStats();
+		stats.add(9 * MS);
+		stats.add(1 * MS);
+		stats.add(5 * MS);
+		assertEquals(5.0, stats.percentileMs(50), 1e-9); // ceil(1.5) = 2nd of 1, 5, 9
+		assertEquals(9.0, stats.percentileMs(99), 1e-9);
 	}
 
 	@Test

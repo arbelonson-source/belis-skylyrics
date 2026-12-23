@@ -34,9 +34,10 @@ import dev.beli.skylyrics.media.DemoSource;
  * {@code shot <name>} (saves the game frame alone to {@code screenshots/<name>.png}, without anything
  * the desktop draws on top), {@code uncap} (no frame limit, vsync or idle slowdown), {@code fps [seconds]} (logs the frame
  * rate over that long), {@code frames <label> <seconds>} (times every rendered frame for that long, 1 to 600 s, and logs
- * one line, {@code FRAMES label=<label> frames=<n> avg_ms=<x> p95_ms=<y> max_ms=<z>}: milliseconds from one frame's start to the
- * next's, the average, the 95th percentile and the longest; run {@code uncap} first, or the frame limit is what is measured; a script can
- * {@code wait FRAMES label=<label>} for it), {@code memory <label>} (collects garbage, then logs
+ * one line, {@code FRAMES label=<label> frames=<n> avg_ms=<x> p95_ms=<y> max_ms=<z> p50_ms=<m> p99_ms=<w>}: milliseconds from one frame's
+ * start to the next's, the average, the 95th percentile, the longest, the median and the 99th percentile; run {@code uncap} first, or the
+ * frame limit is what is measured; a script can {@code wait FRAMES label=<label>} for it), {@code skipdraw on|off} (skips SkyLyrics'
+ * drawing, see {@link SkipDraw}, so a {@code frames} run can be compared with and without it), {@code memory <label>} (collects garbage, then logs
  * {@code MEMORY label=<label> used_mb=<n> max_mb=<n> mod_threads=<n> threads=<n>}: the heap the game keeps, the threads named
  * SkyLyrics and all threads; compare it at the start, middle and end of a long run), {@code key <NAME> [ctrl] [shift] [alt]} (a key press and release on the open screen, plus the
  * typed character for letters, digits and space; names: A-Z, 0-9, F1-F25, TAB, ENTER, SPACE, ESCAPE, UP, DOWN, LEFT,
@@ -1329,6 +1330,11 @@ public final class DevTestHook {
 					//?}
 				}
 				case "frames" -> frames(arg);
+				case "skipdraw" -> {
+					boolean on = SkipDraw.parse(arg);
+					dev.beli.skylyrics.util.Guard.skipForTest(SkipDraw.names(on));
+					SkyLyricsClient.LOG.info("Test hook: skipdraw {}", on ? "on" : "off");
+				}
 				case "memory" -> memory(arg);
 				case "heap" -> {
 					for (String reading : MemoryCheck.readings(client, arg.strip().isEmpty() ? "now" : arg.strip())) {

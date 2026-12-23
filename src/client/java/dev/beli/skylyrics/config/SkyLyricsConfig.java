@@ -21,6 +21,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import dev.beli.skylyrics.media.SongNames080;
+import dev.beli.skylyrics.media.SongNames090;
 import dev.beli.skylyrics.media.Track;
 
 /** All settings, saved as config/skylyrics.json. Fields are read every frame, so keep them plain. */
@@ -919,8 +920,11 @@ public final class SkyLyricsConfig {
 		return keyed(track).key;
 	}
 
-	/** {@code key080}: the key 0.8.0 made for the song when it named it otherwise ({@link SongNames080}), else null. */
-	private record Keyed(Track track, String key, @Nullable String key080) {}
+	/**
+	 * {@code key080} and {@code key090}: the keys 0.8.0 and 0.9.0 made for the song when they named it otherwise
+	 * ({@link SongNames080}, {@link SongNames090}), else null.
+	 */
+	private record Keyed(Track track, String key, @Nullable String key080, @Nullable String key090) {}
 
 	/** The last track keys were made for, so the string work isn't repeated every frame. A stale one is harmless. */
 	private static volatile Keyed keyed;
@@ -933,18 +937,26 @@ public final class SkyLyricsConfig {
 		String key = makeKey(track);
 		Track named080 = SongNames080.named080(track);
 		String key080 = named080 == null ? null : makeKey(named080);
-		k = new Keyed(track, key, key.equals(key080) ? null : key080);
+		Track named090 = SongNames090.named090(track);
+		String key090 = named090 == null ? null : makeKey(named090);
+		k = new Keyed(track, key, key.equals(key080) ? null : key080, key.equals(key090) ? null : key090);
 		keyed = k;
 		return k;
 	}
 
 	/**
-	 * The key this song's timing is kept under: its own, or the one 0.8.0 made for it when only that one holds a timing (a
-	 * change is saved there too, so 0.8.0, started again, still finds it).
+	 * The key this song's timing is kept under: its own, or else the one 0.9.0 or (then) 0.8.0 made for it when that one holds
+	 * a timing (a change is saved there too, so that version, started again, still finds it).
 	 */
 	private String savedKey(Track track) {
 		Keyed k = keyed(track);
-		return k.key080 != null && !songOffsets.containsKey(k.key) && songOffsets.containsKey(k.key080) ? k.key080 : k.key;
+		if (songOffsets.containsKey(k.key)) {
+			return k.key;
+		}
+		if (k.key090 != null && songOffsets.containsKey(k.key090)) {
+			return k.key090;
+		}
+		return k.key080 != null && songOffsets.containsKey(k.key080) ? k.key080 : k.key;
 	}
 
 	/** Builds the key from scratch. */
@@ -969,7 +981,10 @@ public final class SkyLyricsConfig {
 		Keyed k = keyed(track);
 		songOffsets.remove(k.key); // re-adding moves it to the end, so the oldest songs get dropped first
 		if (k.key080 != null) {
-			songOffsets.remove(k.key080); // both names: one left behind would come back once the other is 0
+			songOffsets.remove(k.key080); // every name: one left behind would come back once the other is 0
+		}
+		if (k.key090 != null) {
+			songOffsets.remove(k.key090);
 		}
 		ms = Math.max(-MAX_SONG_OFFSET, Math.min(MAX_SONG_OFFSET, ms));
 		if (ms != 0) {
@@ -1242,6 +1257,11 @@ public final class SkyLyricsConfig {
 	 * changed since then put over it (per song for the song timings). Null when nothing needs merging.
 	 */
 	private JsonObject mergeWithDisk(Path file, JsonObject mine, JsonObject baseOrNull) {
+		if (dev.beli.skylyrics.util.SafeFile.tooBig(file, dev.beli.skylyrics.util.SafeFile.MAX_SETTINGS_FILE)) {
+			// Not ours, and never read whole (see load, which kept a copy): what it holds written back would keep it too big,
+			// so every start would refuse it again and the player's changes would never survive a restart
+			return null;
+		}
 		String disk;
 		try {
 			disk = dev.beli.skylyrics.util.SafeFile.readText(file, reader != null ? reader : dev.beli.skylyrics.util.SafeFile::readText, 1, 0);
