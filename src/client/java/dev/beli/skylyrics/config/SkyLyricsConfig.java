@@ -952,9 +952,8 @@ public final class SkyLyricsConfig {
 		return (track.artist() + " - " + track.title()).toLowerCase(Locale.ROOT).strip();
 	}
 
-	/** 0 for no song, and for one with no name of its own (an advert, a player that sends no title): those share one key. */
 	public int songOffset(Track track) {
-		return track.isNone() ? 0 : songOffsets.getOrDefault(savedKey(track), 0);
+		return track == Track.NONE ? 0 : songOffsets.getOrDefault(savedKey(track), 0);
 	}
 
 	/** Global timing plus this song's own. */
@@ -963,7 +962,7 @@ public final class SkyLyricsConfig {
 	}
 
 	public void setSongOffset(Track track, int ms) {
-		if (track.isNone()) {
+		if (track == Track.NONE) {
 			return;
 		}
 		String key = savedKey(track);

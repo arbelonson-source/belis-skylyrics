@@ -649,7 +649,7 @@ public final class SkyLyricsScreen extends Screen {
 				() -> cfg.syncOffsetMs, v -> cfg.syncOffsetMs = (int) Math.round(v), SkyLyricsScreen::seconds).narrateHint();
 		Row songTiming = new Slider(Tr.t("This song"), Tr.t("Added to Timing, for this song only"), -5000, 5000, 50,
 				() -> cfg.songOffset(tracker.track()), v -> cfg.setSongOffset(tracker.track(), (int) Math.round(v)),
-				SkyLyricsScreen::seconds).when(() -> !tracker.track().isNone()).searchOnlyWhenShown();
+				SkyLyricsScreen::seconds).when(() -> tracker.track() != Track.NONE).searchOnlyWhenShown();
 		Row demo = new Toggle(Tr.t("Demo song"), Tr.t("A built-in song for trying things out"),
 				() -> cfg.demoMode, v -> {
 					cfg.demoMode = v;
