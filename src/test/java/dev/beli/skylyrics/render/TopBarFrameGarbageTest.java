@@ -26,7 +26,7 @@ import dev.beli.skylyrics.media.Track;
  */
 class TopBarFrameGarbageTest {
 	private static final MethodHandles.Lookup LOOKUP;
-	private static final MethodHandle CURRENT_LINE, SONG_INFO, CONTENT_WIDTH, LAID, SIZES, TITLE_CUT, CLOCK_STYLE, SIZES_CLOCK, TEXT;
+	private static final MethodHandle CURRENT_LINE, SONG_INFO, CONTENT_WIDTH, LAID, SIZES, TITLE_CUT, CLOCK_STYLE, SIZES_CLOCK, TEXT, SUNG;
 
 	static {
 		try {
@@ -49,6 +49,7 @@ class TopBarFrameGarbageTest {
 					.asType(MethodType.methodType(Object.class, Font.class, Style.class, String.class, String.class, float.class));
 			CLOCK_STYLE = LOOKUP.findVirtual(sizes, "clockStyle", MethodType.methodType(Style.class)).asType(MethodType.methodType(Style.class, Object.class));
 			TEXT = LOOKUP.findVirtual(content, "text", MethodType.methodType(String.class)).asType(MethodType.methodType(String.class, Object.class));
+			SUNG = LOOKUP.findVirtual(content, "sung", MethodType.methodType(float.class)).asType(MethodType.methodType(float.class, Object.class));
 			SIZES_CLOCK = LOOKUP.findVirtual(sizes, "clock", MethodType.methodType(String.class)).asType(MethodType.methodType(String.class, Object.class));
 		} catch (ReflectiveOperationException e) {
 			throw new ExceptionInInitializerError(e);
@@ -111,6 +112,50 @@ class TopBarFrameGarbageTest {
 			long used = PausedSong.perFrame("Top bar, song name", () -> titleFrame(song));
 			assertTrue(used < 40, used + " bytes a frame");
 		}
+	}
+
+	/**
+	 * A playing song moves on every millisecond, but the bar's line looks different only when another word is sung: the
+	 * line it is given is made again only then, and colours the same words as one made fresh for that millisecond would.
+	 */
+	@Test
+	void aPlayingLineIsMadeAgainOnlyWhenAnotherWordIsSung() throws Throwable {
+		try (PausedSong song = new PausedSong()) {
+			for (boolean karaoke : new boolean[] {true, false}) {
+				song.cfg.karaoke = karaoke;
+				java.util.Set<Object> made = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+				float lastThrough = -1;
+				// The second line, from 5 to 9 seconds into the song, a millisecond at a time
+				for (long ms = 5000; ms < 9000; ms++) {
+					at(song, ms);
+					Object line = CURRENT_LINE.invokeExact(song.hud, song.cfg, PausedSong.LYRICS);
+					assertNotNull(line, "a line at " + ms);
+					made.add(line);
+					float through = song.hud.singingThrough(song.cfg);
+					assertTrue(through >= lastThrough, "how far through the line still moves on at " + ms);
+					lastThrough = through;
+					// A bar that never saw the millisecond before
+					NowPlayingHud fresh = new NowPlayingHud(song.tracker, song.service, null);
+					Object freshLine = CURRENT_LINE.invokeExact(fresh, song.cfg, PausedSong.LYRICS);
+					assertEquals((String) TEXT.invokeExact(freshLine), (String) TEXT.invokeExact(line));
+					assertEquals(fresh.singingThrough(song.cfg), through, "how far through at " + ms);
+					LineLayout words = LineLayout.build((String) TEXT.invokeExact(line), 1, 4, (piece, rtl) -> piece.length());
+					float sung = (float) SUNG.invokeExact(line), freshSung = (float) SUNG.invokeExact(freshLine);
+					for (int i = 0; i < words.size(); i++) {
+						assertEquals(words.sung(i, freshSung), words.sung(i, sung), "word " + i + " at " + ms);
+					}
+				}
+				assertTrue(lastThrough > 0.9f, "near the end of the line: " + lastThrough);
+				// "Every word is written in the stars above": 34 letters, each sung one at most once more
+				int most = karaoke ? 36 : 1;
+				assertTrue(made.size() <= most, made.size() + " lines made for 4000 milliseconds, karaoke " + karaoke);
+			}
+		}
+	}
+
+	private static void at(PausedSong song, long ms) throws Exception {
+		PausedSong.set(dev.beli.skylyrics.media.MediaTracker.class, song.tracker, "snapshot",
+				new dev.beli.skylyrics.media.Snapshot(PausedSong.TRACK, ms - LyricsRenderer.LEAD_MS, false, System.nanoTime()));
 	}
 
 	/** What is kept from frame to frame changes with what it was worked out from. */
