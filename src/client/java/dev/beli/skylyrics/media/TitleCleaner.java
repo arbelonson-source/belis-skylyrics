@@ -125,7 +125,7 @@ public final class TitleCleaner {
 	/** A web stream's address (a radio station's), not a file's ("file://"), a music app's ("spotify:") or none. */
 	private static final Pattern STREAM = Pattern.compile("(?i)(https?|mms[htu]?|rtsp|rtmp|icyx?)://");
 	/** A spaced dash: "Artist - Song" in a stream's title, "Song - Instrumental" in Spotify's. */
-	private static final Pattern SPACED_DASH = Pattern.compile("\\s+[" + DASHES + "]\\s+");
+	static final Pattern SPACED_DASH = Pattern.compile("\\s+[" + DASHES + "]\\s+");
 	/**
 	 * "01" in "01 - Intro.mp3", a file a web server sends under its own name: a track number, not an artist. Up to two digits
 	 * or a leading 0; a station plays bands called "311" or "112", so three digits are a name.

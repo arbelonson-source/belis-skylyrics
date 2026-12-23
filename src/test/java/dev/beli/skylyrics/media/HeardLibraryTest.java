@@ -283,6 +283,19 @@ class HeardLibraryTest {
 		assertEquals("spotify:track:abc", HeardLibrary.openableUri("spotify:track:abc", List.of("spotify")));
 	}
 
+	/** A song saved with a share link that names the country's language ("/intl-de/") still starts again in Spotify. */
+	@Test
+	void aSpotifyLinkWithALanguagePartStillOpensInTheApp() {
+		assertEquals("spotify:track:4uLU6hMCjMI75M1A2tKUQC",
+				HeardLibrary.openableUri("https://open.spotify.com/intl-de/track/4uLU6hMCjMI75M1A2tKUQC?si=1", List.of("spotify")));
+		assertEquals("spotify:track:4uLU6hMCjMI75M1A2tKUQC",
+				HeardLibrary.openableUri("https://open.spotify.com/intl-pt-BR/track/4uLU6hMCjMI75M1A2tKUQC", List.of("spotify")));
+		assertNull(HeardLibrary.openableUri("https://open.spotify.com/intl-de/track/4uLU6hMCjMI75M1A2tKUQC", List.of("file")));
+		// not a language part: not a song link
+		assertNull(HeardLibrary.openableUri("https://open.spotify.com/intl-deutsch/track/4uLU6hMCjMI75M1A2tKUQC", List.of("spotify")));
+		assertNull(HeardLibrary.openableUri("https://open.spotify.com/intl-de/album/4uLU6hMCjMI75M1A2tKUQC", List.of("spotify")));
+	}
+
 	@Test
 	void aDamagedFileIsKeptAsBadAndBadEntriesAreSkippedOneByOne() throws IOException {
 		for (String damaged : new String[] {"{\"songs\": [{\"title\": \"A\"", "[1,2,3]", "{\"songs\": 5}"}) {

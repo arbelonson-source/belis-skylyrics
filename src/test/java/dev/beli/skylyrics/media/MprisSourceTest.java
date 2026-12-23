@@ -324,6 +324,17 @@ class MprisSourceTest {
 		assertEquals("", MprisSource.songUri("spotify", ""));
 	}
 
+	/** Spotify's share links carry the country's language ("/intl-de/", "/intl-pt-BR/"): the same song id. */
+	@Test
+	void spotifyWebAddressWithALanguagePartBecomesItsSongId() {
+		assertEquals("spotify:track:X", MprisSource.songUri("spotify", "https://open.spotify.com/intl-de/track/X"));
+		assertEquals("spotify:track:X", MprisSource.songUri("spotify", "https://open.spotify.com/intl-pt-BR/track/X?si=abc"));
+		assertEquals("spotify:episode:E1", MprisSource.songUri("spotify", "https://open.spotify.com/intl-ja/episode/E1"));
+		// anything else in that place is not a language part
+		assertEquals("https://open.spotify.com/intl-deutsch/track/X", MprisSource.songUri("spotify", "https://open.spotify.com/intl-deutsch/track/X"));
+		assertEquals("https://open.spotify.com/user/track/X", MprisSource.songUri("spotify", "https://open.spotify.com/user/track/X"));
+	}
+
 	@Test
 	void twoSameNamedSpotifyDesktopSongsAreToldApart() {
 		Track a = new Track("Interlude", "Made Up Band", "Album", 60_000, "", "spotify", MprisSource.songUri("spotify", "https://open.spotify.com/track/X"));

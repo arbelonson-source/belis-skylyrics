@@ -62,6 +62,7 @@ This release adds Minecraft 26.4 and 26.4.1, Japanese, Chinese and Korean menus 
 - **Redirects into your home network.** A lyrics or cover site that sends SkyLyrics on to a name whose address is written in IPv6 dress around a home-network or this-computer address (`::ffff:192.168.1.1`, say) is now refused like a plain home-network address, so such a redirect can no longer reach your router or other devices at home. *(tested only)*
 - **Commas and full stops in Hebrew and Arabic lines.** A number or an English word with punctuation after it in a Hebrew or Arabic line ("2024," or "Hi!") now has the comma or "!" on its left, the way the line reads, instead of on its right, in every layout and in the top bar. *(tested only)*
 - **Song timings saved in 0.9.0 kept.** Some browser videos are now read with another artist or title than 0.9.0 gave them (a Portuguese "(Clipe Oficial)" left off, "Artist ‐ Song" split at less common dashes and a full-width "｜", a Chinese "Artist【Song】" video named by its song), so the timing you saved for such a song in 0.9.0 was no longer found. It is now found under its 0.9.0 name too, as timings saved in 0.8.0 already were. *(tested only)*
+- **Untagged files with other dashes.** A song with no tags, named only by its file, is now split into band and song at the other dashes titles use (‐, −, －, ―, ‒), not only at -, – and —, on Linux and Windows. *(tested only)*
 
 ### Not finished yet on Minecraft 26.4
 
