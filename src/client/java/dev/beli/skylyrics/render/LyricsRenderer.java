@@ -2045,8 +2045,9 @@ public final class LyricsRenderer {
 		}
 
 		/**
-		 * How much of the day's dark glow this frame has: the daylight, but only as far as the camera sees the open sky.
-		 * Under a roof or in a cave the screen behind the words is dark, so the glow is light there, as at night.
+		 * How much of the day's dark glow this frame has: the daylight, but only as far as the words are over the open sky
+		 * ({@link #skyView}). Over a ceiling, a wall or the inside of a cave the screen behind them is dark, so the glow is
+		 * light there, as at night.
 		 */
 		private float glowDay;
 
