@@ -126,11 +126,23 @@ final class TopBarLayout {
 	 */
 	static float[] barBox(float guiWidth, float size, float pill, float clockW, boolean clock, float statsW, boolean stats,
 			float top) {
+		float bottom = top + PILL_H;
+		return new float[] {boxLeft(guiWidth, size, pill, clockW, clock), bottom - PILL_H * size, boxRight(guiWidth, size, pill, statsW, stats),
+				bottom};
+	}
+
+	/** The bar's box's left edge in screen units, clock and all, drawn {@code size} times bigger about the screen's middle. */
+	private static float boxLeft(float guiWidth, float size, float pill, float clockW, boolean clock) {
 		float mid = guiWidth / 2f;
 		float left = mid - pill / 2f - (clock ? CLOCK_GAP + clockW : 0);
+		return mid + (left - mid) * size;
+	}
+
+	/** The bar's box's right edge in screen units, stats and all, drawn {@code size} times bigger about the screen's middle. */
+	private static float boxRight(float guiWidth, float size, float pill, float statsW, boolean stats) {
+		float mid = guiWidth / 2f;
 		float right = mid + pill / 2f + (stats ? STATS_GAP + statsW : 0);
-		float bottom = top + PILL_H;
-		return new float[] {mid + (left - mid) * size, bottom - PILL_H * size, mid + (right - mid) * size, bottom};
+		return mid + (right - mid) * size;
 	}
 
 	/**
@@ -139,8 +151,7 @@ final class TopBarLayout {
 	 */
 	static float[] topBarBox(float guiWidth, float size, float pill, float clockW, boolean clock, float statsW, boolean stats,
 			float top) {
-		float[] b = barBox(guiWidth, size, pill, clockW, clock, statsW, stats, top);
-		return new float[] {b[0], top, b[2], top + PILL_H * size};
+		return new float[] {boxLeft(guiWidth, size, pill, clockW, clock), top, boxRight(guiWidth, size, pill, statsW, stats), top + PILL_H * size};
 	}
 
 	/**

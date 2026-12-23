@@ -621,7 +621,7 @@ public final class NowPlayingHud {
 
 	/** {@link #f3Hides(boolean, boolean, float[], float[][], float[][])} with none of F3's charts showing. */
 	static boolean f3Hides(boolean atBottom, boolean f3Open, float @Nullable [] barBox, float @Nullable [][] f3Lines) {
-		return f3Hides(atBottom, f3Open, barBox, f3Lines, new float[0][]);
+		return f3Hides(atBottom, f3Open, barBox, f3Lines, NO_LINES);
 	}
 
 	/**

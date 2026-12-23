@@ -480,7 +480,7 @@ public final class RecordCard {
 
 	/** {@link #f3Covers(CardCorner, float[], boolean, float[][], float[][])} with none of F3's charts showing. */
 	static boolean f3Covers(CardCorner corner, float[] box, boolean f3Open, float @Nullable [][] f3Lines) {
-		return f3Covers(corner, box, f3Open, f3Lines, new float[0][]);
+		return f3Covers(corner, box, f3Open, f3Lines, NowPlayingHud.NO_LINES);
 	}
 
 	/**
