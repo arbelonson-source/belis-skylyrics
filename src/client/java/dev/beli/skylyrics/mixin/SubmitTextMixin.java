@@ -10,7 +10,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * On 26.4, hands the text the lyrics submit to {@link dev.beli.skylyrics.render.TextAfterWater} before vanilla sorts it
- * into a phase drawn before water, ice and stained glass (26.4 only; the plugin leaves this mixin out before). Optional
+ * into a phase drawn before water, ice and stained glass (26.4 only: on 1.21.9 to 26.3 it is empty, and before 1.21.9,
+ * which has no such class, the plugin leaves it out). Optional
  * (require = 0): a version or a mod that changes the method only brings back water painting over the words.
  */
 @Mixin(targets = "net.minecraft.client.renderer.SubmitNodeCollection")
