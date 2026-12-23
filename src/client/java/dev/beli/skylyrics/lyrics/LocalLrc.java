@@ -83,15 +83,27 @@ final class LocalLrc {
 			}
 			// A thread per read, not a pool: a pool's worker is still busy for a moment after its job ends, and a read started
 			// right then (Retry after editing the file) was turned away
+			AtomicBoolean ran = new AtomicBoolean();
 			FutureTask<@Nullable String> job = new FutureTask<>(() -> {
+				ran.set(true);
 				try {
 					return reader.apply(uri);
 				} finally {
-					running.set(false);
+					running.set(false); // before the answer is handed over, so the next read right after it gets its turn
 				}
 			});
 			try {
-				Thread t = new Thread(job, "SkyLyrics local lyrics file");
+				// A read called off before its thread got going (the song skipped right then) never runs at all: it is freed
+				// here instead, or it would count as hanging for the rest of the session and no song's file would be read again
+				Thread t = new Thread(() -> {
+					try {
+						job.run();
+					} finally {
+						if (!ran.get()) {
+							running.set(false);
+						}
+					}
+				}, "SkyLyrics local lyrics file");
 				t.setDaemon(true);
 				t.start();
 			} catch (RuntimeException | OutOfMemoryError e) {
