@@ -20,6 +20,7 @@ This release adds Minecraft 26.4 and 26.4.1, Japanese, Chinese and Korean menus 
 - **Easier to help from a pasted log.** Error lines in the game log now say which SkyLyrics version, layout, lyrics site and music reader were in use, so a pasted log is easier to help with; nothing personal is added. *(tested only)*
 - **Empty settings file now means "tell me", not "install".** If your SkyLyrics settings file is empty (a save cut short, say) or says `"updates": null`, SkyLyrics now only tells you when a new version is out, like it already does for a damaged file, instead of installing it by itself. A player with no settings file at all (a first start) still gets automatic installing. *(tested only)*
 - **"Romaji" is now called "Romaji / pinyin".** The setting always showed the small Latin-letter line under Chinese songs too (pinyin, when NetEase has it), so its name and description now say Japanese, Korean and Chinese. Nothing changes for your saved settings: if Romaji was on, it stays on. *(seen in a test game)*
+- **World words while the lyrics are hidden.** While the World lyrics are hidden (F1, Hide in caves, paused, a screen open), SkyLyrics no longer places their words in the world behind your back, which looked up blocks for nothing and could cause small stutters. When the lyrics show again, the words of the line being sung come up together, in front of where you are now. *(tested only)*
 
 ### Fixed
 
