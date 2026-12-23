@@ -265,6 +265,23 @@ class WorldWordsTest {
 	}
 
 	/**
+	 * Korean and Hindi lines keep their big word too: a Hangul block is a whole syllable, so a 2 or 3 block word is no
+	 * little word, and a Hindi word's vowel signs are part of how long it is ("छोटी" is long on screen though it has only
+	 * two letters). Hindi's little words ("के", "है") still never get it. (Made-up lines.)
+	 */
+	@Test
+	void koreanAndHindiLinesStillGetABigWord() {
+		for (String line : new String[] {"바람 속에 작은 배를 띄워 보내", "नदी के किनारे छोटी नाव चली"}) {
+			List<int[]> pieces = WorldWords.chunks(line);
+			for (float roll = 0; roll < 1; roll += 0.1f) {
+				assertTrue(WorldWords.bigPiece(line, pieces, roll) >= 1, "roll " + roll + ": no big word in " + line);
+			}
+		}
+		String little = "तू है ना यह सब";
+		assertEquals(-1, WorldWords.bigPiece(little, WorldWords.chunks(little), 0.5f), "only little Hindi words: none is big");
+	}
+
+	/**
 	 * One big word off really is off: no piece of the line gets the boost, whichever piece was picked, so each card is
 	 * the size its letters give it. On, only the picked piece is {@link WorldWords#BIG} times its size. (Off, words still
 	 * differ: longer ones are bigger, and scattered cards land 6.5 to 15 blocks away, which alone makes the same card

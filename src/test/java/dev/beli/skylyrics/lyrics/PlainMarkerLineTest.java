@@ -38,6 +38,19 @@ class PlainMarkerLineTest {
 		}
 	}
 
+	/** "[Instrumental]" alone is an instrumental as "(Instrumental)" is; a part name alone ("[Chorus]") is not. */
+	@Test
+	void untimedTextOfOnlyASquareBracketedMarkerIsAnInstrumental() {
+		for (String marker : new String[] {"[Instrumental]", "[Music]", "[Verse 1]\n[Instrumental Break]"}) {
+			Lyrics shown = LyricsService.parse(new LrclibClient.Result(null, marker, false), 180_000);
+			assertTrue(shown.isEmpty(), marker + " shows as a sung line");
+			assertTrue(shown.instrumental(), marker);
+		}
+		for (String parts : new String[] {"[Chorus]", "[Verse 1]\n[Chorus]"}) {
+			assertFalse(LrcParser.parsePlain(parts, 60_000).instrumental(), parts);
+		}
+	}
+
 	@Test
 	void wordsThatOnlyMentionAMarkerStay() {
 		Lyrics plain = LrcParser.parsePlain("an instrumental of the rain\n(softly) we go\nMusic", 60_000);
