@@ -242,7 +242,8 @@ final class WorldWords {
 		float face;
 		/** How many degrees of tilt were clipped at {@link #SWING_PITCH}, given back when you tilt the other way. */
 		float clip;
-		final long born;
+		/** When it went up; a card that waited undrawn ({@link #waiting}) goes up when it is first drawn. */
+		long born;
 		long goneAt = -1;
 		/** The colour it had when it started fading, kept so the next line's colour never washes over it, or -1. */
 		int goneRgb = -1;
@@ -260,6 +261,8 @@ final class WorldWords {
 		float lift = 1;
 		/** Part of a right-to-left line (Hebrew, Arabic), so it slides in from the right. */
 		boolean rtl;
+		/** Placed while catching up after the lyrics were hidden: not drawn until every word owed is placed (see {@link #update}). */
+		boolean waiting;
 		/** Where it's been nudged to, out of another word's way, and how far along it has glided there so far. */
 		Vec3 slide = Vec3.ZERO, slid = Vec3.ZERO;
 		/** When you last hit it, which way it was knocked, and how far and which way it spins. */
@@ -371,6 +374,10 @@ final class WorldWords {
 	private boolean visible = true;
 	/** Whether pieces of the line are due but unplaced since a hidden frame, still to come up as the words show again. */
 	private boolean unplaced;
+	/** Whether the words being placed now are owed since the lyrics were hidden, so they wait undrawn ({@link Card#waiting}). */
+	private boolean catching;
+	/** Whether some card is still waiting to be drawn. */
+	private boolean waiting;
 	/** Pieces read left to right in rows (the Flowing line setting) instead of scattering. */
 	private boolean flow;
 	private boolean hold = true;
@@ -1078,6 +1085,7 @@ final class WorldWords {
 	/** A new card goes up, with the white flash if one may begin now ({@link #flashStarts}). */
 	void land(Card card, long now) {
 		card.flashes = flashStarts(now);
+		card.waiting = catching;
 		cards.add(card);
 	}
 
@@ -1237,16 +1245,39 @@ final class WorldWords {
 		}
 		spawned = unplaced ? resumeFrom(spawned, due, over, !hold ? 1 : flow ? Integer.MAX_VALUE : maxCards)
 				: skipTo(spawned, due, fresh, over);
-		// Words owed since the lyrics were hidden come up RETURN_STEP a frame, in order, until caught up: a long line kept
-		// whole doesn't place them all in one long frame. Each frame they are owed resumeFrom runs again, so a line that
-		// ends or moves on meanwhile drops them just as it would have on the frame the lyrics showed again
+		// Words owed since the lyrics were hidden are placed RETURN_STEP a frame, in order, so a long line kept whole doesn't
+		// place them all in one long frame. Each frame they are owed resumeFrom runs again, so a line that ends or moves on
+		// meanwhile drops them as it would have on the frame the lyrics showed again. They wait undrawn and come up together
+		// once all are placed: a flowing line that starts over on a new row meanwhile never shows the row it left
 		int until = unplaced ? Math.min(due, spawned + RETURN_STEP) : due;
+		catching = unplaced;
 		unplaced = until < due;
 		for (; spawned < until; spawned++) {
 			if (!hold) {
 				letGo(now);
 			}
 			spawn(lineChunks.get(spawned), centre(fixedYaw, fixedPitch, camera.yRot(), camera.xRot(), gliding), camera, level, font, style, now);
+		}
+		waiting |= catching;
+		catching = false;
+		if (waiting && !unplaced) {
+			waiting = false;
+			boolean flash = false;
+			for (Card c : cards) {
+				flash |= c.waiting && c.flashes;
+			}
+			for (Card c : cards) {
+				if (c.waiting) {
+					// Its arrival (the fade in, pop, slide or drop) starts now that it is drawn, and all of them arrive
+					// together, with one flash if the first placed got one
+					c.waiting = false;
+					c.born = now;
+					c.flashes = flash;
+				}
+			}
+			if (flash) {
+				flashAt = now;
+			}
 		}
 		if (lineText == null || over) {
 			letGo(now);
@@ -1302,8 +1333,8 @@ final class WorldWords {
 
 	/**
 	 * Whether the words are drawn this frame. While they aren't, {@link #update} places no new word (it only keeps up
-	 * with the line), and once they are again the words still due are placed, {@link #RETURN_STEP} a frame. Call before
-	 * {@link #update}.
+	 * with the line), and once they are again the words still due are placed, {@link #RETURN_STEP} a frame, and drawn
+	 * together once all are placed. Call before {@link #update}.
 	 */
 	void visible(boolean on) {
 		visible = on;
@@ -3105,12 +3136,15 @@ final class WorldWords {
 		boolean noFlash = Calm.hideFlashes();
 		Card sung = null;
 		for (Card c : cards) {
-			if (c.goneAt < 0 && c.cutAt < 0 && !c.title) {
+			if (c.goneAt < 0 && c.cutAt < 0 && !c.title && !c.waiting) {
 				sung = c;
 			}
 		}
 		for (int i = 0; i < cards.size(); i++) {
 			Card c = cards.get(i);
+			if (c.waiting) {
+				continue;
+			}
 			float age = (now - c.born) / 1e9f;
 			float gone = c.goneAt < 0 ? 0 : (now - c.goneAt) / 1e9f;
 			boolean popping = arrival == WorldArrival.POP;

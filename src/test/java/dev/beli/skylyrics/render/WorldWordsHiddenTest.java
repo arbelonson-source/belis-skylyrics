@@ -56,11 +56,11 @@ class WorldWordsHiddenTest {
 		words.update(first ? 0 : 1, text, sung, false, 0f, 0f, camera, null, null, Style.EMPTY, (k + 1) * FRAME);
 	}
 
-	/** The words up and not on their way out, oldest first. */
+	/** The words drawn, up and not on their way out, oldest first. */
 	private static List<String> standing(WorldWords words) throws ReflectiveOperationException {
 		List<String> out = new ArrayList<>();
 		for (Object c : (List<?>) field(words, "cards")) {
-			if ((long) field(c, "goneAt") < 0 && (long) field(c, "cutAt") < 0 && !(boolean) field(c, "title")) {
+			if (shown(c)) {
 				int[] cps = ((LyricsRenderer.Display) field(c, "display")).cps();
 				out.add(new String(cps, 0, cps.length));
 			}
@@ -78,22 +78,35 @@ class WorldWordsHiddenTest {
 		return out;
 	}
 
-	/** Where the words up and not on their way out are, oldest first. */
+	/** Whether a card is a word drawn, up and not on their way out (one placed while catching up waits undrawn). */
+	private static boolean shown(Object c) throws ReflectiveOperationException {
+		return (long) field(c, "goneAt") < 0 && (long) field(c, "cutAt") < 0 && !(boolean) field(c, "title")
+				&& !(boolean) field(c, "waiting");
+	}
+
+	/** Where the words drawn, up and not on their way out, are, oldest first. */
 	private static List<Vec3> places(WorldWords words) throws ReflectiveOperationException {
 		List<Vec3> out = new ArrayList<>();
 		for (Object c : (List<?>) field(words, "cards")) {
-			if ((long) field(c, "goneAt") < 0 && (long) field(c, "cutAt") < 0 && !(boolean) field(c, "title")) {
+			if (shown(c)) {
 				out.add((Vec3) field(c, "pos"));
 			}
 		}
 		return out;
 	}
 
-	/** How many word cards were placed at {@code now}. */
-	private static int placedAt(WorldWords words, long now) throws ReflectiveOperationException {
+	/** Every card there now, to tell the ones placed next frame by. */
+	private static java.util.Set<Object> cards(WorldWords words) throws ReflectiveOperationException {
+		java.util.Set<Object> out = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+		out.addAll((List<?>) field(words, "cards"));
+		return out;
+	}
+
+	/** How many cards there are now that weren't {@code before}: the ones placed this frame. */
+	private static int placedSince(WorldWords words, java.util.Set<Object> before) throws ReflectiveOperationException {
 		int n = 0;
 		for (Object c : (List<?>) field(words, "cards")) {
-			if ((long) field(c, "born") == now) {
+			if (!before.contains(c)) {
 				n++;
 			}
 		}
@@ -266,9 +279,10 @@ class WorldWordsHiddenTest {
 
 	@Test
 	void showingAgainPlacesAFewWordsAFrameInTheSameOrderAndSpots() throws Exception {
-		// A Flowing line kept whole, hidden for most of it (F1, a screen): on return its eleven words due come up a few a
-		// frame instead of all in one frame (each placing looks up blocks, 0.05-0.5 ms a word), in the order and spots of a
-		// run that never hid, and all of them are up within a few frames
+		// A Flowing line kept whole, hidden for most of it (F1, a screen): on return its eleven words due are placed a few
+		// a frame instead of all in one frame (each placing looks up blocks, 0.05-0.5 ms a word), in the order and spots of
+		// a run that never hid, and come up together within a few frames. The line starts over on a new row meanwhile:
+		// the row it left, all cleared already in the never-hidden run, is never drawn
 		Sing sing = line(LONG, 0, 1.5f, false);
 		Camera camera = new Camera();
 		WorldWords seen = words(true, true, 7);
@@ -277,15 +291,24 @@ class WorldWordsHiddenTest {
 		for (int k = 0; k < 60; k++) {
 			sing.at(seen, camera, k);
 			hid.visible(k >= 40);
+			java.util.Set<Object> before = cards(hid);
 			sing.at(hid, camera, k);
 			if (k >= 40) {
-				int placed = placedAt(hid, (k + 1) * FRAME);
+				int placed = placedSince(hid, before);
 				assertTrue(placed <= WorldWords.RETURN_STEP, "frame " + k + ": at most " + WorldWords.RETURN_STEP
 						+ " words placed in a frame on return, not " + placed);
 				most = Math.max(most, placed);
 				caughtUp("frame " + k, standing(seen), standing(hid), k - 39);
 				if (!standing(seen).equals(standing(hid))) {
 					behind++;
+				} else if (k - 40 == behind) {
+					// The frame they come up: all arrive together now (fade in, slide), not part way through from when placed
+					for (Object c : (List<?>) field(hid, "cards")) {
+						if (shown(c)) {
+							assertEquals((k + 1) * FRAME, (long) field(c, "born"), "frame " + k + ": a word arrives as it comes up");
+							assertTrue((boolean) field(c, "flashes"), "frame " + k + ": the words coming up together flash together");
+						}
+					}
 				}
 			}
 		}
