@@ -829,8 +829,8 @@ final class WorldWords {
 	/**
 	 * Which piece of a line is drawn big, so each line has one word that stands out like a sung highlight: any piece
 	 * but the first with a longer word in it (more than {@link #SHORT_WORD} letters; two little words travelling together,
-	 * like "in the", never count), or for Chinese and Japanese a few characters, picked by {@code roll} (0 to 1). Lines
-	 * of fewer than three pieces have none.
+	 * like "in the", never count; a word's vowel signs count as letters), or for Chinese, Japanese and Korean a few
+	 * characters, picked by {@code roll} (0 to 1). Lines of fewer than three pieces have none.
 	 */
 	static int bigPiece(String text, List<int[]> chunks, float roll) {
 		if (chunks.size() < 3) {
@@ -842,11 +842,14 @@ final class WorldWords {
 			int letters = 0, word = 0, longest = 0;
 			boolean cjk = false;
 			for (int c = chunks.get(i)[0]; c < chunks.get(i)[1]; c++) {
-				cjk |= cjk(cps[c]);
+				// A Hangul block is a whole syllable, so Korean counts like Chinese and Japanese
+				cjk |= cjk(cps[c]) || Character.UnicodeScript.of(cps[c]) == Character.UnicodeScript.HANGUL;
 				if (cps[c] == ' ') {
 					word = 0;
 				} else if (Character.isLetterOrDigit(cps[c])) {
 					letters++;
+					longest = Math.max(longest, ++word);
+				} else if (sign(cps[c])) {
 					longest = Math.max(longest, ++word);
 				}
 			}
@@ -856,6 +859,28 @@ final class WorldWords {
 			}
 		}
 		return fits.isEmpty() ? -1 : fits.get(Math.min((int) (roll * fits.size()), fits.size() - 1));
+	}
+
+	/**
+	 * A vowel sign, virama or other mark of a script's own (Hindi "ि", "्", "ं"): part of how long a word is, as a letter
+	 * is. A mark that takes room of its own counts in any script; one drawn on a letter only in the Indic scripts, where
+	 * it is part of the syllable. Marks shared by every script (a Latin accent typed apart from its letter) and Hebrew,
+	 * Arabic or Thai points above and below a letter ("שֶׁל" is still a little word) don't count.
+	 */
+	private static boolean sign(int cp) {
+		int type = Character.getType(cp);
+		Character.UnicodeScript script = Character.UnicodeScript.of(cp);
+		if (script == Character.UnicodeScript.INHERITED || script == Character.UnicodeScript.COMMON) {
+			return false;
+		}
+		return type == Character.COMBINING_SPACING_MARK || type == Character.NON_SPACING_MARK && indic(script);
+	}
+
+	private static boolean indic(Character.UnicodeScript script) {
+		return switch (script) {
+			case DEVANAGARI, BENGALI, GURMUKHI, GUJARATI, ORIYA, TAMIL, TELUGU, KANNADA, MALAYALAM, SINHALA -> true;
+			default -> false;
+		};
 	}
 
 	/**

@@ -368,7 +368,10 @@ public final class LrcParser {
 				break;
 			}
 			String row = dev.beli.skylyrics.media.Track.cap(tidy(raw), MAX_LINE);
-			if (!SECTION.matcher(row).matches()) {
+			if (SECTION.matcher(row).matches()) {
+				// "[Instrumental]" is dropped like a part name, but marks a break as "(Instrumental)" does; "[Chorus]" doesn't
+				marked |= MARKER.matcher(row).matches();
+			} else {
 				// "[Chorus] words" shows only the words, as on a timed line
 				row = LEADING_TAG.matcher(row).replaceFirst("");
 				// "(Instrumental)", "(Guitar Solo)", notes: a break, as on a timed line, not words floating in the sky
