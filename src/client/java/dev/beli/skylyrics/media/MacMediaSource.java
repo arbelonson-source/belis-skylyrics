@@ -592,7 +592,11 @@ public final class MacMediaSource implements MediaSource {
 			String artist = field(f, 5);
 			String album = field(f, 6);
 			String stream = field(f, 9);
+			String artist090 = artist, title090 = title; // as 0.9.0 read it, for the timing saved under that name
 			if (artist.isEmpty() && !stream.isEmpty()) {
+				String[] then = Readers090.macStream(stream);
+				artist090 = then[0];
+				title090 = then[1];
 				// Internet radio: the "song" is the station and the artist is empty; the stream title is "Artist - Song", split as
 				// on Linux and Windows. Music gives no stream address, so the station's own name stands in for its server's
 				if (TitleCleaner.streamSplit(stream, title) instanceof String[] split) {
@@ -612,7 +616,8 @@ public final class MacMediaSource implements MediaSource {
 				position = Math.min(position, length);
 			}
 			Track track = new Track(title, artist, album, length, field(f, 7), app.key(), uri);
-			players.add(new Reading(app, TitleCleaner.clean(track), position, playing));
+			Track read090 = new Track(title090, artist090, album, length, field(f, 7), app.key(), uri);
+			players.add(new Reading(app, SongNames090.note(read090, TitleCleaner.clean(track)), position, playing));
 		}
 		return new Answer(players, failures, ads, answered);
 	}

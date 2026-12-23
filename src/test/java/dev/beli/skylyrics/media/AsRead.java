@@ -49,4 +49,9 @@ public final class AsRead {
 		reply.add("sessions", list);
 		return WindowsMediaSource.sessions(reply, 1_000_000).getFirst().track();
 	}
+
+	/** The Mac reader's song for the Music app's internet radio station {@code station} playing the stream line {@code stream}. */
+	public static Track mac(String station, String stream) {
+		return MacMediaSource.parse("Music\tplaying\t\t\t" + station + "\t\t" + station + "\t\t\t" + stream + "\n").players().getFirst().track();
+	}
 }

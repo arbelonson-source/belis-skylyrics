@@ -139,4 +139,71 @@ class OldSongName090TimingTest {
 		assertEquals(0, c.songOffset(AsRead.linux(FIREFOX, title, "Some Uploads", "", "")), Files.readString(file));
 		assertTrue(c.songOffsets.isEmpty(), Files.readString(file));
 	}
+
+	/**
+	 * Today's song is named otherwise than v0.9.0's reader named it ({@code title090} by {@code artist090}), and still finds the
+	 * timing v0.9.0 saved. For songs the readers themselves read otherwise since v0.9.0: an untagged file's name split at
+	 * another dash, a Mac radio line split by today's rules. The v0.9.0 names come from v0.9.0's readers ({@code git show
+	 * v0.9.0:src/client/java/dev/beli/skylyrics/media/MprisSource.java}, WindowsMediaSource.java, MacMediaSource.java).
+	 */
+	private static void readerFindsIt(Track now, String title090, String artist090) {
+		String key090 = SkyLyricsConfig.makeKey(new Track(title090, artist090, "", 0, "", ""));
+		assertNotEquals(key090, SkyLyricsConfig.songKey(now), "the name changed since v0.9.0");
+		assertEquals(700, by090(title090, artist090, 700).songOffset(now), now.artist() + " - " + now.title());
+	}
+
+	@Test
+	void anUntaggedFileWithAHyphenOnLinuxFindsItsV090Timing() {
+		// v0.9.0 split a file name only at a spaced "-", "\u2013" or "\u2014": the whole name was the song, with no artist
+		Track now = AsRead.linux("org.mpris.MediaPlayer2.vlc", "", "", "", "file:///music/Nova%20Lane%20%E2%80%90%20Paper%20Moon.flac");
+		assertEquals("Nova Lane", now.artist());
+		readerFindsIt(now, "Nova Lane \u2010 Paper Moon", "");
+	}
+
+	@Test
+	void anUntaggedFileWithAMinusSignOnLinuxFindsItsV090Timing() {
+		Track now = AsRead.linux("org.mpris.MediaPlayer2.mpv", "", "", "", "file:///music/Nova%20Lane%20%E2%88%92%20Paper%20Moon.mp3");
+		assertEquals("Paper Moon", now.title());
+		readerFindsIt(now, "Nova Lane \u2212 Paper Moon", "");
+	}
+
+	@Test
+	void anUntaggedTrackNumberFileOnLinuxFindsItsV090Timing() {
+		Track now = AsRead.linux("org.mpris.MediaPlayer2.vlc", "", "", "", "file:///music/01%20%E2%80%90%20Intro.flac");
+		assertEquals("Intro", now.title());
+		readerFindsIt(now, "01 \u2010 Intro", "");
+	}
+
+	@Test
+	void anUntaggedFileWithAHyphenOnWindowsFindsItsV090Timing() {
+		Track now = AsRead.windows("vlc.exe", "Nova Lane \u2010 Paper Moon.flac", "", "");
+		assertEquals("Nova Lane", now.artist());
+		readerFindsIt(now, "Nova Lane \u2010 Paper Moon", "");
+	}
+
+	@Test
+	void aMacRadioTrackNumberFindsItsV090Timing() {
+		// v0.9.0's Mac reader split a radio line at the first " - ", with no other rules: band "01", song "Intro"
+		readerFindsIt(AsRead.mac("North Wave FM", "01 - Intro"), "Intro", "01");
+	}
+
+	@Test
+	void aMacRadioEnDashFindsItsV090Timing() {
+		// v0.9.0's Mac reader split only at " - ": the whole line was the song, with no band
+		readerFindsIt(AsRead.mac("North Wave FM", "The Paper Gulls \u2013 Lantern Weather"), "The Paper Gulls \u2013 Lantern Weather", "");
+	}
+
+	@Test
+	void aMacRadioLiveVersionFindsItsV090Timing() {
+		readerFindsIt(AsRead.mac("North Wave FM", "Lantern Weather - Live"), "Live", "Lantern Weather");
+	}
+
+	@Test
+	void aFileOrRadioLineNamedTheSameAsInV090KeepsItsTiming() {
+		SkyLyricsConfig c = by090("Paper Moon", "Nova Lane", 700);
+		assertEquals(700, c.songOffset(AsRead.linux("org.mpris.MediaPlayer2.vlc", "", "", "", "file:///music/Nova%20Lane%20-%20Paper%20Moon.flac")));
+		assertEquals(700, c.songOffset(AsRead.linux("org.mpris.MediaPlayer2.vlc", "Paper Moon", "Nova Lane", "", "file:///music/track.flac")));
+		assertEquals(700, c.songOffset(AsRead.windows("vlc.exe", "Nova Lane - Paper Moon.flac", "", "")));
+		assertEquals(700, c.songOffset(AsRead.mac("North Wave FM", "Nova Lane - Paper Moon")));
+	}
 }
