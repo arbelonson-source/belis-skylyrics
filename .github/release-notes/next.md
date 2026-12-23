@@ -73,6 +73,7 @@ This release adds Minecraft 26.4 and 26.4.1, Japanese, Chinese and Korean menus 
 - **Recently heard: the same video twice.** When a browser sends a video's artist a moment after its title, Recently heard now keeps the song once, with its artist, instead of a second copy without one. *(tested only)*
 - **Playing bars on the wrong song in the library.** The little moving bars that mark the song playing now went on every cover of the same song name whose artist merely had the playing artist's name inside theirs ("Intro" by Ana marked "Intro" by Dianara too). They now need the artist's name as a word of its own. *(seen in a test game)*
 - **Long song names on the Now playing card.** A song title or artist too long for the Music tab's Now playing card ends in "…", and in a small window that is after some ten letters; it now shows in full in a tooltip while the mouse is on the card, like the other settings rows. *(seen in a test game)*
+- **Frame rate of 1000 or more in the top bar.** The song bar kept room for a three-digit frame rate only, so on a fast game showing "1200 fps" the text ran a digit past the bar: off the screen's right edge on a narrow window, or over the potion effect icons the bar moves down for. Once the game has shown a four-digit frame rate the bar keeps room for four digits, and keeps it when the rate dips under 1000 again, so it doesn't twitch. *(tested only)*
 
 ### Not finished yet on Minecraft 26.4
 
