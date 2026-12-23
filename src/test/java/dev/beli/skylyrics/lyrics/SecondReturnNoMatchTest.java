@@ -98,11 +98,19 @@ class SecondReturnNoMatchTest {
 		waitFor(track.title() + " followed", () -> tracker.track().sameSong(track) && tracker.playing() == playing);
 	}
 
-	/** Waits until the lookup for {@code track} has an answer. */
-	private LyricsService.Snapshot answered(Track track) throws InterruptedException {
-		waitFor(track.title() + " answered", () -> {
+	/** Waits until {@code track}'s lyrics, with {@code words} in them, are the ones loaded. */
+	private void sung(Track track, String words) throws InterruptedException {
+		waitFor(track.title() + "'s lyrics", () -> {
 			LyricsService.Snapshot s = service.snapshot();
-			return s.track().sameSong(track) && (s.state() == LyricsService.State.READY || s.state() == LyricsService.State.NOT_FOUND);
+			return s.track().sameSong(track) && s.state() == LyricsService.State.READY && sings(s.lyrics(), words);
+		});
+	}
+
+	/** Waits until the lookup for {@code track} has said "no lyrics". */
+	private LyricsService.Snapshot notFound(Track track) throws InterruptedException {
+		waitFor(track.title() + "'s \"no lyrics\"", () -> {
+			LyricsService.Snapshot s = service.snapshot();
+			return s.track().sameSong(track) && s.state() == LyricsService.State.NOT_FOUND;
 		});
 		return service.snapshot();
 	}
@@ -130,22 +138,21 @@ class SecondReturnNoMatchTest {
 		SkyLyricsClient.listen(tracker, t -> { }, t -> { }, service::load, () -> { });
 
 		play(SPOTIFY_A, true);
-		assertTrue(sings(answered(SPOTIFY_A).lyrics(), "Paper lanterns"));
+		sung(SPOTIFY_A, "Paper lanterns");
 		play(VLC_V, true); // Spotify closed: the fallback takes over
-		assertTrue(sings(answered(VLC_V).lyrics(), "Copper wires"));
+		sung(VLC_V, "Copper wires");
 		play(SPOTIFY_A, true); // first return, the same song
-		assertTrue(sings(answered(SPOTIFY_A).lyrics(), "Paper lanterns"));
+		sung(SPOTIFY_A, "Paper lanterns");
 		assertTrue(sings(drawn(), "Paper lanterns"));
 		play(VLC_V, true); // gone again
-		assertTrue(sings(answered(VLC_V).lyrics(), "Copper wires"));
+		sung(VLC_V, "Copper wires");
 
 		// Second return: paused, on a song no site knows
 		play(SPOTIFY_B, false);
 		Lyrics meanwhile = drawn();
 		assertFalse(sings(meanwhile, "Copper wires") || sings(meanwhile, "Paper lanterns"), "an old song's lines were drawn for the new one");
 
-		LyricsService.Snapshot answer = answered(SPOTIFY_B);
-		assertEquals(LyricsService.State.NOT_FOUND, answer.state());
+		LyricsService.Snapshot answer = notFound(SPOTIFY_B);
 		assertTrue(answer.lyrics().isEmpty(), "the last song's lyrics stayed with \"no lyrics\": " + answer.lyrics().lines());
 		assertTrue(drawn().isEmpty());
 		assertEquals(SPOTIFY_B.title(), asked.get(asked.size() - 1).title());
