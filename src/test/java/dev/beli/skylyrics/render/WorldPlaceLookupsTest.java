@@ -15,6 +15,7 @@ import net.minecraft.client.Camera;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -30,6 +31,20 @@ class WorldPlaceLookupsTest {
 	/** Ground under the feet, a wall on the left and a low hill ahead, by block. */
 	private static boolean hill(int x, int y, int z) {
 		return y <= -2 || x >= 1 && y <= 4 || z >= 5 && y <= 2 && x > -6;
+	}
+
+	/** Ground, and a wall up to the waist two to four blocks ahead with open air over it: a word blocked by it lifts clear. */
+	private static boolean ledge(int x, int y, int z) {
+		return y <= -3 || z >= 2 && z <= 4 && y <= 0;
+	}
+
+	/**
+	 * Standing in a shaft, the rock around it sloping down and away: nothing in view is clear, only places below it, under
+	 * the slope.
+	 */
+	private static boolean pit(int x, int y, int z) {
+		double r = Math.hypot(x + 0.5, z + 0.5);
+		return r >= 2 && y + 0.5 > -0.3 * r;
 	}
 
 	/** A world where about one block in five is solid, mixed up by position. */
@@ -121,16 +136,21 @@ class WorldPlaceLookupsTest {
 		return f.get(o);
 	}
 
-	/** Every word of the test line placed by a wall and a hill, as exact positions, and the blocks asked on the way. */
+	/**
+	 * Every word of the test line placed in a world, as exact positions, the blocks asked on the way, and (lifts, when not
+	 * null) how the words found buried on the way out were placed.
+	 */
 	@SuppressWarnings("unchecked")
-	private static String sing(boolean flow, long seed, long[] lookups) throws Exception {
+	private static String sing(WorldWords.Solid world, double fov, boolean flow, long seed, long[] lookups, int @Nullable [] lifts)
+			throws Exception {
 		WorldWords.measureHook = t -> t.length() * 4.0;
 		WorldWords.solidHook = (x, y, z) -> {
 			lookups[0]++;
-			return hill(x, y, z);
+			return world.at(x, y, z);
 		};
+		WorldWords.liftHook = lifts;
 		try {
-			ScreenLayer.capture(new Matrix4f(), new Matrix4f().perspective((float) Math.toRadians(FOV), 16 / 9f, 0.05f, 100f));
+			ScreenLayer.capture(new Matrix4f(), new Matrix4f().perspective((float) Math.toRadians(fov), 16 / 9f, 0.05f, 100f));
 			WorldWords words = new WorldWords();
 			words.seed(seed);
 			words.tune(7, 1.2f, 1, 1, 1, flow, true, false, 1);
@@ -154,6 +174,7 @@ class WorldPlaceLookupsTest {
 		} finally {
 			WorldWords.measureHook = null;
 			WorldWords.solidHook = null;
+			WorldWords.liftHook = null;
 			var captured = ScreenLayer.class.getDeclaredField("captured");
 			captured.setAccessible(true);
 			captured.setBoolean(null, false);
@@ -176,11 +197,11 @@ class WorldPlaceLookupsTest {
 			String was;
 			WorldWords.recheckHook = true;
 			try {
-				was = sing(run < 2, run % 2 + 1, oldLookups);
+				was = sing(WorldPlaceLookupsTest::hill, FOV, run < 2, run % 2 + 1, oldLookups, null);
 			} finally {
 				WorldWords.recheckHook = false;
 			}
-			String spots = sing(run < 2, run % 2 + 1, lookups);
+			String spots = sing(WorldPlaceLookupsTest::hill, FOV, run < 2, run % 2 + 1, lookups, null);
 			report.append("\n  run ").append(run).append(": ").append(spots.chars().filter(c -> c == ';').count())
 					.append(" words, lookups ").append(lookups[0]).append(" (was ").append(oldLookups[0]).append(')');
 			if (!spots.equals(was) && firstMoved == null) {
@@ -200,5 +221,55 @@ class WorldPlaceLookupsTest {
 		assertTrue(same, "spots moved:" + report + firstMoved);
 		assertTrue(fewer, "no fewer lookups:" + report);
 		assertTrue(busy, "too few words or lookups to say anything:" + report);
+	}
+
+	/**
+	 * By the hill a word found buried on the way out never finds a clear place higher up, and neither last resort is
+	 * taken, so a mistake there would leave the test above green. Over a low wall a word lifts clear (some after passing
+	 * a place only crowded by other words) or, with only crowded places in sight, lands on another word; in a shaft it
+	 * goes below the view. The old checks and the new ones still place every word in the same spot.
+	 */
+	@Test
+	void wordsLiftedOutOfTheWayLandWhereTheyDid() throws Exception {
+		String[] names = {"ledge", "pit"};
+		WorldWords.Solid[] worlds = {WorldPlaceLookupsTest::ledge, WorldPlaceLookupsTest::pit};
+		// The shaft is seen through a narrow view, so the slope under it can be below the view yet in reach
+		double[] fovs = {FOV, 30};
+		StringBuilder report = new StringBuilder();
+		String firstMoved = null;
+		int[] all = new int[4];
+		for (int w = 0; w < worlds.length; w++) {
+			int[] lifts = new int[4];
+			for (int run = 0; run < 12; run++) {
+				// Flowing seeds 1 to 6, then scattered 1 to 6
+				boolean flow = run < 6;
+				long seed = run % 6 + 1;
+				String was;
+				WorldWords.recheckHook = true;
+				try {
+					was = sing(worlds[w], fovs[w], flow, seed, new long[1], null);
+				} finally {
+					WorldWords.recheckHook = false;
+				}
+				String spots = sing(worlds[w], fovs[w], flow, seed, new long[1], lifts);
+				if (!spots.equals(was) && firstMoved == null) {
+					String[] a = was.split(";"), b = spots.split(";");
+					for (int k = 0; k < Math.max(a.length, b.length) && firstMoved == null; k++) {
+						String before = k < a.length ? a[k] : "none", after = k < b.length ? b[k] : "none";
+						if (!before.equals(after)) {
+							firstMoved = "\n  " + names[w] + " run " + run + " word " + k + ": was " + before + ", now " + after;
+						}
+					}
+				}
+			}
+			report.append("\n  ").append(names[w]).append(": lifted clear ").append(lifts[0]).append(", lifted clear past a crowded place ")
+					.append(lifts[1]).append(", on a crowded place ").append(lifts[2]).append(", below the view ").append(lifts[3]);
+			for (int k = 0; k < 4; k++) {
+				all[k] += lifts[k];
+			}
+		}
+		assertTrue(firstMoved == null, "spots moved:" + report + firstMoved);
+		// Each way a buried word is placed is taken, or the comparison says nothing about it
+		assertTrue(all[0] > 0 && all[1] > 0 && all[2] > 0 && all[3] > 0, "a way of placing a buried word never taken:" + report);
 	}
 }

@@ -1577,6 +1577,19 @@ final class WorldWords {
 	 */
 	static boolean recheckHook;
 
+	/**
+	 * For tests: when set, counts how each word found buried on the way in was placed: [0] lifted clear, [1] lifted clear
+	 * after passing a place only crowded, [2] on a crowded place, [3] below the view. Places nothing differently.
+	 */
+	static int @Nullable [] liftHook;
+
+	private static void countLift(int what) {
+		int[] counts = liftHook;
+		if (counts != null) {
+			counts[what]++;
+		}
+	}
+
 	private static java.util.function.ToDoubleFunction<String> measurer(Font font, Style style) {
 		java.util.function.ToDoubleFunction<String> hook = measureHook;
 		return hook != null ? hook : text -> LyricsFont.width(font, style, text);
@@ -1789,6 +1802,7 @@ final class WorldWords {
 						shrink = 1;
 						// Checked clear just above
 						stuck = false;
+						countLift(roomy == null ? 0 : 1);
 						break;
 					}
 					if (roomy == null) {
@@ -1800,9 +1814,11 @@ final class WorldWords {
 					// Only crowded places are in sight: better on top of another word (which makes way) than inside the roof
 					pos = roomy;
 					shrink = 1;
+					countLift(2);
 				} else if (offView != null && pos.y > eye.y && (recheckHook ? buried(level, pos, dir, w * shrink, h * shrink) : stuck)) {
 					pos = offView;
 					shrink = 1;
+					countLift(3);
 				}
 			}
 			break;
