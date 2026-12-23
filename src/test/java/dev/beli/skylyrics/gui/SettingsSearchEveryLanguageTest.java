@@ -16,6 +16,7 @@ import java.util.Map;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import dev.beli.skylyrics.InLanguage;
 
@@ -81,11 +82,10 @@ class SettingsSearchEveryLanguageTest {
 	}
 
 	@Test
-	void typingARowsWholeNameAndEnterLandsOnIt() throws Exception {
+	void typingARowsWholeNameAndEnterLandsOnIt(@TempDir Path dir) throws Exception {
 		List<String> wrong = new ArrayList<>();
 		Map<String, List<String>> sameNames = new LinkedHashMap<>();
 		int checked = 0;
-		Path dir = Files.createTempDirectory("skylyrics-search");
 		java.lang.reflect.Field instance = null;
 		for (java.lang.reflect.Field f : net.minecraft.client.Minecraft.class.getDeclaredFields()) {
 			if (java.lang.reflect.Modifier.isStatic(f.getModifiers()) && f.getType() == net.minecraft.client.Minecraft.class) {
