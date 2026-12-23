@@ -508,8 +508,9 @@ public final class WindowsMediaSource implements MediaSource {
 			String album = string(o, "album");
 			String player = playerKey(id);
 			Track sent = new Track(title, artist, album, shownLength, coverUrl(string(o, "cover")), player);
+			Track read = fromFileName(sent);
 			Track track = spotifyAd(player, title, artist, album) ? new Track("", "", "", 0, "", player)
-					: SongNames080.note(sent, TitleCleaner.clean(fromFileName(sent)));
+					: SongNames080.note(sent, SongNames090.note(read, TitleCleaner.clean(read)));
 			out.add(new Session((int) number(o, "index"), id, track, position, playing, rate, between));
 		}
 		return out;
