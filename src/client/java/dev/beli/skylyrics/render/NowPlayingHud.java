@@ -529,7 +529,10 @@ public final class NowPlayingHud {
 	 * screen's edge and the effect icons) and the bar doesn't twitch each time it dips under 1000 again.
 	 */
 	void noteFps(int fps) {
-		int digits = Integer.toString(Math.max(0, fps)).length();
+		int digits = 1; // counted, not written out: this runs every frame
+		for (int v = Math.max(0, fps); v >= 10; v /= 10) {
+			digits++;
+		}
 		if (digits > fpsDigits) {
 			fpsDigits = digits;
 			fpsSample = "0".repeat(digits) + FPS;
