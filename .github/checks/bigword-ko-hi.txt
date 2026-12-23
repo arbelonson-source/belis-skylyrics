@@ -1,0 +1,22 @@
+# Review follow-up (fix/reviewB269): with One big word on, Korean and Hindi lines should get one bigger word again (main
+# after d4d2ddf2 rarely gives them one). Made-up lines. Play on 1.21.11 against main and the fix:
+#   gh workflow run screenshots.yml --ref <branch> -f version=1.21.11 -f mod_ref=<main or fix/reviewB269> -f script=.github/checks/bigword-ko-hi.txt
+# What to look for in bigword-ko-* and bigword-hi-*: with the fix one word per line is clearly bigger (never a short Hindi
+# word like "के" or "है"); on main the words are close in size.
+cmd time set midnight
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+set growWord false
+set layout WORLD
+set worldBig true
+look 0 8
+lines 밤하늘 아래 우리는 노래해요 함께 오래도록 | 별빛 사이로 너의 목소리가 들려와 | 밤하늘 아래 우리는 노래해요 함께 오래도록
+sleep 6
+shot bigword-ko-1
+sleep 3
+shot bigword-ko-2
+lines रात के आसमान में हम गाते हैं साथ मिलकर | तारों के बीच तुम्हारी आवाज़ सुनाई देती है | रात के आसमान में हम गाते हैं साथ मिलकर
+sleep 6
+shot bigword-hi-1
+sleep 3
+shot bigword-hi-2
