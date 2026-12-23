@@ -23,6 +23,7 @@ This release adds Minecraft 26.4 and 26.4.1, Japanese, Chinese and Korean menus 
 
 ### Fixed
 
+- **Glow under a roof at noon.** With a glow on, the lyrics' glow by day is darkened so it shows against the bright sky; under a roof or in a cave (where the screen behind the words is dark) it was darkened all the same and could hardly be seen. There it now shines as it does at night; under the open sky it looks as before. *(tested only)*
 - **"Can't read your music player" in your language.** On a slow start, this pop-up could come up over the loading screen before your Minecraft language was loaded, so it was always in English. It now waits until the loading screen is done and comes in your language, like the update news already did. *(tested only)*
 - **"(Instrumental)" in untimed lyrics.** When a song only has lyrics without timing, rows like "(Instrumental)", "(Guitar Solo)" or "♪ music ♪" no longer float in the sky as if they were sung: they are a pause, as they already were in timed lyrics, and lyrics made of nothing but such a row show the song as instrumental. *(tested only)*
 - **Lyrics staying in time.** A player running a little faster or slower than your computer's clock, or one that stalled for a moment, could leave the lyrics up to about a third of a second early or late; they are now brought back within about a sixth of a second, without ever stepping back. One old position from the player no longer throws the lyrics back a line and forward again. *(tested only)*

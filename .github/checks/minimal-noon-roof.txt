@@ -4,6 +4,8 @@
 # What to look for: roof-1-open-sky (Minimal at noon under the open sky: dark sung word, readable against the sky, as
 # D23 meant) and roof-2-under-roof (same moment under a stone roof: is the sung word near black against a dark screen?).
 # Expected since fix/noonRoofB267: under the roof the sung words keep Minimal's own pale colour and shadow and read clearly.
+# Glow (since fix/noonGlowB270): roof-3-glow-under-roof (glow on, still under the roof: a light glow around the words, as
+# at night, not a dark one) and roof-4-glow-open-sky (roof taken away, glow on: the dark daytime glow as before).
 cmd time set noon
 cmd gamerule doDaylightCycle false
 cmd gamerule advance_time false
@@ -39,3 +41,9 @@ cmd execute as @p at @s run fill ~-8 ~ ~-8 ~-8 ~2 ~8 minecraft:stone
 cmd execute as @p at @s run fill ~8 ~ ~-8 ~8 ~2 ~8 minecraft:stone
 sleep 4
 shot roof-2-under-roof
+set glow 1
+sleep 3
+shot roof-3-glow-under-roof
+cmd execute as @p at @s run fill ~-8 ~3 ~-8 ~8 ~3 ~8 minecraft:air
+sleep 4
+shot roof-4-glow-open-sky

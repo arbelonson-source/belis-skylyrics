@@ -850,6 +850,7 @@ public final class LyricsRenderer {
 		// The title screen's lines are sized to fit the room under the buttons: none scrolls
 		Draw draw = new Draw(new ScreenCanvas(g, mc.font), mc.font, cfg, rgb(), MENU_WRAP, Float.POSITIVE_INFINITY);
 		draw.noInk(); // no noon sky behind the title screen's lines
+		draw.openSky();
 		// A line that wraps to two rows, or has romaji, makes the stack taller: smaller to fit it whole, and centred in the room
 		float scale = menuScale(bottom - top, maxWidth, cfg.size);
 		float shift = 0;
@@ -2018,6 +2019,18 @@ public final class LyricsRenderer {
 			float dark = blend > 0 ? lookInk(cfg) : 0;
 			this.noon = dark > 0 ? blend : 0;
 			this.ink = blend * dark;
+			this.glowDay = daylight * Mth.clamp(skyView, 0, 1);
+		}
+
+		/**
+		 * How much of the day's dark glow this frame has: the daylight, but only as far as the camera sees the open sky.
+		 * Under a roof or in a cave the screen behind the words is dark, so the glow is light there, as at night.
+		 */
+		private float glowDay;
+
+		/** Glow as under the open sky: the title screen has no roof, and its dark glow reads on any backdrop. */
+		void openSky() {
+			glowDay = daylight;
 		}
 
 		/** How far into the noon darkening this frame is (0 for looks without it), and how far toward black the words go. */
@@ -2311,7 +2324,7 @@ public final class LyricsRenderer {
 			Display d = Display.of(word, rtl);
 			int argb = Math.max(4, Math.round(alpha * 255)) << 24 | 0xFFFFFF;
 			if (cfg.glow > 0.01f) {
-				int halo = mix(glowOf(face), 0x000000, 0.75f * daylight);
+				int halo = mix(glowOf(face), 0x000000, 0.75f * glowDay);
 				glowRing(canvas, x, y, colored(d, halo), cfg.glow, alpha, halo, LyricsRenderer.this.light);
 			}
 			if (cfg.depth && withDepth) {
@@ -2372,15 +2385,15 @@ public final class LyricsRenderer {
 			int bright = mix(mix(color, 0xFFFFFF, 0.55f - 0.08f * day), 0x000000, ink);
 			int dim = mix(color, 0x000000, 0.45f - 0.4f * day); // dark words would sink into the dark halo
 			int secondary = mix(color, 0xFFFFFF, 0.25f - 0.25f * day);
-			int halo = mix(glowOf(color), 0x000000, 0.75f * day);
+			int halo = mix(glowOf(color), 0x000000, 0.75f * glowDay);
 			// Two-tone: the same shades of the second colour, blended in letter by letter along the line
 			int tone = cfg.twoTone ? cfg.toneColor : -1;
 			int brightTo = tone < 0 ? bright : mix(mix(tone, 0xFFFFFF, 0.55f - 0.08f * day), 0x000000, ink);
 			int dimTo = tone < 0 ? dim : mix(tone, 0x000000, 0.45f - 0.4f * day);
 			int secondaryTo = tone < 0 ? secondary : mix(tone, 0xFFFFFF, 0.25f - 0.25f * day);
-			int haloTo = tone < 0 ? halo : mix(glowOf(tone), 0x000000, 0.75f * day);
+			int haloTo = tone < 0 ? halo : mix(glowOf(tone), 0x000000, 0.75f * glowDay);
 			int letters = total;
-			float haloWeight = 1 + 0.9f * day;
+			float haloWeight = 1 + 0.9f * glowDay;
 			boolean byWord = !Float.isNaN(wordsT);
 			// The darkened sung letters go without the drop shadow; the pale ones still to come keep it
 			boolean bare = noon >= NOON_BARE && highlight > 0.5f;
@@ -2489,7 +2502,7 @@ public final class LyricsRenderer {
 							}
 							return true;
 						};
-						float ga = (cfg.glow + 0.9f * fl) * alpha * Mth.lerp(day, 0.25f + 0.75f * highlight, 0.7f + 0.3f * highlight)
+						float ga = (cfg.glow + 0.9f * fl) * alpha * Mth.lerp(glowDay, 0.25f + 0.75f * highlight, 0.7f + 0.3f * highlight)
 								* f * haloWeight;
 						if (ga > 0.02f) {
 							FormattedCharSequence glowSeq = sink -> {
