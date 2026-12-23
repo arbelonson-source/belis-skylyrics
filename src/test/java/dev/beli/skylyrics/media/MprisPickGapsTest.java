@@ -31,12 +31,16 @@ class MprisPickGapsTest {
 	private static final String SPOTIFY = PREFIX + "spotify";
 	private static final String CHROMIUM = PREFIX + "chromium";
 
-	/** The players on the bus. A name in {@code stuck} blocks its reads until released; its interrupts are counted. */
+	/**
+	 * The players on the bus. A name in {@code stuck} blocks its reads until released; its interrupts are counted. Each
+	 * read that begins is counted in {@code entered} first.
+	 */
 	private static final class Bus implements MprisSource.Reader {
 		volatile List<String> names = List.of();
 		final Map<String, MprisSource.Reading> readings = new ConcurrentHashMap<>();
 		final Map<String, CountDownLatch> stuck = new ConcurrentHashMap<>();
 		final Map<String, CountDownLatch> interrupted = new ConcurrentHashMap<>();
+		final Map<String, CountDownLatch> entered = new ConcurrentHashMap<>();
 		volatile String identity = "";
 		/** Moves the clock on each time a browser is asked who it is (after its answer was timed). */
 		volatile Runnable onAppProperties = () -> {
@@ -46,6 +50,11 @@ class MprisPickGapsTest {
 			return interrupted.computeIfAbsent(bus, b -> new CountDownLatch(1));
 		}
 
+		/** Opens once a read of {@code bus} has begun (and, when it is stuck, is about to wait). */
+		CountDownLatch entered(String bus) {
+			return entered.computeIfAbsent(bus, b -> new CountDownLatch(1));
+		}
+
 		@Override
 		public List<String> names() {
 			return names;
@@ -53,6 +62,7 @@ class MprisPickGapsTest {
 
 		@Override
 		public MprisSource.Reading read(String busName) throws Exception {
+			entered(busName).countDown();
 			CountDownLatch hold = stuck.get(busName);
 			if (hold != null) {
 				try {
@@ -253,6 +263,9 @@ class MprisPickGapsTest {
 		source.answerWaitMs = 100;
 		try {
 			assertTrue(source.poll().track().isNone());
+			// The poll gave up waiting, but on a busy machine the read may not even have begun yet: one cancelled before it
+			// begins never runs (see below), so there would be nothing to stop
+			assertTrue(bus.entered(MPV).await(30, TimeUnit.SECONDS), "the stuck read never began");
 			bus.names = List.of();
 			source.poll();
 			assertTrue(bus.interrupted(MPV).await(30, TimeUnit.SECONDS), "the read nobody waits for any more was left running");
@@ -271,12 +284,61 @@ class MprisPickGapsTest {
 		source.answerWaitMs = 100;
 		try {
 			assertTrue(source.poll().track().isNone());
+			assertTrue(bus.entered(MPV).await(30, TimeUnit.SECONDS), "the stuck read never began");
 			source.standBy();
 			assertTrue(bus.interrupted(MPV).await(30, TimeUnit.SECONDS), "the read was left running while Spotify Web is followed");
 		} finally {
 			bus.stuck.values().forEach(CountDownLatch::countDown);
 			source.close();
 		}
+	}
+
+	/**
+	 * A slow machine: the poll stops waiting before the read's thread has even begun it (a Windows test runner, once). The
+	 * read is then dropped (by stand-by, or by the player leaving the bus) and must never begin later: begun after Spotify
+	 * Web was picked, its old answer would be taken for the song playing now.
+	 */
+	private void aReadNotBegunWhenDroppedNeverBegins(java.util.function.BiConsumer<Bus, MprisSource> drop) throws Exception {
+		Bus bus = new Bus();
+		bus.names = List.of(MPV);
+		bus.stuck.put(MPV, new CountDownLatch(1));
+		MprisSource source = source(bus);
+		source.answerWaitMs = 100;
+		// One reader thread, kept busy until the read has been dropped: the read waits in line behind it, not yet begun
+		CountDownLatch go = new CountDownLatch(1);
+		ExecutorService held = Executors.newSingleThreadExecutor();
+		held.submit(() -> go.await(30, TimeUnit.SECONDS));
+		source.readers = held;
+		try {
+			assertTrue(source.poll().track().isNone());
+			drop.accept(bus, source);
+			go.countDown();
+			held.shutdown();
+			assertTrue(held.awaitTermination(30, TimeUnit.SECONDS), "the reader thread never got to the read");
+			assertEquals(1, bus.entered(MPV).getCount(), "the dropped read began after all");
+		} finally {
+			go.countDown();
+			bus.stuck.values().forEach(CountDownLatch::countDown);
+			held.shutdownNow();
+			source.close();
+		}
+	}
+
+	@Test
+	void aReadNotBegunWhenStandingByNeverBegins() throws Exception {
+		aReadNotBegunWhenDroppedNeverBegins((bus, source) -> source.standBy());
+	}
+
+	@Test
+	void aReadNotBegunWhenItsPlayerLeavesTheBusNeverBegins() throws Exception {
+		aReadNotBegunWhenDroppedNeverBegins((bus, source) -> {
+			bus.names = List.of();
+			try {
+				source.poll();
+			} catch (Exception e) {
+				throw new AssertionError(e);
+			}
+		});
 	}
 
 	@Test
