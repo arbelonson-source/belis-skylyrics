@@ -1,0 +1,46 @@
+# noon-leaf-roof.txt from fix/noonBehindB271, fixed for the test world (run 51291483041 caught a gap at leaf-2 and put the
+# camera inside a sand hill at leaf-3). Here: leaf-2 waits for a sung line and looks a little up into the leaves; leaf-3
+# clears a pocket around the player 12 blocks east and looks a little up over the open land.
+#   gh workflow run screenshots.yml --ref check/caveB267 -f version=1.21.11 -f mod_ref=fix/noonBehindB271 -f script=.github/checks/noon-leaf-roof2.txt
+#   (and -f mod_ref=main for the before picture)
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+cmd weather clear
+look 0 0
+sleep 4
+# Minimal (as minimal-noon-roof.txt)
+set layout LINES
+set colorMode FIXED
+set color 16777215
+set smoothFont false
+set scriptFont false
+set boldFont false
+set roundFont false
+set depth false
+set glow 0
+set glowPick false
+set glowColor 16748504
+set pulse false
+set opacity 0.85
+set sky OFF
+set skyStrength 0.7
+set size 0.75
+set animation FADE
+set uppercase false
+set worldFlow false
+sleep 3
+shot leaf-1-open-sky
+cmd execute as @p at @s run fill ~-8 ~6 ~-8 ~8 ~9 ~8 minecraft:oak_leaves[persistent=true]
+sleep 5
+look 0 -20
+seek 21
+sleep 3
+shot leaf-2-under-leaves
+cmd execute as @p at @s run tp @s ~12 ~ ~
+cmd execute as @p at @s run fill ~-1 ~ ~-1 ~1 ~2 ~1 minecraft:air
+look -90 -20
+seek 21
+sleep 3
+sleep 4
+shot leaf-3-outside-looking-away
