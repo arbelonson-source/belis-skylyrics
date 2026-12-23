@@ -1,0 +1,597 @@
+package dev.beli.skylyrics.media;
+
+import java.text.Normalizer;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import org.jspecify.annotations.Nullable;
+
+/**
+ * How version 0.9.0 named a song: its TitleCleaner.clean, as it was ({@code git show
+ * v0.9.0:src/client/java/dev/beli/skylyrics/media/TitleCleaner.java}), with only what clean uses. A song's own timing is saved
+ * under the name, so {@link SongNames090} looks a timing up under 0.9.0's name too. Don't change these patterns to match
+ * today's {@link TitleCleaner}: they stand for a release that can't change.
+ */
+final class TitleCleaner090 {
+	private static final Set<String> BROWSERS = Set.of(
+			"firefox", "chromium", "chrome", "google-chrome", "brave", "vivaldi", "opera", "edge", "msedge", "zen", "librewolf", "plasma-browser-integration",
+			"floorp", "waterfox");
+	/**
+	 * Browsers whose player name says more than their name: Firefox's other builds ("firefox-esr", "firefox-nightly"), and
+	 * GNOME Web, named by its app id and window ("org.gnome.Epiphany.instance-3", "org.gnome.Epiphany.Devel.Sandboxed...").
+	 */
+	private static final Pattern BROWSER_NAMED = Pattern.compile("(?i)firefox|chromium|epiphany");
+
+	/** Whether the player is a web browser, whose "title" is the page's: a video title like "Artist - Song (Official Video)". */
+	private static boolean browser(String player) {
+		return BROWSERS.contains(player.toLowerCase(Locale.ROOT)) || BROWSER_NAMED.matcher(player).find();
+	}
+
+	/**
+	 * "(Official Video)", "[Lyrics]", "(4K Remaster)", "(PV)" …, also in the full-width brackets and 【】 of Japanese, Chinese and
+	 * Korean uploads, with their own words: 公式 and 官方 (official), 歌詞 and 歌词 (lyrics), 字幕 and 中字 (subtitles), 高音質 and
+	 * 高音质 (high quality), 뮤직비디오 (music video), 가사 (lyrics). Those have no word edges to look for, so they count anywhere in a bracket;
+	 * 가사 only where no Korean syllable comes before it, as it also ends 불가사의 (a wonder) and the name 아가사.
+	 */
+	private static final Pattern NOISE = Pattern.compile(
+			"\\s*[(\\[（［【〔][^)\\]）］】〕]*"
+					+ "(?:\\b(official|video|lyrics?|audio|visuali[sz]er|hd|hq|4k|mv|m/v|pv|clip|explicit|dance\\s+practice|relay\\s+dance|choreography)\\b|公式|官方|歌詞|歌词|字幕|中字|高音質|高音质|뮤직비디오|(?<![가-힣])가사)"
+					+ "[^)\\]）］】〕]*[)\\]）］】〕]",
+			Pattern.CASE_INSENSITIVE);
+	private static final Pattern ARTIST_NOISE = Pattern.compile("(?i)(\\s*-\\s*topic|vevo|\\s+official)$");
+	/** Between artist and song in a video title: a dash, "|", or "_" as 1theK (원더케이) writes "[MV] Artist _ Song". */
+	private static final Pattern DASH = Pattern.compile("\\s+[-\u2013\u2014|_]\\s+");
+
+	private static final Pattern TOPIC = Pattern.compile("(?i).*\\s-\\s*topic$");
+	/**
+	 * "Remastered 2011", "Live at …", "Mono", 'From "Film"', "Recorded at …", "Bonus Track", "Stripped", "Unplugged": the part after the dash is not a
+	 * song name. "From" counts only with a quote or a film or show word after it, so a song named "From The Start" is still one.
+	 * The film word has to come before any bracket: in "From Here On (from Film Soundtrack)" it names the song's film, and
+	 * "From Here On" is the song.
+	 */
+	private static final Pattern VERSION_TAG = Pattern.compile(
+			"(?i)(\\d{4}\\s+)?(digital\\s+)?remaster(ed)?(\\s+(\\d{4}|version))?|(\\d{4}\\s+)?(mono|stereo)(\\s+(version|mix))?"
+					+ "|live|live (at|from|in) .+|radio edit|(single|album|live|acoustic|demo) version|demo|acoustic|instrumental|stripped|(mtv\\s+)?unplugged"
+					+ "|from\\s*[\"\u201C\u201D'\u2018\u2019\u00AB(\\[].+|from\\s[^()\\[\\]]*?\\b(soundtrack|motion picture|film|movie|series|musical|ost)\\b.*"
+					+ "|recorded\\s+(live\\s+)?(at|in|from|for|on)\\s.+|bonus track");
+
+	/** A version word ending the part after the dash ("Levels - Skrillex Remix"): that part is not a song name, so the dash is not "Artist - Song". */
+	private static final Pattern VERSION_END = Pattern.compile(
+			"(?i).*\\b(remix|mix|edit|version|reverb|sped up|slowed(\\s+down)?|remaster(ed)?(\\s+\\d{4})?)$");
+
+	private static final String NOISE_WORD = "(?:official|music|video|audio|lyrics?|visuali[sz]er|hd|4k|mv|clip)";
+	/** Noise words that are never a song name on their own ("Madonna - Music", "India.Arie - Video" are songs). */
+	private static final String NOISE_ALONE = "(?:official|lyrics?|visuali[sz]er|hd|4k|mv)";
+	/**
+	 * " | Official Music Video" or " - Lyrics" at the end: only when every word of it is a noise word, and a single
+	 * word only when it can't be a song name.
+	 */
+	private static final Pattern NOISE_TAIL = Pattern.compile(
+			"(?i)\\s+[|\\-\u2013\u2014]\\s+(?:" + NOISE_WORD + "(?:\\s+" + NOISE_WORD + ")+|" + NOISE_ALONE + ")$");
+
+	/**
+	 * " / THE FIRST TAKE" after the song in "Artist - Song / THE FIRST TAKE", the show's name, as are " / THE FIRST TAKE FES" and
+	 * " / THE HOME TAKE": not part of the song's name. Only after a slash: "Band - The First Take" is a song.
+	 */
+	private static final Pattern TAKE_SHOW = Pattern.compile("(?i)(?:\\s+/|\\s*\uFF0F)\\s*the\\s+(?:first|home)\\s+take\\b.*$");
+
+	private TitleCleaner090() {
+	}
+
+	/**
+	 * The longest title or artist the patterns look at. Titles come from music players and lyrics sites, and some
+	 * patterns here backtrack a lot on a long text with an unclosed bracket; real titles are far shorter.
+	 */
+	private static final int MAX_TEXT = 200;
+
+	/** {@code s} cut to {@link #MAX_TEXT}, never in the middle of a surrogate pair. */
+	private static String capped(String s) {
+		if (s.length() <= MAX_TEXT) {
+			return s;
+		}
+		int end = Character.isHighSurrogate(s.charAt(MAX_TEXT - 1)) ? MAX_TEXT - 1 : MAX_TEXT;
+		return s.substring(0, end);
+	}
+
+	/**
+	 * The artist without a channel's "- Topic", "VEVO" or " Official" at its end. The pattern reads only the last
+	 * {@link #MAX_TEXT} chars, but a longer credit (a charity single's dozen names) is kept whole: it is what the player
+	 * says, and a song's saved timing is keyed by it.
+	 */
+	private static String withoutArtistNoise(String artist) {
+		int head = Math.max(0, artist.length() - MAX_TEXT);
+		return (artist.substring(0, head) + ARTIST_NOISE.matcher(artist.substring(head)).replaceAll("")).trim();
+	}
+
+	/** A web stream's address (a radio station's), not a file's ("file://"), a music app's ("spotify:") or none. */
+	private static final Pattern STREAM = Pattern.compile("(?i)(https?|mms[htu]?|rtsp|rtmp|icyx?)://");
+	/** A spaced dash: "Artist - Song" in a stream's title, "Song - Instrumental" in Spotify's. */
+	private static final Pattern SPACED_DASH = Pattern.compile("\\s+[-\u2013\u2014]\\s+");
+	/**
+	 * "01" in "01 - Intro.mp3", a file a web server sends under its own name: a track number, not an artist. Up to two digits
+	 * or a leading 0; a station plays bands called "311" or "112", so three digits are a name.
+	 */
+	private static final Pattern TRACK_NUMBER = Pattern.compile("0\\d{0,2}|\\d{1,2}");
+
+	/** The fewest letters and digits of a station's name looked for in its server's: "Live" is in many a "live.example.com". */
+	private static final int STATION_NAME_MIN = 5;
+
+	/**
+	 * Whether the stream's server is named for {@code name}, as "stream.radioparadise.com" is for "Radio Paradise": a title "Radio
+	 * Paradise - Commercial-free" is then the station's, not a song by an artist of that name. Only the server's name counts: a
+	 * file's path names its artist ("/music/Daft Punk/...", Spotify's own "/local/Daft Punk/...").
+	 */
+	private static boolean serverNamed(String name, String uri) {
+		String k = key(name);
+		if (k.length() < STATION_NAME_MIN) {
+			return false;
+		}
+		String server = capped(uri.substring(uri.indexOf("://") + 3)).split("[/?#]", 2)[0];
+		return key(server).contains(k);
+	}
+
+	static Track clean(Track track) {
+		String title = track.title();
+		String artist = withoutArtistNoise(track.artist());
+
+		if (browser(track.player())) {
+			String raw = capped(title).trim();
+			title = withoutNoise(raw).trim();
+			title = NOISE_TAIL.matcher(title).replaceFirst("").trim();
+			// video words in brackets or after a "|" ("Artist 'Song' (Official Video)") say a quoted song is the video's
+			boolean videoTag = !title.equals(raw);
+			title = TAKE_SHOW.matcher(title).replaceFirst("").trim();
+			// "Topic" channels already give the real artist and song.
+			boolean topic = TOPIC.matcher(track.artist()).matches();
+			// A video names no album; a music site does, and its titles are releases, with no series or singer tag in front
+			String producer = null;
+			if (!topic && track.album().isBlank()) {
+				String[] tagged = withoutFrontTag(title);
+				title = tagged[0];
+				producer = tagged[1];
+			}
+			String[] parts = DASH.split(title, 2);
+			// "Artist - Song" video titles; the channel name is usually not the real artist.
+			String channel = key(artist);
+			// On the artist's own channel "Artist - Live" is a song called "Live", not Spotify's "Song - Live" in a browser. A video
+			// names no album; a music site does, and there "Band - 2015 Remaster" by that band is the band's song called "Band"
+			boolean channelFirst = parts.length == 2 && track.album().isBlank() && !channel.isEmpty() && key(parts[0]).equals(channel);
+			// A cover's singer is not the song's artist: a video only, as a music site's or a Topic channel's cover is a release
+			String[] cover = topic || !track.album().isBlank() ? null : coverSong(title, channel);
+			if (cover != null) {
+				artist = cover[0];
+				title = cover[1];
+			} else if (producer != null) {
+				artist = producer;
+			} else if (parts.length == 2 && !parts[0].isBlank() && !parts[1].isBlank() && !topic
+					&& (channelFirst || !VERSION_TAG.matcher(parts[1].trim()).matches() && !versionEnd(parts[1].trim()))) {
+				// "Song | Artist" on the artist's own channel: the channel names the second part, so that is the artist
+				boolean songFirst = !channel.isEmpty() && key(parts[1]).equals(channel) && !key(parts[0]).equals(channel);
+				artist = parts[songFirst ? 1 : 0].trim();
+				title = unquoted(parts[songFirst ? 0 : 1].trim());
+			} else if (!topic) {
+				String[] quoted = quotedSong(title, videoTag);
+				// "Song / Artist" from a video only: a music site names an album, and its "Love / Hate" is a song's own name
+				if (quoted == null && track.album().isBlank()) {
+					quoted = slashSong(title, channel);
+				}
+				if (quoted != null) {
+					artist = quoted[0];
+					title = quoted[1];
+				}
+			}
+		} else if (artist.isEmpty() && STREAM.matcher(track.uri()).lookingAt()) {
+			// A web radio stream in VLC or mpv: the title is what the station plays, "Artist - Song", and there is no artist. A
+			// station its server is named for ("Radio Paradise - Commercial-free") is no artist
+			String[] parts = SPACED_DASH.split(title, 2);
+			if (parts.length == 2 && !parts[0].isBlank() && !parts[1].isBlank() && !VERSION_TAG.matcher(parts[1].strip()).matches()
+					&& !versionEnd(parts[1].strip())) {
+				// a track number goes, as from the Linux reader's file names, and names no artist
+				if (TRACK_NUMBER.matcher(parts[0].strip()).matches()) {
+					title = parts[1].strip();
+				} else if (!serverNamed(parts[0], track.uri())) {
+					artist = parts[0].strip();
+					title = parts[1].strip();
+				}
+			}
+		}
+		if (title.equals(track.title()) && artist.equals(track.artist())) {
+			return track;
+		}
+		return new Track(title, artist, track.album(), track.lengthMs(), track.artUrl(), track.player(), track.uri());
+	}
+
+	/** A bracket in front of the rest of the title: its words in group 1, the rest in group 2. */
+	private static final Pattern FRONT_BRACKET = Pattern.compile(
+			"[(\\[\uFF08\uFF3B\u3010\u3014]([^)\\]\uFF09\uFF3D\u3011\u3015]*)[)\\]\uFF09\uFF3D\u3011\u3015]\\s*(\\S.*)");
+	/**
+	 * {@link #FRONT_BRACKET} for a singer's name in front of a cover: a full-width bracket may touch the song ("\u3010Name\u3011Song"), but a
+	 * plain "(" or "[" must be followed by a space or another bracket: "(G)I-DLE - TOMBOY" starts with a group's own name, whose
+	 * bracket is part of it.
+	 */
+	private static final Pattern FRONT_SINGER = Pattern.compile(
+			"[(\\[\uFF08\uFF3B\u3010\u3014]([^)\\]\uFF09\uFF3D\u3011\u3015]*)[)\\]\uFF09\uFF3D\u3011\u3015]"
+					+ "(?:(?<=[\uFF09\uFF3D\u3011\u3015])|(?=[\\s(\\[\uFF08\uFF3B\u3010\u3014]))\\s*(\\S.*)");
+	/**
+	 * A series tag in front of the artist: "[STATION]", "[SM STATION]", "[STATION X 0]" (SM Entertainment's SM STATION). Only a
+	 * bracket that starts with it: "[Gas Station]" or "[Space Station Live]" may be part of the song's own name.
+	 */
+	private static final Pattern SERIES_TAG = Pattern.compile("(?i)\\s*(sm\\s+)?station\\b.*");
+	/**
+	 * What a Vocaloid song's bracket names: its singing voice. Each name alone, several joined with "\u30FB", "&", "\u00D7", "/", a comma or
+	 * "+"; compared with {@link #key}, so case and spaces do not matter.
+	 */
+	private static final Pattern VOICE_SPLIT = Pattern.compile("\\s*[\u30FB&\uFF06\u00D7/\uFF0F,\u3001+]\\s*");
+	private static final Set<String> VOICES = Set.of("\u521D\u97F3\u30DF\u30AF", "\u30DF\u30AF", "hatsunemiku", "miku", "\u93E1\u97F3\u30EA\u30F3", "\u93E1\u97F3\u30EC\u30F3",
+			"\u93E1\u97F3\u30EA\u30F3\u30EC\u30F3", "\u93E1\u97F3\u30EA\u30F3\u30FB\u30EC\u30F3", "kagaminerin", "kagaminelen", "\u5DE1\u97F3\u30EB\u30AB", "megurineluka", "gumi", "megpoid",
+			"\u30B0\u30DF", "meiko", "kaito", "\u91CD\u97F3\u30C6\u30C8", "kasaneteto", "\u53EF\u4E0D", "kafu", "\u7D50\u6708\u3086\u304B\u308A", "yuzukiyukari", "\u30EC\u30F3", "\u30EA\u30F3", "\u30EB\u30AB", "luka");
+	/** A bracket after a Vocaloid song that is no producer's name: a tag for the song, its kind or its video. */
+	private static final Pattern NOT_PRODUCER = Pattern.compile(
+			"(?i).*(\u30AA\u30EA\u30B8\u30CA\u30EB|original|\u30DC\u30AB\u30ED|\u30DC\u30FC\u30AB\u30ED|vocaloid|\u65B0\u66F2|\u66F2|\u7248|\\bver\\b|\\bmv\\b|\\bpv\\b|3d|\u6B4C|cover|\u30AB\u30D0\u30FC|feat|\u30D5\u30A3\u30FC\u30C1\u30E3\u30EA\u30F3\u30B0|\u5B57\u5E55|\u8abf\u6559"
+					+ "|\\b(?:remix|mix|edit|version|acoustic|english|piano|short|full|live|arrange|instrumental|inst|karaoke|off[ -]?vocal)\\b|\u30A2\u30EC\u30F3\u30B8|\u30D4\u30A2\u30CE|\u82F1\u8A9E|\u30E9\u30A4\u30D6|\u30EA\u30DF\u30C3\u30AF\u30B9|\u30A4\u30F3\u30B9\u30C8|\u30AB\u30E9\u30AA\u30B1).*");
+
+	/**
+	 * Whether the bracket after a Vocaloid song names no producer: a tag word of {@link #NOT_PRODUCER}, or a version the title
+	 * patterns already know ("Remix", "Live", "Instrumental", "Karaoke", "Skrillex Remix").
+	 */
+	private static boolean notProducer(String who) {
+		return NOT_PRODUCER.matcher(who).matches() || VERSION_TAG.matcher(who).matches() || VERSION_END.matcher(who).matches()
+				|| NO_VOCALS.matcher(who).find();
+	}
+
+	/** Whether the bracket's words only name Vocaloid singing voices. */
+	private static boolean voices(String words) {
+		boolean any = false;
+		for (String name : VOICE_SPLIT.split(words.strip())) {
+			if (!VOICES.contains(key(name))) {
+				return false;
+			}
+			any = true;
+		}
+		return any;
+	}
+
+	/**
+	 * A video title without its tag in front: a series tag ("[STATION] Artist - Song"), or the Vocaloid voice a Nico-style title
+	 * names first ("\u3010\u521D\u97F3\u30DF\u30AF\u3011Song\u3010Producer\u3011": the voice sings, the bracket after the song names the producer, the song's
+	 * artist). {title, producer}: the producer only when such a bracket was there and was cut off too, else null (a tag bracket there, like \u3010\u30AA\u30EA\u30B8\u30CA\u30EB\u66F2\u3011, goes without one). Another front
+	 * bracket stays: it may be the song's own name.
+	 */
+	private static String[] withoutFrontTag(String title) {
+		Matcher front = FRONT_BRACKET.matcher(title);
+		if (!front.matches()) {
+			return new String[] {title, null};
+		}
+		String rest = front.group(2).strip();
+		if (SERIES_TAG.matcher(front.group(1)).matches()) {
+			return new String[] {rest, null};
+		}
+		if (!voices(front.group(1))) {
+			return new String[] {title, null};
+		}
+		Matcher last = LAST_BRACKET.matcher(rest);
+		if (last.find() && last.start() > 0) {
+			String who = last.group(1).strip();
+			if (notProducer(who)) {
+				return new String[] {rest.substring(0, last.start()).strip(), null}; // a tag ("\u3010\u30AA\u30EA\u30B8\u30CA\u30EB\u66F2\u3011"): goes, names no producer
+			}
+			if (!who.isEmpty() && !voices(who)) {
+				return new String[] {rest.substring(0, last.start()).strip(), who};
+			}
+		}
+		return new String[] {rest, null};
+	}
+
+	/** Quote marks a video title may put around its song's name: each opening one, and at the same place its closing one. */
+	private static final String OPEN_QUOTES = "\u300C\u300E'\u2018\"\u201C";
+	private static final String CLOSE_QUOTES = "\u300D\u300F'\u2019\"\u201D";
+	/** What follows a video's quoted song name: "Official MV", "Music Video", "M/V", "公式MV" (official MV). */
+	private static final Pattern VIDEO_WORDS = Pattern.compile(
+			"(?i)(?:(?:official|music|video|audio|lyrics?|mv|m/v|pv|clip|hd|4k|visuali[sz]er|performance|公式|官方)\\s*)+");
+	/** "MV" between the artist and the quoted song ("Artist MV\u300CSong\u300D"). */
+	private static final Pattern MV_BEFORE = Pattern.compile("(?i)\\s+(?:mv|m/v|pv)$");
+
+	/**
+	 * Where the quote opened at {@code open} closes, or -1. Corner brackets close at their own mark; a quote mark closes only
+	 * where a space, a bracket or the end follows, as an apostrophe inside a word ("Don't") is no closing quote.
+	 */
+	private static int closingQuote(String title, int open) {
+		int kind = OPEN_QUOTES.indexOf(title.charAt(open));
+		char close = CLOSE_QUOTES.charAt(kind);
+		for (int at = title.indexOf(close, open + 1); at >= 0; at = title.indexOf(close, at + 1)) {
+			if (kind < 2 || at + 1 == title.length() || Character.isWhitespace(title.charAt(at + 1))
+					|| "([\uFF08\uFF3B\u3010\u3014".indexOf(title.charAt(at + 1)) >= 0) {
+				return at;
+			}
+		}
+		return -1;
+	}
+
+	/** Whether what follows a quoted song name is only video words and brackets ("Official MV", "MV (TV Anime ...)"). */
+	private static boolean onlyVideoWords(String rest) {
+		String words = ANY_BRACKET.matcher(rest).replaceAll(" ").strip();
+		return words.isEmpty() || VIDEO_WORDS.matcher(words).matches();
+	}
+
+	/**
+	 * A video title that quotes its song, as K-pop and J-pop videos do: "Artist 'Song' Official MV", "Artist\u300CSong\u300D Music
+	 * Video", "Artist MV\u300CSong\u300D". The artist comes before the quotes, and only video words and brackets after them; a
+	 * video word must be there (or "MV" before the quotes, or {@code videoTag}: video words in brackets the title had, as in
+	 * "Artist 'Song' (Official MV)"), so "Song 'Subtitle'" stays a song's name. {artist, song}, or null.
+	 */
+	private static String @Nullable [] quotedSong(String title, boolean videoTag) {
+		for (int open = 1; open < title.length(); open++) {
+			int kind = OPEN_QUOTES.indexOf(title.charAt(open));
+			// a quote mark opens only after a space: in "N'" or "Don't" it is an apostrophe
+			if (kind < 0 || kind >= 2 && !Character.isWhitespace(title.charAt(open - 1))) {
+				continue;
+			}
+			int close = closingQuote(title, open);
+			if (close < 0) {
+				continue;
+			}
+			String artist = title.substring(0, open).strip();
+			String song = title.substring(open + 1, close).strip();
+			String rest = title.substring(close + 1);
+			Matcher mv = MV_BEFORE.matcher(artist);
+			boolean mvBefore = mv.find();
+			if (mvBefore) {
+				artist = artist.substring(0, mv.start()).strip();
+			}
+			boolean videoWord = !ANY_BRACKET.matcher(rest).replaceAll(" ").isBlank();
+			if (!artist.isEmpty() && !song.isEmpty() && onlyVideoWords(rest) && (videoWord || mvBefore || videoTag)) {
+				return new String[] {artist, song};
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * The slash of "Song / Artist" or "Song\uFF0FArtist". A half-width one only with spaces round it, as in "AC/DC" or "1/3" it is
+	 * a name's; a full-width one also without, but not between two Latin letters or digits: "1\uFF0F3" and "Fate\uFF0Fstay night"
+	 * are names too, as Japanese uploads write them.
+	 */
+	private static final Pattern SLASH = Pattern.compile(
+			"\\s+/\\s+|\\s+\uFF0F\\s*|\uFF0F\\s+|(?<![\\p{IsLatin}\\p{Nd}])\uFF0F|\uFF0F(?![\\p{IsLatin}\\p{Nd}])");
+	/** Any full-width slash: between Latin letters too ("Bling-Bang-Bang-Born\uFF0FCreepy Nuts"), where only the channel tells. */
+	private static final Pattern WIDE_SLASH = Pattern.compile("\\s*\uFF0F\\s*");
+
+	/**
+	 * A video title "Song / Artist", as Japanese uploads write it: {artist, song}, or null. The channel tells which part is the
+	 * artist, also "Artist / Song" on that artist's own channel; on another channel only a title in Chinese characters or
+	 * Japanese kana is read so, as an English "Love / Hate" is a song's own name. A version after the slash ("Song / Live") is
+	 * the song's.
+	 */
+	private static String @Nullable [] slashSong(String title, String channel) {
+		String[] parts = SLASH.split(title, 2);
+		boolean wide = parts.length != 2;
+		if (wide) {
+			parts = WIDE_SLASH.split(title, 2);
+		}
+		if (parts.length != 2 || parts[0].isBlank() || parts[1].isBlank()) {
+			return null;
+		}
+		String first = parts[0].strip();
+		String second = parts[1].strip();
+		if (VERSION_TAG.matcher(second).matches() || versionEnd(second)) {
+			return null;
+		}
+		boolean secondIsChannel = channelNames(channel, second);
+		// the song's own brackets may name the channel's owner ("Song (Some DJ Remix) / Artist" on Some DJ's channel): not the artist
+		String firstOutside = ANY_BRACKET.matcher(first).replaceAll(" ").strip();
+		if (channelNames(channel, firstOutside.isEmpty() ? first : firstOutside) && !secondIsChannel) {
+			return new String[] {first, unquoted(second)};
+		}
+		return secondIsChannel || !wide && hanOrKana(title) ? new String[] {second, unquoted(first)} : null;
+	}
+
+	/**
+	 * A cover's tag in brackets: 【歌ってみた】 ("I tried singing it", as Japanese singers name their covers), (Cover), [cover],
+	 * 【カバー】, "(Covered by X)", "【歌ってみた/X】"; group 1 is the singer X, when it names one. Only those words: "(Piano Cover)"
+	 * has no singing, and "(Cover Me Remix)" names a song.
+	 */
+	private static final Pattern COVER_BRACKET = Pattern.compile(
+			"\\s*[(\\[\uFF08\uFF3B\u3010\u3014]\\s*(?:歌ってみた|カバー|cover(?:ed)?(?:\\s+ver(?:sion|\\.)?)?)"
+					+ "(?:\\s*(?:\\bby\\s+|[/\uFF0F:\uFF1A]\\s*)([^)\\]\uFF09\uFF3D\u3011\u3015]*[^\\s)\\]\uFF09\uFF3D\u3011\u3015]))?\\s*[)\\]\uFF09\uFF3D\u3011\u3015]",
+			Pattern.CASE_INSENSITIVE);
+	/** 歌ってみた outside brackets: "Song 歌ってみた【Singer】", "「Song」を歌ってみた"; a bracket right after it names the singer (group 1). */
+	private static final Pattern COVER_WORD = Pattern.compile(
+			"(?<=\\S)\\s*を?歌ってみた\\s*(?:[(\\[\uFF08\uFF3B\u3010\u3014]([^)\\]\uFF09\uFF3D\u3011\u3015]+)[)\\]\uFF09\uFF3D\u3011\u3015])?");
+	/**
+	 * "covered by X" or "cover by X" ending the title: X (group 1) is the singer. Not after a dash: "Band - Covered by Roses" is a
+	 * song's name.
+	 */
+	private static final Pattern COVER_TAIL = Pattern.compile("(?i)(?<=[^\\s\\-\u2013\u2014|])\\s+cover(?:ed)?\\s+by\\s+(\\S.*)$");
+	/** A bracket ending the title, its words in group 1. */
+	private static final Pattern LAST_BRACKET = Pattern.compile(
+			"\\s*[(\\[\uFF08\uFF3B\u3010\u3014]([^)\\]\uFF09\uFF3D\u3011\u3015]*)[)\\]\uFF09\uFF3D\u3011\u3015]$");
+
+	/**
+	 * A cover video, "【歌ってみた】Song / Singer", "Song 歌ってみた【Singer】", "【cover】Song - Singer", "Song (Cover) / Singer": {artist,
+	 * song}, or null when the title has no cover tag. The singer is not the song's artist, so the artist is "" (the song is looked
+	 * up by its name and length: a cover is mostly sung over the song's own backing track) unless the title also names the song's
+	 * artist, as "【歌ってみた】KING / Kanaria【Singer】" does. The channel, or the title's "covered by", tells which name is the
+	 * singer's; the other is the artist's, after the slash in "Song / Artist" and before the dash in "Artist - Song (Cover)".
+	 */
+	private static String @Nullable [] coverSong(String title, String channel) {
+		List<String> singers = new ArrayList<>();
+		String t = title;
+		boolean cover = false;
+		for (Pattern tag : new Pattern[] {COVER_BRACKET, COVER_WORD, COVER_TAIL}) {
+			Matcher m = tag.matcher(t);
+			if (m.find()) {
+				cover = true;
+				if (m.group(1) != null) {
+					singers.add(m.group(1));
+				}
+				t = (t.substring(0, m.start()) + " " + t.substring(m.end())).strip();
+			}
+		}
+		if (!cover || t.isEmpty()) {
+			return null;
+		}
+		// "\u3010Hololive/Name\u3011Song\u3010\u6B4C\u3063\u3066\u307F\u305F\u3011": a bracket in front names the singer (and the group): it goes too
+		Matcher front = FRONT_SINGER.matcher(t);
+		if (front.matches() && !front.group(1).isBlank()) {
+			singers.add(front.group(1).strip());
+			t = front.group(2).strip();
+		}
+		// "KING / Kanaria【Singer】": the singer's name in a bracket at the end goes too
+		Matcher last = LAST_BRACKET.matcher(t);
+		if (last.find() && last.start() > 0 && singer(last.group(1), channel, singers)) {
+			t = t.substring(0, last.start()).strip();
+		}
+		String[] parts = SLASH.split(t, 2);
+		boolean slash = parts.length == 2;
+		if (!slash) {
+			String[] wide = WIDE_SLASH.split(t, 2);
+			slash = wide.length == 2 && (singer(wide[0], channel, singers) || singer(wide[1], channel, singers));
+			parts = slash ? wide : DASH.split(t, 2);
+		}
+		if (parts.length != 2 || parts[0].isBlank() || parts[1].isBlank()) {
+			return new String[] {"", unquoted(t)};
+		}
+		String first = parts[0].strip();
+		String second = parts[1].strip();
+		if (VERSION_TAG.matcher(second).matches() || versionEnd(second)) {
+			return new String[] {"", t};
+		}
+		if (singer(second, channel, singers)) {
+			return new String[] {"", unquoted(first)};
+		}
+		if (singer(first, channel, singers)) {
+			return new String[] {"", unquoted(second)};
+		}
+		return slash ? new String[] {second, unquoted(first)} : new String[] {first, unquoted(second)};
+	}
+
+	/** Whether the part names the cover's singer: the channel, or a name the title gives the singer. */
+	private static boolean singer(String part, String channel, List<String> singers) {
+		if (channelNames(channel, part)) {
+			return true;
+		}
+		for (String s : singers) {
+			if (channelNames(key(s), part)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** Whether the channel's {@link #key} is the part's, or one holds the other ("Ayase / YOASOBI" holds "YOASOBI"). */
+	private static boolean channelNames(String channel, String part) {
+		String k = key(part);
+		if (channel.isEmpty() || k.isEmpty()) {
+			return false;
+		}
+		return k.equals(channel) || k.length() >= 3 && channel.contains(k) || channel.length() >= 3 && k.contains(channel);
+	}
+
+	/** Whether the text has Chinese characters or Japanese kana. */
+	private static boolean hanOrKana(String s) {
+		return s.codePoints().anyMatch(c -> {
+			Character.UnicodeScript script = Character.UnicodeScript.of(c);
+			return script == Character.UnicodeScript.HAN || script == Character.UnicodeScript.HIRAGANA
+					|| script == Character.UnicodeScript.KATAKANA;
+		});
+	}
+
+	/** The song's name out of its quotes, when the quotes hold all of it ("'Song' M/V" after "Artist - "); else as it was. */
+	private static String unquoted(String title) {
+		if (title.isEmpty() || OPEN_QUOTES.indexOf(title.charAt(0)) < 0) {
+			return title;
+		}
+		int close = closingQuote(title, 0);
+		if (close < 0 || !onlyVideoWords(title.substring(close + 1))) {
+			return title;
+		}
+		String song = title.substring(1, close).strip();
+		return song.isEmpty() ? title : song;
+	}
+
+	/**
+	 * "Skrillex Remix" after the dash names a version, not a song; "Smells Like Teen Spirit - Remastered 2011" (a second dash)
+	 * is still "Song - version", so the first dash is "Artist - Song" as usual.
+	 */
+	private static boolean versionEnd(String afterDash) {
+		return !DASH.matcher(afterDash).find() && VERSION_END.matcher(afterDash).matches();
+	}
+
+	/**
+	 * The title without its noise brackets ("(Official Video)"). One that also says the track has no singing
+	 * ("(Official Instrumental)", "[Karaoke Video]") keeps that word, as "(Instrumental)": it is another recording, and
+	 * dropped whole the track would get the sung song's lyrics. The same for a speed word ("(Official Sped Up Audio)" is
+	 * "(Sped Up)"): the copy is played faster or slower, and the song's own timed lyrics would run away from it.
+	 */
+	private static String withoutNoise(String title) {
+		return NOISE.matcher(title).replaceAll(m -> {
+			StringBuilder kept = new StringBuilder();
+			Matcher vocals = NO_VOCALS.matcher(m.group());
+			if (vocals.find()) {
+				kept.append(" (").append(vocals.group()).append(')');
+			}
+			Matcher speed = RETIMED_KEPT.matcher(m.group());
+			if (speed.find()) {
+				kept.append(" (").append(speed.group()).append(')');
+			}
+			return Matcher.quoteReplacement(kept.toString());
+		});
+	}
+
+	/**
+	 * Lowercase letters and digits only, so "Don't Stop" matches "Dont stop". Accents on Latin, Greek and
+	 * Cyrillic letters fold away ("Beyonc\u00e9" = "Beyonce"); Arabic and Hebrew vowel marks fold too; marks in other scripts change the word
+	 * (Hindi "\u0915\u093e" and "\u0915\u0940", Japanese "\u30d0" and "\u30cf") and stay. Variation selectors (an emoji's
+	 * colour style, a Han variant) never change the word, and {@link Track} drops them from a player's title.
+	 */
+	private static String key(String s) {
+		String t = Normalizer.normalize(s.toLowerCase(Locale.ROOT), Normalizer.Form.NFKD);
+		StringBuilder out = new StringBuilder(t.length());
+		boolean foldable = false; // the last letter was Latin, Greek or Cyrillic
+		for (int i = 0; i < t.length(); ) {
+			int c = t.codePointAt(i);
+			i += Character.charCount(c);
+			if (c >= 0xFE00 && c <= 0xFE0F || c >= 0xE0100 && c <= 0xE01EF) {
+				continue;
+			}
+			if (Character.getType(c) == Character.NON_SPACING_MARK || Character.getType(c) == Character.COMBINING_SPACING_MARK
+					|| Character.getType(c) == Character.ENCLOSING_MARK) {
+				if (!foldable) {
+					out.appendCodePoint(c);
+				}
+			} else if (Character.isLetterOrDigit(c)) {
+				Character.UnicodeScript script = Character.UnicodeScript.of(c);
+				// Arabic and Hebrew vowel marks are optional in writing, so they fold away like accents
+				foldable = script == Character.UnicodeScript.LATIN || script == Character.UnicodeScript.GREEK
+						|| script == Character.UnicodeScript.CYRILLIC || script == Character.UnicodeScript.ARABIC
+						|| script == Character.UnicodeScript.HEBREW;
+				out.appendCodePoint(c);
+			} else {
+				foldable = false;
+			}
+		}
+		return out.toString();
+	}
+
+	/** Any bracketed part of a title. */
+	private static final Pattern ANY_BRACKET = Pattern.compile(
+			"\\s*[(\\[\uFF08\uFF3B\u3010\u3014]([^)\\]\uFF09\uFF3D\u3011\u3015]*)[)\\]\uFF09\uFF3D\u3011\u3015]");
+
+	/**
+	 * Brackets naming a track without the singing (or only the singing): another recording, with other lyrics or none. "Inst."
+	 * is how K-pop and J-pop releases name the instrumental; NetEase uploads say 伴奏 (backing track) or 纯音乐 (pure music),
+	 * Japanese ones カラオケ, オフボーカル or インスト. Those words have no word edges to look for, so they count anywhere in a bracket.
+	 */
+	private static final String NO_VOCALS_CJK_WORDS = "伴奏|纯音乐|カラオケ|オフボーカル|インスト";
+	private static final Pattern NO_VOCALS = Pattern.compile("(?i)\\b(instrumental|inst|karaoke|backing track|a ?cap+ella|off[ -]vocal)\\b"
+			+ "|" + NO_VOCALS_CJK_WORDS);
+
+	/** The speed words of RETIMED as a noise bracket keeps them: "Sped Up", "Slowed + Reverb", "加速版". */
+	private static final Pattern RETIMED_KEPT = Pattern.compile("(?i)\\b(?:sped[ -]?up|speed[ -]?up|slowed(?:\\s+down)?|nightcore|daycore)\\b"
+			+ "(?:\\s*(?:[+&]|and)\\s*reverb\\b)?|(?:加速|降速|减速|減速|慢速|变速|變速)版|倍速");
+
+}

@@ -680,7 +680,8 @@ public final class MprisSource implements MediaSource {
 			return new Reading(busName, new Track("", "", "", 0, "", player), Math.max(0, positionUs / 1000), playing, trackId, rate, true);
 		}
 
-		Track track = TitleCleaner.clean(new Track(title, artist, album, lengthUs / 1000, art, player, url.length() > 1000 ? "" : songUri(player, url)));
+		Track read = new Track(title, artist, album, lengthUs / 1000, art, player, url.length() > 1000 ? "" : songUri(player, url));
+		Track track = SongNames090.note(read, TitleCleaner.clean(read));
 		track = SongNames080.note(new Track(sentTitle, sentArtist, album, 0, "", player), track);
 		return new Reading(busName, track, Math.max(0, positionUs / 1000), playing, trackId, rate);
 	}
