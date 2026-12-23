@@ -311,6 +311,31 @@ public final class DebugText {
 		return both;
 	}
 
+	/**
+	 * For the test hook ("debug where"): how many boxes of F3's text SkyLyrics saw drawn lately, and how far down each
+	 * column's reach in GUI units, or that it saw none.
+	 */
+	public static String describe() {
+		float[][] l = DrawnLately.drawn(System.nanoTime(), leftAt, leftBefore) ? left : null;
+		float[][] r = DrawnLately.drawn(System.nanoTime(), rightAt, rightBefore) ? right : null;
+		if (l == null && r == null) {
+			return "none seen lately";
+		}
+		return "left " + reach(l) + ", right " + reach(r);
+	}
+
+	private static String reach(float @Nullable [][] boxes) {
+		if (boxes == null) {
+			return "not drawn";
+		}
+		float bottom = 0, wide = 0;
+		for (float[] box : boxes) {
+			bottom = Math.max(bottom, box[3]);
+			wide = Math.max(wide, box[2] - box[0]);
+		}
+		return String.format(java.util.Locale.ROOT, "%d boxes down to %.1f, widest %.1f", boxes.length, bottom, wide);
+	}
+
 	/** No lines. */
 	private static final float[][] NONE = new float[0][];
 

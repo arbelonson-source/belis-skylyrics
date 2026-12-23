@@ -78,7 +78,9 @@ import dev.beli.skylyrics.media.DemoSource;
  * {@code unbind skylyrics.open_settings} or {@code unbind skylyrics.library} (names as for {@code hold}). It logs
  * "Test hook: unbound ...", or "Test hook: no key mapping ..." for an unknown name.
  * <p>
- * {@code debug on|off} opens or closes the F3 debug screen, as the F3 key does.
+ * {@code debug on|off} opens or closes the F3 debug screen, as the F3 key does. {@code debug where} logs "Test hook: debug
+ * where: ..." with how far down SkyLyrics last saw each of F3's columns reach ("none seen lately" when it saw none).
+ * {@code debug scale <n>} sets the GUI scale F3 is drawn at (26.3 and later; -1 the game's own, 0 Auto).
  * <p>
  * World changes: {@code pause} opens the pause menu, as Escape does in a world ({@code pause nomenu} pauses as F3 + Esc
  * does, with no menu drawn). {@code quit} leaves the world to the title
@@ -922,6 +924,19 @@ public final class DevTestHook {
 	}
 
 	/**
+	 * Sets the GUI scale F3 is drawn at, as the debug options screen (F3 + F6) does from 26.3: -1 keeps the game's GUI
+	 * scale, 0 is Auto (as a new game has it), any other number that scale.
+	 */
+	private static void debugScale(Minecraft client, String arg) {
+		//? if >=26.3 {
+		/*client.options.debugGuiScale().set(Integer.parseInt(arg.strip()));
+		SkyLyricsClient.LOG.info("Test hook: debug scale is now {}", client.options.debugGuiScale().get());
+		*///?} else {
+		SkyLyricsClient.LOG.warn("Test hook: debug scale {} ignored (F3 has its own GUI scale from 26.3)", arg);
+		//?}
+	}
+
+	/**
 	 * Sets one of F3's lines ("fps", "memory", "system_specs", "player_position"...) to show always, even with F3 closed, or
 	 * back to how a new player has it (most only with F3, some never), as the debug options screen (F3 + F6) does from
 	 * 1.21.9. The game saves it in debug-profile.json.
@@ -1296,7 +1311,8 @@ public final class DevTestHook {
 					}
 				}
 				// "debug on" or "debug off"; "debug fps", "debug net" and "debug pie" are F3+2, F3+3 and F3+1 (each opens F3 too);
-				// "debug pin fps" sets one of F3's lines to show always, "debug unpin fps" back as a new player has it (1.21.9+)
+				// "debug pin fps" sets one of F3's lines to show always, "debug unpin fps" back as a new player has it (1.21.9+);
+				// "debug where" logs where SkyLyrics last saw F3's text; "debug scale -1" sets F3's own GUI scale (26.3+)
 				case "debug" -> {
 					String[] words = arg.split("\\s+", 2);
 					switch (words[0]) {
@@ -1304,6 +1320,8 @@ public final class DevTestHook {
 						case "net" -> client.getDebugOverlay().toggleNetworkCharts();
 						case "pie" -> client.getDebugOverlay().toggleProfilerChart();
 						case "pin", "unpin" -> pinDebugLine(client, words.length > 1 ? words[1] : "", words[0].equals("pin"));
+						case "where" -> SkyLyricsClient.LOG.info("Test hook: debug where: {}", dev.beli.skylyrics.render.DebugText.describe());
+						case "scale" -> debugScale(client, words.length > 1 ? words[1] : "");
 						default -> debugScreen(client, arg.equals("on"));
 					}
 				}
