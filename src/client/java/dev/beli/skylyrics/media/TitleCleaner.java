@@ -125,7 +125,7 @@ public final class TitleCleaner {
 	/** A web stream's address (a radio station's), not a file's ("file://"), a music app's ("spotify:") or none. */
 	private static final Pattern STREAM = Pattern.compile("(?i)(https?|mms[htu]?|rtsp|rtmp|icyx?)://");
 	/** A spaced dash: "Artist - Song" in a stream's title, "Song - Instrumental" in Spotify's. */
-	static final Pattern SPACED_DASH = Pattern.compile("\\s+[" + DASHES + "]\\s+");
+	private static final Pattern SPACED_DASH = Pattern.compile("\\s+[" + DASHES + "]\\s+");
 	/**
 	 * "01" in "01 - Intro.mp3", a file a web server sends under its own name: a track number, not an artist. Up to two digits
 	 * or a leading 0; a station plays bands called "311" or "112", so three digits are a name.
@@ -136,17 +136,40 @@ public final class TitleCleaner {
 	private static final int STATION_NAME_MIN = 5;
 
 	/**
-	 * Whether the stream's server is named for {@code name}, as "stream.radioparadise.com" is for "Radio Paradise": a title "Radio
-	 * Paradise - Commercial-free" is then the station's, not a song by an artist of that name. Only the server's name counts: a
-	 * file's path names its artist ("/music/Daft Punk/...", Spotify's own "/local/Daft Punk/...").
+	 * A stream's server ("stream.radioparadise.com"), which {@link #stationNamed} checks. Only the server's name counts: a file's
+	 * path names its artist ("/music/Daft Punk/...", Spotify's own "/local/Daft Punk/...").
 	 */
-	private static boolean serverNamed(String name, String uri) {
+	private static String server(String uri) {
+		return capped(uri.substring(uri.indexOf("://") + 3)).split("[/?#]", 2)[0];
+	}
+
+	/**
+	 * Whether {@code station} (a stream's server, or on the Mac the station's own name) is named for {@code name}, as
+	 * "stream.radioparadise.com" is for "Radio Paradise": a title "Radio Paradise - Commercial-free" is then the station's, not a
+	 * song by an artist of that name.
+	 */
+	private static boolean stationNamed(String name, String station) {
 		String k = key(name);
-		if (k.length() < STATION_NAME_MIN) {
-			return false;
+		return k.length() >= STATION_NAME_MIN && key(station).contains(k);
+	}
+
+	/**
+	 * A web radio station's "Artist - Song" line as {artist, song}, or null when it is no such line: no spaced dash, a version
+	 * after it ("Lantern Weather - Live"), or the station's own line ("North Wave FM - Only Good Songs", when {@code station}
+	 * is named for its first part). A track number in front ("01 - Intro") names no artist: {"", "Intro"}. {@code station} is
+	 * the stream's server on Linux and Windows, the station's own name on the Mac.
+	 */
+	static String @Nullable [] streamSplit(String line, String station) {
+		String[] parts = SPACED_DASH.split(line, 2);
+		if (parts.length != 2 || parts[0].isBlank() || parts[1].isBlank() || VERSION_TAG.matcher(parts[1].strip()).matches()
+				|| versionEnd(parts[1].strip())) {
+			return null;
 		}
-		String server = capped(uri.substring(uri.indexOf("://") + 3)).split("[/?#]", 2)[0];
-		return key(server).contains(k);
+		// a track number goes, as from the Linux reader's file names, and names no artist
+		if (TRACK_NUMBER.matcher(parts[0].strip()).matches()) {
+			return new String[] {"", parts[1].strip()};
+		}
+		return stationNamed(parts[0], station) ? null : new String[] {parts[0].strip(), parts[1].strip()};
 	}
 
 	public static Track clean(Track track) {
@@ -205,16 +228,9 @@ public final class TitleCleaner {
 		} else if (artist.isEmpty() && STREAM.matcher(track.uri()).lookingAt()) {
 			// A web radio stream in VLC or mpv: the title is what the station plays, "Artist - Song", and there is no artist. A
 			// station its server is named for ("Radio Paradise - Commercial-free") is no artist
-			String[] parts = SPACED_DASH.split(title, 2);
-			if (parts.length == 2 && !parts[0].isBlank() && !parts[1].isBlank() && !VERSION_TAG.matcher(parts[1].strip()).matches()
-					&& !versionEnd(parts[1].strip())) {
-				// a track number goes, as from the Linux reader's file names, and names no artist
-				if (TRACK_NUMBER.matcher(parts[0].strip()).matches()) {
-					title = parts[1].strip();
-				} else if (!serverNamed(parts[0], track.uri())) {
-					artist = parts[0].strip();
-					title = parts[1].strip();
-				}
+			if (streamSplit(title, server(track.uri())) instanceof String[] split) {
+				artist = split[0];
+				title = split[1];
 			}
 		}
 		if (title.equals(track.title()) && artist.equals(track.artist())) {

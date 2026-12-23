@@ -263,6 +263,50 @@ class MacMediaSourceTest {
 		assertEquals("Lantern Weather —", r.track().title());
 	}
 
+	/** The one reading a Music radio station gives for the stream title {@code stream}, the station named {@code station}. */
+	private static Track radio(String station, String stream) {
+		return MacMediaSource.parse("Music\tplaying\t\t\t" + station + "\t\t" + station + "\t\t\t" + stream + "\n").players().getFirst()
+				.track();
+	}
+
+	@Test
+	void radioStreamTitleKeepsTheGuardsOfTheLinuxAndWindowsSplit() {
+		// a version after the dash is no song: the line stays whole, as on Linux and Windows
+		for (String line : List.of("Lantern Weather \u2013 Live", "Lantern Weather - Live", "Lantern Weather \u2014 Remastered 2011",
+				"Lantern Weather - Skrillex Remix")) {
+			Track t = radio("North Wave FM", line);
+			assertEquals("", t.artist(), line);
+			assertEquals(line, t.title(), line);
+		}
+		// a track number names no band and goes
+		Track t = radio("North Wave FM", "01 \u2013 Intro");
+		assertEquals("", t.artist());
+		assertEquals("Intro", t.title());
+		t = radio("North Wave FM", "7 - Intro");
+		assertEquals("", t.artist());
+		assertEquals("Intro", t.title());
+		// three digits are a band's name
+		t = radio("North Wave FM", "311 - Paper Kite");
+		assertEquals("311", t.artist());
+		assertEquals("Paper Kite", t.title());
+		// the station's own line between songs is no band's song: on the Mac the station's name stands in for the server's
+		for (String line : List.of("North Wave FM \u2013 The Best Mix", "North Wave FM \u2013 Only Good Songs", "NORTH WAVE fm - Only Good Songs")) {
+			t = radio("North Wave FM", line);
+			assertEquals("", t.artist(), line);
+			assertEquals(line, t.title(), line);
+		}
+		t = radio("North Wave FM 101.5", "North Wave - Only Good Songs");
+		assertEquals("", t.artist());
+		// a band whose name is not the station's still splits, and a short name in the station's is still a band ("Wave")
+		t = radio("North Wave FM", "Wave \u2013 Only Good Songs");
+		assertEquals("Wave", t.artist());
+		assertEquals("Only Good Songs", t.title());
+		// a band written with a spaced en dash splits at its first dash, as on Linux and Windows
+		t = radio("North Wave FM", "Moss \u2013 Kite - Slow Tide");
+		assertEquals("Moss", t.artist());
+		assertEquals("Kite - Slow Tide", t.title());
+	}
+
 	@Test
 	void scriptsReadTheNewFieldsOnTheirOwn() {
 		String sp = MacMediaSource.SPOTIFY.readScript();
