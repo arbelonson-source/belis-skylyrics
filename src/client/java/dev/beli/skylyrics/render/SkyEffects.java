@@ -311,12 +311,6 @@ public final class SkyEffects {
 	}
 
 	/**
-	 * Whether the sky is skipped this frame: faded out, or no open sky to show it in (the Nether, the End, water,
-	 * Blindness or Darkness, a boss fog), which hides it at once like the vanilla sky. Nothing being {@code wanted} any
-	 * more (the last sky setting just turned off) is no reason on its own: presence heads down then, so what shows fades
-	 * out like after any other change instead of vanishing in one frame.
-	 */
-	/**
 	 * Whether the sky is switched off (every sky feature, or Lyrics) and has faded out: then a frame looks at nothing in the
 	 * world, as nothing would show. Turning it on again fades in from nothing, as it always did.
 	 */
@@ -324,6 +318,12 @@ public final class SkyEffects {
 		return !switchedOn && presence <= 0;
 	}
 
+	/**
+	 * Whether the sky is skipped this frame: faded out, or no open sky to show it in (the Nether, the End, water,
+	 * Blindness or Darkness, a boss fog), which hides it at once like the vanilla sky. Nothing being {@code wanted} any
+	 * more (the last sky setting just turned off) is no reason on its own: presence heads down then, so what shows fades
+	 * out like after any other change instead of vanishing in one frame.
+	 */
 	static boolean skyGone(float presence, boolean wanted, boolean open) {
 		return presence <= 0 || !open;
 	}
