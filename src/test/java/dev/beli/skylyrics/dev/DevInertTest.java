@@ -93,6 +93,17 @@ class DevInertTest {
 	}
 
 	@Test
+	void nothingIsSkippedForATestUnlessTheHookAsks() throws IOException {
+		assertNull(dev.beli.skylyrics.util.Guard.skippedForTest(), "a player's game skips no drawing");
+		// only the hook's skipdraw sets it: no file outside the hook's folder calls the setter
+		for (Path f : javaOutsideDev()) {
+			if (!f.getFileName().toString().equals("Guard.java")) {
+				assertTrue(!Files.readString(f).contains("skipForTest("), f + " sets the test-only draw skip");
+			}
+		}
+	}
+
+	@Test
 	void theSwitchReadsTheDocumentedPropertyAndNoOtherInput() throws IOException {
 		String src = Files.readString(root().resolve("dev/beli/skylyrics/dev/TestHookSwitch.java"));
 		assertTrue(src.contains("isDevelopmentEnvironment() || Boolean.getBoolean(\"skylyrics.testHook\")"));
