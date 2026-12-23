@@ -93,8 +93,32 @@ public final class Guard {
 		this.sink = sink;
 	}
 
+	/**
+	 * Entry points the test hook's {@code skipdraw on} turns off, to time a frame without SkyLyrics' drawing; null in a
+	 * player's game (only the test hook sets it), so a guarded call reads one null field and runs as before.
+	 */
+	private static volatile java.util.Set<String> skipForTest;
+
+	/** Sets the entry points that are skipped as if muted (null: none). For the test hook only. */
+	public static void skipForTest(java.util.Set<String> names) {
+		skipForTest = names == null ? null : java.util.Set.copyOf(names);
+	}
+
+	/** The entry points skipped for a test right now, null when none. */
+	public static java.util.Set<String> skippedForTest() {
+		return skipForTest;
+	}
+
+	private static boolean skipped(String what) {
+		java.util.Set<String> skip = skipForTest;
+		return skip != null && skip.contains(what);
+	}
+
 	/** Runs {@code body} unless this entry point is muted; anything it throws (but a fatal error) is logged and mutes it. */
 	public static void run(String what, Runnable body) {
+		if (skipped(what)) {
+			return;
+		}
 		SHARED.attempt(what, body);
 	}
 
@@ -103,11 +127,17 @@ public final class Guard {
 	 * lambda where it runs) with its values passed here makes no new object per call.
 	 */
 	public static <A, B> void run(String what, BiConsumer<A, B> body, A a, B b) {
+		if (skipped(what)) {
+			return;
+		}
 		SHARED.attempt(what, body, a, b);
 	}
 
-	/** Like {@link #run}, for a body that answers; false when it threw or was muted. */
+	/** Like {@link #run}, for a body that answers; false when it threw, was muted or is skipped for a test. */
 	public static boolean test(String what, BooleanSupplier body) {
+		if (skipped(what)) {
+			return false;
+		}
 		boolean[] result = {false};
 		SHARED.attempt(what, () -> result[0] = body.getAsBoolean());
 		return result[0];
