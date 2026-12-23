@@ -3005,19 +3005,21 @@ final class WorldWords {
 	 * @param rgb   the lyrics colour
 	 * @param alpha overall opacity
 	 * @param glow  glow strength from the settings, 0 for none
-	 * @param day   how much it's daytime, 0 to 1; by day the shadow and glow go darker to stand out from the sky
+	 * @param day   how much it's daytime, 0 to 1; by day the shadow and the dark edge go darker to stand out from the sky
+	 * @param glowDay how far toward black the glow goes, 0 to 1: the daylight, but only as far as the words are over the
+	 *              open sky, so under a roof at noon the glow stays light on the dark ceiling, as at night
 	 * @param scale the size setting
 	 * @param light fewer glow copies, of the same total strength, to save frames
 	 */
 	void render(PoseStack pose, SubmitNodeCollector collector, Camera camera, Font.DisplayMode mode, Style style, int rgb, float alpha,
-			float glow, float day, float scale, boolean light, long now) {
+			float glow, float day, float glowDay, float scale, boolean light, long now) {
 		render(pose, (p, x, y, seq, argb, m) -> {
 			//? if >=26.1 {
 			/*collector.submitText(p, x, y, seq, false, m, LightCoordsUtil.FULL_BRIGHT, argb, 0, 0);
 			*///?} else {
 			collector.submitText(p, x, y, seq, false, m, LightTexture.FULL_BRIGHT, argb, 0, 0);
 			//?}
-		}, camera, mode, style, rgb, alpha, glow, day, scale, light, now);
+		}, camera, mode, style, rgb, alpha, glow, day, glowDay, scale, light, now);
 	}
 
 	/** Where the words' letters go: into the world pass, or (under a shader pack) into a {@link ScreenWords} to draw on the HUD. */
@@ -3026,9 +3028,9 @@ final class WorldWords {
 		void text(PoseStack pose, float x, float y, FormattedCharSequence seq, int argb, Font.DisplayMode mode);
 	}
 
-	/** {@link #render(PoseStack, SubmitNodeCollector, Camera, Font.DisplayMode, Style, int, float, float, float, float, boolean, long)} into any {@link Out}. */
+	/** {@link #render(PoseStack, SubmitNodeCollector, Camera, Font.DisplayMode, Style, int, float, float, float, float, float, boolean, long)} into any {@link Out}. */
 	void render(PoseStack pose, Out out, Camera camera, Font.DisplayMode mode, Style style, int rgb, float alpha,
-			float glow, float day, float scale, boolean light, long now) {
+			float glow, float day, float glowDay, float scale, boolean light, long now) {
 		int copies = light ? GLOW_LIGHT : GLOW_COPIES;
 		if (shadowStyle == null || style != shadowBase) {
 			shadowBase = style;
@@ -3138,7 +3140,7 @@ final class WorldWords {
 			}
 			// The glow comes up just behind the letters, so a new word lights up as it lands
 			float ring = a * Mth.clamp(age / fadeIn, 0, 1) * GLOW_ALPHA * glow * glowFor(c == sung || c.title, c.goneAt < 0 ? -1 : gone, replaced, light) / 2 * GLOW_COPIES / copies;
-			int halo = mix(glowRgb < 0 ? neon(colour) : glowRgb, 0x000000, HALO_DAY * day);
+			int halo = mix(glowRgb < 0 ? neon(colour) : glowRgb, 0x000000, HALO_DAY * glowDay);
 			Style haloStyle = copies > 0 && ring * 255 >= 4 ? c.haloStyle(style, halo) : null;
 			for (int k = 0; k < copies && ring * 255 >= 4; k++) {
 				float turn = k * Mth.TWO_PI / copies + 0.5f;

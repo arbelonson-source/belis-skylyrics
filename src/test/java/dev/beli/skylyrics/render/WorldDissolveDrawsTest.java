@@ -75,7 +75,7 @@ class WorldDissolveDrawsTest {
 		PoseStack pose = new PoseStack();
 		for (long t = (long) (from * NS); t <= (long) (to * NS); t += 16_000_000L) {
 			now.clear();
-			words.render(pose, out, CAMERA, Font.DisplayMode.NORMAL, Style.EMPTY, 0xFF88CC, 1f, 1f, 1f, 1f, false, t);
+			words.render(pose, out, CAMERA, Font.DisplayMode.NORMAL, Style.EMPTY, 0xFF88CC, 1f, 1f, 1f, 1f, 1f, false, t);
 			before.clear();
 			before.addAll(now);
 		}

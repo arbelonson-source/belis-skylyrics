@@ -982,20 +982,22 @@ public final class LyricsRenderer {
 		}
 		Font.DisplayMode mode = cfg.seeThroughBlocks ? Font.DisplayMode.SEE_THROUGH : Font.DisplayMode.NORMAL;
 		int wordsRgb = cfg.worldTint ? SkyTint.tint(rgb(), SkyTint.sky(), SkyTint.AMOUNT) : rgb();
+		// The glow follows what is behind the words, as in the other layouts; the shadow and the dark edge follow the day
+		float glowDay = glowDay(daylight, skyView);
 		if (ScreenLayer.worldWordsOnScreen(cfg)) {
 			// With a shader pack the pack's fog and haze would wash the words out in the world: the same cards go to the HUD
 			screenWords.clear();
 			//? if >=26.1 {
-			/*worldWords.render(context.poseStack(), screenWords, camera, mode, style, wordsRgb, alpha, cfg.glow, daylight, cfg.size, light, now);
+			/*worldWords.render(context.poseStack(), screenWords, camera, mode, style, wordsRgb, alpha, cfg.glow, daylight, glowDay, cfg.size, light, now);
 			*///?} else {
-			worldWords.render(context.matrices(), screenWords, camera, mode, style, wordsRgb, alpha, cfg.glow, daylight, cfg.size, light, now);
+			worldWords.render(context.matrices(), screenWords, camera, mode, style, wordsRgb, alpha, cfg.glow, daylight, glowDay, cfg.size, light, now);
 			//?}
 			return;
 		}
 		//? if >=26.1 {
-		/*worldWords.render(context.poseStack(), context.submitNodeCollector(), camera, mode, style, wordsRgb, alpha, cfg.glow, daylight, cfg.size, light, now);
+		/*worldWords.render(context.poseStack(), context.submitNodeCollector(), camera, mode, style, wordsRgb, alpha, cfg.glow, daylight, glowDay, cfg.size, light, now);
 		*///?} else {
-		worldWords.render(context.matrices(), context.commandQueue(), camera, mode, style, wordsRgb, alpha, cfg.glow, daylight, cfg.size, light, now);
+		worldWords.render(context.matrices(), context.commandQueue(), camera, mode, style, wordsRgb, alpha, cfg.glow, daylight, glowDay, cfg.size, light, now);
 		//?}
 	}
 
@@ -2044,13 +2046,11 @@ public final class LyricsRenderer {
 			float dark = blend > 0 ? lookInk(cfg) : 0;
 			this.noon = dark > 0 ? blend : 0;
 			this.ink = blend * dark;
-			this.glowDay = daylight * Mth.clamp(skyView, 0, 1);
+			this.glowDay = glowDay(daylight, skyView);
 		}
 
 		/**
-		 * How much of the day's dark glow this frame has: the daylight, but only as far as the words are over the open sky
-		 * ({@link #skyView}). Over a ceiling, a wall or the inside of a cave the screen behind them is dark, so the glow is
-		 * light there, as at night.
+		 * How much of the day's dark glow this frame has ({@link LyricsRenderer#glowDay(float, float)}).
 		 */
 		private float glowDay;
 
@@ -3305,6 +3305,15 @@ public final class LyricsRenderer {
 	 */
 	static float noonBlend(float day, float view) {
 		return noonBlend(day) * Mth.clamp(view, 0, 1);
+	}
+
+	/**
+	 * How much of the day's dark glow the words get with {@code day} of daylight and {@code view} of the open sky behind
+	 * them ({@link #skyView}), in every layout: the daylight, but only as far as the words are over the open sky. Over a
+	 * ceiling, a wall or the inside of a cave the screen behind them is dark, so the glow is light there, as at night.
+	 */
+	static float glowDay(float day, float view) {
+		return day * Mth.clamp(view, 0, 1);
 	}
 
 	/** How much of the open sky a camera with this sky light (0 to 15) sees: 0 up to {@link #OPEN_SKY_FROM}, 1 at 15. */
