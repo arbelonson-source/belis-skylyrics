@@ -534,8 +534,8 @@ public final class WindowsMediaSource implements MediaSource {
 	/** The ending of a sound or video file's name ("Song.flac"). */
 	private static final Pattern MEDIA_ENDING = Pattern.compile("(?i)\\.(mp3|flac|ogg|oga|opus|m4a|m4b|aac|alac|wav|wave|wma|ape|wv|mpc|spx|tta"
 			+ "|aif|aiff|aifc|dsf|dff|ac3|dts|mka|mkv|mp4|m4v|webm|mov|avi|wmv|flv|mpg|mpeg|ts|3gp)$");
-	/** "Band - Song" in a file name. */
-	private static final Pattern FILE_DASH = Pattern.compile("\\s+[-\u2013\u2014]\\s+");
+	/** "Band - Song" in a file name: every dash the title cleaner splits a title at (hyphen U+2010, minus sign…). */
+	private static final Pattern FILE_DASH = TitleCleaner.SPACED_DASH;
 	/** "07" in "07 - Song.mp3": a track number, not a band. */
 	private static final Pattern TRACK_NUMBER = Pattern.compile("\\d{1,3}");
 

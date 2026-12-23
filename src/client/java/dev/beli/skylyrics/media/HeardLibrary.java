@@ -652,9 +652,11 @@ public final class HeardLibrary implements Library {
 			try {
 				URI u = URI.create(uri);
 				String[] parts = u.getPath() == null ? new String[0] : u.getPath().split("/");
-				if ("open.spotify.com".equals(u.getHost()) && parts.length >= 3 && parts[1].equals("track") && !parts[2].isEmpty()
+				// a share link may name the country's language first: "/intl-de/track/ID"
+				int at = parts.length > 1 && parts[1].matches(MprisSource.SPOTIFY_LANGUAGE) ? 2 : 1;
+				if ("open.spotify.com".equals(u.getHost()) && parts.length >= at + 2 && parts[at].equals("track") && !parts[at + 1].isEmpty()
 						&& schemes.contains("spotify")) {
-					return "spotify:track:" + parts[2];
+					return "spotify:track:" + parts[at + 1];
 				}
 			} catch (IllegalArgumentException e) {
 				return null;
