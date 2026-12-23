@@ -593,11 +593,12 @@ public final class MacMediaSource implements MediaSource {
 			String album = field(f, 6);
 			String stream = field(f, 9);
 			if (artist.isEmpty() && !stream.isEmpty()) {
-				// Internet radio: the "song" is the station and the artist is empty; the stream title is "Artist - Song"
-				int dash = stream.indexOf(" - ");
-				if (dash > 0 && dash + 3 < stream.length()) {
-					artist = stream.substring(0, dash).strip();
-					title = stream.substring(dash + 3).strip();
+				// Internet radio: the "song" is the station and the artist is empty; the stream title is "Artist - Song", at
+				// any dash the title cleaner splits at ("Artist – Song", "Artist ‐ Song"), as on Linux and Windows
+				String[] parts = TitleCleaner.SPACED_DASH.split(stream, 2);
+				if (parts.length == 2 && !parts[0].isBlank() && !parts[1].isBlank()) {
+					artist = parts[0].strip();
+					title = parts[1].strip();
 				} else {
 					title = stream;
 				}
