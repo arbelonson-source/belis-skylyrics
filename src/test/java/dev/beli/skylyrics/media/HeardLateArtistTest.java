@@ -18,6 +18,7 @@ class HeardLateArtistTest {
 	Path dir;
 
 	private static final String PAGE = "https://www.youtube.com/watch?v=0lantern";
+	private static final String OTHER_PAGE = "https://www.youtube.com/watch?v=0another";
 
 	private HeardLibrary library() {
 		return new HeardLibrary(dir.resolve("heard.json"), () -> true, HeardLibrary.NO_OPENER);
@@ -53,6 +54,35 @@ class HeardLateArtistTest {
 			heard.clear();
 			heard.record(new Track("Intro", "", "", 0, "", "vlc", "file:///music/intro.mp3"));
 			heard.record(new Track("Intro", "Moss & Copper", "", 0, "", "firefox", PAGE));
+			assertEquals(List.of("Moss & Copper / Intro", " / Intro"), shown(heard));
+		} finally {
+			heard.flush();
+		}
+	}
+
+	/** Heard on another day too: that older copy (with its artist) further down must not leave today's copy without one. */
+	@Test
+	void aLateArtistOnASongAlreadyInTheListLeavesNoCopyWithoutOne() {
+		HeardLibrary heard = library();
+		try {
+			heard.record(new Track("Paper Lantern", "Moss & Copper", "", 200_000, "", "firefox", PAGE), "Firefox");
+			heard.record(new Track("Older Song", "Lumen Drift", "", 180_000, "", "spotify"));
+			// today: the title first, the artist a moment later
+			heard.record(new Track("Paper Lantern", "", "", 0, "", "firefox", PAGE), "Firefox");
+			heard.record(new Track("Paper Lantern", "Moss & Copper", "", 200_000, "", "firefox", PAGE), "Firefox");
+			assertEquals(List.of("Moss & Copper / Paper Lantern", "Lumen Drift / Older Song"), shown(heard));
+		} finally {
+			heard.flush();
+		}
+	}
+
+	/** Two different videos of the same name one after the other (their pages differ): both were heard, both stay. */
+	@Test
+	void anotherVideoOfTheSameNameDoesNotSwallowTheOneBeforeIt() {
+		HeardLibrary heard = library();
+		try {
+			heard.record(new Track("Intro", "", "", 0, "", "firefox", PAGE), "Firefox");
+			heard.record(new Track("Intro", "Moss & Copper", "", 0, "", "firefox", OTHER_PAGE), "Firefox");
 			assertEquals(List.of("Moss & Copper / Intro", " / Intro"), shown(heard));
 		} finally {
 			heard.flush();
