@@ -1626,7 +1626,11 @@ final class WorldWords {
 			pos = eye.add(dir.scale(distance));
 			halfW = w;
 			halfH = h;
-			if (buried(level, pos, dir, w * shrink, h * shrink)) {
+			// A spot clearReach brought the card in to was found clear there already, at the same size unless rounding says
+			// otherwise; only the spot it could not leave (blocked straight away) is still to be checked
+			boolean stuck = distance > CLOSEST && w * distance / meant == w * shrink && h * distance / meant == h * shrink ? false
+					: buried(level, pos, dir, w * shrink, h * shrink);
+			if (stuck) {
 				if (sentence != null && (sentence != before || sentence.pieces <= 1)) {
 					// The line began with no clear place (a tunnel, a wall): it keeps lifting, it never starts over
 					sentence.startedBuried = true;
@@ -1680,17 +1684,20 @@ final class WorldWords {
 					if (crowding(yawOf(to), pitchOf(to), halfAngle(w, Math.sqrt(to.x * to.x + to.z * to.z)), halfAngle(h, to.length()), words) == 0) {
 						pos = lifted;
 						shrink = 1;
+						// Checked clear just above
+						stuck = false;
 						break;
 					}
 					if (roomy == null) {
 						roomy = lifted;
 					}
 				}
-				if (roomy != null && buried(level, pos, dir, w * shrink, h * shrink)) {
+				// Still where it was brought in to and found buried there, unless it was lifted clear
+				if (roomy != null && stuck) {
 					// Only crowded places are in sight: better on top of another word (which makes way) than inside the roof
 					pos = roomy;
 					shrink = 1;
-				} else if (offView != null && pos.y > eye.y && buried(level, pos, dir, w * shrink, h * shrink)) {
+				} else if (offView != null && pos.y > eye.y && stuck) {
 					pos = offView;
 					shrink = 1;
 				}
@@ -2167,22 +2174,33 @@ final class WorldWords {
 			return false;
 		}
 		double flat = Math.sqrt(dir.x * dir.x + dir.z * dir.z);
-		Vec3 right = flat < 1e-4 ? new Vec3(1, 0, 0) : new Vec3(-dir.z / flat, 0, dir.x / flat);
+		double rightX = flat < 1e-4 ? 1 : -dir.z / flat, rightZ = flat < 1e-4 ? 0 : dir.x / flat;
 		// A tilted word dips a corner, so keep a little room under and over it
 		halfH += BURY_STEP / 2;
-		// Check every half block across the face, so a step or a fence post between the corners still counts
-		int across = Math.max(1, Mth.ceil(halfW / BURY_STEP)), down = Math.max(1, Mth.ceil(halfH / BURY_STEP));
+		// Check every half block across the face, so a step or a fence post between the corners still counts. A card with
+		// no width (the line of sight) is one column, not three on the same spot.
+		int across = halfW == 0 ? 0 : Math.max(1, Mth.ceil(halfW / BURY_STEP)), down = Math.max(1, Mth.ceil(halfH / BURY_STEP));
+		// Half a block apart, neighbouring spots often fall in the same block: each block is asked once. Across the face the
+		// blocks only ever step one way, and each row is at the same height in every column, so a column in the same block
+		// column as the one before asks nothing new, nor a spot in the same block as the one under it.
+		BlockPos.MutableBlockPos at = level != null && solid == null ? new BlockPos.MutableBlockPos() : null;
+		int lastX = 0, lastZ = 0;
 		for (int i = -across; i <= across; i++) {
+			double side = across == 0 ? 0 : i * halfW / across;
+			int x = Mth.floor(pos.x + rightX * side), z = Mth.floor(pos.z + rightZ * side);
+			if (i > -across && x == lastX && z == lastZ) {
+				continue;
+			}
+			lastX = x;
+			lastZ = z;
+			int lastY = 0;
 			for (int j = -down; j <= down; j++) {
-				Vec3 p = pos.add(right.scale(i * halfW / across)).add(0, j * halfH / down, 0);
-				if (solid != null) {
-					if (solid.at(Mth.floor(p.x), Mth.floor(p.y), Mth.floor(p.z))) {
-						return true;
-					}
+				int y = Mth.floor(pos.y + j * halfH / down);
+				if (j > -down && y == lastY) {
 					continue;
 				}
-				BlockPos at = BlockPos.containing(p);
-				if (!level.getBlockState(at).getCollisionShape(level, at).isEmpty()) {
+				lastY = y;
+				if (solid != null ? solid.at(x, y, z) : !level.getBlockState(at.set(x, y, z)).getCollisionShape(level, at).isEmpty()) {
 					return true;
 				}
 			}

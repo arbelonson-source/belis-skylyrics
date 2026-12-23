@@ -170,8 +170,9 @@ class WorldPlaceLookupsTest {
 	}
 
 	/** The spots and lookups the old checks gave for these runs (flowing seeds 1, 2, then scattered 1, 2). */
-	private static final String[] SPOTS = {"", "", "", ""};
-	private static final long[] OLD_LOOKUPS = {0, 0, 0, 0};
+	private static final String[] SPOTS = {"14 words #b336b415924405fa", "14 words #8ee25cab563149fb", "14 words #b21942b6689ee73e",
+			"14 words #fee3efde37424442"};
+	private static final long[] OLD_LOOKUPS = {226, 403, 370, 310};
 
 	@Test
 	void wordsLandWhereTheyDidWithFewerLookups() throws Exception {
