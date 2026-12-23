@@ -102,9 +102,10 @@ class AddedLightDepthTest {
 		assertEquals(vanilla.getShaders(), ours.getShaders());
 		assertEquals(vanilla.getShaderDefines(), ours.getShaderDefines());
 		assertEquals(vanilla.getBindGroupLayouts(), ours.getBindGroupLayouts());
-		assertEquals(vanilla.getVertexFormatBindings(), ours.getVertexFormatBindings());
+		// (as plain lists: 26.4 hands some of them over as fastutil reference lists, which compare their items by identity)
+		assertEquals(new java.util.ArrayList<>(vanilla.getVertexFormatBindings()), new java.util.ArrayList<>(ours.getVertexFormatBindings()));
 		assertEquals(vanilla.getPrimitiveTopology(), ours.getPrimitiveTopology());
-		assertEquals(vanilla.getColorTargetStates(), ours.getColorTargetStates());
+		assertEquals(new java.util.ArrayList<>(vanilla.getColorTargetStates()), new java.util.ArrayList<>(ours.getColorTargetStates()));
 		assertEquals(vanilla.getPolygonMode(), ours.getPolygonMode());
 		assertEquals(vanilla.isCull(), ours.isCull());
 		assertEquals(vanilla.getDepthStencilState().depthTest(), ours.getDepthStencilState().depthTest());
