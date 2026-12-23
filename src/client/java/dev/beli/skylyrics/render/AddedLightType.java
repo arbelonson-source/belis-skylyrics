@@ -33,13 +33,16 @@ final class AddedLightType {
 	}
 
 	//? if >=26.4 {
-	/*// 26.4 builds vanilla's added-light pipeline in RenderPipelines.additiveVisualEffect from a snippet it keeps to itself:
-	// the same parts, with depth test and blending as there, but no depth write
-	static final com.mojang.blaze3d.pipeline.RenderPipeline PIPELINE = com.mojang.blaze3d.pipeline.RenderPipeline.builder(
+	/*// 26.4 builds vanilla's added-light pipeline in RenderPipelines.additiveVisualEffect from a snippet it keeps to itself
+	// (MATRICES_FOG_SNIPPET), so the same snippet is built here, the same way (its bind groups come out in the same
+	// order), and then the same pipeline, with depth test and blending as there, but no depth write
+	private static final com.mojang.blaze3d.pipeline.RenderPipeline.Snippet MATRICES_FOG = com.mojang.blaze3d.pipeline.RenderPipeline.builder(
 					net.minecraft.client.renderer.pipeline.RenderPipelines.GLOBALS_SNIPPET)
 			.withBindGroupLayout(net.minecraft.client.renderer.BindGroupLayouts.PROJECTION)
 			.withBindGroupLayout(net.minecraft.client.renderer.BindGroupLayouts.DYNAMIC_TRANSFORMS)
 			.withBindGroupLayout(net.minecraft.client.renderer.BindGroupLayouts.FOG)
+			.buildSnippet();
+	static final com.mojang.blaze3d.pipeline.RenderPipeline PIPELINE = com.mojang.blaze3d.pipeline.RenderPipeline.builder(MATRICES_FOG)
 			.withLocation(dev.beli.skylyrics.SkyLyricsClient.id("pipeline/added_light"))
 			.withVertexShader("core/rendertype_lightning")
 			.withFragmentShader("core/rendertype_lightning")
