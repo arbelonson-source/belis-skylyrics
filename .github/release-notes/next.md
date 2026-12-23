@@ -68,6 +68,8 @@ This release adds Minecraft 26.4 and 26.4.1, Japanese, Chinese and Korean menus 
 - **Commas and full stops in Hebrew and Arabic lines.** A number or an English word with punctuation after it in a Hebrew or Arabic line ("2024," or "Hi!") now has the comma or "!" on its left, the way the line reads, instead of on its right, in every layout and in the top bar. *(tested only)*
 - **Song timings saved in 0.9.0 kept.** 0.9.1 reads some songs with another artist or title than 0.9.0 gave them (a Portuguese "(Clipe Oficial)" left off, "Artist ‐ Song" split at less common dashes and a full-width "｜", a Chinese "Artist【Song】" video named by its song, a song file with no tags, a Mac radio song). The timing you saved for such a song in 0.9.0 is still found and kept, as timings saved in 0.8.0 already were. *(tested only)*
 - **Holding the D-pad with a controller.** On Minecraft 1.21.x with Controlify, holding the D-pad in the SkyLyrics settings and song library moved over the rows, covers and slider steps about three times as fast as in Minecraft's own menus, so it was easy to go past the one you wanted. It now repeats at the same pace as Minecraft's menus. *(tested only)*
+- **Recently heard: a song heard on another player.** On Linux, a song you heard in Spotify and later again on a player that gives no song address (KDE Connect showing your phone, say) now still starts in Spotify from Recently heard, instead of being asked of the other player, which can't play it. *(tested only)*
+- **Recently heard: the same video twice.** When a browser sends a video's artist a moment after its title, Recently heard now keeps the song once, with its artist, instead of a second copy without one. *(tested only)*
 
 ### Not finished yet on Minecraft 26.4
 

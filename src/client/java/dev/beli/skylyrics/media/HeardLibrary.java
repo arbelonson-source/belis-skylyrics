@@ -199,12 +199,21 @@ public final class HeardLibrary implements Library {
 					break;
 				}
 			}
+			// The song just heard without an artist, now with it: a browser sent the artist a moment after the title, and the
+			// tracker told of the song again. Kept, the list showed it twice
+			if (old == null && !fresh.artist.isEmpty() && !songs.isEmpty() && lateArtist(songs.getFirst(), fresh)) {
+				old = songs.removeFirst();
+			}
 			if (old != null) {
-				// The same song heard again: keep what the earlier time knew if this time doesn't say
+				// The same song heard again: keep what the earlier time knew if this time doesn't say. An address kept from
+				// then stays with the player that gave it: another player (KDE Connect showing the phone) may not open it
+				boolean oldAddress = fresh.uri.isEmpty() && !old.uri.isEmpty() && !fresh.player.isEmpty() && !fresh.player.equals(old.player);
+				String player = fresh.player.isEmpty() || oldAddress ? old.player : fresh.player;
 				fresh = new Entry(fresh.title, fresh.artist, fresh.album.isEmpty() ? old.album : fresh.album,
 						fresh.lengthMs > 0 ? fresh.lengthMs : old.lengthMs, fresh.coverUrl.isEmpty() ? remoteCover(old.coverUrl) : fresh.coverUrl,
-						fresh.uri.isEmpty() ? old.uri : fresh.uri, fresh.player.isEmpty() ? old.player : fresh.player,
-						fresh.player.isEmpty() || fresh.playerName.isEmpty() && fresh.player.equals(old.player) ? old.playerName : fresh.playerName);
+						fresh.uri.isEmpty() ? old.uri : fresh.uri, player,
+						fresh.player.isEmpty() || oldAddress || fresh.playerName.isEmpty() && fresh.player.equals(old.player) ? old.playerName
+								: fresh.playerName);
 			}
 			songs.addFirst(fresh);
 			while (songs.size() > CAP) {
@@ -212,6 +221,11 @@ public final class HeardLibrary implements Library {
 			}
 		}
 		save();
+	}
+
+	/** Whether {@code fresh} is {@code top}, the song heard last, with the artist that was missing then: same title, same player. */
+	private static boolean lateArtist(Entry top, Entry fresh) {
+		return top.artist.isEmpty() && top.title.equals(fresh.title) && top.player.equals(fresh.player);
 	}
 
 	/**
