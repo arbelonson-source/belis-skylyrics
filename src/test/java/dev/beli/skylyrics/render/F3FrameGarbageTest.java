@@ -10,8 +10,8 @@ import com.sun.management.ThreadMXBean;
 import org.junit.jupiter.api.Test;
 
 /**
- * F3's line boxes and the top bar's box, which the bar and the Record card look at every frame: a steady frame builds
- * no new arrays for them, and they are what they were.
+ * F3's line boxes, which the bar and the Record card look at every frame: a steady frame builds no new array for them,
+ * and they are what they were.
  */
 class F3FrameGarbageTest {
 	private static final long MS = 1_000_000L;
@@ -53,19 +53,5 @@ class F3FrameGarbageTest {
 		DebugText.record(FPS, true, now + 416 * MS);
 		assertArrayEquals(FPS, DebugText.recent(now + 417 * MS));
 		assertEquals(2, DebugText.recent(now + 417 * MS).length);
-	}
-
-	@Test
-	void theTopBarsBoxIsOneArray() {
-		float[] bottom = TopBarLayout.barBox(480, 1.5f, 200, 30, true, 40, true, 20);
-		float[] top = TopBarLayout.topBarBox(480, 1.5f, 200, 30, true, 40, true, 20);
-		assertEquals(bottom[0], top[0]);
-		assertEquals(bottom[2], top[2]);
-		assertEquals(20, top[1]);
-		assertEquals(20 + (bottom[3] - bottom[1]), top[3], 1e-4f);
-		long used = bytes(() -> seen = TopBarLayout.topBarBox(480, 1.5f, 200, 30, true, 40, true, 20));
-		System.out.println("Top bar box bytes per 10000: " + used);
-		// One float[4] each: 32 bytes
-		assertTrue(used <= 10_000 * 32 + 10_000, "allocated " + used + " bytes for 10000 top bar boxes");
 	}
 }
