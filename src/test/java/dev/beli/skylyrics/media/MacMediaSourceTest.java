@@ -308,6 +308,32 @@ class MacMediaSourceTest {
 	}
 
 	@Test
+	void radioStationNamedAfterItsBandStillSplitsTheBandsSongs() {
+		// on the Mac the station argument is the station's own name, not a server: a station that plays one band and is named
+		// after it ("Exclusively Queen") is no station's own line when the band's name is only part of the station's
+		Track t = radio("Exclusively Queen", "Queen - Bohemian Rhapsody");
+		assertEquals("Queen", t.artist());
+		assertEquals("Bohemian Rhapsody", t.title());
+		t = radio("All The Paper Gulls", "The Paper Gulls – Lantern Weather");
+		assertEquals("The Paper Gulls", t.artist());
+		assertEquals("Lantern Weather", t.title());
+		t = radio("Nova Lane Forever FM", "Nova Lane - Silver Docks");
+		assertEquals("Nova Lane", t.artist());
+		assertEquals("Silver Docks", t.title());
+		// the station's own name, or it with a radio word or a frequency, is still the station's own line
+		for (String[] own : List.of(new String[] {"North Wave FM", "North Wave FM – Only Good Songs"},
+				new String[] {"North Wave Radio", "North Wave - Only Good Songs"},
+				new String[] {"Radio North Wave", "North Wave - Only Good Songs"},
+				new String[] {"North Wave 98.7FM", "North Wave - Only Good Songs"},
+				new String[] {"North Wave Stream", "North Wave - Only Good Songs"},
+				new String[] {"Radio 7", "Radio 7 - Only Good Songs"})) {
+			t = radio(own[0], own[1]);
+			assertEquals("", t.artist(), own[0] + " / " + own[1]);
+			assertEquals(own[1], t.title(), own[0] + " / " + own[1]);
+		}
+	}
+
+	@Test
 	void scriptsReadTheNewFieldsOnTheirOwn() {
 		String sp = MacMediaSource.SPOTIFY.readScript();
 		assertTrue(sp.contains("set u to spotify url of t"));

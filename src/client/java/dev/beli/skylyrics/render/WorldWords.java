@@ -101,6 +101,11 @@ final class WorldWords {
 	private static final float CUT_OWN = 0.1f;
 	/** After a jump in the song, at most this many of the skipped pieces are spawned (the latest ones). */
 	static final int CATCH_UP = 2;
+	/**
+	 * As the words show again after hiding, at most this many of those owed are placed a frame (each placing looks up
+	 * blocks), so a long line kept whole comes up over a few frames instead of in one long one.
+	 */
+	static final int RETURN_STEP = 3;
 	/** Once its words are over, a card fades out over this many seconds by default (the setting). */
 	static final float FADE = 1.2f;
 	/** ...and in the first of these seconds it pales towards a soft white, by this much, so it fades into the sky like a ghost
@@ -237,7 +242,8 @@ final class WorldWords {
 		float face;
 		/** How many degrees of tilt were clipped at {@link #SWING_PITCH}, given back when you tilt the other way. */
 		float clip;
-		final long born;
+		/** When it went up; a card that waited undrawn ({@link #waiting}) goes up when it is first drawn. */
+		long born;
 		long goneAt = -1;
 		/** The colour it had when it started fading, kept so the next line's colour never washes over it, or -1. */
 		int goneRgb = -1;
@@ -255,6 +261,8 @@ final class WorldWords {
 		float lift = 1;
 		/** Part of a right-to-left line (Hebrew, Arabic), so it slides in from the right. */
 		boolean rtl;
+		/** Placed while catching up after the lyrics were hidden: not drawn until every word owed is placed (see {@link #update}). */
+		boolean waiting;
 		/** Where it's been nudged to, out of another word's way, and how far along it has glided there so far. */
 		Vec3 slide = Vec3.ZERO, slid = Vec3.ZERO;
 		/** When you last hit it, which way it was knocked, and how far and which way it spins. */
@@ -364,8 +372,12 @@ final class WorldWords {
 	private int spawned;
 	/** Whether the words are drawn this frame (see {@link #visible}). */
 	private boolean visible = true;
-	/** Whether a hidden frame left pieces of the line due but unplaced, for when the words show again. */
+	/** Whether pieces of the line are due but unplaced since a hidden frame, still to come up as the words show again. */
 	private boolean unplaced;
+	/** Whether the words being placed now are owed since the lyrics were hidden, so they wait undrawn ({@link Card#waiting}). */
+	private boolean catching;
+	/** Whether some card is still waiting to be drawn. */
+	private boolean waiting;
 	/** Pieces read left to right in rows (the Flowing line setting) instead of scattering. */
 	private boolean flow;
 	private boolean hold = true;
@@ -842,7 +854,9 @@ final class WorldWords {
 	 * Which piece of a line is drawn big, so each line has one word that stands out like a sung highlight: any piece
 	 * but the first with a longer word in it (more than {@link #SHORT_WORD} letters; two little words travelling together,
 	 * like "in the", never count; a word's vowel signs count as letters), or for Chinese, Japanese and Korean a few
-	 * characters, picked by {@code roll} (0 to 1). Lines of fewer than three pieces have none.
+	 * characters, picked by {@code roll} (0 to 1). Hebrew and Arabic write no short vowels, so there a word of
+	 * {@link #SHORT_WORD} letters standing alone as its piece counts too ("ירח", "قمر"), but never in a pair ("אל ההר").
+	 * Lines of fewer than three pieces have none.
 	 */
 	static int bigPiece(String text, List<int[]> chunks, float roll) {
 		if (chunks.size() < 3) {
@@ -852,12 +866,14 @@ final class WorldWords {
 		List<Integer> fits = new ArrayList<>();
 		for (int i = 1; i < chunks.size(); i++) {
 			int letters = 0, word = 0, longest = 0;
-			boolean cjk = false;
+			boolean cjk = false, abjad = false, pair = false;
 			for (int c = chunks.get(i)[0]; c < chunks.get(i)[1]; c++) {
 				// A Hangul block is a whole syllable, so Korean counts like Chinese and Japanese
 				cjk |= cjk(cps[c]) || Character.UnicodeScript.of(cps[c]) == Character.UnicodeScript.HANGUL;
+				abjad |= abjad(cps[c]);
 				if (cps[c] == ' ') {
 					word = 0;
+					pair = true;
 				} else if (Character.isLetterOrDigit(cps[c])) {
 					letters++;
 					longest = Math.max(longest, ++word);
@@ -865,12 +881,20 @@ final class WorldWords {
 					longest = Math.max(longest, ++word);
 				}
 			}
-			boolean longer = cjk ? letters >= SHORT_LETTERS : longest > SHORT_WORD;
+			boolean longer = cjk ? letters >= SHORT_LETTERS : longest > SHORT_WORD || abjad && !pair && longest >= SHORT_WORD;
 			if (longer && letters <= BIG_MAX_LETTERS) {
 				fits.add(i);
 			}
 		}
 		return fits.isEmpty() ? -1 : fits.get(Math.min((int) (roll * fits.size()), fits.size() - 1));
+	}
+
+	/** A letter of a script written without its short vowels (Hebrew, Arabic, Syriac), whose three-letter words are whole words. */
+	private static boolean abjad(int cp) {
+		return switch (Character.UnicodeScript.of(cp)) {
+			case HEBREW, ARABIC, SYRIAC -> Character.isLetter(cp);
+			default -> false;
+		};
 	}
 
 	/**
@@ -1073,6 +1097,7 @@ final class WorldWords {
 	/** A new card goes up, with the white flash if one may begin now ({@link #flashStarts}). */
 	void land(Card card, long now) {
 		card.flashes = flashStarts(now);
+		card.waiting = catching;
 		cards.add(card);
 	}
 
@@ -1232,12 +1257,39 @@ final class WorldWords {
 		}
 		spawned = unplaced ? resumeFrom(spawned, due, over, !hold ? 1 : flow ? Integer.MAX_VALUE : maxCards)
 				: skipTo(spawned, due, fresh, over);
-		unplaced = false;
-		for (; spawned < due; spawned++) {
+		// Words owed since the lyrics were hidden are placed RETURN_STEP a frame, in order, so a long line kept whole doesn't
+		// place them all in one long frame. Each frame they are owed resumeFrom runs again, so a line that ends or moves on
+		// meanwhile drops them as it would have on the frame the lyrics showed again. They wait undrawn and come up together
+		// once all are placed: a flowing line that starts over on a new row meanwhile never shows the row it left
+		int until = unplaced ? Math.min(due, spawned + RETURN_STEP) : due;
+		catching = unplaced;
+		unplaced = until < due;
+		for (; spawned < until; spawned++) {
 			if (!hold) {
 				letGo(now);
 			}
 			spawn(lineChunks.get(spawned), centre(fixedYaw, fixedPitch, camera.yRot(), camera.xRot(), gliding), camera, level, font, style, now);
+		}
+		waiting |= catching;
+		catching = false;
+		if (waiting && !unplaced) {
+			waiting = false;
+			boolean flash = false;
+			for (Card c : cards) {
+				flash |= c.waiting && c.flashes;
+			}
+			for (Card c : cards) {
+				if (c.waiting) {
+					// Its arrival (the fade in, pop, slide or drop) starts now that it is drawn, and all of them arrive
+					// together, with one flash if the first placed got one
+					c.waiting = false;
+					c.born = now;
+					c.flashes = flash;
+				}
+			}
+			if (flash) {
+				flashAt = now;
+			}
 		}
 		if (lineText == null || over) {
 			letGo(now);
@@ -1293,7 +1345,8 @@ final class WorldWords {
 
 	/**
 	 * Whether the words are drawn this frame. While they aren't, {@link #update} places no new word (it only keeps up
-	 * with the line), and once they are again the words still due are placed together. Call before {@link #update}.
+	 * with the line), and once they are again the words still due are placed, {@link #RETURN_STEP} a frame, and drawn
+	 * together once all are placed. Call before {@link #update}.
 	 */
 	void visible(boolean on) {
 		visible = on;
@@ -3051,19 +3104,21 @@ final class WorldWords {
 	 * @param rgb   the lyrics colour
 	 * @param alpha overall opacity
 	 * @param glow  glow strength from the settings, 0 for none
-	 * @param day   how much it's daytime, 0 to 1; by day the shadow and glow go darker to stand out from the sky
+	 * @param day   how much it's daytime, 0 to 1; by day the shadow and the dark edge go darker to stand out from the sky
+	 * @param glowDay how far toward black the glow goes, 0 to 1: the daylight, but only as far as the words are over the
+	 *              open sky, so under a roof at noon the glow stays light on the dark ceiling, as at night
 	 * @param scale the size setting
 	 * @param light fewer glow copies, of the same total strength, to save frames
 	 */
 	void render(PoseStack pose, SubmitNodeCollector collector, Camera camera, Font.DisplayMode mode, Style style, int rgb, float alpha,
-			float glow, float day, float scale, boolean light, long now) {
+			float glow, float day, float glowDay, float scale, boolean light, long now) {
 		render(pose, (p, x, y, seq, argb, m) -> {
 			//? if >=26.1 {
 			/*collector.submitText(p, x, y, seq, false, m, LightCoordsUtil.FULL_BRIGHT, argb, 0, 0);
 			*///?} else {
 			collector.submitText(p, x, y, seq, false, m, LightTexture.FULL_BRIGHT, argb, 0, 0);
 			//?}
-		}, camera, mode, style, rgb, alpha, glow, day, scale, light, now);
+		}, camera, mode, style, rgb, alpha, glow, day, glowDay, scale, light, now);
 	}
 
 	/** Where the words' letters go: into the world pass, or (under a shader pack) into a {@link ScreenWords} to draw on the HUD. */
@@ -3072,9 +3127,9 @@ final class WorldWords {
 		void text(PoseStack pose, float x, float y, FormattedCharSequence seq, int argb, Font.DisplayMode mode);
 	}
 
-	/** {@link #render(PoseStack, SubmitNodeCollector, Camera, Font.DisplayMode, Style, int, float, float, float, float, boolean, long)} into any {@link Out}. */
+	/** {@link #render(PoseStack, SubmitNodeCollector, Camera, Font.DisplayMode, Style, int, float, float, float, float, float, boolean, long)} into any {@link Out}. */
 	void render(PoseStack pose, Out out, Camera camera, Font.DisplayMode mode, Style style, int rgb, float alpha,
-			float glow, float day, float scale, boolean light, long now) {
+			float glow, float day, float glowDay, float scale, boolean light, long now) {
 		int copies = light ? GLOW_LIGHT : GLOW_COPIES;
 		if (shadowStyle == null || style != shadowBase) {
 			shadowBase = style;
@@ -3095,12 +3150,15 @@ final class WorldWords {
 		boolean noFlash = Calm.hideFlashes();
 		Card sung = null;
 		for (Card c : cards) {
-			if (c.goneAt < 0 && c.cutAt < 0 && !c.title) {
+			if (c.goneAt < 0 && c.cutAt < 0 && !c.title && !c.waiting) {
 				sung = c;
 			}
 		}
 		for (int i = 0; i < cards.size(); i++) {
 			Card c = cards.get(i);
+			if (c.waiting) {
+				continue;
+			}
 			float age = (now - c.born) / 1e9f;
 			float gone = c.goneAt < 0 ? 0 : (now - c.goneAt) / 1e9f;
 			boolean popping = arrival == WorldArrival.POP;
@@ -3184,7 +3242,7 @@ final class WorldWords {
 			}
 			// The glow comes up just behind the letters, so a new word lights up as it lands
 			float ring = a * Mth.clamp(age / fadeIn, 0, 1) * GLOW_ALPHA * glow * glowFor(c == sung || c.title, c.goneAt < 0 ? -1 : gone, replaced, light) / 2 * GLOW_COPIES / copies;
-			int halo = mix(glowRgb < 0 ? neon(colour) : glowRgb, 0x000000, HALO_DAY * day);
+			int halo = mix(glowRgb < 0 ? neon(colour) : glowRgb, 0x000000, HALO_DAY * glowDay);
 			Style haloStyle = copies > 0 && ring * 255 >= 4 ? c.haloStyle(style, halo) : null;
 			for (int k = 0; k < copies && ring * 255 >= 4; k++) {
 				float turn = k * Mth.TWO_PI / copies + 0.5f;

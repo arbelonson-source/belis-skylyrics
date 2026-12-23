@@ -54,7 +54,7 @@ class WorldDissolveFadeTest {
 				return true;
 			});
 		};
-		words.render(new PoseStack(), out, CAMERA, Font.DisplayMode.NORMAL, Style.EMPTY, 0xFF88CC, 1f, 1f, 1f, 1f, false, now);
+		words.render(new PoseStack(), out, CAMERA, Font.DisplayMode.NORMAL, Style.EMPTY, 0xFF88CC, 1f, 1f, 1f, 1f, 1f, false, now);
 		WorldWords.exactFades = false;
 		return alphas;
 	}

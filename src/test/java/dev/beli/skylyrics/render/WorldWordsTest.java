@@ -292,6 +292,26 @@ class WorldWordsTest {
 	}
 
 	/**
+	 * Hebrew and Arabic write no short vowels, so a word of three letters ("ירח", "قمر") is a whole word there, not a
+	 * little one: standing alone it may be the big word, as in 0.9.0. Two words travelling together never are unless one
+	 * has four letters or more (so "אל ההר" stays out, like "in the"), nor is a lone word of two letters, nor a lone
+	 * three-letter Latin word ("red"). (Made-up lines.)
+	 */
+	@Test
+	void aHebrewOrArabicWordOfThreeLettersCanBeTheBigWord() {
+		for (String line : new String[] {"שיר של ירח על הים", "نور من قمر في ليل", "שִׁיר שֶׁל יָרֵחַ עַל הַיָּם"}) {
+			List<int[]> pieces = WorldWords.chunks(line);
+			assertEquals(3, pieces.size(), "two pairs and a lone last word: " + line);
+			for (float roll = 0; roll < 1; roll += 0.1f) {
+				assertEquals(2, WorldWords.bigPiece(line, pieces, roll), "roll " + roll + ": the lone word, never a pair, in " + line);
+			}
+		}
+		for (String line : new String[] {"שיר של ירח הים על", "نور من قمر ليل في"}) {
+			assertEquals(-1, WorldWords.bigPiece(line, WorldWords.chunks(line), 0.5f), "a lone two-letter word stays little: " + line);
+		}
+	}
+
+	/**
 	 * One big word off really is off: no piece of the line gets the boost, whichever piece was picked, so each card is
 	 * the size its letters give it. On, only the picked piece is {@link WorldWords#BIG} times its size. (Off, words still
 	 * differ: longer ones are bigger, and scattered cards land 6.5 to 15 blocks away, which alone makes the same card
