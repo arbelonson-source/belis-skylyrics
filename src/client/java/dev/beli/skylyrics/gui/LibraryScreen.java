@@ -2537,6 +2537,7 @@ public final class LibraryScreen extends Screen {
 					: ControllerNav.arrow(event);
 			if (arrow != null) {
 				onKey(arrow);
+				return ControllerNav.moved(this);
 			}
 		} catch (RuntimeException | LinkageError e) {
 			fault.failed("a controller", e);

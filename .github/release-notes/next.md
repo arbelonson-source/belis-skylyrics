@@ -66,6 +66,7 @@ This release adds Minecraft 26.4 and 26.4.1, Japanese, Chinese and Korean menus 
 - **Redirects into your home network.** A lyrics or cover site that sends SkyLyrics on to a name whose address is written in IPv6 dress around a home-network or this-computer address (`::ffff:192.168.1.1`, say) is now refused like a plain home-network address, so such a redirect can no longer reach your router or other devices at home. *(tested only)*
 - **Commas and full stops in Hebrew and Arabic lines.** A number or an English word with punctuation after it in a Hebrew or Arabic line ("2024," or "Hi!") now has the comma or "!" on its left, the way the line reads, instead of on its right, in every layout and in the top bar. *(tested only)*
 - **Song timings saved in 0.9.0 kept.** 0.9.1 reads some songs with another artist or title than 0.9.0 gave them (a Portuguese "(Clipe Oficial)" left off, "Artist ‐ Song" split at less common dashes and a full-width "｜", a Chinese "Artist【Song】" video named by its song, a song file with no tags, a Mac radio song). The timing you saved for such a song in 0.9.0 is still found and kept, as timings saved in 0.8.0 already were. *(tested only)*
+- **Holding the D-pad with a controller.** On Minecraft 1.21.x with Controlify, holding the D-pad in the SkyLyrics settings and song library moved over the rows, covers and slider steps about three times as fast as in Minecraft's own menus, so it was easy to go past the one you wanted. It now repeats at the same pace as Minecraft's menus. *(tested only)*
 
 ### Not finished yet on Minecraft 26.4
 
