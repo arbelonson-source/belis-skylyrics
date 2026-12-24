@@ -750,59 +750,37 @@ public final class MprisSource implements MediaSource {
 		return path == null ? "" : path;
 	}
 
-	/** A disc's own folder: "CD1", "CD 2", "Disc 1", "Disk 02", "cd1 (Bonus)". */
-	private static final Pattern DISC_FOLDER = Pattern.compile("(?i)(?:cd|dis[ck])[\\s_-]*\\d{1,2}(?:[\\s_(\\[-].*)?");
 	/** The most of a folder's other files looked at for one numbered for the same disc: a folder may hold a whole library. */
 	private static final int SIBLINGS_LOOKED_AT = 2000;
 
-	/** The file last checked by {@link #discNumbered}, and what it gave: a player is read many times a second while one song plays. */
-	private record DiscCheck(String path, boolean numbered) { }
-
-	private static volatile DiscCheck lastDiscCheck = new DiscCheck("", false);
+	/** Checks {@link #discNumbered}; replaced in tests (with a folder look that hangs). */
+	static volatile DiscFolderCheck discCheck = new DiscFolderCheck(MprisSource::sameDiscFile, DiscFolderCheck.LOOK_TIMEOUT_MS);
 
 	/**
 	 * Whether the song file at {@code path}, whose name starts with three digits ("101 - Song.mp3"), is on a multi-disc album
 	 * numbered disc first (disc 1, track 01) rather than by a band named "101" ("311 - Amber.mp3"): it is in a disc's own folder
 	 * ("CD1"), or its folder holds another song file numbered for the same disc with another track ("102 - ..."). A band's own
 	 * folder has its name in front of every file ("311 - Down.mp3"), and two bands' songs ("311", "112") are on no one disc.
+	 * A folder that takes too long to look through (a network share that stopped answering) counts as a band's.
 	 */
 	static boolean discNumbered(String path) {
-		int slash = path.lastIndexOf('/');
-		String number = TitleCleaner.discTrack(path.substring(slash + 1));
-		if (number == null || slash < 0) {
-			return false;
-		}
-		DiscCheck last = lastDiscCheck;
-		if (last.path().equals(path)) {
-			return last.numbered();
-		}
-		boolean numbered = discNumbered(path.substring(0, slash), number);
-		lastDiscCheck = new DiscCheck(path, numbered);
-		return numbered;
+		return discCheck.numbered(path);
 	}
 
-	private static boolean discNumbered(String folder, String number) {
-		try {
-			java.nio.file.Path dir = java.nio.file.Path.of(folder.isEmpty() ? "/" : folder);
-			java.nio.file.Path dirName = dir.getFileName();
-			if (dirName != null && DISC_FOLDER.matcher(dirName.toString()).matches()) {
-				return true;
-			}
-			try (java.nio.file.DirectoryStream<java.nio.file.Path> files = java.nio.file.Files.newDirectoryStream(dir)) {
-				int seen = 0;
-				for (java.nio.file.Path file : files) {
-					if (++seen > SIBLINGS_LOOKED_AT) {
-						break;
-					}
-					String name = file.getFileName().toString();
-					String other = TitleCleaner.discTrack(name);
-					if (other != null && other.charAt(0) == number.charAt(0) && !other.equals(number) && MEDIA_ENDING.matcher(name).find()) {
-						return true;
-					}
+	/** Whether {@code dir} holds another song file numbered for the disc of {@code number} ("102" for "101"). */
+	private static boolean sameDiscFile(java.nio.file.Path dir, String number) throws java.io.IOException {
+		try (java.nio.file.DirectoryStream<java.nio.file.Path> files = java.nio.file.Files.newDirectoryStream(dir)) {
+			int seen = 0;
+			for (java.nio.file.Path file : files) {
+				if (++seen > SIBLINGS_LOOKED_AT) {
+					break;
+				}
+				String name = file.getFileName().toString();
+				String other = TitleCleaner.discTrack(name);
+				if (other != null && other.charAt(0) == number.charAt(0) && !other.equals(number) && MEDIA_ENDING.matcher(name).find()) {
+					return true;
 				}
 			}
-		} catch (java.io.IOException | RuntimeException e) {
-			// no folder to read (gone, not allowed, a path the system can't take): a band's name, as with no folder known
 		}
 		return false;
 	}
