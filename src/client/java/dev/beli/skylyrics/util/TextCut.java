@@ -86,6 +86,50 @@ public final class TextCut {
 		return f.length() <= MAX_INITIAL ? f : f.substring(0, f.offsetByCodePoints(0, 1));
 	}
 
+	/**
+	 * The letter the library's coloured stand-in shows while a cover loads: the {@link #initial} of {@code title} after
+	 * leading brackets, quotes, dashes and signs such as "#", "$" or "+", in its capital (title-case) form, so "ß" and
+	 * "ﬁ" stay one character. Digits are kept ("#1 Crush" shows "1": the number is part of the name people read), and
+	 * so are pictures (an emoji, a flag, "★", a keycap "#️⃣"). "" when the title is only such marks, and the library
+	 * then draws its "♪".
+	 */
+	public static String coverLetter(String title) {
+		int i = 0;
+		int end = Math.min(title.length(), 256);
+		while (i < end) {
+			int cp = title.codePointAt(i);
+			int next = i + Character.charCount(cp);
+			boolean invisible = Character.isWhitespace(cp) || Character.isSpaceChar(cp) || Character.getType(cp) == Character.FORMAT
+					|| Character.isISOControl(cp);
+			if (!invisible && !(isMarkOrSign(cp) && (next >= title.length() || !isJoined(title.codePointAt(next))))) {
+				break;
+			}
+			i = next;
+		}
+		String f = i >= end ? "" : initial(title.substring(i));
+		if (f.isEmpty()) {
+			return "";
+		}
+		int cp = f.codePointAt(0);
+		return new StringBuilder().appendCodePoint(Character.toTitleCase(cp)).append(f, Character.charCount(cp), f.length()).toString();
+	}
+
+	/** Punctuation, and maths, money and accent signs: what a title starts with that isn't its first letter. */
+	private static boolean isMarkOrSign(int cp) {
+		return switch (Character.getType(cp)) {
+			case Character.CONNECTOR_PUNCTUATION, Character.DASH_PUNCTUATION, Character.START_PUNCTUATION, Character.END_PUNCTUATION,
+					Character.INITIAL_QUOTE_PUNCTUATION, Character.FINAL_QUOTE_PUNCTUATION, Character.OTHER_PUNCTUATION,
+					Character.MATH_SYMBOL, Character.CURRENCY_SYMBOL, Character.MODIFIER_SYMBOL -> true;
+			default -> false;
+		};
+	}
+
+	/** A mark or variation selector that makes one picture with the character before it, as in a keycap "#️⃣". */
+	private static boolean isJoined(int cp) {
+		int t = Character.getType(cp);
+		return t == Character.NON_SPACING_MARK || t == Character.ENCLOSING_MARK || t == Character.COMBINING_SPACING_MARK;
+	}
+
 	/** Every character people see in {@code text}, in order: a letter with its accents, vowel and tone marks, an emoji with its modifier or joined parts, a flag. They join back into {@code text}. */
 	public static List<String> graphemes(String text) {
 		List<String> out = new ArrayList<>();

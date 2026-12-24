@@ -4,7 +4,6 @@ import com.mojang.blaze3d.platform.InputConstants;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
@@ -1436,7 +1435,7 @@ public final class LibraryScreen extends Screen {
 				// Coloured stand-in until the real cover arrives, then the cover fades in over it
 				Ui.rect(g, x, y, size, size, 5, Ui.alpha(0xFF000000 | rgb, alpha));
 				Ui.rect(g, x, y + size / 2, size, size / 2, 5, Ui.alpha(0x30000000, alpha));
-				String initial = initials.computeIfAbsent(title, t -> dev.beli.skylyrics.util.TextCut.initial(t).toUpperCase(Locale.ROOT));
+				String initial = initials.computeIfAbsent(title, t -> dev.beli.skylyrics.util.TextCut.coverLetter(t));
 				if (initial.isEmpty()) {
 					initial = "♪";
 				}
