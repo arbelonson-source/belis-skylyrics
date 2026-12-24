@@ -177,6 +177,11 @@ final class Controls {
 			return MIN_LABEL;
 		}
 
+		/** The description's width as {@link #stacks} asks for it; 0 without one. */
+		int descWidth(Font font) {
+			return desc == null ? 0 : font.width(desc.get());
+		}
+
 		// What layout worked out this frame (see prepare); valid only while the row keeps the width it was prepared at.
 		private @Nullable Font preparedFont;
 		private int preparedW = -1;
@@ -194,7 +199,7 @@ final class Controls {
 			preparedW = w;
 			preparedControlW = controlWidth(font);
 			preparedLabelW = font.width(label);
-			preparedStacked = stacks(w, preparedControlW, preparedLabelW, desc == null ? 0 : font.width(desc.get()), minLabel());
+			preparedStacked = stacks(w, preparedControlW, preparedLabelW, descWidth(font), minLabel());
 		}
 
 		private boolean isPrepared() {
@@ -210,7 +215,7 @@ final class Controls {
 			if (font == null) {
 				return false;
 			}
-			return stacks(w, controlWidth(font), font.width(label), desc == null ? 0 : font.width(desc.get()), minLabel());
+			return stacks(w, controlWidth(font), font.width(label), descWidth(font), minLabel());
 		}
 
 		/** {@link #controlWidth} as measured this frame by {@link #prepare}, or measured now. */

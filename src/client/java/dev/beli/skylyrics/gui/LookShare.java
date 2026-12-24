@@ -3,6 +3,7 @@ package dev.beli.skylyrics.gui;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
+import net.minecraft.client.gui.Font;
 import org.jspecify.annotations.Nullable;
 
 import dev.beli.skylyrics.Tr;
@@ -17,10 +18,12 @@ import dev.beli.skylyrics.gui.Controls.Buttons;
  */
 final class LookShare {
 	/**
-	 * The look the last paste replaced, or null with nothing to undo. Kept while the game runs, not with the screen: the
-	 * settings are closed to see the new look in the sky, and the way back has to be there when they open again.
+	 * The player's own look from before the last paste, or null with nothing to undo. Kept while the game runs, not with the
+	 * screen: the settings are closed to see the new look in the sky, and the way back has to be there when they open again.
 	 */
 	private static @Nullable SkyLyricsConfig before;
+	/** The look the last paste gave. */
+	private static @Nullable SkyLyricsConfig given;
 
 	private final SkyLyricsConfig cfg;
 	private final Supplier<String> clipboard;
@@ -50,29 +53,49 @@ final class LookShare {
 		return Tr.t("Share it with a friend");
 	}
 
+	private static String copied() {
+		return Tr.t("Code copied");
+	}
+
+	private static String pasted() {
+		return Tr.t("Look pasted");
+	}
+
+	private static String noCode() {
+		return Tr.t("That isn't a look code");
+	}
+
+	private static String undone() {
+		return Tr.t("Your old look is back");
+	}
+
 	private void copy() {
 		toClipboard.accept(LookCode.encode(cfg));
-		say(Tr.t("Code copied"));
+		say(copied());
 	}
 
 	private void paste() {
 		SkyLyricsConfig look = LookCode.decode(clipboard.get());
 		if (look == null) {
-			say(Tr.t("That isn't a look code"));
+			say(noCode());
 			return;
 		}
-		if (!LookCode.same(look, cfg)) { // the same code again (a double-click) would make the pasted look the one to go back to
-			before = snapshot();
+		if (!LookCode.same(look, cfg)) {
+			// One friend's look after another's, untouched in between: the way back stays the player's own look
+			if (before == null || given == null || !LookCode.same(given, cfg)) {
+				before = snapshot();
+			}
+			given = look;
 			LookCode.copy(look, cfg);
 		}
-		say(Tr.t("Look pasted"));
+		say(pasted());
 	}
 
 	private void undo() {
 		if (before != null) {
 			LookCode.copy(before, cfg);
 			before = null;
-			say(Tr.t("Your old look is back"));
+			say(undone());
 		}
 	}
 
@@ -91,6 +114,7 @@ final class LookShare {
 	/** For tests: nothing to undo, as in a game just started. */
 	static void forget() {
 		before = null;
+		given = null;
 	}
 
 	/** The row with the two buttons. */
@@ -108,6 +132,19 @@ final class LookShare {
 		@Override
 		String englishSearchText() {
 			return super.englishSearchText() + " Copy look Paste look";
+		}
+
+		/**
+		 * As wide as the widest of the texts that come and go under the name: with only the one that shows, a press that
+		 * changed it could move the buttons to another line, away from the mouse that just pressed them.
+		 */
+		@Override
+		int descWidth(Font font) {
+			int widest = font.width(hint());
+			for (String what : new String[] {copied(), pasted(), noCode(), undone()}) {
+				widest = Math.max(widest, font.width(what));
+			}
+			return widest;
 		}
 
 		/** What a press did is told by itself each time, so the row's own words leave it out: it was said twice. */

@@ -185,6 +185,34 @@ class LookShareTest {
 	}
 
 	@Test
+	void tryingSeveralFriendsLooksKeepsTheWayBackToYourOwn() throws Exception {
+		try (Settings s = new Settings(RETRO)) {
+			for (Theme friends : List.of(DREAMY, KARAOKE)) {
+				s.clipboard[0] = LookCode.encode(applied(friends));
+				s.click(s.code, 1);
+				assertTrue(looksLike(s.cfg, friends));
+			}
+			s.click(s.undo, 0);
+			assertTrue(looksLike(s.cfg, RETRO), "back to the first friend's look: the player's own is lost");
+		}
+	}
+
+	@Test
+	void aPastedLookThePlayerWorkedOnIsTheirOwn() throws Exception {
+		try (Settings s = new Settings(RETRO)) {
+			s.clipboard[0] = LookCode.encode(applied(DREAMY));
+			s.click(s.code, 1);
+			s.cfg.size = 2f;
+			s.clipboard[0] = LookCode.encode(applied(KARAOKE));
+			s.click(s.code, 1);
+			s.click(s.undo, 0);
+			assertEquals(2f, s.cfg.size);
+			s.cfg.size = applied(DREAMY).size;
+			assertTrue(looksLike(s.cfg, DREAMY));
+		}
+	}
+
+	@Test
 	void pastingYourOwnLookLeavesNothingToUndo() throws Exception {
 		try (Settings s = new Settings(RETRO)) {
 			s.click(s.code, 0);
@@ -411,6 +439,31 @@ class LookShareTest {
 			}
 		}
 		assertEquals(List.of(), cut, "texts cut short with \"…\", or buttons wider than their row");
+	}
+
+	@Test
+	void aPressNeverMovesTheButtonsAwayFromTheMouse() throws Exception {
+		AnyFont font = new AnyFont();
+		List<String> moved = new ArrayList<>();
+		for (String lang : List.of("en_us", "de_de", "fr_fr", "he_il", "ja_jp", "ko_kr", "pt_br", "ru_ru", "uk_ua", "zh_cn")) {
+			try (InLanguage in = InLanguage.of(lang)) {
+				for (int screenW = 320; screenW <= 456; screenW++) {
+					LookShare.forget();
+					String[] clipboard = {"hello"};
+					Controls.Row row = new LookShare(applied(RETRO), () -> clipboard[0], t -> clipboard[0] = t, t -> { }).rows()[0];
+					fits(row, font, screenW, "", new ArrayList<>());
+					int height = row.height(), at = row.controlCy();
+					for (int button : new int[] {1, 0, 1}) { // no code, copied, pasted
+						press(row, font, button);
+						fits(row, font, screenW, "", new ArrayList<>());
+						if (row.height() != height || row.controlCy() != at) {
+							moved.add(lang + " " + screenW + " wide, \"" + row.desc.get() + "\"");
+						}
+					}
+				}
+			}
+		}
+		assertEquals(List.of(), moved, "the buttons went to another line as they were pressed");
 	}
 
 	/** Presses the row's button {@code i} with the mouse, wherever this language puts it. */
