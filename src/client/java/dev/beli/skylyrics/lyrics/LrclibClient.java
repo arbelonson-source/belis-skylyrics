@@ -379,8 +379,14 @@ public final class LrclibClient implements LyricsSource {
 		}
 	}
 
-	private static Result toResult(JsonObject o) {
-		return new Result(lyricsText(o, "syncedLyrics"), lyricsText(o, "plainLyrics"), bool(o, "instrumental"));
+	static Result toResult(JsonObject o) {
+		return new Result(syncedText(o), lyricsText(o, "plainLyrics"), bool(o, "instrumental"));
+	}
+
+	/** A copy's synced text, with a time for each word put in when the copy has them ("hasWordSync", see {@link Lyricsfile}). */
+	private static @Nullable String syncedText(JsonObject o) {
+		String synced = lyricsText(o, "syncedLyrics");
+		return synced != null && bool(o, "hasWordSync") && hasText(o, "lyricsfile") ? Lyricsfile.withWordTimes(synced, o.get("lyricsfile").getAsString()) : synced;
 	}
 
 	/** A copy's synced or plain text, as {@link #withoutCredits} leaves it. */
