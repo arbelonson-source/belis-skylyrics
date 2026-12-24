@@ -247,6 +247,10 @@ public final class TitleCleaner {
 	private static final Pattern RADIO_WORD = Pattern.compile("(?iu)(?<![\\p{L}\\p{N}])(?:r[a\u00E1]dio|fm|am|dab\\+?|hd|stream"
 			+ "|online|web|internet|\\d+(?:[.,]\\d+)?\\s*(?:fm|am|mhz|khz)?)(?![\\p{L}\\p{N}])");
 
+	/** A {@link #RADIO_WORD} no band's name ends in: a bare number may be its own ("Sum 41"), a frequency ("98.7", "101 FM") isn't. */
+	private static final Pattern SURE_RADIO_WORD = Pattern.compile("(?iu)(?<![\\p{L}\\p{N}])(?:r[a\u00E1]dio|fm|am|dab\\+?|hd|stream"
+			+ "|online|web|internet|\\d+[.,]\\d+|\\d+(?:[.,]\\d+)?\\s*(?:fm|am|mhz|khz))(?![\\p{L}\\p{N}])");
+
 	/** {@code name}'s key without its radio words and frequencies. */
 	private static String bareStationKey(String name) {
 		return key(RADIO_WORD.matcher(capped(name)).replaceAll(" "));
@@ -254,15 +258,16 @@ public final class TitleCleaner {
 
 	/**
 	 * Whether {@code name}, a stream line's first part, is the station {@code station}'s own name (on the Mac, where Music names
-	 * the station): the same name, or one of the two with a radio word or a frequency more ("North Wave" on "North Wave FM").
-	 * Only containing it is not enough there: "Queen" on a station called "Exclusively Queen" is the band it plays.
+	 * the station): the same name, or one that says itself it is a station's and differs only in the radio words or the
+	 * frequency ("North Wave FM" on "North Wave FM 101.5"). A bare "Queen" on "Queen Radio" or "Exclusively Queen" is the band it
+	 * plays: a slogan read as a song costs nothing, but a song read as a slogan finds no lyrics.
 	 */
 	private static boolean isStation(String name, String station) {
 		String k = key(name);
 		if (!k.isEmpty() && k.equals(key(station))) {
 			return true;
 		}
-		String bare = bareStationKey(name);
+		String bare = SURE_RADIO_WORD.matcher(capped(name)).find() ? bareStationKey(name) : "";
 		return !bare.isEmpty() && bare.equals(bareStationKey(station));
 	}
 
