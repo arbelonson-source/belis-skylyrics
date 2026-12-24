@@ -540,7 +540,8 @@ public final class WindowsMediaSource implements MediaSource {
 	 * A song named after its file. A file with no title tag gets its file name as the title ("Band - Song.mp3": VLC's media
 	 * controls plugin sends VLC's title, which is then the file name), and with no artist tag no artist. Shown so it had
 	 * ".mp3" in it, and looked up so it never got lyrics; now the ending goes, and with no artist "Band - Song" is "Song" by
-	 * "Band", as the Linux reader does for mpv and VLC. Only a title that ends like a file is taken for one.
+	 * "Band", as the Linux reader does for mpv and VLC. Only a title that ends like a file is taken for one. Three digits in front
+	 * are a multi-disc album's disc and track ("101 - Song"), where Linux can look at the file's folder.
 	 */
 	static Track fromFileName(Track track) {
 		var ending = MEDIA_ENDING.matcher(track.title());
@@ -551,7 +552,10 @@ public final class WindowsMediaSource implements MediaSource {
 		if (title.isEmpty()) {
 			return track;
 		}
-		String[] song = TitleCleaner.fileSong(title, track.artist());
+		// Only the name is known, not the folder that tells a multi-disc album's "101 - Song" from a band's "311 - Song": read as by a
+		// band "101", a disc's song finds no lyrics (the sites check the artist), while a band's song with no artist is still looked
+		// up by its title and length. 0.9.0 read three digits so too.
+		String[] song = TitleCleaner.fileSong(title, track.artist(), true);
 		return new Track(song[1], song[0], track.album(), track.lengthMs(), track.artUrl(), track.player(), track.uri());
 	}
 

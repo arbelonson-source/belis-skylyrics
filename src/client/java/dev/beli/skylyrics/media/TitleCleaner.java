@@ -160,15 +160,33 @@ public final class TitleCleaner {
 	 */
 	private static final Pattern FILE_TRACK_NUMBER = Pattern.compile("(?:0\\d{0,2}|\\d{1,2})(?:\\.\\s+|\\s+[" + DASHES + "]\\s+)"
 			+ "|0\\d{1,2}\\s+");
+	/**
+	 * A multi-disc album's disc and track number in front of a song file's name: "101 - " is disc 1, track 01, and "311. " disc 3,
+	 * track 11. Only where a reader can tell the file is on such an album ({@link #fileSong(String, String, boolean)}): alone,
+	 * "311 - Amber" is by the band 311.
+	 */
+	private static final Pattern FILE_DISC_TRACK = Pattern.compile("[1-9]\\d{2}(?:\\.\\s+|\\s+[" + DASHES + "]\\s+)");
 
 	/**
 	 * The {artist, title} of a song named after its file, {@code name} being the file's name without its ending and
 	 * {@code artist} the artist the player sent ("" for none). A track number in front goes ("01 - Band - Song", "03. Song",
 	 * "03 Song"); with no artist sent, "Band - Song" is "Song" by "Band". The Linux and Windows readers both read a file this way.
+	 * Three digits in front are a band's name ("311 - Amber"); see the next method for a multi-disc album's "101 - Song".
 	 */
 	static String[] fileSong(String name, String artist) {
+		return fileSong(name, artist, false);
+	}
+
+	/**
+	 * As above, {@code discTracks} saying the file is on a multi-disc album whose files are numbered disc first, so that three
+	 * digits in front are its disc and track ("101 - Song") and go too.
+	 */
+	static String[] fileSong(String name, String artist, boolean discTracks) {
 		String title = name.strip();
 		Matcher number = FILE_TRACK_NUMBER.matcher(title);
+		if (!number.lookingAt() && discTracks) {
+			number = FILE_DISC_TRACK.matcher(title);
+		}
 		if (number.lookingAt() && !title.substring(number.end()).isBlank()) {
 			title = title.substring(number.end()).strip();
 		}
@@ -179,6 +197,16 @@ public final class TitleCleaner {
 			}
 		}
 		return new String[] {artist, title};
+	}
+
+	/**
+	 * The three digits a song file's name starts with as a disc and track number would ("101" in "101 - Song.mp3"), or null.
+	 * A reader that knows the file's folder compares them with its other files' to tell a disc's numbering from a band's name.
+	 */
+	static @Nullable String discTrack(String fileName) {
+		String name = fileName.strip();
+		Matcher number = FILE_DISC_TRACK.matcher(name);
+		return number.lookingAt() && !name.substring(number.end()).isBlank() ? name.substring(0, 3) : null;
 	}
 
 	/** The fewest letters and digits of a station's name looked for in its server's: "Live" is in many a "live.example.com". */
@@ -931,7 +959,7 @@ public final class TitleCleaner {
 	 * Whether a lyrics site's artist credit names the wanted artist: the same name as a {@link #key}, or one of them is a run of
 	 * whole words of the other ("Made Up Band" in "Made Up Band feat. Guest", "\u738B\u83F2" in "\u738B\u83F2/\u90A3\u82F1"). Letters
 	 * inside a longer word don't count: "Eve" is not "Steve Nova", and "\u738B\u83F2" is not "\u738B\u83F2\u83F2" (Chinese names have
-	 * no spaces, so only a separator or the end tells a name from a longer one).
+	 * no spaces, so only a separator, a change of script ("G.E.M\u9093\u7D2B\u68CB") or the end tells a name from a longer one).
 	 */
 	public static boolean artistMatches(String wanted, String found) {
 		String w = key(wanted);
@@ -945,16 +973,50 @@ public final class TitleCleaner {
 	/** Anything but a letter, digit or mark: what parts the words of a name. */
 	private static final Pattern NAME_GAP = Pattern.compile("[^\\p{L}\\p{N}\\p{M}]+");
 
-	/** The words of a name, each as a {@link #key}. */
+	/**
+	 * The words of a name, each as a {@link #key}. A change between Chinese, Japanese or Korean letters and another script's is a
+	 * gap too: "G.E.M邓紫棋" and "MC张天赋" are two names written together, as NetEase and the lyrics sites often credit a singer.
+	 */
 	private static List<String> nameWords(String name) {
 		List<String> words = new ArrayList<>();
 		for (String part : NAME_GAP.split(capped(name))) {
-			String k = key(part);
-			if (!k.isEmpty()) {
-				words.add(k);
+			int start = 0;
+			int last = 0; // the last letter's kind, as eastAsian gives it
+			for (int i = 0; i < part.length(); ) {
+				int c = part.codePointAt(i);
+				int kind = eastAsian(c);
+				if (kind != 0 && last != 0 && kind != last) {
+					addWord(words, part.substring(start, i));
+					start = i;
+				}
+				last = kind != 0 ? kind : last;
+				i += Character.charCount(c);
 			}
+			addWord(words, part.substring(start));
 		}
 		return words;
+	}
+
+	private static void addWord(List<String> words, String part) {
+		String k = key(part);
+		if (!k.isEmpty()) {
+			words.add(k);
+		}
+	}
+
+	/**
+	 * 1 for a Chinese, Japanese or Korean letter (Han, Kana, Hangul: one Japanese name mixes Han and Kana), 2 for another script's
+	 * letter, 0 for a digit, a mark or a letter of no one script (Kana's long mark "ー"), which stays in the word it is in.
+	 */
+	private static int eastAsian(int c) {
+		if (!Character.isLetter(c)) {
+			return 0;
+		}
+		return switch (Character.UnicodeScript.of(c)) {
+			case HAN, HIRAGANA, KATAKANA, HANGUL, BOPOMOFO -> 1;
+			case COMMON, INHERITED, UNKNOWN -> 0;
+			default -> 2;
+		};
 	}
 
 	/** Whether some run of whole words, joined, spells {@code name} ("ac", "dc" spells "acdc", as AC/DC is ACDC). */
