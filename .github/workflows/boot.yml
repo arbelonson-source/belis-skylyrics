@@ -1,5 +1,8 @@
 # Starts the real game for a pull request that changes mixins or anything else that loads with the game. Builds and unit
 # tests never apply mixins: PR #4 was green on every system and crashed Minecraft at start. Never merge while this is red.
+# It fails when the game doesn't start or open the world, and also when the game log shows a SkyLyrics error or warning
+# (strict_log: Guard turning a hook off for a few seconds, a Mixin warning about our mixins, a stack trace through our code;
+# the list is in .github/scripts/log-check.sh).
 # A branch named check/boot* runs it too, to try something without a pull request.
 name: boot
 run-name: boot test on ${{ github.head_ref || github.ref_name }}
@@ -10,10 +13,20 @@ on:
       - 'src/client/java/dev/beli/skylyrics/mixin/**'
       - 'src/client/java/dev/beli/skylyrics/compat/**'
       - 'src/client/java/dev/beli/skylyrics/SkyLyricsClient.java'
+      # what onInitializeClient builds as the game starts
+      - 'src/client/java/dev/beli/skylyrics/config/**'
+      - 'src/client/java/dev/beli/skylyrics/render/**'
+      - 'src/client/java/dev/beli/skylyrics/media/**'
+      # shaders, textures and languages, loaded with the game's resources (batch 173: shader files crashed 1.21.4/1.21.5)
+      - 'src/main/resources/assets/**'
       - 'src/*/resources/*.json'
       - '*.gradle.kts'
       - 'stonecutter.properties.toml'
       - '.github/workflows/boot.yml'
+      - '.github/workflows/screenshots.yml'
+      - '.github/scripts/game-check.sh'
+      - '.github/scripts/log-check.sh'
+      - '.github/checks/boot.txt'
   push:
     branches: ['check/boot*']
 
@@ -30,10 +43,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        version: ['1.21.1', '1.21.11', '26.3']
+        # The oldest version, the two with the old shader files (1.21.4, 1.21.5: batch 173 crashed them while loading
+        # resources), the newest 1.21, 26.3, and 26.4, the only version with its own hooks
+        # (DebugGroupContentsMixin, SubmitTextMixin). Always all six: a matrix can't pick versions by changed files without
+        # an extra job, and the games run side by side.
+        version: ['1.21.1', '1.21.4', '1.21.5', '1.21.11', '26.3', '26.4']
     uses: ./.github/workflows/screenshots.yml
     with:
       version: ${{ matrix.version }}
       # The pull request's own commit instead of GitHub's trial merge
       mod_ref: ${{ github.event.pull_request.head.sha || github.sha }}
       script: .github/checks/boot.txt
+      strict_log: true

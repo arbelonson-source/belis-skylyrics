@@ -235,9 +235,11 @@ class OldSongName090TimingTest {
 		Track linux = AsRead.linux("org.mpris.MediaPlayer2.vlc", "", "", "", "file:///music/412%20-%20Paper%20Moon.mp3");
 		assertEquals("412", linux.artist());
 		readerFindsIt(linux, "Paper Moon", "");
+		// Windows sees only the file's name, and three digits there are a multi-disc album's disc and track, as in v0.9.0
 		Track windows = AsRead.windows("vlc.exe", "412 - Paper Moon.mp3", "", "");
-		assertEquals("412", windows.artist());
-		readerFindsIt(windows, "Paper Moon", "");
+		assertEquals("", windows.artist());
+		assertEquals(SkyLyricsConfig.makeKey(new Track("Paper Moon", "", "", 0, "", "")), SkyLyricsConfig.songKey(windows)); // v0.9.0's own name
+		assertEquals(700, by090("Paper Moon", "", 700).songOffset(windows));
 	}
 
 	@Test

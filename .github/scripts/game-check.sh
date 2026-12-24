@@ -34,6 +34,8 @@
 # wait or expect line (or the end of the file) sends what came before it. After sending, this waits until the game has read
 # them, every `shot` picture is saved and every `burst` is written, and warns about commands the hook couldn't run.
 # The game plays the demo song by default. EMPTY_MEDIA_CHECK=true starts with demo off for an isolated media session.
+# STRICT_LOG=true (boot.yml) also fails the check when the game logged a SkyLyrics error or warning by the end of the script:
+# what counts (and what harmless noise doesn't) is listed in .github/scripts/log-check.sh, next to this file.
 set -euo pipefail
 
 VER=${1:?usage: game-check.sh <minecraft version> <script file>}
@@ -324,6 +326,8 @@ start_game() { # the game in the background, its console in $1
 	CONSOLE=$1
 }
 start_game "$OUT/game.log"
+# What counts as a SkyLyrics error in the game log (STRICT_LOG and the updater check): one list, in log-check.sh
+LOG_CHECK=$(dirname "${BASH_SOURCE[0]}")/log-check.sh
 
 new_lines() { # from line: the game log after that line
 	tail -n "+$(($1 + 1))" "$LOG" 2>/dev/null || true
@@ -529,8 +533,9 @@ update_check() {
 		echo "- **FAILED: the game runs SkyLyrics $running, expected $NEW_VER+$VER**" >> "$SUMMARY"
 		fail "after the restart the game runs SkyLyrics $running, not $NEW_VER+$VER" "$LOG"
 	fi
-	if grep -qE "SkyLyrics.*(ERROR|Exception)|\[SkyLyrics\].*(ERROR|WARN)" "$LOG"; then
-		warn "the restarted game logged SkyLyrics errors or warnings: $(grep -m3 -E 'SkyLyrics.*(ERROR|Exception)|\[SkyLyrics\].*(ERROR|WARN)' "$LOG" | cut -c1-200 | tr '\n' ' ')"
+	local problems
+	if ! problems=$(bash "$LOG_CHECK" "$LOG"); then
+		warn "the restarted game logged SkyLyrics errors or warnings: $(head -n 3 <<< "$problems" | cut -c1-200 | tr '\n' ' ')"
 	fi
 	echo "- **Passed:** $OLD_NAME was replaced by $NEW_NAME (same sha256 as the release download: \`$NEW_SHA\`), and the game restarted on $running" >> "$SUMMARY"
 	echo "Updater check passed"
@@ -569,6 +574,24 @@ demo_after=$(grep -o '"demoMode"[^,}]*' "$RUN/config/skylyrics.json" || true)
 		sed 's/^/  - /' "$OUT/hook-warnings.txt"
 	fi
 } >> "$SUMMARY"
+# STRICT_LOG: the boot must not have logged any SkyLyrics error or warning (checked while the game still runs, so its
+# shutdown doesn't count)
+if [ "${STRICT_LOG:-}" = true ]; then
+	log_exit=0
+	problems=$(bash "$LOG_CHECK" "$LOG") || log_exit=$?
+	if [ "$log_exit" != 0 ]; then
+		[ "$log_exit" = 1 ] || problems="log-check.sh could not read the game log $LOG (exit $log_exit)"
+		printf '%s\n' "$problems" > "$OUT/log-problems.txt"
+		{
+			echo "- **FAILED: the game log has $(wc -l < "$OUT/log-problems.txt") SkyLyrics error or warning line(s)** (first lines of each; the whole log is latest.log):"
+			echo '```'
+			head -n 20 "$OUT/log-problems.txt"
+			echo '```'
+		} >> "$SUMMARY"
+		fail "the game log has SkyLyrics errors or warnings (what counts: .github/scripts/log-check.sh):%0A$(head -n 10 "$OUT/log-problems.txt" | cut -c1-300 | annotate)" "$LOG"
+	fi
+	echo "- game log: no SkyLyrics errors or warnings (STRICT_LOG)" >> "$SUMMARY"
+fi
 stop_game
 collect
 ls -la "$OUT"

@@ -160,15 +160,33 @@ public final class TitleCleaner {
 	 */
 	private static final Pattern FILE_TRACK_NUMBER = Pattern.compile("(?:0\\d{0,2}|\\d{1,2})(?:\\.\\s+|\\s+[" + DASHES + "]\\s+)"
 			+ "|0\\d{1,2}\\s+");
+	/**
+	 * A multi-disc album's disc and track number in front of a song file's name: "101 - " is disc 1, track 01, and "311. " disc 3,
+	 * track 11. Only where a reader can tell the file is on such an album ({@link #fileSong(String, String, boolean)}): alone,
+	 * "311 - Amber" is by the band 311.
+	 */
+	private static final Pattern FILE_DISC_TRACK = Pattern.compile("[1-9]\\d{2}(?:\\.\\s+|\\s+[" + DASHES + "]\\s+)");
 
 	/**
 	 * The {artist, title} of a song named after its file, {@code name} being the file's name without its ending and
 	 * {@code artist} the artist the player sent ("" for none). A track number in front goes ("01 - Band - Song", "03. Song",
 	 * "03 Song"); with no artist sent, "Band - Song" is "Song" by "Band". The Linux and Windows readers both read a file this way.
+	 * Three digits in front are a band's name ("311 - Amber"); see the next method for a multi-disc album's "101 - Song".
 	 */
 	static String[] fileSong(String name, String artist) {
+		return fileSong(name, artist, false);
+	}
+
+	/**
+	 * As above, {@code discTracks} saying the file is on a multi-disc album whose files are numbered disc first, so that three
+	 * digits in front are its disc and track ("101 - Song") and go too.
+	 */
+	static String[] fileSong(String name, String artist, boolean discTracks) {
 		String title = name.strip();
 		Matcher number = FILE_TRACK_NUMBER.matcher(title);
+		if (!number.lookingAt() && discTracks) {
+			number = FILE_DISC_TRACK.matcher(title);
+		}
 		if (number.lookingAt() && !title.substring(number.end()).isBlank()) {
 			title = title.substring(number.end()).strip();
 		}
@@ -179,6 +197,16 @@ public final class TitleCleaner {
 			}
 		}
 		return new String[] {artist, title};
+	}
+
+	/**
+	 * The three digits a song file's name starts with as a disc and track number would ("101" in "101 - Song.mp3"), or null.
+	 * A reader that knows the file's folder compares them with its other files' to tell a disc's numbering from a band's name.
+	 */
+	static @Nullable String discTrack(String fileName) {
+		String name = fileName.strip();
+		Matcher number = FILE_DISC_TRACK.matcher(name);
+		return number.lookingAt() && !name.substring(number.end()).isBlank() ? name.substring(0, 3) : null;
 	}
 
 	/** The fewest letters and digits of a station's name looked for in its server's: "Live" is in many a "live.example.com". */
@@ -298,10 +326,15 @@ public final class TitleCleaner {
 				title = named[1];
 			} else if (parts.length == 2 && !parts[0].isBlank() && !parts[1].isBlank() && !topic
 					&& (channelFirst || !VERSION_TAG.matcher(parts[1].trim()).matches() && !versionEnd(parts[1].trim()))) {
-				// "Song | Artist" on the artist's own channel: the channel names the second part, so that is the artist
-				boolean songFirst = !channel.isEmpty() && key(parts[1]).equals(channel) && !key(parts[0]).equals(channel);
+				// "Song | Artist" on the artist's own channel: the channel names the second part, so that is the artist. A video's
+				// "《Song》 - Artist" on any channel: the marks say the first part is the song (when the second has none)
+				boolean markedFirst = track.album().isBlank() && !channelFirst && marksSong(parts[0].trim(), channel)
+						&& !marksSong(parts[1].trim(), channel);
+				boolean songFirst = markedFirst || !channel.isEmpty() && key(parts[1]).equals(channel) && !key(parts[0]).equals(channel);
 				artist = parts[songFirst ? 1 : 0].trim();
-				title = unquoted(parts[songFirst ? 0 : 1].trim());
+				String song = unquoted(parts[songFirst ? 0 : 1].trim());
+				// a video's "Artist - 《Song》": the marks go as quotes do; a music site's release keeps the name it gives
+				title = track.album().isBlank() ? unmarked(song, channel) : song;
 			} else if (!topic) {
 				String[] quoted = quotedSong(title, videoTag);
 				// "Song / Artist" from a video only: a music site names an album, and its "Love / Hate" is a song's own name
@@ -476,9 +509,43 @@ public final class TitleCleaner {
 
 	/** "Artist【Song】rest", as Chinese uploads name their videos. */
 	private static final Pattern BRACKETED_SONG = Pattern.compile("([^【】]+)【([^【】]+)】([^【】]*)");
-	/** The rest after 】 when it is only about the video: "Official MV", "官方完整版", "動態歌詞". */
+	/**
+	 * "Artist《Song》rest" and "Artist〈Song〉rest": 《》 are the Chinese marks round a work's name, and 〈〉 are used the same way in
+	 * some Chinese and Korean titles. Unlike 【】 they are never a tag's or a singer's brackets.
+	 */
+	private static final List<Pattern> TITLE_MARKED_SONG = List.of(
+			Pattern.compile("([^《》【】]+)《([^《》]+)》([^《》【】]*)"),
+			Pattern.compile("([^〈〉【】]+)〈([^〈〉]+)〉([^〈〉【】]*)"));
+	/**
+	 * "【Artist】《Song》rest" and "【Artist】〈Song〉rest": the singer in 【】 right before the song in its marks. The bracket may be a
+	 * tag instead ("【首播】《Song》MV"), which {@link #namesArtist} tells.
+	 */
+	private static final List<Pattern> FRONT_ARTIST_MARKED = List.of(
+			Pattern.compile("【([^【】]+)】\\s*《([^《》]+)》([^《》【】]*)"),
+			Pattern.compile("【([^【】]+)】\\s*〈([^〈〉]+)〉([^〈〉【】]*)"));
+	/** A year in a bracket ("【2024】", "【2024年】"): a tag, no singer. */
+	private static final Pattern YEAR_TAG = Pattern.compile("\\d{4}\\s*年?");
+	/**
+	 * The site, chart or playlist a Chinese upload names in 【】 before the song, in Simplified and Traditional: 抖音 (Douyin), TikTok,
+	 * 快手, the music apps 网易云(音乐), QQ音乐, 酷狗 and 酷我, B站 and bilibili, 热门 (trending), 热歌 (hit songs), 新歌 (new songs), 推荐
+	 * (picks), 华语 (Chinese-language), 经典 (classics), 怀旧 (oldies), 无损 (lossless), 高音质 and Hi-Res, 中文歌曲 (Chinese songs), 车载
+	 * (for the car), DJ, 伤感 (sad), 治愈 (soothing). Add a new tag word here.
+	 */
+	private static final String PLATFORM_WORDS = "抖音|tiktok|快手|网易云(?:音乐)?|網易雲(?:音樂)?|qq音[乐樂]|酷狗(?:音[乐樂])?|酷我(?:音[乐樂])?"
+			+ "|b站|bilibili|[热熱][门門]|[热熱]歌|新歌|推[荐薦]|[华華][语語]|[经經]典|[怀懷][旧舊]|[无無][损損]|高音[质質]|hi-?res|中文歌曲"
+			+ "|[车車][载載]|dj|[伤傷]感|治[愈癒]";
+	/** A place in a chart or a list: "1", "No.1", "TOP10", "#1", "第1名". */
+	private static final String RANK = "\\d+|no\\.?\\s*\\d+|top\\s*\\d+|#\\s*\\d+|第\\s*\\d+\\s*名";
+	/** A bracket of nothing but {@link #PLATFORM_WORDS} and ranks ("抖音", "抖音热歌", "TikTok热门", "2024新歌", "TOP10"): never a singer. */
+	private static final Pattern PLATFORM_TAG = Pattern.compile(
+			"(?i)(?>\\s*[·•|/+&、,，]?\\s*(?:" + PLATFORM_WORDS + "|" + RANK + "))+\\s*"); // atomic: a long run of digits is one rank, not split ways
+	/** One of {@link #PLATFORM_WORDS} inside a longer bracket ("抖音神曲", "华语流行", "DJ Nova"); a Latin one as a whole word. */
+	private static final Pattern PLATFORM_WORD = Pattern.compile("(?i)(?<!\\p{IsLatin})(?:" + PLATFORM_WORDS + ")(?!\\p{IsLatin})");
+	/** How a playlist's or chart's name ends: 金曲, 情歌, 排行榜, 音乐, 合集, 精选, 串烧, 歌单. */
+	private static final Pattern PLAYLIST_END = Pattern.compile("(?:歌|曲|榜|音[乐樂]|合集|精[选選]|串[烧燒]|歌[单單])$");
+	/** The rest after 】 when it is only about the video: "Official MV", "官方完整版", "動態歌詞", "Lyrics", "Lyric Video", "歌词 Lyrics". */
 	private static final Pattern VIDEO_REST = Pattern.compile(
-			"(?i)(?:\\s*(?:official|music|video|mv|m/v|hd|4k|官方版?|正式版?|首播|完整版|高清版?|超清版?|[動动][態态]歌[詞词]版?|歌[詞词]版?))+");
+			"(?i)(?:\\s*(?:official|music|video|lyrics?|mv|m/v|hd|4k|官方版?|正式版?|首播|完整版|高清版?|超清版?|[動动][態态]歌[詞词]版?|歌[詞词]版?))+");
 	/** A bracket that names what the song is from, a version or a cover, not the song itself. */
 	private static final Pattern NOT_SONG = Pattern.compile("(?i)主[題题]曲|片[尾頭头]曲|插曲|主題歌|\\bost\\b|版$|翻唱|翻自|\\bcover\\b");
 	/**
@@ -487,27 +554,161 @@ public final class TitleCleaner {
 	 */
 	private static final Pattern WITH_ENGLISH = Pattern.compile(
 			"(\\p{IsHan}{2,})\\s+[\\p{IsLatin}\\p{Nd}'’,.!?&-]+(?:\\s+[\\p{IsLatin}\\p{Nd}'’,.!?&-]+)+");
+	/** 《Song》 or 〈Song〉 starting a title or the part after its dash: the song in group 1, what follows the marks in group 2. */
+	private static final List<Pattern> MARKED_FIRST = List.of(
+			Pattern.compile("《([^《》]+)》([^《》【】]*)"),
+			Pattern.compile("〈([^〈〉]+)〉([^〈〉【】]*)"));
+	/** A dash or bar ending the artist before a bracketed song ("Artist - 《Song》 MV"): it only says the song comes next. */
+	private static final Pattern DASH_BEFORE = Pattern.compile("\\s+[" + DASHES + "|\uFF5C_]$");
+	/** A dash or bar between a song in marks and its artist ("《Song》 - Artist"). */
+	private static final Pattern DASH_AFTER = Pattern.compile("^[" + DASHES + "|\uFF5C_]\\s*");
+	/** {@link #VIDEO_REST}'s video words ending a title ("《Song》Artist 官方MV"). */
+	private static final Pattern VIDEO_REST_END = Pattern.compile("(?:" + VIDEO_REST.pattern() + ")$");
 
 	/**
-	 * A video title "Artist【Song】Official MV": {artist, song}, or null. Only when nothing but video words follows the bracket
-	 * (or they were in brackets already cut, {@code videoTag}). Japanese and Korean titles use 【】 for tags and singers, so a
-	 * title with kana or Hangul is left alone, as is one where the channel names the bracket.
+	 * A video title "Artist【Song】Official MV" or "Artist《Song》MV": {artist, song}, or null. Only when nothing but video words
+	 * follows the bracket (or they were in brackets already cut, {@code videoTag}). Japanese and Korean titles use 【】 for tags and
+	 * singers, so a 【】 title with kana or Hangul is left alone, as is one where the channel names the bracket.
 	 */
 	private static String @Nullable [] bracketedSong(String title, String channel, boolean videoTag) {
 		Matcher m = BRACKETED_SONG.matcher(title);
-		if (!m.matches() || title.codePoints().anyMatch(TitleCleaner::kanaOrHangul)) {
-			return null;
+		if (m.matches()) {
+			if (title.codePoints().anyMatch(TitleCleaner::kanaOrHangul)) {
+				return null;
+			}
+		} else {
+			m = null;
+			for (Pattern marks : TITLE_MARKED_SONG) {
+				Matcher marked = marks.matcher(title);
+				if (marked.matches()) {
+					m = marked;
+					break;
+				}
+			}
+			if (m == null) {
+				m = frontArtistMarked(title, channel);
+			}
+			if (m == null) {
+				return markedSongFirst(title, channel);
+			}
 		}
 		String artist = m.group(1).strip();
+		Matcher dash = DASH_BEFORE.matcher(artist);
+		if (dash.find()) {
+			artist = artist.substring(0, dash.start()).strip(); // "Artist - 《Song》 MV"
+		}
 		String song = m.group(2).strip();
 		String rest = m.group(3).strip();
-		if (artist.isEmpty() || song.isEmpty() || DASH.matcher(artist).find() || !(rest.isEmpty() ? videoTag : VIDEO_REST.matcher(rest).matches())
-				|| NOT_SONG.matcher(song).find() || VERSION_TAG.matcher(song).matches() || VERSION_END.matcher(song).matches() || NO_VOCALS.matcher(song).find() || retimed(song)
-				|| voices(song) || channelNames(channel, song)) {
+		if (artist.isEmpty() || DASH.matcher(artist).find() || !(rest.isEmpty() ? videoTag : VIDEO_REST.matcher(rest).matches())
+				|| !namesSong(song, channel)) {
 			return null;
 		}
+		return new String[] {artist, withoutEnglishName(song)};
+	}
+
+	/**
+	 * "【Artist】《Song》rest" ({@link #FRONT_ARTIST_MARKED}) when the bracket names a singer, not a tag, and the title has no kana or
+	 * Hangul (Japanese and Korean titles use 【】 for tags and series); else null.
+	 */
+	private static @Nullable Matcher frontArtistMarked(String title, String channel) {
+		for (Pattern marks : FRONT_ARTIST_MARKED) {
+			Matcher m = marks.matcher(title);
+			if (m.matches()) {
+				return namesArtist(m.group(1).strip(), channel) && title.codePoints().noneMatch(TitleCleaner::kanaOrHangul) ? m : null;
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Whether a bracket in front of the song names its singer: not a tag the title patterns know, a video word
+	 * ({@link #NOISE}, {@link #VIDEO_REST}: "官方", "MV", "4K", "首播"), a year, a series, a cover, what {@link #namesSong} turns
+	 * down for a song (a version, a theme, a backing track, a Vocaloid voice), or a site's, chart's or playlist's tag
+	 * ({@link #PLATFORM_TAG}). Many tags are in no list, so a bracket that only looks like one ({@link #tagLike}) is read as the
+	 * singer only on the channel of that name: a title left unread finds no lyrics, but a wrong artist finds the wrong ones.
+	 */
+	private static boolean namesArtist(String words, String channel) {
+		String bracket = "【" + words + "】";
+		return namesSong(words, "") && !VIDEO_REST.matcher(words).matches() && !YEAR_TAG.matcher(words).matches()
+				&& !NOISE.matcher(bracket).matches() && !COVER_BRACKET.matcher(bracket).matches() && !SERIES_TAG.matcher(words).matches()
+				&& !PLATFORM_TAG.matcher(words).matches() && (!tagLike(words) || channelNamesArtist(channel, words));
+	}
+
+	/**
+	 * Whether a bracket looks like a tag no list has: one of {@link #PLATFORM_WORDS} in it ("抖音神曲"), a digit (a rank or a year:
+	 * "热歌TOP 50"), or a playlist's ending ({@link #PLAYLIST_END}: "粤语金曲", "夏日情歌"). Few singers' names do, and those are
+	 * read on their own channel.
+	 */
+	private static boolean tagLike(String words) {
+		return PLATFORM_WORD.matcher(words).find() || words.codePoints().anyMatch(Character::isDigit) || PLAYLIST_END.matcher(words).find();
+	}
+
+	/**
+	 * Whether a song's name found in brackets or marks names the song: not what it is from (a theme), a version, a cover, a
+	 * track with no singing or played faster, a Vocaloid voice, or the channel.
+	 */
+	private static boolean namesSong(String song, String channel) {
+		return !song.isEmpty() && !NOT_SONG.matcher(song).find() && !VERSION_TAG.matcher(song).matches() && !VERSION_END.matcher(song).matches()
+				&& !NO_VOCALS.matcher(song).find() && !retimed(song) && !voices(song) && !channelNames(channel, song);
+	}
+
+	/** The song's Chinese name without its English one behind it ("唯一 The One" -> "唯一", see {@link #WITH_ENGLISH}). */
+	private static String withoutEnglishName(String song) {
 		Matcher english = WITH_ENGLISH.matcher(song);
-		return new String[] {artist, english.matches() ? english.group(1) : song};
+		return english.matches() ? english.group(1) : song;
+	}
+
+	/**
+	 * A video title with the song first in its marks, "《Song》Artist MV" or "《Song》 - Artist": {artist, song}, or null. Only when
+	 * the channel names that artist: on another channel the words after the marks may be more of the song's name.
+	 */
+	private static String @Nullable [] markedSongFirst(String title, String channel) {
+		for (Pattern marks : MARKED_FIRST) {
+			Matcher m = marks.matcher(title);
+			if (m.matches()) {
+				String song = m.group(1).strip();
+				String artist = DASH_AFTER.matcher(m.group(2).strip()).replaceFirst("");
+				Matcher video = VIDEO_REST_END.matcher(artist);
+				if (video.find()) {
+					artist = artist.substring(0, video.start()).strip();
+				}
+				// "《Song》 MV - Artist" is for the dash reading
+				return !artist.isEmpty() && !DASH.matcher(artist).find() && channelNamesArtist(channel, artist) && namesSong(song, channel)
+						? new String[] {artist, withoutEnglishName(song)} : null;
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * {@link #channelNames}, and a two-character Chinese name the channel starts with, its English name behind it ("王菲 Faye
+	 * Wong"): too short for {@link #channelNames} to find inside a longer name, but Chinese names are often two characters.
+	 */
+	private static boolean channelNamesArtist(String channel, String artist) {
+		String k = key(artist);
+		return channelNames(channel, artist) || k.length() >= 2 && channel.startsWith(k)
+				&& k.codePoints().allMatch(c -> Character.UnicodeScript.of(c) == Character.UnicodeScript.HAN);
+	}
+
+	/**
+	 * The part after "Artist - " without the 《》 or 〈〉 round its song, as {@link #unquoted} does with quotes: when nothing but
+	 * video words ({@link #VIDEO_REST}) follows the marks and they name a song; else as it was ("《Song》 Live" names that version).
+	 */
+	private static String unmarked(String part, String channel) {
+		for (Pattern marks : MARKED_FIRST) {
+			Matcher m = marks.matcher(part);
+			if (m.matches()) {
+				String rest = m.group(2).strip();
+				String song = m.group(1).strip();
+				return (rest.isEmpty() || VIDEO_REST.matcher(rest).matches()) && namesSong(song, channel) ? withoutEnglishName(song) : part;
+			}
+		}
+		return part;
+	}
+
+	/** Whether a part of a title is wholly a song in 《》 or 〈〉, with at most video words after the marks ({@link #unmarked}). */
+	private static boolean marksSong(String part, String channel) {
+		return !unmarked(part, channel).equals(part);
 	}
 
 	private static boolean kanaOrHangul(int c) {
@@ -931,7 +1132,7 @@ public final class TitleCleaner {
 	 * Whether a lyrics site's artist credit names the wanted artist: the same name as a {@link #key}, or one of them is a run of
 	 * whole words of the other ("Made Up Band" in "Made Up Band feat. Guest", "\u738B\u83F2" in "\u738B\u83F2/\u90A3\u82F1"). Letters
 	 * inside a longer word don't count: "Eve" is not "Steve Nova", and "\u738B\u83F2" is not "\u738B\u83F2\u83F2" (Chinese names have
-	 * no spaces, so only a separator or the end tells a name from a longer one).
+	 * no spaces, so only a separator, a change of script ("G.E.M\u9093\u7D2B\u68CB") or the end tells a name from a longer one).
 	 */
 	public static boolean artistMatches(String wanted, String found) {
 		String w = key(wanted);
@@ -945,16 +1146,50 @@ public final class TitleCleaner {
 	/** Anything but a letter, digit or mark: what parts the words of a name. */
 	private static final Pattern NAME_GAP = Pattern.compile("[^\\p{L}\\p{N}\\p{M}]+");
 
-	/** The words of a name, each as a {@link #key}. */
+	/**
+	 * The words of a name, each as a {@link #key}. A change between Chinese, Japanese or Korean letters and another script's is a
+	 * gap too: "G.E.M邓紫棋" and "MC张天赋" are two names written together, as NetEase and the lyrics sites often credit a singer.
+	 */
 	private static List<String> nameWords(String name) {
 		List<String> words = new ArrayList<>();
 		for (String part : NAME_GAP.split(capped(name))) {
-			String k = key(part);
-			if (!k.isEmpty()) {
-				words.add(k);
+			int start = 0;
+			int last = 0; // the last letter's kind, as eastAsian gives it
+			for (int i = 0; i < part.length(); ) {
+				int c = part.codePointAt(i);
+				int kind = eastAsian(c);
+				if (kind != 0 && last != 0 && kind != last) {
+					addWord(words, part.substring(start, i));
+					start = i;
+				}
+				last = kind != 0 ? kind : last;
+				i += Character.charCount(c);
 			}
+			addWord(words, part.substring(start));
 		}
 		return words;
+	}
+
+	private static void addWord(List<String> words, String part) {
+		String k = key(part);
+		if (!k.isEmpty()) {
+			words.add(k);
+		}
+	}
+
+	/**
+	 * 1 for a Chinese, Japanese or Korean letter (Han, Kana, Hangul: one Japanese name mixes Han and Kana), 2 for another script's
+	 * letter, 0 for a digit, a mark or a letter of no one script (Kana's long mark "ー"), which stays in the word it is in.
+	 */
+	private static int eastAsian(int c) {
+		if (!Character.isLetter(c)) {
+			return 0;
+		}
+		return switch (Character.UnicodeScript.of(c)) {
+			case HAN, HIRAGANA, KATAKANA, HANGUL, BOPOMOFO -> 1;
+			case COMMON, INHERITED, UNKNOWN -> 0;
+			default -> 2;
+		};
 	}
 
 	/** Whether some run of whole words, joined, spells {@code name} ("ac", "dc" spells "acdc", as AC/DC is ACDC). */
@@ -976,9 +1211,12 @@ public final class TitleCleaner {
 
 	/**
 	 * What joins two artists in a credit; a file's tags often join them with "; " or " / " too ("AB/CD" is one name). A comma
-	 * before "The" is part of a band's name ("Tyler, The Creator"), as in {@link #CREDIT_SPLIT}.
+	 * before "The" is part of a band's name ("Tyler, The Creator"), as in {@link #CREDIT_SPLIT}. Japanese and Chinese credits join
+	 * names with "、" or a full-width comma "，", Arabic ones with "،", and Japanese collaborations with "×" ("Ado × YOASOBI"). The "×"
+	 * only with a space on at least one side: with none ("Nova×Lane") it may be one stylised name's own letter.
 	 */
-	private static final Pattern CREDIT_JOIN = Pattern.compile("\\s*(,(?!(?i:\\s*the\\s))|&|;|\\bfeat\\.?|\\bft\\.?|\\bx\\b)\\s*|\\s+/\\s+");
+	private static final Pattern CREDIT_JOIN = Pattern.compile(
+			"\\s*(,(?!(?i:\\s*the\\s))|&|;|\u3001|\uFF0C|\u060C|(?<=\\s)\u00D7|\u00D7(?=\\s)|\\bfeat\\.?|\\bft\\.?|\\bx\\b)\\s*|\\s+/\\s+");
 
 	/**
 	 * First artist only: "A, B & C" -> "A", "A; B" -> "A". A name that starts with one of the joining signs ("&Nova") keeps it: cut there

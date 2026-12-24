@@ -164,6 +164,23 @@ public final class LyricsService {
 	private volatile Snapshot current = new Snapshot(Track.NONE, Lyrics.NONE, State.IDLE);
 	/** Reads a song's own .lrc, giving up after a couple of seconds so a hung network drive can't hold up every later song. */
 	volatile LocalLrc.Timed localLrc = new LocalLrc.Timed();
+	/**
+	 * How often (ms) the song's folder is looked at for a .lrc saved while it plays (LRCGET, Picard): often enough that the
+	 * file shows within a few seconds, rarely enough to cost nothing. A test may shorten it.
+	 */
+	volatile long localCheckMs = LOCAL_CHECK_MS;
+	static final long LOCAL_CHECK_MS = 3000;
+	/** When ({@link System#nanoTime}) the tick last sent a look at the song's folder. */
+	private volatile long localCheckedNanos = System.nanoTime();
+	/**
+	 * What the last look found, for the lookup of generation {@link #folderGen}: the folder's change time, and whether it was the
+	 * same on two looks in a row (then the folder was read after it last changed, and is only read again once it changes).
+	 * Used only on the lyrics worker.
+	 */
+	private long folderGen = -1;
+	private long folderSeen;
+	private boolean folderSettled;
+
 	/** Test seam: runs just before a worker publishes its answer, after the work that takes time. */
 	volatile Runnable beforePublish = () -> { };
 	/** The fetch running or waiting (or the retry scheduled) for the current song. */
@@ -384,6 +401,74 @@ public final class LyricsService {
 			if (generation.get() == gen) {
 				current = new Snapshot(current.track, current.lyrics, State.IDLE);
 				parkedRetry = skipCache;
+			}
+		}
+	}
+
+	/**
+	 * Called every tick: now and then (every {@link #localCheckMs}) looks whether a .lrc was saved beside the song since its
+	 * lookup (LRCGET or Picard fetching lyrics while it plays), and shows it instead of the site's lyrics or the "no lyrics",
+	 * with no Retry. Costs the game thread nothing: the look is one check of the folder's change time on the lyrics worker,
+	 * and the folder is read only when that changed. Once the file's lyrics are on show, nothing more is looked at.
+	 */
+	public void checkLocalFile() {
+		if (!lookForFile(current)) {
+			return;
+		}
+		long now = System.nanoTime();
+		if (now - localCheckedNanos < TimeUnit.MILLISECONDS.toNanos(localCheckMs)) {
+			return;
+		}
+		localCheckedNanos = now;
+		if (!lookUp.getAsBoolean() || localLrc.stuck()) {
+			return; // Lyrics off, or the share hasn't answered the last read: the next look tries again
+		}
+		long gen = generation.get();
+		try {
+			executor.execute(() -> findFileMidSong(gen));
+		} catch (RejectedExecutionException ignored) {
+			// shutting down
+		}
+	}
+
+	/**
+	 * Whether a .lrc saved since the lookup would change what is on show: a local file's song whose lookup is over (found,
+	 * not found, or failed and waiting to retry), with no lyrics from its file on show yet.
+	 */
+	private static boolean lookForFile(Snapshot s) {
+		return (s.state == State.READY || s.state == State.NOT_FOUND || s.state == State.ERROR) && !s.track.isNone()
+				&& !s.lyrics.fromFile() && LocalLrc.isFileAddress(s.track.uri()) && !DemoSource.PLAYER.equals(s.track.player());
+	}
+
+	/** On the lyrics worker: reads the song's folder again if it changed, and shows its .lrc if one is there now. */
+	private void findFileMidSong(long gen) {
+		Snapshot now = current;
+		if (generation.get() != gen || !lookUp.getAsBoolean() || !lookForFile(now)) {
+			return; // another song, a Retry or Lyrics off since the tick, or the file is on show already
+		}
+		Track t = now.track;
+		Long stamp = localLrc.folderStamp(t.uri());
+		if (stamp == null) {
+			return; // no folder, or the share is slow: the next look tries again
+		}
+		boolean same = folderGen == gen && folderSeen == stamp;
+		if (same && folderSettled) {
+			return; // nothing saved, renamed or removed in the folder since it was last read
+		}
+		// Read once when it changes and once more when it stays the same: a file saved just after a read, within the disk's time
+		// step (2 s on a USB stick), or caught half written, is still read in full
+		folderSettled = same;
+		folderGen = gen;
+		folderSeen = stamp;
+		String local = localLrc.read(t.uri());
+		if (local == null || !apply(t, gen, new LrclibClient.Result(local, null, false), true)) {
+			return;
+		}
+		synchronized (fetchLock) {
+			Future<?> pending = pendingFetch;
+			if (generation.get() == gen && pending != null) {
+				// A retry while the site was down, or a second look at a saved answer: the file's lyrics stay instead
+				pending.cancel(false);
 			}
 		}
 	}

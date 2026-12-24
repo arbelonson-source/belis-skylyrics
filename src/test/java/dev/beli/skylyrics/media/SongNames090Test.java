@@ -47,6 +47,47 @@ class SongNames090Test {
 	}
 
 	@Test
+	void aTitleMarkedVideoKeepsItsOldName() {
+		// v0.9.0 read "Artist《Song》MV" as a song of that whole name by the channel
+		Track read = read("Nova Lane《Paper Moon》MV", "Some Uploads", "firefox");
+		Track today = TitleCleaner.clean(read);
+		assertEquals("Paper Moon / Nova Lane", today.title() + " / " + today.artist());
+		SongNames090.note(read, today);
+		Track then = SongNames090.named090(today);
+		assertNotNull(then);
+		assertEquals("Nova Lane《Paper Moon》MV / Some Uploads", then.title() + " / " + then.artist());
+	}
+
+	@Test
+	void aTitleMarkedSongAfterADashKeepsItsOldName() {
+		// v0.9.0 split "Artist - 《Song》 MV" at the dash and kept the marks and the video word in the song's name
+		for (String title : new String[] {"Nova Lane - 《Paper Moon》 MV", "Nova Lane - 《Paper Moon》"}) {
+			Track read = read(title, "Some Uploads", "firefox");
+			Track today = TitleCleaner.clean(read);
+			assertEquals("Paper Moon / Nova Lane", today.title() + " / " + today.artist(), title);
+			SongNames090.note(read, today);
+			Track then = SongNames090.named090(today);
+			assertNotNull(then, title);
+			assertEquals(title.substring("Nova Lane - ".length()) + " / Nova Lane", then.title() + " / " + then.artist());
+		}
+	}
+
+	@Test
+	void aLyricVideoInTitleMarksAndASingerInABracketKeepTheirOldNames() {
+		// v0.9.0 kept "Lyrics" and the marks in the song's name, and read "【Artist】《Song》MV" as a song of that whole name
+		Track lyrics = read("Nova Lane - 《Paper Moon》 Lyrics", "Some Uploads", "firefox");
+		Track bracket = read("【Nova Lane】《Paper Moon》MV", "Some Uploads", "firefox");
+		for (Track read : new Track[] {lyrics, bracket}) {
+			Track today = TitleCleaner.clean(read);
+			assertEquals("Paper Moon / Nova Lane", today.title() + " / " + today.artist(), read.title());
+			SongNames090.note(read, today);
+			assertNotNull(SongNames090.named090(today), read.title());
+		}
+		assertEquals("《Paper Moon》 Lyrics / Nova Lane", then(lyrics));
+		assertEquals("【Nova Lane】《Paper Moon》MV / Some Uploads", then(bracket));
+	}
+
+	@Test
 	void aSongNamedAlikeIsNotNoted() {
 		Track read = read("Quiet Harbour", "Nova Lane", "spotify");
 		Track today = TitleCleaner.clean(read);

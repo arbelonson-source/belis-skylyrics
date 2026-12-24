@@ -576,7 +576,7 @@ public final class DevTestHook {
 		int next = 0;
 		for (dev.beli.skylyrics.lyrics.LyricLine line : shown.lines()) {
 			String romaji = parts.length == 0 || line.isBreak() ? "" : parts[next++ % parts.length];
-			lines.add(new dev.beli.skylyrics.lyrics.LyricLine(line.timeMs(), line.text(), romaji, line.sungLength()));
+			lines.add(line.withRomaji(romaji));
 		}
 		swapLyrics(new dev.beli.skylyrics.lyrics.Lyrics(lines, shown.synced(), shown.instrumental()));
 	}
@@ -588,6 +588,9 @@ public final class DevTestHook {
 	private static void translated(String arg) {
 		swapLyrics(LrcParser.parseSynced(TimedLrc.sameStamp(arg, 4000, DemoSource.TRACK.lengthMs())));
 	}
+
+	// "lrc [00:08.00]<00:08.00>a <00:11.00>b | [00:12.00]c": raw LRC lines, given as written (enhanced LRC's word stamps
+	// too), cut at "|". Made-up test phrases only, never real lyrics.
 
 	/** "fastlines ms a | b | c": like "lines", but one line every {@code ms} milliseconds (fast songs, rap). */
 	private static void fastLines(String arg) {
@@ -1347,6 +1350,7 @@ public final class DevTestHook {
 				case "romaji" -> romaji(arg);
 				case "translated" -> translated(arg);
 				case "fastlines" -> fastLines(arg);
+				case "lrc" -> swapLyrics(LrcParser.parseSynced(String.join("\n", arg.split("\\s*\\|\\s*"))));
 			case "plain" -> plain(arg);
 				case "uncap" -> {
 					client.options.enableVsync().set(false);

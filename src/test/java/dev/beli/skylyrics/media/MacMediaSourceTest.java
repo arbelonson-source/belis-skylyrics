@@ -933,15 +933,15 @@ class MacMediaSourceTest {
 		MacMediaSource source = new MacMediaSource(() -> "", runner, 0);
 		runner.answer(MUSIC_PAUSED);
 		source.poll();
-		FakeRun slow = new FakeRun(new MacMediaSource.Result(0, SPOTIFY_PLAYING, ""), 2);
+		FakeRun slow = new FakeRun(new MacMediaSource.Result(0, MUSIC_PAUSED, ""), 2);
 		runner.plans.add(slow);
 		IOException e = assertThrows(IOException.class, source::poll);
 		assertTrue(e.getMessage().contains("click OK"), e.getMessage());
 		source.playPause(); // no second osascript while one waits: the press waits for it
 		assertThrows(IOException.class, source::poll);
 		assertEquals(2, runner.starts);
-		runner.answer("Spotify\tdone\n");
-		assertEquals("Song One", source.poll().track().title(), "the answer, once it comes");
+		runner.answer("Music\tdone\n");
+		assertEquals("Song Two", source.poll().track().title(), "the answer, once it comes");
 		assertEquals(3, runner.starts, "then the press");
 		assertFalse(slow.killed);
 	}
@@ -980,7 +980,8 @@ class MacMediaSourceTest {
 		source.poll();
 		runner.plans.add(new IOException("No such file"));
 		assertThrows(IOException.class, source::poll);
-		source.seek(65_000);
+		source.next();
+		source.seek(65_000); // a seek is never kept, and it leaves the kept Next alone
 		assertEquals(2, runner.starts, "nothing is started during the back-off");
 		java.lang.reflect.Field retry = MacMediaSource.class.getDeclaredField("retryAt");
 		retry.setAccessible(true);
@@ -988,8 +989,8 @@ class MacMediaSourceTest {
 		runner.answer(SPOTIFY_PLAYING);
 		runner.answer("Spotify\tdone\n");
 		assertEquals("Song One", source.poll().track().title());
-		assertEquals(4, runner.starts, "the seek was dropped");
-		assertTrue(args(runner.commands.getLast()).get(1).contains("set player position to (65000 / 1000)"));
+		assertEquals(4, runner.starts, "the Next was dropped");
+		assertTrue(args(runner.commands.getLast()).get(1).contains("to next track"), "the same app and song: the Next goes");
 	}
 
 	/** A press that waited over a minute (a question nobody answered) is too old to act on: no song starts out of nowhere. */
@@ -1004,6 +1005,84 @@ class MacMediaSourceTest {
 		now[0] += 61_000;
 		assertEquals("Song One", source.poll().track().title());
 		assertEquals(1, runner.starts, "a press from over a minute ago was sent");
+	}
+
+	/**
+	 * Q-G379: a click on the bar while osascript waits is about a moment in the song being played then. Sent once the
+	 * reader is back, it jumped whatever was playing by then (another song) to that time, so a seek is never kept.
+	 */
+	@Test
+	void aSeekIsNeverKeptForLater() throws Exception {
+		FakeRunner runner = new FakeRunner();
+		MacMediaSource source = new MacMediaSource(() -> "", runner, 0);
+		runner.answer(SPOTIFY_PLAYING);
+		source.poll();
+		String otherSong = SPOTIFY_PLAYING.replace("Song One", "Song Three");
+		runner.plans.add(new FakeRun(new MacMediaSource.Result(0, otherSong, ""), 1));
+		assertThrows(IOException.class, source::poll, "waiting");
+		source.seek(95_000);
+		assertEquals("Song Three", source.poll().track().title());
+		assertEquals(2, runner.starts, "a seek kept while osascript waited was sent to another song");
+		for (List<String> command : runner.commands) {
+			assertFalse(command.getLast().contains("set player position"), command.getLast());
+		}
+	}
+
+	/**
+	 * Q-G379: Next pressed for Spotify while osascript waits (macOS asking about Music, just opened) went to Music when
+	 * Music was the one followed once the answer came.
+	 */
+	@Test
+	void aPressKeptForSpotifyIsNotSentToMusic() throws Exception {
+		FakeRunner runner = new FakeRunner();
+		MacMediaSource source = new MacMediaSource(() -> "", runner, 0);
+		runner.answer(SPOTIFY_PLAYING);
+		source.poll();
+		runner.plans.add(new FakeRun(new MacMediaSource.Result(0, MUSIC_PLAYING, ""), 1));
+		assertThrows(IOException.class, source::poll, "waiting");
+		source.next();
+		assertEquals("Song Two", source.poll().track().title());
+		assertEquals("Apple Music", source.displayName());
+		assertEquals(2, runner.starts, "a Next meant for Spotify was sent to Music");
+	}
+
+	/** Q-G379: Next kept for one song isn't sent once another song plays: it would skip a song nobody skipped. */
+	@Test
+	void aPressKeptForOneSongIsNotSentToTheNext() throws Exception {
+		FakeRunner runner = new FakeRunner();
+		MacMediaSource source = new MacMediaSource(() -> "", runner, 0);
+		runner.answer(SPOTIFY_PLAYING);
+		source.poll();
+		runner.plans.add(new FakeRun(new MacMediaSource.Result(0, SPOTIFY_PLAYING.replace("Song One", "Song Three"), ""), 1));
+		assertThrows(IOException.class, source::poll, "waiting");
+		source.next();
+		assertEquals("Song Three", source.poll().track().title());
+		assertEquals(2, runner.starts, "a Next meant for another song was sent");
+	}
+
+	/** Q-G379: Play/Pause pressed twice while osascript waits cancel out; only the second one was sent. */
+	@Test
+	void playPauseTwiceWhileWaitingSendsNothing() throws Exception {
+		FakeRunner runner = new FakeRunner();
+		MacMediaSource source = new MacMediaSource(() -> "", runner, 0);
+		runner.answer(SPOTIFY_PLAYING);
+		source.poll();
+		runner.plans.add(new FakeRun(new MacMediaSource.Result(0, SPOTIFY_PLAYING, ""), 1));
+		assertThrows(IOException.class, source::poll, "waiting");
+		source.playPause();
+		source.playPause();
+		assertEquals("Song One", source.poll().track().title());
+		assertEquals(2, runner.starts, "two Play/Pause presses that cancel out still sent one");
+		// three of them still toggle once
+		runner.plans.add(new FakeRun(new MacMediaSource.Result(0, SPOTIFY_PLAYING, ""), 1));
+		assertThrows(IOException.class, source::poll, "waiting");
+		source.playPause();
+		source.playPause();
+		source.playPause();
+		runner.answer("Spotify\tdone\n");
+		assertEquals("Song One", source.poll().track().title());
+		assertEquals(4, runner.starts, "an odd number of presses is one Play/Pause");
+		assertTrue(args(runner.commands.getLast()).get(1).contains("to playpause"));
 	}
 
 	/** The demo song or Spotify Web taken over, or Reconnect: a press still waiting is forgotten with the osascript. */

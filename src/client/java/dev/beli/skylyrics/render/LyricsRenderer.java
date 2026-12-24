@@ -355,14 +355,21 @@ public final class LyricsRenderer {
 	}
 
 	/**
-	 * {@link #arcWordAt(int, int, long, long)} for a line that is over at {@code lineEnd}: a word past the sung ones (a joined
-	 * line's translation) comes in no later than lets it be fully in when the line starts to leave, {@link #LEAD_MS} before
-	 * {@code lineEnd}. On back-to-back lines the original is sung until then, so its translation would otherwise only show as
-	 * the line fades out; a line with time to spare still brings it in once the original has been sung.
+	 * {@link #arcWordAt(int, int, long, long)} for a line that is over at {@code lineEnd}, capped by {@link #arcWordCap}.
 	 */
 	static long arcWordAt(int firstChar, int sung, long start, long end, long lineEnd) {
-		long at = arcWordAt(firstChar, sung, start, end);
-		return firstChar < sung ? at : Math.max(start, Math.min(at, lineEnd - LEAD_MS - ARC_WORD_DELAY_MS - ARC_WORD_FADE_MS));
+		return arcWordCap(arcWordAt(firstChar, sung, start, end), start, lineEnd);
+	}
+
+	/**
+	 * An Arc word due at {@code at}, of a line from {@code start} that is over at {@code lineEnd}: it comes in no later than
+	 * lets it be fully in when the line starts to leave ({@link #LEAD_MS} before {@code lineEnd}), and never before the line's
+	 * start. On back-to-back lines a word sung (or stamped) in the line's last moments, or a joined line's translation that
+	 * comes once the original is sung, would otherwise only show as the line fades out. A word with time to spare keeps its
+	 * own time.
+	 */
+	static long arcWordCap(long at, long start, long lineEnd) {
+		return Math.max(start, Math.min(at, lineEnd - LEAD_MS - ARC_WORD_DELAY_MS - ARC_WORD_FADE_MS));
 	}
 
 	public LyricsRenderer(MediaTracker tracker, LyricsService service, AlbumArt art) {
@@ -748,6 +755,15 @@ public final class LyricsRenderer {
 		//?}
 	}
 
+	/**
+	 * Whether {@code next} takes over from the lyrics on show as new ones: the line on show starts over and the World words
+	 * are dropped. Not for the same lines only marked as from the song's .lrc now (LRCGET saving what the site gave): the
+	 * Music tab says where they came from, and the sky goes on as it was.
+	 */
+	public static boolean startsOver(Lyrics shown, Lyrics next) {
+		return next != shown && !(next.fromFile() && !shown.fromFile() && next.sameWords(shown));
+	}
+
 	/** {@code lyrics} as shown: none when they are not timed and the player prefers nothing then (they can't follow the song). */
 	public static Lyrics shownKind(Lyrics lyrics, SkyLyricsConfig cfg) {
 		return !cfg.showPlainLyrics && !lyrics.synced() && !lyrics.instrumental() ? Lyrics.NONE : lyrics;
@@ -767,18 +783,21 @@ public final class LyricsRenderer {
 		hasLyrics = !current.isEmpty() || current.instrumental();
 		if (hasLyrics) {
 			if (current != shown) {
-				shown = current;
-				clock.reset();
-				wrapCache.clear();
-				romajiRowCache.clear();
-				arcRomajiRowCache.clear();
-				romajiInfoCache.clear();
-				offsetCache.clear();
-				offsetCacheRtl.clear();
-				infoCache.clear();
-				arcCache.clear();
-				arcAnchors.clear();
-				worldWords.newLyrics();
+				boolean over = startsOver(shown, current);
+				shown = current; // the same lines from another place too, so they are compared only once
+				if (over) {
+					clock.reset();
+					wrapCache.clear();
+					romajiRowCache.clear();
+					arcRomajiRowCache.clear();
+					romajiInfoCache.clear();
+					offsetCache.clear();
+					offsetCacheRtl.clear();
+					infoCache.clear();
+					arcCache.clear();
+					arcAnchors.clear();
+					worldWords.newLyrics();
+				}
 			}
 			frozenTime = time;
 		} else {
@@ -1117,8 +1136,9 @@ public final class LyricsRenderer {
 	}
 
 	/**
-	 * How many of a line's {@code total} letters have been sung at {@code time}: spread over the line's time slot. Plain
-	 * (unsynced) lyrics have estimated slots too, so their words come out one by one the same way instead of all at once.
+	 * How many of a line's {@code total} letters have been sung at {@code time}: spread over the line's time slot, or for a
+	 * line with word stamps ("enhanced" LRC) each word at its own stamp. Plain (unsynced) lyrics have estimated slots too,
+	 * so their words come out one by one the same way instead of all at once.
 	 */
 	static float sungChars(Lyrics lyrics, int index, long time, int total) {
 		long start = lyrics.get(index).timeMs(), end = lyrics.sungEnd(index);
@@ -1127,16 +1147,33 @@ public final class LyricsRenderer {
 		long last = Math.min(end, lyrics.lineEnd(index) - LEAD_MS - FLIP_SLACK_MS);
 		// A short line is on show for little longer than it takes to sing, so its words start as it comes in
 		long first = start - (long) (LEAD_MS * Mth.clamp(1 - (end - start) / (float) FAST_LINE_MS, 0, 1));
-		return progress(time - LEAD_MS, first, Math.max(last, first + MIN_REVEAL_MS)) * total;
+		long until = Math.max(last, first + MIN_REVEAL_MS);
+		long t = time - LEAD_MS;
+		if (!lyrics.wordTimed(index) || t <= first || t >= until) {
+			return progress(t, first, until) * total;
+		}
+		// The words come at their stamps; only after the last word's stamp is the singing squeezed into what is left, so
+		// the last word is still out before the line is let go
+		long knee = Math.min(Math.max(lyrics.lastWordTime(index), start), Math.min(until, end));
+		double sungTime;
+		if (knee <= start || knee <= first) {
+			sungTime = start + (end - start) * (double) (t - first) / Math.max(1, until - first);
+		} else if (t <= knee) {
+			sungTime = start + (knee - start) * (double) (t - first) / Math.max(1, knee - first);
+		} else {
+			sungTime = knee + (end - knee) * (double) (t - knee) / Math.max(1, until - knee);
+		}
+		return lyrics.sungShare(index, (long) sungTime) * total;
 	}
 
 	/**
 	 * How far the singing is through line {@code index} at song time {@code time}, for the Lines layout and its Type
-	 * animation ({@link #progress}): the song time is {@link #LEAD_MS} ahead, which only shows the line early, so it comes
-	 * off first, as in World and Arc; every layout lights the same word at the same moment.
+	 * animation ({@link Lyrics#sungShare}: by letter count, or by the line's word stamps): the song time is
+	 * {@link #LEAD_MS} ahead, which only shows the line early, so it comes off first, as in World and Arc; every layout
+	 * lights the same word at the same moment.
 	 */
 	static float linesSung(Lyrics lyrics, int index, long time) {
-		return progress(time - LEAD_MS, lyrics.get(index).timeMs(), lyrics.sungEnd(index));
+		return lyrics.sungShare(index, time - LEAD_MS);
 	}
 
 	/** How many code points of a line are sung (see {@link LyricLine#sungText}). */
@@ -2328,7 +2365,7 @@ public final class LyricsRenderer {
 			int nextWord = -1;
 			if (!leaving && timed) {
 				for (int w = 0; w < words; w++) {
-					if (wordAt(arc, w, start, end, last) > sungAt) {
+					if (wordAt(arc, w, shown, index, start, last) > sungAt) {
 						nextWord = w;
 						break;
 					}
@@ -2345,11 +2382,11 @@ public final class LyricsRenderer {
 				sungWord = words - 1;
 			} else if (timed) {
 				int w = 0;
-				for (int i = 0; i < words && wordAt(arc, i, start, end, last) <= sungAt; i++) {
+				for (int i = 0; i < words && wordAt(arc, i, shown, index, start, last) <= sungAt; i++) {
 					w = i;
 				}
-				long at = wordAt(arc, w, start, end, last);
-				long next = w + 1 < words ? wordAt(arc, w + 1, start, end, last) : end;
+				long at = wordAt(arc, w, shown, index, start, last);
+				long next = w + 1 < words ? wordAt(arc, w + 1, shown, index, start, last) : end;
 				sungWord = w + Mth.clamp((sungAt - at) / (float) Math.max(1, next - at), 0, 1);
 			} else {
 				sungWord = Math.min(words - 1, since / WORD_STAGGER);
@@ -2364,11 +2401,11 @@ public final class LyricsRenderer {
 					float e = 1, current = 0, ahead = 0;
 					if (leaving && timed) {
 						// A word not out yet comes in over a moment as the line fades, instead of popping up in full
-						e = leaveReveal(Mth.clamp((sungAt - wordAt(arc, w, start, end, last)) / (float) ARC_WORD_FADE_MS, 0, 1), leave);
+						e = leaveReveal(Mth.clamp((sungAt - wordAt(arc, w, shown, index, start, last)) / (float) ARC_WORD_FADE_MS, 0, 1), leave);
 					} else if (!leaving && timed) {
-						long at = wordAt(arc, w, start, end, last);
+						long at = wordAt(arc, w, shown, index, start, last);
 						int after = arc.phraseEnd()[w];
-						long next = after < words ? wordAt(arc, after, start, end, last) : end;
+						long next = after < words ? wordAt(arc, after, shown, index, start, last) : end;
 						e = Mth.clamp((sungAt - at) / (float) ARC_WORD_FADE_MS, 0, 1);
 						if (sungAt >= at) {
 							current = Mth.clamp((next - sungAt) / (float) ARC_CURRENT_MS, 0, 1);
@@ -2377,8 +2414,8 @@ public final class LyricsRenderer {
 						e = arcUntimedShown(since, w);
 					}
 					if (w == nextWord) {
-						long before = w > 0 ? wordAt(arc, w - 1, start, end, last) : start;
-						long at = wordAt(arc, w, start, end, last);
+						long before = w > 0 ? wordAt(arc, w - 1, shown, index, start, last) : start;
+						long at = wordAt(arc, w, shown, index, start, last);
 						ahead = Mth.lerp(Mth.clamp((sungAt - before) / (float) Math.max(1, at - before), 0, 1), NEXT_ALPHA_MIN, NEXT_ALPHA_MAX);
 						ahead = Mth.lerp(noon, ahead, NEXT_ALPHA_NOON);
 					}
@@ -2461,9 +2498,12 @@ public final class LyricsRenderer {
 			canvas.letters(x, y, colored(d, mix(face, 0x000000, ink)), cfg.shadow && !cfg.depth && noon < NOON_BARE, argb, 0);
 		}
 
-		/** When a word of the line starts being sung, spreading the line's time over its letters. */
-		private static long wordAt(ArcText arc, int w, long start, long end, long lineEnd) {
-			return arcWordAt(arc.firstChar()[w], arc.total(), start, end, lineEnd);
+		/**
+		 * When Arc word {@code w} of line {@code index} comes in: when it is sung (by letter count, or at its own stamp,
+		 * {@link Lyrics#sungAt}), but no later than lets it be fully in when the line starts to leave ({@link #arcWordCap}).
+		 */
+		private static long wordAt(ArcText arc, int w, Lyrics lyrics, int index, long start, long lineEnd) {
+			return arcWordCap(lyrics.sungAt(index, arc.firstChar()[w], arc.total()), start, lineEnd);
 		}
 
 		private FormattedCharSequence colored(Display d, int rgb) {

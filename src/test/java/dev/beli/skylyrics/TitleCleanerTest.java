@@ -129,6 +129,21 @@ class TitleCleanerTest {
 	}
 
 	@Test
+	void mainArtistSplitsCjkAndArabicJoins() {
+		assertEquals("米津玄師", TitleCleaner.mainArtist("米津玄師、菅田将暉"));
+		assertEquals("周杰伦", TitleCleaner.mainArtist("周杰伦，蔡依林"));
+		assertEquals("عمرو دياب", TitleCleaner.mainArtist("عمرو دياب، تامر حسني"));
+		assertEquals("Ado", TitleCleaner.mainArtist("Ado × YOASOBI"));
+		assertEquals("Ado", TitleCleaner.mainArtist("Ado ×YOASOBI"));
+		assertEquals("Ado", TitleCleaner.mainArtist("Ado× YOASOBI"));
+		// with no space on either side × may be part of one name, as a stylised band name writes it: not cut
+		assertEquals("Ado×YOASOBI", TitleCleaner.mainArtist("Ado×YOASOBI"));
+		assertEquals("Nova×Lane", TitleCleaner.mainArtist("Nova×Lane"));
+		assertEquals("AC/DC", TitleCleaner.mainArtist("AC/DC"));
+		assertEquals("Tyler, The Creator", TitleCleaner.mainArtist("Tyler, The Creator"));
+	}
+
+	@Test
 	void aBandNamedWithACommaAndTheStaysWhole() {
 		assertEquals("Tyler, The Creator", TitleCleaner.mainArtist("Tyler, The Creator"));
 		assertEquals("Tyler, the Creator", TitleCleaner.mainArtist("Tyler, the Creator"));
@@ -156,6 +171,26 @@ class TitleCleanerTest {
 		assertFalse(TitleCleaner.artistMatches("Made Up Band", "Other Singer"));
 		assertFalse(TitleCleaner.artistMatches("Made Up Band", "!!!"));
 		assertFalse(TitleCleaner.artistMatches("", "Made Up Band"));
+	}
+
+	@Test
+	void aNameThatChangesScriptWithNoGapIsTwoWords() {
+		// NetEase and the lyrics sites write a singer's Latin and Chinese, Japanese or Korean names together, often with no gap
+		assertTrue(TitleCleaner.artistMatches("G.E.M.", "G.E.M.邓紫棋"));
+		assertTrue(TitleCleaner.artistMatches("邓紫棋", "G.E.M.邓紫棋"));
+		assertTrue(TitleCleaner.artistMatches("G.E.M.", "G.E.M邓紫棋"));
+		assertTrue(TitleCleaner.artistMatches("鄧紫棋", "GEM邓紫棋"), "Traditional to Simplified too");
+		assertTrue(TitleCleaner.artistMatches("張天賦", "MC张天赋"));
+		assertTrue(TitleCleaner.artistMatches("MC张天赋", "张天赋"));
+		assertTrue(TitleCleaner.artistMatches("아이유", "IU아이유"), "Hangul");
+		assertTrue(TitleCleaner.artistMatches("Made Up Band", "Made Up Bandさくら"), "Kana");
+		// the whole-name guards stay
+		assertFalse(TitleCleaner.artistMatches("王菲", "王菲菲"));
+		assertFalse(TitleCleaner.artistMatches("Eve", "Steve Nova"));
+		assertFalse(TitleCleaner.artistMatches("Eve", "Steve王"));
+		// Chinese characters next to Kana are one Japanese name, and Kana's long mark "ー" is no gap
+		assertFalse(TitleCleaner.artistMatches("山田", "山田ハナ"));
+		assertFalse(TitleCleaner.artistMatches("パー", "スーパー"));
 	}
 
 	@Test
@@ -844,6 +879,188 @@ class TitleCleanerTest {
 		// a music site's release names an album: left alone
 		Track release = new Track("周杰倫【晴天】MV", "x", "An Album", 200_000, "", "firefox");
 		assertEquals("x", TitleCleaner.clean(release).artist());
+	}
+
+	@Test
+	void chineseTitlesNameTheSongInTitleMarks() {
+		// 《》 are the standard Chinese marks round a work's name; 〈〉 are used the same way in some Chinese and Korean titles
+		Track jj = TitleCleaner.clean(new Track("林俊杰《江南》MV", "林俊杰 JJ Lin", "", 200_000, "", "chromium"));
+		assertEquals("林俊杰", jj.artist());
+		assertEquals("江南", jj.title());
+		Track jay = TitleCleaner.clean(track("【官方MV】周杰倫《晴天》", "x", "firefox"));
+		assertEquals("周杰倫", jay.artist());
+		assertEquals("晴天", jay.title());
+		Track angle = TitleCleaner.clean(track("Mira Vale〈Paper Lanterns〉Official MV", "x", "firefox"));
+		assertEquals("Mira Vale", angle.artist());
+		assertEquals("Paper Lanterns", angle.title());
+		Track korean = TitleCleaner.clean(track("미라 〈종이 등불〉 MV", "x", "firefox"));
+		assertEquals("미라", korean.artist());
+		assertEquals("종이 등불", korean.title());
+	}
+
+	@Test
+	void titleMarksThatNameNoSongStayAsTheyAre() {
+		// nothing after the marks, a version or a theme inside them, words after them that are not about the video
+		for (String title : new String[] {"Song《Remix》", "Song《Remix》MV", "Mira Vale《Paper Lanterns》", "某某《電影主題曲》Official MV",
+				"Mira Vale《Paper Lanterns》Part 2", "Mira Vale〈Paper Lanterns〉"}) {
+			Track t = TitleCleaner.clean(track(title, "x", "firefox"));
+			assertEquals(title, t.title());
+			assertEquals("x", t.artist(), title);
+		}
+		// a music site's release names an album: left alone
+		assertEquals("x", TitleCleaner.clean(new Track("周杰倫《晴天》MV", "x", "An Album", 200_000, "", "firefox")).artist());
+	}
+
+	@Test
+	void aDashBeforeTitleMarksIsNoPartOfTheArtist() {
+		// "Artist - 《Song》 MV": the dash and the marks both say the song comes next
+		for (String title : new String[] {"李明 - 《夜灯》 MV", "李明 - 《夜灯》MV", "李明 - 〈夜灯〉 MV", "李明 - 《夜灯》 官方完整版", "李明 - 《夜灯》",
+				"【MV】李明 - 《夜灯》", "李明 - 【夜灯】 MV", "李明 | 《夜灯》 MV"}) {
+			Track t = TitleCleaner.clean(track(title, "x", "firefox"));
+			assertEquals("李明", t.artist(), title);
+			assertEquals("夜灯", t.title(), title);
+		}
+		// the dash touching the marks, as some uploads write it, and an artist with an English name too
+		Track touching = TitleCleaner.clean(track("李明 Li Ming -《夜灯》官方MV", "x", "chromium"));
+		assertEquals("李明 Li Ming", touching.artist());
+		assertEquals("夜灯", touching.title());
+	}
+
+	@Test
+	void aSongFirstInTitleMarksIsReadWhenTheChannelNamesTheArtist() {
+		for (String title : new String[] {"《夜灯》李明 MV", "《夜灯》 李明 官方MV", "《夜灯》 - 李明", "〈夜灯〉李明"}) {
+			for (String channel : new String[] {"李明", "李明 Li Ming"}) {
+				Track t = TitleCleaner.clean(track(title, channel, "firefox"));
+				assertEquals("李明", t.artist(), title + " on " + channel);
+				assertEquals("夜灯", t.title(), title + " on " + channel);
+			}
+		}
+		// on another channel nothing says the words after the marks are the artist
+		Track other = TitleCleaner.clean(track("《夜灯》李明 MV", "x", "firefox"));
+		assertEquals("x", other.artist());
+		assertEquals("《夜灯》李明 MV", other.title());
+	}
+
+	@Test
+	void aSongInTitleMarksBeforeTheDashIsTheSongOnAnyChannel() {
+		// A re-upload channel's "《Song》 - Artist": the marks say which part is the song, so it isn't read backwards
+		for (String title : new String[] {"《夜灯》 - 李明", "《夜灯》 MV - 李明", "〈夜灯〉 - 李明", "《夜灯》官方MV - 李明"}) {
+			Track t = TitleCleaner.clean(track(title, "华语金曲台", "firefox"));
+			assertEquals("李明", t.artist(), title);
+			assertEquals("夜灯", t.title(), title);
+		}
+		// the song after the dash, or marks on both sides, stay as before
+		Track after = TitleCleaner.clean(track("李明 - 《夜灯》 MV", "华语金曲台", "firefox"));
+		assertEquals("李明", after.artist());
+		assertEquals("夜灯", after.title());
+		Track both = TitleCleaner.clean(track("《夜灯》 - 《晚风》", "华语金曲台", "firefox"));
+		assertEquals("《夜灯》", both.artist());
+		// a version in the marks names no song: as before
+		Track live = TitleCleaner.clean(track("《夜灯》 Live - 李明", "华语金曲台", "firefox"));
+		assertEquals("《夜灯》 Live", live.artist());
+	}
+
+	@Test
+	void titleMarksAfterADashThatNameNoSongStayAsTheyAre() {
+		// a version, a theme or a backing track after the marks or in them: the part after the dash stays as it was
+		for (String part : new String[] {"《夜灯》 Live", "《電影主題曲》 MV", "《夜灯》 (伴奏)", "《夜灯》 Part 2"}) {
+			Track t = TitleCleaner.clean(track("李明 - " + part, "x", "firefox"));
+			assertEquals("李明", t.artist(), part);
+			assertEquals(part, t.title());
+		}
+		// a music site's release names an album: its song keeps its marks
+		Track release = TitleCleaner.clean(new Track("李明 - 《夜灯》 MV", "x", "An Album", 200_000, "", "firefox"));
+		assertEquals("李明", release.artist());
+		assertEquals("《夜灯》 MV", release.title());
+		assertEquals("《夜灯》", TitleCleaner.clean(new Track("李明 - 《夜灯》", "x", "An Album", 200_000, "", "firefox")).title());
+		// the song's own name in marks, with no dash and no channel naming the rest
+		assertEquals("《夜灯》 李明", TitleCleaner.clean(track("《夜灯》 李明", "x", "firefox")).title());
+	}
+
+	@Test
+	void lyricWordsAfterTitleMarksAreAboutTheVideo() {
+		// "Lyrics", "Lyric Video" and 歌词/歌詞 after the marks or the bracket say it is a lyric video, as "MV" says a music video
+		for (String title : new String[] {"李明 - 《夜灯》 Lyrics", "李明 - 《夜灯》 Lyric Video", "李明 - 《夜灯》 歌词 Lyrics", "李明 - 〈夜灯〉 lyric",
+				"李明《夜灯》歌词 Lyrics", "李明《夜灯》Lyrics", "李明《夜灯》 歌詞", "李明【夜灯】Lyrics", "李明 - 《夜灯》 動態歌詞 Lyrics"}) {
+			Track t = TitleCleaner.clean(track(title, "x", "firefox"));
+			assertEquals("李明", t.artist(), title);
+			assertEquals("夜灯", t.title(), title);
+		}
+		// on the artist's own channel with the song first
+		Track first = TitleCleaner.clean(track("《夜灯》李明 Lyrics", "李明", "firefox"));
+		assertEquals("李明", first.artist());
+		assertEquals("夜灯", first.title());
+		// a music site's release names an album: its song keeps its marks
+		Track release = TitleCleaner.clean(new Track("李明 - 《夜灯》 Lyrics", "x", "An Album", 200_000, "", "firefox"));
+		assertEquals("《夜灯》 Lyrics", release.title());
+		assertEquals("x", TitleCleaner.clean(new Track("李明《夜灯》Lyrics", "x", "An Album", 200_000, "", "firefox")).artist());
+		// a plain Western lyric video reads as before: "(Lyrics)" goes, a bare "Lyrics" with no dash or bracket stays the song's
+		Track western = TitleCleaner.clean(track("Some Band - Cool Song (Lyrics)", "x", "firefox"));
+		assertEquals("Some Band", western.artist());
+		assertEquals("Cool Song", western.title());
+		assertEquals("Cool Song Lyrics", TitleCleaner.clean(track("Some Band - Cool Song Lyrics", "x", "firefox")).title());
+	}
+
+	@Test
+	void anArtistInABracketBeforeTitleMarksIsRead() {
+		// "【Artist】《Song》MV": the bracket names the singer, the marks the song
+		for (String title : new String[] {"【李明】《夜灯》MV", "【李明】 《夜灯》 官方MV", "【李明】《夜灯》Lyrics", "【李明】〈夜灯〉MV", "【李明】《夜灯》(Official Video)"}) {
+			Track t = TitleCleaner.clean(track(title, "x", "firefox"));
+			assertEquals("李明", t.artist(), title);
+			assertEquals("夜灯", t.title(), title);
+		}
+	}
+
+	@Test
+	void aTagBracketBeforeTitleMarksNamesNoArtist() {
+		// a tag (a premiere, a year, a version, a cover) or marks that name no song: left as it was
+		for (String title : new String[] {"【首播】《夜灯》MV", "【2024】《夜灯》MV", "【Live】《夜灯》MV", "【完整版】《夜灯》MV", "【翻唱】《夜灯》MV",
+				"【李明】《電影主題曲》MV", "【李明】《夜灯》Part 2", "【李明】《夜灯》"}) {
+			Track t = TitleCleaner.clean(track(title, "x", "firefox"));
+			assertEquals("x", t.artist(), title);
+			assertEquals(title, t.title());
+		}
+		// a music site's release names an album: left alone
+		assertEquals("x", TitleCleaner.clean(new Track("【李明】《夜灯》MV", "x", "An Album", 200_000, "", "firefox")).artist());
+	}
+
+	@Test
+	void aPlatformOrChartTagBeforeTitleMarksNamesNoArtist() {
+		// Chinese uploads put the site, the chart or the playlist it came from in 【】 before the song: not a singer
+		for (String tag : new String[] {"抖音", "TikTok", "快手", "网易云", "網易雲", "网易云音乐", "網易雲音樂", "QQ音乐", "QQ音樂", "酷狗", "酷狗音乐", "酷我",
+				"B站", "bilibili", "热门", "熱門", "热歌", "熱歌", "新歌", "推荐", "推薦", "华语", "華語", "经典", "經典", "怀旧", "懷舊", "无损", "無損",
+				"Hi-Res", "抖音热歌", "抖音熱歌", "中文歌曲", "车载", "車載", "DJ", "伤感", "傷感", "治愈", "治癒", "1", "No.1", "NO.1", "TOP10", "Top 10",
+				"第1名", "抖音 热歌", "2024新歌", "TikTok热门"}) {
+			String title = "【" + tag + "】《夜灯》MV";
+			Track t = TitleCleaner.clean(track(title, "x", "firefox"));
+			assertEquals("x", t.artist(), title);
+			assertEquals(title, t.title());
+		}
+		// a bracket that looks like a tag though no list has it (a site's or chart's word in it, a number, or a playlist's ending
+		// like 金曲, 情歌, 排行榜): unread too unless the channel names it
+		for (String tag : new String[] {"抖音神曲", "华语流行", "粤语金曲", "夏日情歌", "经典老歌", "热歌排行榜", "DJ Nova", "Nova 2"}) {
+			String title = "【" + tag + "】《夜灯》MV";
+			Track t = TitleCleaner.clean(track(title, "x", "firefox"));
+			assertEquals("x", t.artist(), title);
+			assertEquals(title, t.title());
+		}
+		// on the channel of that name it is the singer's
+		Track dj = TitleCleaner.clean(track("【DJ Nova】《夜灯》MV", "DJ Nova", "firefox"));
+		assertEquals("DJ Nova", dj.artist());
+		assertEquals("夜灯", dj.title());
+		Track numbered = TitleCleaner.clean(track("【Nova 2】《夜灯》MV", "Nova 2 Official", "firefox"));
+		assertEquals("Nova 2", numbered.artist());
+		assertEquals("夜灯", numbered.title());
+		// a listed tag stays a tag even on a channel that holds its name
+		Track site = TitleCleaner.clean(track("【抖音】《夜灯》MV", "抖音热歌榜", "firefox"));
+		assertEquals("【抖音】《夜灯》MV", site.title());
+		// a singer whose name only shares a character with a tag word is still read, on any channel
+		for (String name : new String[] {"热狗", "新裤子", "曲婉婷", "李明", "Nova Lane"}) {
+			String title = "【" + name + "】《夜灯》MV";
+			Track t = TitleCleaner.clean(track(title, "x", "firefox"));
+			assertEquals(name, t.artist(), title);
+			assertEquals("夜灯", t.title(), title);
+		}
 	}
 
 	@Test

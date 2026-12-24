@@ -306,12 +306,11 @@ public final class SkyLyricsScreen extends Screen {
 	private boolean draggingScrollbar;
 	private double scrollbarGrab;
 	private int previewX, previewW;
-	private int pillX, pillW;
 	private int resetW;
 
-	/** The buttons outside the list of settings that the keyboard can reach. */
+	/** The buttons outside the list of settings that the keyboard can reach; PILL is the header's song pill. */
 	private enum Chrome {
-		PREVIEW, RESET, DONE
+		PILL, PREVIEW, RESET, DONE
 	}
 
 	/** The row or {@link Chrome} button the keyboard is on, or null. The Lyrics switch in the sidebar is a row too. */
@@ -326,6 +325,10 @@ public final class SkyLyricsScreen extends Screen {
 	private final @Nullable Row[] tabFocus = new Row[TAB_COUNT + 1];
 	/** What the Narrator says instead of the focused row, after a tab changes. */
 	private @Nullable String announcement;
+	/** Why the last key did nothing ("This player can't go to the next song"), said once beside the focused row; "" for none. */
+	private String refused = "";
+	/** Says {@link #refused} again on the next press that is refused, though its words are the same. */
+	private final MessageNarration refusal = new MessageNarration();
 	/** Whether the mouse has moved since the screen opened (or since the last tab switch by keyboard). */
 	private boolean mouseMovedYet;
 	private double mouseFromX = Double.NaN, mouseFromY;
@@ -1051,13 +1054,17 @@ public final class SkyLyricsScreen extends Screen {
 
 	// ---- Keyboard focus ---------------------------------------------------------------------------
 
-	/** Every stop Tab visits, in order: the Lyrics switch, Preview, this tab's rows, Reset all, Done. */
+	/**
+	 * Every stop Tab visits, in order: the Lyrics switch, the header's song pill (while it shows), Preview, this tab's
+	 * rows, Reset all, Done.
+	 */
 	private record Ring(List<Object> stops, boolean[] available) {
 	}
 
 	private Ring ring() {
 		List<Object> stops = new ArrayList<>();
 		stops.add(masterToggle);
+		stops.add(Chrome.PILL);
 		stops.add(Chrome.PREVIEW);
 		for (Card card : tabs.get(tab)) {
 			stops.addAll(card.rows());
@@ -1066,7 +1073,9 @@ public final class SkyLyricsScreen extends Screen {
 		stops.add(Chrome.DONE);
 		boolean[] available = new boolean[stops.size()];
 		for (int i = 0; i < available.length; i++) {
-			available[i] = !(stops.get(i) instanceof Row row) || row == masterToggle || tab == SEARCH_TAB || row.shown();
+			Object stop = stops.get(i);
+			available[i] = stop == Chrome.PILL ? pillRect() != null
+					: !(stop instanceof Row row) || row == masterToggle || tab == SEARCH_TAB || row.shown();
 		}
 		return new Ring(stops, available);
 	}
@@ -1084,8 +1093,8 @@ public final class SkyLyricsScreen extends Screen {
 		if (fromSearchBox) {
 			from = Focus.fromSearchBox(from, tab == SEARCH_TAB);
 		}
-		// from nothing, going forward starts at the first row, after the Lyrics switch and Preview
-		int to = Focus.step(ring.available(), from, dir, 2);
+		// from nothing, going forward starts at the first row, after the Lyrics switch, the song pill and Preview
+		int to = Focus.step(ring.available(), from, dir, 3);
 		if (to >= 0) {
 			focus = ring.stops().get(to);
 			focusAt = to;
@@ -1145,6 +1154,10 @@ public final class SkyLyricsScreen extends Screen {
 	 * shows (see {@link Focus#afterHidden}), which the Narrator names; a row of another tab drops it.
 	 */
 	private void validateFocus() {
+		if (pillLost() && focusVisible) {
+			announcement = focusedNarration();
+			afterKeyboardAction();
+		}
 		if (!(focus instanceof Row row) || row == masterToggle) {
 			return;
 		}
@@ -1175,6 +1188,7 @@ public final class SkyLyricsScreen extends Screen {
 	private void switchTab(int dir) {
 		int to = Math.floorMod((tab == SEARCH_TAB ? searchFrom : tab) + dir, TAB_COUNT);
 		selectTab(to);
+		boolean pillLost = pillLost();
 		if (focus == null) {
 			focus = rowBackOnTab(tabFocus[to]);
 		}
@@ -1188,8 +1202,21 @@ public final class SkyLyricsScreen extends Screen {
 		// A new tab starts from the keyboard: the mouse has to move again before it picks a row
 		mouseMovedYet = false;
 		mouseFromX = Double.NaN;
-		announcement = tabSaid(to, focus instanceof Row row ? landing(row) : "");
+		announcement = tabSaid(to, focus instanceof Row row ? landing(row) : pillLost ? focusedNarration() : "");
 		afterKeyboardAction();
+	}
+
+	/**
+	 * Hands the keyboard from the header's song pill to Preview beside it when the header has no room for the pill any
+	 * more (a tab with a longer subtitle, a narrower window), so the ring is never round something that isn't drawn;
+	 * true if it did.
+	 */
+	private boolean pillLost() {
+		if (focus != Chrome.PILL || pillRect() != null) {
+			return false;
+		}
+		focus = Chrome.PREVIEW;
+		return true;
 	}
 
 	/** What the Narrator says as tab {@code i} opens: its name, "tab", its place, then {@code row}, where the keyboard landed. */
@@ -1287,6 +1314,12 @@ public final class SkyLyricsScreen extends Screen {
 				preview = true;
 				previewClickedAt = Long.MIN_VALUE / 2;
 			}
+			case PILL -> {
+				// Opens the Music tab, as a click does; the keyboard stays on the pill unless that tab's subtitle leaves it no room
+				selectTab(MUSIC_TAB);
+				boolean lost = pillLost();
+				announcement = tabSaid(MUSIC_TAB, lost ? focusedNarration() : "");
+			}
 			case RESET -> pressReset();
 			case DONE -> close();
 		}
@@ -1337,6 +1370,10 @@ public final class SkyLyricsScreen extends Screen {
 	private int[] chromeRect(Chrome button) {
 		int fy = py + ph - FOOTER_H + 8;
 		return switch (button) {
+			case PILL -> {
+				int[] pill = pillRect();
+				yield pill == null ? new int[] {previewX, py + 12, 0, 16} : pill;
+			}
 			case PREVIEW -> new int[] {previewX, py + 12, previewW, 16};
 			case RESET -> new int[] {viewX, fy, resetW, 16};
 			case DONE -> new int[] {px + pw - 12 - doneW(), fy, doneW(), 16};
@@ -1368,8 +1405,12 @@ public final class SkyLyricsScreen extends Screen {
 		if (focus instanceof Row row) {
 			return rowNarration(row);
 		}
+		if (focus == Chrome.PILL) {
+			return pillSaid(mod.tracker().track(), mod.tracker().playing());
+		}
 		if (focus instanceof Chrome button) {
 			String name = switch (button) {
+				case PILL -> ""; // said above, with the song
 				case PREVIEW -> Tr.t("Preview");
 				case RESET -> System.nanoTime() < resetArmedUntil ? Tr.t("Click again to reset") : Tr.t("Reset all");
 				case DONE -> Tr.t("Done");
@@ -1438,6 +1479,13 @@ public final class SkyLyricsScreen extends Screen {
 		if (!now.isEmpty()) {
 			output.nest().add(NarratedElementType.TITLE, Component.literal(now));
 		}
+		refusal.add(output, refused);
+	}
+
+	/** Has the Narrator say why a key did nothing, even when it said the same a press ago. */
+	private void refuse(String why) {
+		refused = why;
+		refusal.shown();
 	}
 
 	/**
@@ -1540,7 +1588,8 @@ public final class SkyLyricsScreen extends Screen {
 		renderFooter(g, frame);
 		if (ringShows() && focus instanceof Chrome button) {
 			int[] r = chromeRect(button);
-			Ui.outline(g, r[0] - 2, r[1] - 2, r[2] + 4, r[3] + 4, 6, Ui.TEXT);
+			// round the pill's round ends (8), as round the buttons' corners
+			Ui.outline(g, r[0] - 2, r[1] - 2, r[2] + 4, r[3] + 4, button == Chrome.PILL ? 10 : 6, Ui.TEXT);
 		}
 	}
 
@@ -1750,25 +1799,86 @@ public final class SkyLyricsScreen extends Screen {
 
 		previewX = bx;
 		previewW = bw;
-		pillW = 0;
 		boolean hoverPreview = f.hoverAllowed() && Ui.inside(f.mx(), f.my(), bx, py + 12, bw, 16);
 		Controls.drawButton(f, bx, py + 12, bw, 16, Tr.t("Preview"), hoverPreview, false, true);
 
-		int titleW = Math.max(font.width(tabName(tab)), font.width(tabSubtitle(tab)));
-		int room = bx - 6 - (viewX + titleW + 10);
-		if (room < 60) {
+		int[] pill = pillRect();
+		if (pill == null) {
 			return;
 		}
 		Track track = mod.tracker().track();
-		String text = track == Track.NONE ? Tr.t("Nothing playing")
-				: track.artist().isEmpty() ? track.title() : track.title() + " · " + track.artist();
-		pillW = Math.min(room, Math.min(150, font.width(text) + 22));
-		pillX = bx - 6 - pillW;
+		String text = pillText(track);
+		int pillX = pill[0];
+		int pillW = pill[2];
 		boolean hover = f.hoverAllowed() && Ui.inside(f.mx(), f.my(), pillX, py + 12, pillW, 16);
 		Ui.rect(g, pillX, py + 12, pillW, 16, 8, hover ? Ui.CONTROL_HOVER : Ui.CONTROL);
-		int dot = track == Track.NONE ? Ui.DIM : mod.tracker().playing() ? 0xFF000000 | mod.art().color() : Ui.MUTED;
-		Ui.rect(g, pillX + 7, py + 18, 4, 4, 2, dot);
+		PlayMark mark = playMark(track != Track.NONE, mod.tracker().playing(), mod.art().color());
+		if (mark.bars()) {
+			for (int[] bar : pauseBars(pillX, py)) {
+				Ui.rect(g, bar[0], bar[1], bar[2], bar[3], 0, mark.color());
+			}
+		} else {
+			Ui.rect(g, pillX + 7, py + 18, 4, 4, 2, mark.color());
+		}
 		g.drawString(font, Ui.visual(Ui.clip(font, text, pillW - 22)), pillX + 15, py + 16, hover ? 0xFFFFFFFF : Ui.TEXT, false);
+	}
+
+	/**
+	 * Where the header's song pill is, {x, y, width, height}: left of Preview, as wide as the song's name needs up to 150;
+	 * null when the tab's name and subtitle leave it under 60. Worked out from the layout, not from the last frame drawn,
+	 * so Tab skips it as soon as it is hidden (a tab with a longer subtitle) and reaches it as soon as it shows.
+	 */
+	private int @Nullable [] pillRect() {
+		int bx = px + pw - 12 - (font.width(Tr.t("Preview")) + 16);
+		int titleW = Math.max(font.width(tabName(tab)), font.width(tabSubtitle(tab)));
+		int room = bx - 6 - (viewX + titleW + 10);
+		if (room < 60) {
+			return null;
+		}
+		int w = Math.min(room, Math.min(150, font.width(pillText(mod.tracker().track())) + 22));
+		return new int[] {bx - 6 - w, py + 12, w, 16};
+	}
+
+	/** The header pill's words: the song and its artist, or that nothing plays. */
+	private static String pillText(Track track) {
+		return track == Track.NONE ? Tr.t("Nothing playing")
+				: track.artist().isEmpty() ? track.title() : track.title() + " · " + track.artist();
+	}
+
+	/**
+	 * What the Narrator says on the header's song pill: "Now playing", the song, its artist, whether it plays or is paused
+	 * (the two bars or the dot), and that it is a button (it opens the Music tab); or that nothing plays.
+	 */
+	static String pillSaid(Track track, boolean playing) {
+		if (track == Track.NONE) {
+			return Narration.join(Tr.t("Now playing"), Tr.t("Nothing playing"), Tr.t("button"));
+		}
+		return nowPlayingNarration(track, playing, "", true, true); // the pill opens the Music tab: what the player can skip is said on its card there
+	}
+
+	/** The mark before the song's name in the header pill: two bars ({@code bars}) or a dot, in {@code color}. */
+	record PlayMark(boolean bars, int color) {
+	}
+
+	/**
+	 * The header pill's mark for a song ({@code song}) that is {@code playing} or paused, with album art whose colour is
+	 * {@code coverColor} (no alpha): a dot in the cover's colour while it plays, two bars (❚❚) while it is paused, a dim
+	 * dot with no song. Paused has a shape and not only a grey: a grey or dark cover looked just like it, and colour-blind
+	 * players could not tell the two apart.
+	 */
+	static PlayMark playMark(boolean song, boolean playing, int coverColor) {
+		if (!song) {
+			return new PlayMark(false, Ui.DIM);
+		}
+		return playing ? new PlayMark(false, 0xFF000000 | coverColor) : new PlayMark(true, Ui.MUTED);
+	}
+
+	/**
+	 * The paused mark's two bars, {x, y, width, height} each, for the pill at {@code pillX} in the header at {@code py}:
+	 * 6 tall like the name's capitals, centred where the playing dot is, ending 3 before the name.
+	 */
+	static int[][] pauseBars(int pillX, int py) {
+		return new int[][] {{pillX + 6, py + 17, 2, 6}, {pillX + 10, py + 17, 2, 6}};
 	}
 
 	/** Widest a hovered description's tooltip gets before it wraps. */
@@ -1970,6 +2080,7 @@ public final class SkyLyricsScreen extends Screen {
 
 	private boolean onClick(MouseButtonEvent event, boolean doubleClick) {
 		announcement = null;
+		refused = "";
 		picks.scrolledAway();
 		if (!rescue.pressed(event.button())) {
 			return true;
@@ -2035,7 +2146,8 @@ public final class SkyLyricsScreen extends Screen {
 			focus = Chrome.PREVIEW;
 			return true;
 		}
-		if (pillW > 0 && Ui.inside(mx, my, pillX, py + 12, pillW, 16)) {
+		int[] pill = pillRect();
+		if (pill != null && Ui.inside(mx, my, pill[0], pill[1], pill[2], pill[3])) {
 			selectTab(MUSIC_TAB);
 			announcement = tabSaid(MUSIC_TAB, "");
 			return true;
@@ -2244,6 +2356,7 @@ public final class SkyLyricsScreen extends Screen {
 
 	private boolean onKey(KeyEvent event) {
 		announcement = null; // a tab switch (set again below) is said once; after that the focused row speaks
+		refused = "";
 		picks.keyPicked();
 		heldKey.shownAt(shownAtNs);
 		if (heldKey.isRepeat(event.key())) {
@@ -2579,13 +2692,23 @@ public final class SkyLyricsScreen extends Screen {
 		return String.join(" · ", cut);
 	}
 
-	/** What the Narrator says for the Now playing card: the song, or with nothing playing, the card's {@code idleHint} on where to play one. */
-	static String nowPlayingNarration(Track track, boolean playing, String idleHint) {
+	/**
+	 * What the Narrator says for the Now playing card: the song, and which way the player can't skip ({@code canPrevious},
+	 * {@code canNext}), or with nothing playing, the card's {@code idleHint} on where to play one.
+	 */
+	static String nowPlayingNarration(Track track, boolean playing, String idleHint, boolean canPrevious, boolean canNext) {
 		if (track == Track.NONE) {
 			// The line under it too, as it shows: without it a Narrator user heard there was no song but not how to start one
 			return Narration.join(Tr.t("Now playing"), Tr.t("Nothing playing"), idleHint);
 		}
-		return Narration.join(Tr.t("Now playing"), track.title(), track.artist(), playing ? Tr.t("Playing") : Tr.t("Paused"), Tr.t("button"));
+		// The buttons it can't do are only dimmer, so a Narrator user heard nothing of it and then Left or Right did nothing
+		String cant = canPrevious && canNext ? "" : !canPrevious && !canNext ? Tr.t("This player can't skip songs") : cantSkipSaid(canPrevious);
+		return Narration.join(Tr.t("Now playing"), track.title(), track.artist(), playing ? Tr.t("Playing") : Tr.t("Paused"), Tr.t("button"), cant);
+	}
+
+	/** What the Narrator says for a skip the player can't do: to the next song ({@code next}), or to the previous one. */
+	static String cantSkipSaid(boolean next) {
+		return next ? Tr.t("This player can't go to the next song") : Tr.t("This player can't go to the previous song");
 	}
 
 	/**
@@ -2598,6 +2721,14 @@ public final class SkyLyricsScreen extends Screen {
 
 	/** A Now playing button the player can't do: half faded into the card, so it reads as off. */
 	static final int DEAD_BUTTON = Ui.lerp(0.5f, Ui.DIM, Ui.CARD);
+
+	/**
+	 * The Now playing card's three buttons: previous, play or pause, next. A skip the player can't do is drawn hollow as well
+	 * as dim ({@link #DEAD_BUTTON}), so it doesn't read as off by its colour alone.
+	 */
+	static String[] nowPlayingGlyphs(boolean playing, boolean canPrevious, boolean canNext) {
+		return new String[] {canPrevious ? "◀◀" : "◁◁", playing ? "❚❚" : "▶", canNext ? "▶▶" : "▷▷"};
+	}
 
 	private final class NowPlayingRow extends Row {
 		private static final int COVER = NOW_PLAYING_COVER;
@@ -2686,7 +2817,7 @@ public final class SkyLyricsScreen extends Screen {
 			String sub = under(track);
 			g.drawString(font, Ui.visual(Ui.clip(font, sub, textW)), tx, y + 19, Ui.MUTED, false);
 
-			String[] glyphs = {"◀◀", reading.playing() ? "❚❚" : "▶", "▶▶"};
+			String[] glyphs = nowPlayingGlyphs(reading.playing(), canPress(tracker, 0), canPress(tracker, 2));
 			for (int i = 0; i < 3; i++) {
 				int bx = buttonX(i);
 				// A skip the player can't do stays dim and doesn't light up under the mouse, like the bar of a song with no length
@@ -2746,7 +2877,7 @@ public final class SkyLyricsScreen extends Screen {
 		@Override
 		String narration() {
 			MediaTracker tracker = mod.tracker();
-			return nowPlayingNarration(tracker.track(), tracker.playing(), idleHint());
+			return nowPlayingNarration(tracker.track(), tracker.playing(), idleHint(), tracker.canGoPrevious(), tracker.canGoNext());
 		}
 
 		/** Its arrows are Previous and Next, pressed once like Play: held, they skipped a song with every repeat. */
@@ -2764,7 +2895,9 @@ public final class SkyLyricsScreen extends Screen {
 			if (mod.tracker().track() != Track.NONE && (event.isLeft() || event.isRight())) {
 				int button = event.isLeft() ? 0 : 2;
 				if (!canPress(mod.tracker(), button)) {
-					return true; // the arrow is still the card's, but the player can't skip that way
+					// the arrow is still the card's, but the player can't skip that way: said, as silence sounded like a skip
+					refuse(cantSkipSaid(event.isRight()));
+					return true;
 				}
 				if (event.isLeft()) {
 					mod.tracker().previous();

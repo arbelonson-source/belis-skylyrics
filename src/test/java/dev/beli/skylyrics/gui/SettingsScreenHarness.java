@@ -81,6 +81,8 @@ final class SettingsScreenHarness implements AutoCloseable {
 		set("tabFocus", new Controls.Row[6]);
 		set("query", "");
 		set("searchSaid", "");
+		setIfThere("refused", "");
+		setIfThere("refusal", new MessageNarration());
 		set("rescue", new ClickRescue());
 		set("heldKey", new HeldKey());
 		set("picks", new PickInView());
@@ -101,6 +103,8 @@ final class SettingsScreenHarness implements AutoCloseable {
 				}
 			}
 		}
+		// The screen's name, which its constructor would have set; the game's narration starts with it
+		setOnScreen("title", net.minecraft.network.chat.Component.literal("Beli's SkyLyrics"));
 		setOnScreen("font", new ControlsTest.SixPixelFont());
 		setOnScreen("width", WIDTH);
 		setOnScreen("height", HEIGHT);

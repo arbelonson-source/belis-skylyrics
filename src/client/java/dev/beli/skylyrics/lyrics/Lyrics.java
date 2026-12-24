@@ -54,7 +54,15 @@ public final class Lyrics {
 
 	/** The same lines at the same times, synced or not alike, the same instrumental mark and the same place: the same lyrics read again. */
 	public boolean sameAs(Lyrics other) {
-		return this == other || synced == other.synced && instrumental == other.instrumental && fromFile == other.fromFile && lines.equals(other.lines);
+		return this == other || fromFile == other.fromFile && sameWords(other);
+	}
+
+	/**
+	 * The same lines at the same times, synced or not alike, and the same instrumental mark, wherever they were read: what a
+	 * player sees is the same (the site's lyrics and the very same ones saved in the song's .lrc).
+	 */
+	public boolean sameWords(Lyrics other) {
+		return this == other || synced == other.synced && instrumental == other.instrumental && lines.equals(other.lines);
 	}
 
 	/** Index of the line being sung at {@code timeMs}, or -1 before the first line. */
@@ -124,8 +132,101 @@ public final class Lyrics {
 		LyricLine line = get(index);
 		long start = line.timeMs();
 		String sung = line.sungText();
-		long slowest = SLOWEST_EXTRA_MS + SLOWEST_MS_PER_CHAR * sung.codePointCount(0, sung.length());
+		int cps = sung.codePointCount(0, sung.length());
+		if (wordTimed(index)) {
+			// The last stamped word is sung from its stamp: up to the stamp that ends it, else as long as slow singing of it takes
+			int n = line.wordStamps();
+			long last = line.wordTime(n - 1);
+			long end = line.wordsEnd() >= 0 ? line.wordsEnd() : last + SLOWEST_EXTRA_MS + SLOWEST_MS_PER_CHAR * (cps - line.wordStart(n - 1));
+			return Math.max(last + 1, Math.min(lineEnd(index), end));
+		}
+		long slowest = SLOWEST_EXTRA_MS + SLOWEST_MS_PER_CHAR * cps;
 		return Math.min(lineEnd(index), start + slowest);
+	}
+
+	/** How far before its line's stamp, or past the line's end, a word stamp may be and still count (more is a broken file). */
+	static final long STAMP_SLACK_MS = 1_000;
+
+	/**
+	 * Whether line {@code index} is timed by its own word stamps ("enhanced" LRC): it has some, and they lie within the line's
+	 * time (give or take {@link #STAMP_SLACK_MS}). Otherwise its words are spread over the line by letter count.
+	 */
+	public boolean wordTimed(int index) {
+		LyricLine line = get(index);
+		int n = line == null ? 0 : line.wordStamps();
+		return n > 0 && line.wordTime(0) >= line.timeMs() - STAMP_SLACK_MS && line.wordTime(n - 1) <= lineEnd(index) + STAMP_SLACK_MS;
+	}
+
+	/** When the last stamped word of line {@code index} is sung; its start for a line not {@link #wordTimed}. */
+	public long lastWordTime(int index) {
+		LyricLine line = get(index);
+		return wordTimed(index) ? line.wordTime(line.wordStamps() - 1) : line.timeMs();
+	}
+
+	/**
+	 * How much of line {@code index}'s sung part has been sung at song time {@code time}, as a share of its letters: 0 to 1
+	 * over the singing, and on past 1 (up to 2) at the same pace after it, so what follows the last letter keeps moving. A
+	 * line without word stamps is spread evenly from its start to {@link #sungEnd}; a {@link #wordTimed} one sweeps each
+	 * word from its own stamp to the next, so a held word stays lit while held and a fast one comes when sung.
+	 */
+	public float sungShare(int index, long time) {
+		LyricLine line = get(index);
+		long start = line.timeMs(), end = sungEnd(index);
+		if (time >= end || !wordTimed(index)) {
+			return Math.clamp((time - start) / (float) Math.max(1, end - start), 0f, 2f);
+		}
+		String sung = line.sungText();
+		int cps = Math.max(1, sung.codePointCount(0, sung.length()));
+		// The points (time, letters sung) the singing passes: the line's start when words come before the first stamp,
+		// each stamp, and the end
+		long prevTime = line.wordStart(0) > 0 ? Math.min(start, line.wordTime(0)) : line.wordTime(0);
+		int prevAt = 0;
+		if (time <= prevTime) {
+			return 0;
+		}
+		int n = line.wordStamps();
+		for (int k = line.wordStart(0) > 0 ? 0 : 1; k <= n; k++) {
+			long t = k < n ? line.wordTime(k) : end;
+			int at = k < n ? line.wordStart(k) : cps;
+			if (time < t) {
+				return (prevAt + (at - prevAt) * (time - prevTime) / (float) Math.max(1, t - prevTime)) / cps;
+			}
+			prevTime = t;
+			prevAt = at;
+		}
+		return 1;
+	}
+
+	/**
+	 * When the letter {@code at} (counted in code points, of {@code of} sung ones) of line {@code index} is reached: the
+	 * inverse of {@link #sungShare}. A letter past the sung part (a joined line's translation) is reached at the end.
+	 */
+	public long sungAt(int index, int at, int of) {
+		LyricLine line = get(index);
+		long start = line.timeMs(), end = sungEnd(index);
+		if (!wordTimed(index)) {
+			return start + (end - start) * Math.min(at, of) / Math.max(1, of);
+		}
+		String sung = line.sungText();
+		int cps = Math.max(1, sung.codePointCount(0, sung.length()));
+		if (at >= of) {
+			return end;
+		}
+		// Counted in the line's own sung letters, should the caller's text be longer or shorter (capitals of an ß, say)
+		long c = of == cps ? at : (long) at * cps / Math.max(1, of);
+		long prevTime = line.wordStart(0) > 0 ? Math.min(start, line.wordTime(0)) : line.wordTime(0);
+		int prevAt = 0;
+		int n = line.wordStamps();
+		for (int k = line.wordStart(0) > 0 ? 0 : 1; k <= n; k++) {
+			long t = k < n ? line.wordTime(k) : end;
+			int next = k < n ? line.wordStart(k) : cps;
+			if (c < next) {
+				return prevTime + (t - prevTime) * (c - prevAt) / Math.max(1, next - prevAt);
+			}
+			prevTime = t;
+			prevAt = next;
+		}
+		return end;
 	}
 
 	/** When the line after {@code index} starts, or {@code fallback} if it's the last line. */

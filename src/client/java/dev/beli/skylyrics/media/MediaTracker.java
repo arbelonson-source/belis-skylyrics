@@ -480,7 +480,8 @@ public final class MediaTracker {
 		return zeroPolls;
 	}
 
-	private static long positionAt(Snapshot s, long nanos) {
+	/** Where a reading puts the song at {@code nanos} (System.nanoTime): package-private so tests can ask on a pretend clock. */
+	static long positionAt(Snapshot s, long nanos) {
 		if (!s.playing()) {
 			return s.positionMs();
 		}

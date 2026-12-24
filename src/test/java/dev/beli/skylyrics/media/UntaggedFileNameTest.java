@@ -2,14 +2,21 @@ package dev.beli.skylyrics.media;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 /**
  * A song file with no title tag is named after its file, on Linux (mpv, VLC: the file's address) and on Windows (VLC: the file's
  * name as the title). A track number in front is no part of the song: "01 - Band - Song", "03. Song" and "03 Song" are the song
  * alone, by the band when one is named. Three digits are a band ("311 - Song"), as in the title cleaner's own rule, and a number
  * with no dot or leading 0 is part of the title ("99 Balloons"). Before, the first two kept the band or the number in the title,
- * and a three-digit band was taken for a track number, so none of them got lyrics.
+ * and a three-digit band was taken for a track number, so none of them got lyrics. But a multi-disc album's files are numbered
+ * disc first ("101 - Song" is disc 1, track 01): on Linux, where the file's folder is known, a disc's folder ("CD1") or another
+ * file numbered for the same disc ("102 - ...") says so; on Windows, which has only the name, three digits are a disc and track.
  */
 class UntaggedFileNameTest {
 	/** {artist, title} the Linux reader gives an untagged file with this (escaped) file name. */
@@ -44,10 +51,54 @@ class UntaggedFileNameTest {
 		reads("Nova Lane", "Paper Moon", "12. Nova Lane - Paper Moon.mp3");
 	}
 
+	/** "artist | title" the Linux reader gives an untagged file at {@code file}. */
+	private static String linuxAt(Path file) {
+		Track t = AsRead.linux("org.mpris.MediaPlayer2.vlc", "", "", "", file.toUri().toString());
+		return t.artist() + " | " + t.title();
+	}
+
+	private static Path file(Path folder, String name) throws IOException {
+		Files.createDirectories(folder);
+		return Files.createFile(folder.resolve(name));
+	}
+
 	@Test
-	void threeDigitsAreABand() {
-		reads("311", "Amber", "311 - Amber.mp3");
-		reads("112", "Paper Moon", "112 - Paper Moon.mp3");
+	void threeDigitsAreABandOnLinux(@TempDir Path dir) throws IOException {
+		assertEquals("311 | Amber", String.join(" | ", linux("311%20-%20Amber.mp3")));
+		assertEquals("112 | Paper Moon", String.join(" | ", linux("112%20-%20Paper%20Moon.mp3")));
+		assertEquals("311 | Amber", linuxAt(file(dir.resolve("alone"), "311 - Amber.mp3")));
+		// the band's own folder: its files all start with its name
+		Path band = dir.resolve("band");
+		file(band, "311 - Down.mp3");
+		assertEquals("311 | Amber", linuxAt(file(band, "311 - Amber.mp3")));
+		// two bands' songs side by side are not one disc
+		Path mixed = dir.resolve("mixed");
+		file(mixed, "112 - Paper Moon.mp3");
+		assertEquals("311 | Amber", linuxAt(file(mixed, "311 - Amber.mp3")));
+	}
+
+	@Test
+	// The Linux reader only runs on Linux; on Windows the test's folder is a "C:\\" path it never sees from a player
+	@org.junit.jupiter.api.condition.DisabledOnOs(org.junit.jupiter.api.condition.OS.WINDOWS)
+	void aDiscAndTrackNumberIsNoBandOnLinux(@TempDir Path dir) throws IOException {
+		// another file numbered for the same disc
+		Path album = dir.resolve("Made Up Album");
+		file(album, "102 - Other Song.mp3");
+		file(album, "201 - Third Song.flac");
+		assertEquals(" | Paper Moon", linuxAt(file(album, "101 - Paper Moon.mp3")));
+		assertEquals("Nova Lane | Paper Moon", linuxAt(file(album, "103 - Nova Lane - Paper Moon.mp3")));
+		// a disc's own folder, even with only one file in it
+		assertEquals(" | Paper Moon", linuxAt(file(dir.resolve("CD2"), "201 - Paper Moon.mp3")));
+		assertEquals(" | Paper Moon", linuxAt(file(dir.resolve("Disc 3"), "311. Paper Moon.mp3")));
+	}
+
+	@Test
+	void aDiscAndTrackNumberIsNoBandOnWindows() {
+		// Windows has only the name: three digits are a disc and track there (a three-digit band's song is then looked up
+		// by its title and length alone, which can still find it; read as by a band "101", a disc's song finds nothing)
+		assertEquals(" | Paper Moon", String.join(" | ", windows("101 - Paper Moon.mp3")));
+		assertEquals(" | Amber", String.join(" | ", windows("311 - Amber.mp3")));
+		assertEquals("Nova Lane | Paper Moon", String.join(" | ", windows("103 - Nova Lane - Paper Moon.mp3")));
 	}
 
 	@Test
