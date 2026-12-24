@@ -55,6 +55,21 @@ public final class ChosenSource implements MediaSource {
 		current().seek(positionMs);
 	}
 
+	@Override
+	public boolean canSeek() {
+		return current().canSeek();
+	}
+
+	@Override
+	public boolean canGoNext() {
+		return current().canGoNext();
+	}
+
+	@Override
+	public boolean canGoPrevious() {
+		return current().canGoPrevious();
+	}
+
 	/** The demo song is played instead: the source in use stops what it keeps running (the other one already has). */
 	@Override
 	public void standBy() {

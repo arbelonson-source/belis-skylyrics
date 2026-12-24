@@ -2576,6 +2576,17 @@ public final class SkyLyricsScreen extends Screen {
 		return Narration.join(Tr.t("Now playing"), track.title(), track.artist(), playing ? Tr.t("Playing") : Tr.t("Paused"), Tr.t("button"));
 	}
 
+	/**
+	 * Whether the Now playing card's bar takes a click (and grows under the mouse to say so): not for a song with no length,
+	 * nor for a player that says it can't seek (a live stream, some web pages), which would ignore the click.
+	 */
+	static boolean seekBarLive(long lengthMs, boolean canSeek) {
+		return lengthMs > 0 && canSeek;
+	}
+
+	/** A Now playing button the player can't do: half faded into the card, so it reads as off. */
+	static final int DEAD_BUTTON = Ui.lerp(0.5f, Ui.DIM, Ui.CARD);
+
 	private final class NowPlayingRow extends Row {
 		private static final int COVER = NOW_PLAYING_COVER;
 
@@ -2610,6 +2621,11 @@ public final class SkyLyricsScreen extends Screen {
 			}
 			// A long title or artist ends in "…" beside the cover, some ten letters in the smallest window
 			return cutNowPlaying(font, track.title(), under(track), w);
+		}
+
+		/** Whether button {@code i} (previous, play, next) does something: the player can say it can't skip either way. */
+		private boolean canPress(MediaTracker tracker, int i) {
+			return i == 0 ? tracker.canGoPrevious() : i == 1 || tracker.canGoNext();
 		}
 
 		/** The line under the title: the artist, or the player when the song has none. */
@@ -2661,13 +2677,15 @@ public final class SkyLyricsScreen extends Screen {
 			String[] glyphs = {"◀◀", reading.playing() ? "❚❚" : "▶", "▶▶"};
 			for (int i = 0; i < 3; i++) {
 				int bx = buttonX(i);
-				boolean hover = f.hoverAllowed() && Ui.inside(f.mx(), f.my(), bx, y + 7, 18, 18);
+				// A skip the player can't do stays dim and doesn't light up under the mouse, like the bar of a song with no length
+				boolean works = canPress(tracker, i);
+				boolean hover = works && f.hoverAllowed() && Ui.inside(f.mx(), f.my(), bx, y + 7, 18, 18);
 				if (hover || i == 1) {
 					Ui.rect(g, bx, y + 7, 18, 18, 9, i == 1 ? (hover ? Ui.lerp(0.25f, Ui.ACCENT, 0xFFFFFFFF) : Ui.ACCENT) : Ui.CONTROL_HOVER);
 				}
 				int gw = font.width(glyphs[i]);
 				g.drawString(font, Ui.visual(glyphs[i]), bx + 9 - gw / 2 + (gw % 2 == 0 ? 0 : 1), y + 12,
-						i == 1 || hover ? 0xFFFFFFFF : Ui.MUTED, false);
+						i == 1 || hover ? 0xFFFFFFFF : works ? Ui.MUTED : DEAD_BUTTON, false);
 			}
 
 			long length = track.lengthMs();
@@ -2676,7 +2694,7 @@ public final class SkyLyricsScreen extends Screen {
 			int bx = barX();
 			int bw = barW();
 			int barY = y + 34;
-			boolean hoverBar = length > 0 && f.hoverAllowed() && Ui.inside(f.mx(), f.my(), bx, barY - 3, bw, 9);
+			boolean hoverBar = seekBarLive(length, tracker.canSeek()) && f.hoverAllowed() && Ui.inside(f.mx(), f.my(), bx, barY - 3, bw, 9);
 			Ui.rect(g, bx, barY, bw, hoverBar ? 4 : 3, 1, Ui.TRACK);
 			Ui.rect(g, bx, barY, Math.round(bw * t), hoverBar ? 4 : 3, 1, 0xFF000000 | art.color());
 			String[] times = nowPlayingTimes(pos, length);
@@ -2693,6 +2711,9 @@ public final class SkyLyricsScreen extends Screen {
 			}
 			for (int i = 0; i < 3; i++) {
 				if (Ui.inside(mx, my, buttonX(i), y + 7, 18, 18)) {
+					if (!canPress(tracker, i)) {
+						return false; // the player says it can't: asked anyway, it ignored the press
+					}
 					switch (i) {
 						case 0 -> tracker.previous();
 						case 1 -> tracker.playPause();
@@ -2702,7 +2723,7 @@ public final class SkyLyricsScreen extends Screen {
 				}
 			}
 			long length = tracker.track().lengthMs();
-			if (length > 0 && Ui.inside(mx, my, barX(), y + 31, barW(), 9)) {
+			if (seekBarLive(length, tracker.canSeek()) && Ui.inside(mx, my, barX(), y + 31, barW(), 9)) {
 				double t = Mth.clamp((mx - barX()) / barW(), 0, 1);
 				tracker.seek(Math.round(t * length));
 				return true;
@@ -2729,6 +2750,10 @@ public final class SkyLyricsScreen extends Screen {
 				return true;
 			}
 			if (mod.tracker().track() != Track.NONE && (event.isLeft() || event.isRight())) {
+				int button = event.isLeft() ? 0 : 2;
+				if (!canPress(mod.tracker(), button)) {
+					return true; // the arrow is still the card's, but the player can't skip that way
+				}
 				if (event.isLeft()) {
 					mod.tracker().previous();
 				} else {
