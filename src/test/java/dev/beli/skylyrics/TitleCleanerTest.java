@@ -129,6 +129,17 @@ class TitleCleanerTest {
 	}
 
 	@Test
+	void mainArtistSplitsCjkAndArabicJoins() {
+		assertEquals("米津玄師", TitleCleaner.mainArtist("米津玄師、菅田将暉"));
+		assertEquals("周杰伦", TitleCleaner.mainArtist("周杰伦，蔡依林"));
+		assertEquals("عمرو دياب", TitleCleaner.mainArtist("عمرو دياب، تامر حسني"));
+		assertEquals("Ado", TitleCleaner.mainArtist("Ado × YOASOBI"));
+		assertEquals("Ado", TitleCleaner.mainArtist("Ado×YOASOBI"));
+		assertEquals("AC/DC", TitleCleaner.mainArtist("AC/DC"));
+		assertEquals("Tyler, The Creator", TitleCleaner.mainArtist("Tyler, The Creator"));
+	}
+
+	@Test
 	void aBandNamedWithACommaAndTheStaysWhole() {
 		assertEquals("Tyler, The Creator", TitleCleaner.mainArtist("Tyler, The Creator"));
 		assertEquals("Tyler, the Creator", TitleCleaner.mainArtist("Tyler, the Creator"));
@@ -844,6 +855,36 @@ class TitleCleanerTest {
 		// a music site's release names an album: left alone
 		Track release = new Track("周杰倫【晴天】MV", "x", "An Album", 200_000, "", "firefox");
 		assertEquals("x", TitleCleaner.clean(release).artist());
+	}
+
+	@Test
+	void chineseTitlesNameTheSongInTitleMarks() {
+		// 《》 are the standard Chinese marks round a work's name; 〈〉 are used the same way in some Chinese and Korean titles
+		Track jj = TitleCleaner.clean(new Track("林俊杰《江南》MV", "林俊杰 JJ Lin", "", 200_000, "", "chromium"));
+		assertEquals("林俊杰", jj.artist());
+		assertEquals("江南", jj.title());
+		Track jay = TitleCleaner.clean(track("【官方MV】周杰倫《晴天》", "x", "firefox"));
+		assertEquals("周杰倫", jay.artist());
+		assertEquals("晴天", jay.title());
+		Track angle = TitleCleaner.clean(track("Mira Vale〈Paper Lanterns〉Official MV", "x", "firefox"));
+		assertEquals("Mira Vale", angle.artist());
+		assertEquals("Paper Lanterns", angle.title());
+		Track korean = TitleCleaner.clean(track("미라 〈종이 등불〉 MV", "x", "firefox"));
+		assertEquals("미라", korean.artist());
+		assertEquals("종이 등불", korean.title());
+	}
+
+	@Test
+	void titleMarksThatNameNoSongStayAsTheyAre() {
+		// nothing after the marks, a version or a theme inside them, words after them that are not about the video
+		for (String title : new String[] {"Song《Remix》", "Song《Remix》MV", "Mira Vale《Paper Lanterns》", "某某《電影主題曲》Official MV",
+				"Mira Vale《Paper Lanterns》Part 2", "Mira Vale〈Paper Lanterns〉"}) {
+			Track t = TitleCleaner.clean(track(title, "x", "firefox"));
+			assertEquals(title, t.title());
+			assertEquals("x", t.artist(), title);
+		}
+		// a music site's release names an album: left alone
+		assertEquals("x", TitleCleaner.clean(new Track("周杰倫《晴天》MV", "x", "An Album", 200_000, "", "firefox")).artist());
 	}
 
 	@Test

@@ -476,6 +476,13 @@ public final class TitleCleaner {
 
 	/** "Artist【Song】rest", as Chinese uploads name their videos. */
 	private static final Pattern BRACKETED_SONG = Pattern.compile("([^【】]+)【([^【】]+)】([^【】]*)");
+	/**
+	 * "Artist《Song》rest" and "Artist〈Song〉rest": 《》 are the Chinese marks round a work's name, and 〈〉 are used the same way in
+	 * some Chinese and Korean titles. Unlike 【】 they are never a tag's or a singer's brackets.
+	 */
+	private static final List<Pattern> TITLE_MARKED_SONG = List.of(
+			Pattern.compile("([^《》【】]+)《([^《》]+)》([^《》【】]*)"),
+			Pattern.compile("([^〈〉【】]+)〈([^〈〉]+)〉([^〈〉【】]*)"));
 	/** The rest after 】 when it is only about the video: "Official MV", "官方完整版", "動態歌詞". */
 	private static final Pattern VIDEO_REST = Pattern.compile(
 			"(?i)(?:\\s*(?:official|music|video|mv|m/v|hd|4k|官方版?|正式版?|首播|完整版|高清版?|超清版?|[動动][態态]歌[詞词]版?|歌[詞词]版?))+");
@@ -489,14 +496,28 @@ public final class TitleCleaner {
 			"(\\p{IsHan}{2,})\\s+[\\p{IsLatin}\\p{Nd}'’,.!?&-]+(?:\\s+[\\p{IsLatin}\\p{Nd}'’,.!?&-]+)+");
 
 	/**
-	 * A video title "Artist【Song】Official MV": {artist, song}, or null. Only when nothing but video words follows the bracket
-	 * (or they were in brackets already cut, {@code videoTag}). Japanese and Korean titles use 【】 for tags and singers, so a
-	 * title with kana or Hangul is left alone, as is one where the channel names the bracket.
+	 * A video title "Artist【Song】Official MV" or "Artist《Song》MV": {artist, song}, or null. Only when nothing but video words
+	 * follows the bracket (or they were in brackets already cut, {@code videoTag}). Japanese and Korean titles use 【】 for tags and
+	 * singers, so a 【】 title with kana or Hangul is left alone, as is one where the channel names the bracket.
 	 */
 	private static String @Nullable [] bracketedSong(String title, String channel, boolean videoTag) {
 		Matcher m = BRACKETED_SONG.matcher(title);
-		if (!m.matches() || title.codePoints().anyMatch(TitleCleaner::kanaOrHangul)) {
-			return null;
+		if (m.matches()) {
+			if (title.codePoints().anyMatch(TitleCleaner::kanaOrHangul)) {
+				return null;
+			}
+		} else {
+			m = null;
+			for (Pattern marks : TITLE_MARKED_SONG) {
+				Matcher marked = marks.matcher(title);
+				if (marked.matches()) {
+					m = marked;
+					break;
+				}
+			}
+			if (m == null) {
+				return null;
+			}
 		}
 		String artist = m.group(1).strip();
 		String song = m.group(2).strip();
@@ -976,9 +997,11 @@ public final class TitleCleaner {
 
 	/**
 	 * What joins two artists in a credit; a file's tags often join them with "; " or " / " too ("AB/CD" is one name). A comma
-	 * before "The" is part of a band's name ("Tyler, The Creator"), as in {@link #CREDIT_SPLIT}.
+	 * before "The" is part of a band's name ("Tyler, The Creator"), as in {@link #CREDIT_SPLIT}. Japanese and Chinese credits join
+	 * names with "、" or a full-width comma "，", Arabic ones with "،", and Japanese collaborations with "×" ("Ado × YOASOBI").
 	 */
-	private static final Pattern CREDIT_JOIN = Pattern.compile("\\s*(,(?!(?i:\\s*the\\s))|&|;|\\bfeat\\.?|\\bft\\.?|\\bx\\b)\\s*|\\s+/\\s+");
+	private static final Pattern CREDIT_JOIN = Pattern.compile(
+			"\\s*(,(?!(?i:\\s*the\\s))|&|;|\u3001|\uFF0C|\u060C|\u00D7|\\bfeat\\.?|\\bft\\.?|\\bx\\b)\\s*|\\s+/\\s+");
 
 	/**
 	 * First artist only: "A, B & C" -> "A", "A; B" -> "A". A name that starts with one of the joining signs ("&Nova") keeps it: cut there
