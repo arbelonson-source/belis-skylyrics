@@ -23,7 +23,7 @@ set preferredPlayer
 sleep 3
 gui 2
 sleep 2
-scroll -4
+scroll -7
 sleep 1
 shot playerrow-he_il-tab
 key f ctrl
@@ -38,7 +38,7 @@ close
 set preferredPlayer Media Player
 gui 2
 sleep 2
-scroll -4
+scroll -7
 sleep 1
 shot playerrow-he_il-media
 resize 1920x1080
@@ -56,7 +56,7 @@ set preferredPlayer
 sleep 3
 gui 2
 sleep 2
-scroll -4
+scroll -7
 sleep 1
 shot playerrow-ja_jp-tab
 key f ctrl
@@ -71,7 +71,7 @@ close
 set preferredPlayer Media Player
 gui 2
 sleep 2
-scroll -4
+scroll -7
 sleep 1
 shot playerrow-ja_jp-media
 resize 1920x1080
@@ -89,7 +89,7 @@ set preferredPlayer
 sleep 3
 gui 2
 sleep 2
-scroll -4
+scroll -7
 sleep 1
 shot playerrow-ko_kr-tab
 key f ctrl
@@ -104,7 +104,7 @@ close
 set preferredPlayer Media Player
 gui 2
 sleep 2
-scroll -4
+scroll -7
 sleep 1
 shot playerrow-ko_kr-media
 resize 1920x1080
@@ -122,7 +122,7 @@ set preferredPlayer
 sleep 3
 gui 2
 sleep 2
-scroll -4
+scroll -7
 sleep 1
 shot playerrow-zh_cn-tab
 key f ctrl
@@ -137,7 +137,7 @@ close
 set preferredPlayer Media Player
 gui 2
 sleep 2
-scroll -4
+scroll -7
 sleep 1
 shot playerrow-zh_cn-media
 resize 1920x1080
