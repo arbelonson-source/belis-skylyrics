@@ -53,6 +53,18 @@ public final class TitleCleaner {
 	}
 
 	/**
+	 * Hebrew, Russian and Arabic words for a video, as their channels tag one: "קליפ רשמי", "הקליפ הרשמי", "עם מילים"; "официальный
+	 * клип", "премьера клипа", "текст песни"; "فيديو كليب", "الفيديو الرسمي", "حصرياً", "مع الكلمات" (official clip, premiere, exclusive, with
+	 * lyrics). Whole words only: {@code \\b} knows just Latin letters.
+	 */
+	private static final String CLIP_WORDS = "(?<![\\p{L}\\p{M}\\p{N}])(?:"
+			+ "ה?(?:קליפ|ווידאו|וידאו|וידיאו|אודיו|רשמי|רשמית|מילים)"
+			+ "|клип[аы]?|видео|видеоклип[аы]?|аудио|официальн(?:ый|ое|ая)|премьера|текст"
+			+ "|(?:ال)?(?:فيديو|كليب|رسمي|كلمات)|حصري(?:ا|\u064B\u0627|\u0627\u064B)?)(?![\\p{L}\\p{M}\\p{N}])";
+	/** What says a video in those languages is another recording (karaoke, backing track, remix, cover): its bracket stays whole. */
+	private static final String OTHER_RECORDING = "(?:קריוקי|פלייבק|רמיקס|קאבר|караоке|минус|ремикс|кавер|كاريوكي|ريمكس|كوفر)";
+
+	/**
 	 * "(Official Video)", "[Lyrics]", "(4K Remaster)", "(PV)" …, also in the full-width brackets and 【】 of Japanese, Chinese and
 	 * Korean uploads, with their own words: 公式 and 官方 (official), 歌詞 and 歌词 (lyrics), 字幕 and 中字 (subtitles), 高音質 and
 	 * 高音质 (high quality), 뮤직비디오 (music video), 가사 (lyrics). Those have no word edges to look for, so they count anywhere in a bracket;
@@ -61,8 +73,9 @@ public final class TitleCleaner {
 	private static final Pattern NOISE = Pattern.compile(
 			"\\s*[(\\[（［【〔][^)\\]）］】〕]*"
 					+ "(?:\\b(official|oficial|video|v[iíÍ]deo|videoclipe?|clipe|lyrics?|audio|visuali[sz]er|hd|hq|4k|mv|m/v|pv|clip|explicit|dance\\s+practice|relay\\s+dance|choreography)\\b|公式|官方|歌詞|歌词|字幕|中字|高音質|高音质|뮤직비디오|(?<![가-힣])가사)"
-					+ "[^)\\]）］】〕]*[)\\]）］】〕]",
-			Pattern.CASE_INSENSITIVE);
+					+ "[^)\\]）］】〕]*[)\\]）］】〕]"
+					+ "|\\s*[(\\[](?![^)\\]]*" + OTHER_RECORDING + ")[^)\\]]*?" + CLIP_WORDS + "[^)\\]]*[)\\]]",
+			Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 	private static final Pattern ARTIST_NOISE = Pattern.compile("(?i)(\\s*-\\s*topic|vevo|\\s+official)$");
 	/**
 	 * What a title may use for a spaced dash: a hyphen, the en and em dashes, and the look-alikes other scripts' keyboards and
@@ -97,7 +110,16 @@ public final class TitleCleaner {
 	 * word only when it can't be a song name.
 	 */
 	private static final Pattern NOISE_TAIL = Pattern.compile(
-			"(?i)\\s+[|\uFF5C" + DASHES + "]\\s+(?:" + NOISE_WORD + "(?:\\s+" + NOISE_WORD + ")+|" + NOISE_ALONE + ")$");
+			"(?i)\\s+[|\uFF5C" + DASHES + "]\\s+(?:" + NOISE_WORD + "(?:\\s+" + NOISE_WORD + ")+|" + NOISE_ALONE + ")$"
+					// "| Премьера клипа 2021", "- הקליפ הרשמי!", "| فيديو كليب": two such words or more, as one alone may be the song
+					+ "|(?iu)\\s+[|\uFF5C" + DASHES + "]\\s+" + CLIP_WORDS + "(?:\\s+(?:" + CLIP_WORDS + "|песни|трека|\\d{4}))+[!.]*$"
+					// "official clip" with nothing in front of it: no song's name ends so
+					+ "|(?iu)(?<=\\S)\\s+(?:ה?קליפ\\s+ה?רשמי|официальн(?:ый\\s+(?:видео)?клип|ое\\s+видео)|(?:ال)?فيديو\\s+كليب|(?:ال)?كليب\\s+(?:ال)?رسمي)[!.]*$");
+	/** "Song | Name" with a song in Hebrew, Arabic or Cyrillic letters: Latin letters after the bar are the artist or the song once more. */
+	private static final Pattern LATIN_AFTER_BAR = Pattern.compile(
+			"(?<=[\\p{IsHebrew}\\p{IsArabic}\\p{IsCyrillic}][)\\]!?.\"'\u201D]{0,3})\\s+[|\uFF5C]\\s+[^\\p{IsHebrew}\\p{IsArabic}\\p{IsCyrillic}|\uFF5C]*$");
+	/** Another recording or another singer, named after the bar. */
+	private static final Pattern OTHER_AFTER_BAR = Pattern.compile("(?i)\\b(?:remix|mix|cover|karaoke|instrumental|mashup|acapella|part|pt|vol)\\b");
 
 	/**
 	 * " / THE FIRST TAKE" after the song in "Artist - Song / THE FIRST TAKE", the show's name, as are " / THE FIRST TAKE FES" and
@@ -110,9 +132,9 @@ public final class TitleCleaner {
 	 * Vocaloid songs credit their voice: "(feat.初音ミク)".
 	 */
 	private static final Pattern GUEST_BRACKETS = Pattern.compile(
-			"\\s*[(\\[\uFF08\uFF3B\u3010\u3014]\\s*(?:(?:feat|ft|prod)\\.\\s*(?=[^\\s)\\]\uFF09\uFF3D\u3011\u3015])|(?:feat|ft|featuring|with|prod)[\\s\uFF1A:])"
+			"\\s*[(\\[\uFF08\uFF3B\u3010\u3014]\\s*(?:(?:feat|ft|prod)\\.\\s*(?=[^\\s)\\]\uFF09\uFF3D\u3011\u3015])|(?:feat|ft|featuring|with|prod)[\\s\uFF1A:]|при\\s+уч(?:\\.|астии\\s)|בהשתתפות\\s|بمشاركة\\s)"
 					+ "[^)\\]\uFF09\uFF3D\u3011\u3015]*[)\\]\uFF09\uFF3D\u3011\u3015]",
-			Pattern.CASE_INSENSITIVE);
+			Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 	/** "Song feat. X" at the end, up to a bracket or a spaced dash after it ("Song feat. X (Remix)" is the remix), also "Song feat.初音ミク" (no space after the dot) and "Song ft X". */
 	private static final Pattern GUEST_TAIL = Pattern.compile(
 			"(?<=\\S)\\s+(?:(?:feat|ft)\\.\\s*|(?:ft|featuring)\\s+)\\S.*?(?=\\s+[(\\[\uFF08\uFF3B\u3010\u3014]|\\s+[" + DASHES + "]\\s|$)",
@@ -993,6 +1015,10 @@ public final class TitleCleaner {
 	public static String forSearch(String title) {
 		String t = withoutNoise(capped(title));
 		t = NOISE_TAIL.matcher(t.trim()).replaceFirst("");
+		Matcher bar = LATIN_AFTER_BAR.matcher(t);
+		if (bar.find() && !noVocals(bar.group()) && !retimed(bar.group()) && !OTHER_AFTER_BAR.matcher(bar.group()).find()) {
+			t = t.substring(0, bar.start());
+		}
 		Matcher version = DASH_VERSION.matcher(t);
 		if (version.find() && !noVocals(version.group())) {
 			t = t.substring(0, version.start());
