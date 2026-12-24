@@ -92,6 +92,40 @@ class UntaggedFileNameTest {
 		assertEquals(" | Paper Moon", linuxAt(file(dir.resolve("Disc 3"), "311. Paper Moon.mp3")));
 	}
 
+	/**
+	 * A disc's folder says the file is numbered disc first only when the file's first digit is that disc's: a band named with
+	 * three digits keeps its name on its deluxe edition's "CD1" (before, any disc folder made "311 - Song" disc 3, track 11, and
+	 * the song was looked up with no artist).
+	 */
+	@Test
+	@org.junit.jupiter.api.condition.DisabledOnOs(org.junit.jupiter.api.condition.OS.WINDOWS)
+	void aBandsSongInADiscFolderKeepsTheBand(@TempDir Path dir) throws IOException {
+		Path deluxe = dir.resolve("311").resolve("Made Up Album (Deluxe)");
+		assertEquals("311 | Paper Moon", linuxAt(file(deluxe.resolve("CD1"), "311 - Paper Moon.mp3")));
+		Path cd2 = deluxe.resolve("CD2");
+		file(cd2, "311 - Down Low.mp3");
+		assertEquals("311 | Other Song", linuxAt(file(cd2, "311 - Other Song.mp3")));
+		assertEquals("808 | Paper Moon", linuxAt(file(dir.resolve("808").resolve("cd1 (Bonus)"), "808 - Paper Moon.mp3")));
+		assertEquals("999 | Paper Moon", linuxAt(file(dir.resolve("Disk 02"), "999 - Paper Moon.mp3")));
+		// the disc's own numbers still go, with or without other files
+		assertEquals(" | Paper Moon", linuxAt(file(dir.resolve("Disk 02"), "203 - Paper Moon.mp3")));
+		assertEquals(" | Paper Moon", linuxAt(file(dir.resolve("cd1 (Bonus)"), "105 - Paper Moon.mp3")));
+		assertEquals(" | Third Song", linuxAt(file(dir.resolve("X").resolve("CD2"), "201 - Third Song.mp3")));
+	}
+
+	/**
+	 * A rip whose every disc is numbered "1xx" in a "CD2" folder: its other files ("102 - ...") say it is disc-numbered, as in any
+	 * folder; a lone "101 - Song" there could be either, and reads as by a band "101", as anywhere with nothing else to go by.
+	 */
+	@Test
+	@org.junit.jupiter.api.condition.DisabledOnOs(org.junit.jupiter.api.condition.OS.WINDOWS)
+	void aMislabelledDiscFolderGoesByItsFiles(@TempDir Path dir) throws IOException {
+		Path cd2 = dir.resolve("Made Up Album").resolve("CD2");
+		file(cd2, "102 - Other Song.mp3");
+		assertEquals(" | Paper Moon", linuxAt(file(cd2, "101 - Paper Moon.mp3")));
+		assertEquals("101 | Paper Moon", linuxAt(file(dir.resolve("Lone").resolve("CD2"), "101 - Paper Moon.mp3")));
+	}
+
 	@Test
 	void aDiscAndTrackNumberIsNoBandOnWindows() {
 		// Windows has only the name: three digits are a disc and track there (a three-digit band's song is then looked up
