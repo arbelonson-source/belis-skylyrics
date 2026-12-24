@@ -22,6 +22,9 @@
 # (empty = en_us). With -f new_player=true it plays a brand-new player's first minute: the tour was never seen, the game stops
 # at the title screen where the tour opens, and the script joins the world itself (see .github/checks/firstminute.txt):
 #   gh workflow run screenshots.yml --ref ci/game-check -f version=1.21.11 -f mod_ref=<branch> -f script=.github/checks/firstminute.txt -f lang=he_il -f new_player=true
+# With -f strict_log=true the check also fails when the game logged a SkyLyrics error or warning (Guard turning a hook off
+# for a few seconds, a Mixin warning about our mixins, a stack trace through our code; the list is in
+# .github/scripts/log-check.sh). boot.yml always plays with it.
 # With -f release_jar=v0.8.0 the game plays that RELEASE's jar (downloaded from the public release address into the game's
 # mods folder, no build) with the in-game updater on, and the check fails unless the updater replaces it with the newest
 # release's jar for the same Minecraft version (update_to = that release, default the latest) and the restarted game runs it
@@ -76,6 +79,9 @@ on:
       vulkan:
         type: boolean
         default: false
+      strict_log:
+        type: boolean
+        default: false
   workflow_dispatch:
     inputs:
       version:
@@ -128,6 +134,10 @@ on:
         description: 'Draw with Vulkan (lavapipe, software) instead of OpenGL (26.x; use with vanilla, Iris needs OpenGL); fails unless the game really ran on Vulkan'
         type: boolean
         default: false
+      strict_log:
+        description: 'Fail when the game log shows a SkyLyrics error or warning (.github/scripts/log-check.sh; boot.yml turns it on)'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -151,6 +161,7 @@ jobs:
       IMPROVED_TRANSPARENCY: ${{ inputs.improved_transparency && 'true' || '' }}
       NO_RENDER_MODS: ${{ inputs.vanilla && 'true' || '' }}
       GRAPHICS: ${{ inputs.vulkan && 'vulkan' || 'opengl' }}
+      STRICT_LOG: ${{ inputs.strict_log && 'true' || '' }}
     steps:
       - name: checkout the check tools
         uses: actions/checkout@v6
