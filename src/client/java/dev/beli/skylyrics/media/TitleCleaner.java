@@ -494,6 +494,24 @@ public final class TitleCleaner {
 			Pattern.compile("【([^【】]+)】\\s*〈([^〈〉]+)〉([^〈〉【】]*)"));
 	/** A year in a bracket ("【2024】", "【2024年】"): a tag, no singer. */
 	private static final Pattern YEAR_TAG = Pattern.compile("\\d{4}\\s*年?");
+	/**
+	 * The site, chart or playlist a Chinese upload names in 【】 before the song, in Simplified and Traditional: 抖音 (Douyin), TikTok,
+	 * 快手, the music apps 网易云(音乐), QQ音乐, 酷狗 and 酷我, B站 and bilibili, 热门 (trending), 热歌 (hit songs), 新歌 (new songs), 推荐
+	 * (picks), 华语 (Chinese-language), 经典 (classics), 怀旧 (oldies), 无损 (lossless), 高音质 and Hi-Res, 中文歌曲 (Chinese songs), 车载
+	 * (for the car), DJ, 伤感 (sad), 治愈 (soothing). Add a new tag word here.
+	 */
+	private static final String PLATFORM_WORDS = "抖音|tiktok|快手|网易云(?:音乐)?|網易雲(?:音樂)?|qq音[乐樂]|酷狗(?:音[乐樂])?|酷我(?:音[乐樂])?"
+			+ "|b站|bilibili|[热熱][门門]|[热熱]歌|新歌|推[荐薦]|[华華][语語]|[经經]典|[怀懷][旧舊]|[无無][损損]|高音[质質]|hi-?res|中文歌曲"
+			+ "|[车車][载載]|dj|[伤傷]感|治[愈癒]";
+	/** A place in a chart or a list: "1", "No.1", "TOP10", "#1", "第1名". */
+	private static final String RANK = "\\d+|no\\.?\\s*\\d+|top\\s*\\d+|#\\s*\\d+|第\\s*\\d+\\s*名";
+	/** A bracket of nothing but {@link #PLATFORM_WORDS} and ranks ("抖音", "抖音热歌", "TikTok热门", "2024新歌", "TOP10"): never a singer. */
+	private static final Pattern PLATFORM_TAG = Pattern.compile(
+			"(?i)(?>\\s*[·•|/+&、,，]?\\s*(?:" + PLATFORM_WORDS + "|" + RANK + "))+\\s*"); // atomic: a long run of digits is one rank, not split ways
+	/** One of {@link #PLATFORM_WORDS} inside a longer bracket ("抖音神曲", "华语流行", "DJ Nova"); a Latin one as a whole word. */
+	private static final Pattern PLATFORM_WORD = Pattern.compile("(?i)(?<!\\p{IsLatin})(?:" + PLATFORM_WORDS + ")(?!\\p{IsLatin})");
+	/** How a playlist's or chart's name ends: 金曲, 情歌, 排行榜, 音乐, 合集, 精选, 串烧, 歌单. */
+	private static final Pattern PLAYLIST_END = Pattern.compile("(?:歌|曲|榜|音[乐樂]|合集|精[选選]|串[烧燒]|歌[单單])$");
 	/** The rest after 】 when it is only about the video: "Official MV", "官方完整版", "動態歌詞", "Lyrics", "Lyric Video", "歌词 Lyrics". */
 	private static final Pattern VIDEO_REST = Pattern.compile(
 			"(?i)(?:\\s*(?:official|music|video|lyrics?|mv|m/v|hd|4k|官方版?|正式版?|首播|完整版|高清版?|超清版?|[動动][態态]歌[詞词]版?|歌[詞词]版?))+");
@@ -537,7 +555,7 @@ public final class TitleCleaner {
 				}
 			}
 			if (m == null) {
-				m = frontArtistMarked(title);
+				m = frontArtistMarked(title, channel);
 			}
 			if (m == null) {
 				return markedSongFirst(title, channel);
@@ -561,11 +579,11 @@ public final class TitleCleaner {
 	 * "【Artist】《Song》rest" ({@link #FRONT_ARTIST_MARKED}) when the bracket names a singer, not a tag, and the title has no kana or
 	 * Hangul (Japanese and Korean titles use 【】 for tags and series); else null.
 	 */
-	private static @Nullable Matcher frontArtistMarked(String title) {
+	private static @Nullable Matcher frontArtistMarked(String title, String channel) {
 		for (Pattern marks : FRONT_ARTIST_MARKED) {
 			Matcher m = marks.matcher(title);
 			if (m.matches()) {
-				return namesArtist(m.group(1).strip()) && title.codePoints().noneMatch(TitleCleaner::kanaOrHangul) ? m : null;
+				return namesArtist(m.group(1).strip(), channel) && title.codePoints().noneMatch(TitleCleaner::kanaOrHangul) ? m : null;
 			}
 		}
 		return null;
@@ -573,13 +591,25 @@ public final class TitleCleaner {
 
 	/**
 	 * Whether a bracket in front of the song names its singer: not a tag the title patterns know, a video word
-	 * ({@link #NOISE}, {@link #VIDEO_REST}: "官方", "MV", "4K", "首播"), a year, a series, a cover, or what {@link #namesSong} turns
-	 * down for a song (a version, a theme, a backing track, a Vocaloid voice).
+	 * ({@link #NOISE}, {@link #VIDEO_REST}: "官方", "MV", "4K", "首播"), a year, a series, a cover, what {@link #namesSong} turns
+	 * down for a song (a version, a theme, a backing track, a Vocaloid voice), or a site's, chart's or playlist's tag
+	 * ({@link #PLATFORM_TAG}). Many tags are in no list, so a bracket that only looks like one ({@link #tagLike}) is read as the
+	 * singer only on the channel of that name: a title left unread finds no lyrics, but a wrong artist finds the wrong ones.
 	 */
-	private static boolean namesArtist(String words) {
+	private static boolean namesArtist(String words, String channel) {
 		String bracket = "【" + words + "】";
 		return namesSong(words, "") && !VIDEO_REST.matcher(words).matches() && !YEAR_TAG.matcher(words).matches()
-				&& !NOISE.matcher(bracket).matches() && !COVER_BRACKET.matcher(bracket).matches() && !SERIES_TAG.matcher(words).matches();
+				&& !NOISE.matcher(bracket).matches() && !COVER_BRACKET.matcher(bracket).matches() && !SERIES_TAG.matcher(words).matches()
+				&& !PLATFORM_TAG.matcher(words).matches() && (!tagLike(words) || channelNamesArtist(channel, words));
+	}
+
+	/**
+	 * Whether a bracket looks like a tag no list has: one of {@link #PLATFORM_WORDS} in it ("抖音神曲"), a digit (a rank or a year:
+	 * "热歌TOP 50"), or a playlist's ending ({@link #PLAYLIST_END}: "粤语金曲", "夏日情歌"). Few singers' names do, and those are
+	 * read on their own channel.
+	 */
+	private static boolean tagLike(String words) {
+		return PLATFORM_WORD.matcher(words).find() || words.codePoints().anyMatch(Character::isDigit) || PLAYLIST_END.matcher(words).find();
 	}
 
 	/**
