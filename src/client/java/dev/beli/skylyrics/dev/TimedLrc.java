@@ -24,4 +24,19 @@ final class TimedLrc {
 		}
 		return lrc.toString();
 	}
+
+	/**
+	 * Like {@link #of}, but a line written "a / b" becomes two lines with the same stamp, as lyrics that carry a translation
+	 * are written: the lyrics then join them back into one line, "a / b", of which only "a" is sung.
+	 */
+	static String sameStamp(String arg, int stepMs, long lengthMs) {
+		StringBuilder lrc = new StringBuilder();
+		for (String line : of(arg, stepMs, lengthMs).lines().toList()) {
+			int stamp = line.indexOf(']') + 1;
+			for (String part : line.substring(stamp).split("\\s+/\\s+")) {
+				lrc.append(line, 0, stamp).append(part).append(System.lineSeparator());
+			}
+		}
+		return lrc.toString();
+	}
 }

@@ -24,8 +24,11 @@ import org.junit.jupiter.api.io.TempDir;
  * the whole line's time and the translation is never swept or thrown into the world as if sung.
  */
 class JoinedLineKaraokeTest {
-	/** Made-up words; the translation's letters (K, y, z, j, u, x) are in no other line, to tell them apart when drawn. */
-	private static final String LRC = "[00:10.00]Hello world\n[00:10.00]Kyzzy jux\n[00:14.00]Hello again\n[00:20.00]Hello at last\n";
+	/**
+	 * Made-up words. The original's letters (H, e, l, o, w, r, d) and the translation's (K, y, z, j, u, x) are in no
+	 * other line, to tell them apart when drawn.
+	 */
+	private static final String LRC = "[00:10.00]Hello world\n[00:10.00]Kyzzy jux\n[00:14.00]Snap it\n[00:20.00]Snap it again\n";
 	private static final String ORIGINAL = "Hello world";
 
 	@TempDir
@@ -55,7 +58,7 @@ class JoinedLineKaraokeTest {
 	@Test
 	void aLineWithoutATranslationIsSungWhole() {
 		LyricLine line = joined().get(1);
-		assertEquals("Hello again", line.sungText());
+		assertEquals("Snap it", line.sungText());
 		assertEquals(line.text().length(), line.sungLength());
 		assertEquals(line, new LyricLine(line.timeMs(), line.text()), "a plain line is the same as before");
 		// A romaji matched in keeps the split
@@ -170,6 +173,9 @@ class JoinedLineKaraokeTest {
 			Map<Integer, Integer> after = new HashMap<>(colours.face);
 			assertNotEquals(before.get((int) 'w'), after.get((int) 'w'), "the original's last word is lit");
 			assertNotEquals(before.get((int) 'H'), after.get((int) 'H'), "the original's first word is lit");
+			for (int cp : "Hlrd".codePoints().toArray()) {
+				assertNotEquals(before.get(cp), after.get(cp), "lit: " + Character.toString(cp));
+			}
 			for (int cp : "Kyzjux/".codePoints().toArray()) {
 				assertEquals(before.get(cp), after.get(cp), "not lit: " + Character.toString(cp));
 			}
