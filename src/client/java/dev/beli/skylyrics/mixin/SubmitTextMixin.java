@@ -3,6 +3,7 @@ package dev.beli.skylyrics.mixin;
 import org.spongepowered.asm.mixin.Mixin;
 //? if >=26.4 {
 /*import dev.beli.skylyrics.render.TextAfterWater;
+import dev.beli.skylyrics.util.Guard;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -20,7 +21,10 @@ abstract class SubmitTextMixin {
 	/*@Inject(method = "submitTextPart", at = @At("HEAD"), cancellable = true, require = 0)
 	private void skylyrics$afterWater(com.mojang.blaze3d.vertex.PoseStack pose, net.minecraft.client.gui.Font.DisplayMode mode, int light,
 			net.minecraft.client.renderer.feature.TextFeatureRenderer.Content content, CallbackInfo ci) {
-		if (TextAfterWater.route((net.minecraft.client.renderer.SubmitNodeCollection) (Object) this, pose, mode, light, content)) {
+		// Only while the lyrics submit their words (a flag read first, so every other text makes no guarded call); a failure
+		// leaves the text to vanilla, where water may paint over it, as before
+		net.minecraft.client.renderer.SubmitNodeCollection to = (net.minecraft.client.renderer.SubmitNodeCollection) (Object) this;
+		if (TextAfterWater.submitting() && Guard.test("lyrics text after water", () -> TextAfterWater.route(to, pose, mode, light, content))) {
 			ci.cancel();
 		}
 	}

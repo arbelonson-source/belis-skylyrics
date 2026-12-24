@@ -21,6 +21,11 @@ public final class TextAfterWater {
 	/** True while the lyrics submit their words (on the render thread only). */
 	private static boolean lyrics;
 
+	/** Whether the lyrics are submitting their words right now (render thread). */
+	public static boolean submitting() {
+		return lyrics;
+	}
+
 	/** Runs {@code submit} with the text it submits going after the translucent terrain (on 26.4; elsewhere just runs it). */
 	static void run(Runnable submit) {
 		boolean was = lyrics;
