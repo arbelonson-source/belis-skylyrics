@@ -6,7 +6,8 @@
 #
 # "Hold" is held for 3 s, then "the lantern high" comes quickly; "Over the quiet" comes quickly, then "hill" is held; in the third
 # line "water" comes late, at 19.70 s.
-# lines-held (10.5 s): only "Hold" is lit, part way; before: about half the line. The top bar says the same.
+# lines-held (10.5 s): only "Hold" is lit, part way; before: more than half the line. The top bar's highlight always holds two
+#   words: "Hold the" here; before: "the lantern".
 # lines-fast (12.9 s): "Over the quiet" is all lit and "hill" just started; before: only "Over" or "Over the".
 # world-held (10.6 s): only "Hold" is out; before: "Hold", "the" and "lantern".
 # arc-late_00 .. _04 (19.45 s to 19.85 s): "water" rises in over the shots.
