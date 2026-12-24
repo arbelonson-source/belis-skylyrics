@@ -1213,10 +1213,13 @@ public final class TitleCleaner {
 	 * What joins two artists in a credit; a file's tags often join them with "; " or " / " too ("AB/CD" is one name). A comma
 	 * before "The" is part of a band's name ("Tyler, The Creator"), as in {@link #CREDIT_SPLIT}. Japanese and Chinese credits join
 	 * names with "、" or a full-width comma "，", Arabic ones with "،", and Japanese collaborations with "×" ("Ado × YOASOBI"). The "×"
-	 * only with a space on at least one side: with none ("Nova×Lane") it may be one stylised name's own letter.
+	 * only with a space on at least one side: with none ("Nova×Lane") it may be one stylised name's own letter. Between Chinese,
+	 * Japanese or Korean letters it splits with no space too ("周杰伦×方文山"): those names never hold a "×".
 	 */
+	private static final String CJK_LETTER = "[\\p{IsHan}\\p{IsHiragana}\\p{IsKatakana}\\p{IsHangul}\u30FC]";
 	private static final Pattern CREDIT_JOIN = Pattern.compile(
-			"\\s*(,(?!(?i:\\s*the\\s))|&|;|\u3001|\uFF0C|\u060C|(?<=\\s)\u00D7|\u00D7(?=\\s)|\\bfeat\\.?|\\bft\\.?|\\bx\\b)\\s*|\\s+/\\s+");
+			"\\s*(,(?!(?i:\\s*the\\s))|&|;|\u3001|\uFF0C|\u060C|(?<=\\s)\u00D7|\u00D7(?=\\s)|(?<=" + CJK_LETTER + ")\u00D7(?="
+					+ CJK_LETTER + ")|\\bfeat\\.?|\\bft\\.?|\\bx\\b)\\s*|\\s+/\\s+");
 
 	/**
 	 * First artist only: "A, B & C" -> "A", "A; B" -> "A". A name that starts with one of the joining signs ("&Nova") keeps it: cut there
