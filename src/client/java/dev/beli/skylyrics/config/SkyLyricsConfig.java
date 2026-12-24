@@ -725,10 +725,6 @@ public final class SkyLyricsConfig {
 				bad.add(field.getName());
 				if (field.getName().equals("updates")) {
 					config.updates = Updates.NOTIFY;
-				} else if (field.getName().equals("introSeen")) {
-					config.introSeen = true; // there but unreadable ("yes" typed by hand): no new player, like a damaged file
-				} else if (field.getName().equals("keysMigrated")) {
-					config.keysMigrated = true; // the same: no key move on top of it
 				}
 			}
 		}

@@ -94,16 +94,6 @@ class DamagedFileNotFirstRunTest {
 	}
 
 	@Test
-	void aDamagedTourOrKeyFlagCountsAsDone() throws Exception {
-		Files.writeString(file(), "{\"glow\": 0.4, \"introSeen\": \"yes\", \"keysMigrated\": 3}");
-		SkyLyricsConfig c = load();
-		assertEquals(0.4f, c.glow, 1e-6f, "the rest of the file still reads");
-		assertTrue(c.introSeen, "an unreadable tour flag opens the tour again");
-		assertFalse(KeyMigration.due(c.keysMigrated), "an unreadable key flag moves the library key again");
-		assertTrue(Files.exists(dir.resolve("skylyrics.json.bad")));
-	}
-
-	@Test
 	void aHeldFileThatTurnsOutDamagedStaysNoFirstRun() throws Exception {
 		Files.writeString(file(), "not json");
 		boolean[] held = {true};
