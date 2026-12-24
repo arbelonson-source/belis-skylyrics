@@ -8,11 +8,13 @@
 #  1. lookcode-en-nothing: Paste look pressed with no code on the clipboard: "That isn't a look code" under "Look code",
 #     Retro still picked above it, no Undo paste row.
 #  2. lookcode-en-copied: Dreamy is on; Copy look says "Code copied".
-#  3. lookcode-en-sky-before: Retro in the sky (green Minecraft letters, no painted sky).
+#  3. lookcode-en-sky-before: Retro in the sky (green Minecraft letters, no painted sky). The demo is put at the same line
+#     for both sky pictures: left alone, the second fell in a gap between verses on one version and after the last line on
+#     the other, with no words in the sky.
 #  4. lookcode-en-before: the Look tab with Retro picked (its tile outlined, its name in violet on the right).
 #  5. lookcode-en-pasted: after Paste look: "Look pasted", and an Undo paste row under it with an Undo button.
 #  6. lookcode-en-after: the top of the same tab: Dreamy picked, the Colour card's settings are Dreamy's.
-#  7. lookcode-en-sky-after: Dreamy in the sky (pink handwriting, the nebula).
+#  7. lookcode-en-sky-after: the same line as Dreamy (pink handwriting, the nebula).
 #  8. lookcode-en-back: opened again, Undo paste is still there. lookcode-en-undone: after Undo: "Your old look is back", the
 #     Undo paste row gone. lookcode-en-undone-top: Retro picked again.
 #  9. lookcode-de-*: the same in German at GUI scale 4: "Kopieren" and "Einfügen" side by side inside the card on a line
@@ -87,7 +89,10 @@ set sky OFF
 set skyStrength 0.7
 set size 1
 set animation TYPEWRITER
-sleep 6
+sleep 2
+seek 23
+sleep 4
+where
 shot lookcode-en-sky-before
 gui 1
 sleep 2
@@ -102,7 +107,10 @@ key HOME
 sleep 2
 shot lookcode-en-after
 close
-sleep 6
+sleep 2
+seek 23
+sleep 4
+where
 shot lookcode-en-sky-after
 gui 1
 sleep 2
