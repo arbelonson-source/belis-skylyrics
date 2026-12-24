@@ -159,6 +159,26 @@ class TitleCleanerTest {
 	}
 
 	@Test
+	void aNameThatChangesScriptWithNoGapIsTwoWords() {
+		// NetEase and the lyrics sites write a singer's Latin and Chinese, Japanese or Korean names together, often with no gap
+		assertTrue(TitleCleaner.artistMatches("G.E.M.", "G.E.M.邓紫棋"));
+		assertTrue(TitleCleaner.artistMatches("邓紫棋", "G.E.M.邓紫棋"));
+		assertTrue(TitleCleaner.artistMatches("G.E.M.", "G.E.M邓紫棋"));
+		assertTrue(TitleCleaner.artistMatches("鄧紫棋", "GEM邓紫棋"), "Traditional to Simplified too");
+		assertTrue(TitleCleaner.artistMatches("張天賦", "MC张天赋"));
+		assertTrue(TitleCleaner.artistMatches("MC张天赋", "张天赋"));
+		assertTrue(TitleCleaner.artistMatches("아이유", "IU아이유"), "Hangul");
+		assertTrue(TitleCleaner.artistMatches("Made Up Band", "Made Up Bandさくら"), "Kana");
+		// the whole-name guards stay
+		assertFalse(TitleCleaner.artistMatches("王菲", "王菲菲"));
+		assertFalse(TitleCleaner.artistMatches("Eve", "Steve Nova"));
+		assertFalse(TitleCleaner.artistMatches("Eve", "Steve王"));
+		// Chinese characters next to Kana are one Japanese name, and Kana's long mark "ー" is no gap
+		assertFalse(TitleCleaner.artistMatches("山田", "山田ハナ"));
+		assertFalse(TitleCleaner.artistMatches("パー", "スーパー"));
+	}
+
+	@Test
 	void anArtistWhoseNameStartsWithASeparatorKeepsIt() {
 		assertEquals("&Nova", TitleCleaner.mainArtist("&Nova"));
 		assertEquals("&Nova", TitleCleaner.mainArtist("&Nova, Someone Else"));
