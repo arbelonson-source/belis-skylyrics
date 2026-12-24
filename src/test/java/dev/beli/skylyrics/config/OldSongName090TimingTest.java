@@ -239,6 +239,7 @@ class OldSongName090TimingTest {
 		assertEquals("412", windows.artist());
 		readerFindsIt(windows, "Paper Moon", "");
 	}
+
 	@Test
 	void aVideoInABrowserNotListedThenFindsItsV090Timing() {
 		// v0.9.0 (and v0.8.0) knew no Arc or Zen from Flathub as a browser: the channel was the artist and the title stayed whole
