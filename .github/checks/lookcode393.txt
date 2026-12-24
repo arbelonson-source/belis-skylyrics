@@ -1,8 +1,9 @@
 # Copy look and Paste look in the Look tab's Themes card (Minecraft 1.21.11 and 26.4, the workflow's usual 1280x720).
 #   gh workflow run screenshots.yml --ref main -f version=1.21.11 -f mod_ref=feat/lookCodeG393 -f script=.github/checks/lookcode393.txt -f strict_log=true
 #
-# English at GUI scale 3, then German at GUI scale 4 (320x180, the smallest window the game gives). Everything is pressed
-# from the keyboard: the row under the look picker has the keyboard, and in it the outlined button does.
+# English at GUI scale 3, then German at GUI scale 4 in a 1280x960 window (320x240, the narrowest screen the game gives; a
+# 1280x720 window stops at scale 3, and the first German pictures of this check were 3 for that). Everything is pressed from
+# the keyboard: the row under the look picker has the keyboard, and in it the outlined button does.
 #
 # What to look for:
 #  1. lookcode-en-nothing: Paste look pressed with no code on the clipboard: "That isn't a look code" under "Look code",
@@ -130,7 +131,10 @@ close
 # German at GUI scale 4; Dreamy is still on the clipboard and Retro is on
 lang de_de
 sleep 15
+resize 1280x960
+sleep 1.5
 guiscale 4
+sleep 2
 gui 1
 sleep 3
 shot lookcode-de-before
@@ -152,3 +156,4 @@ close
 lang en_us
 sleep 15
 guiscale 0
+resize 1280x720
