@@ -1,7 +1,17 @@
-# Q-G88: Arc, a long line as two calm arcs (setting arcSplitLong, "Long lines: two arcs"). Made-up lines only.
-# Run: gh workflow run screenshots.yml --ref feat/arcSplitQG88 -f version=1.21.11 -f mod_ref=feat/arcSplitQG88 -f script=.github/checks/arcsplit.txt
-# Compare each *-off with its *-on: two smooth arcs one above the other, one word size, no tilt, nothing past the screen
-# edges, the sung word still lit. ja-romaji-on: the small romaji sits under the lower arc. short-off/on must look the same.
+# Arc, a long line as two calm arcs (setting arcSplitLong, "Long lines: two arcs", off at first). Made-up lines only.
+# Run: gh workflow run screenshots.yml --ref main -f version=1.21.11 -f mod_ref=<branch or commit> -f script=.github/checks/arcsplit.txt -f strict_log=true
+#   (and once with -f version=26.4)
+# The lines are 8 s each, a line leaves 0.15 s before the next one's time; the music is paused and "seek" sets the spot.
+# 1 (xx-off against xx-on, for en, he, ko, ja, de and "usual", an English line of an ordinary length): off: rows of tilted
+#   words of mixed sizes; on: smooth arcs one above the other, one word size, no tilt, nothing past the screen's edges.
+#   xx-on-half: half way through the line: the words of the first arc are out, those not sung yet aren't.
+# 2 (short-off, short-on): a short line, the same with the setting off and on.
+# 3 (ja-romaji-on): the small romaji sits under the lower arc.
+# 4 (stamped-*): a line whose words have their own times. held: the first arc is whole and its last word "lights," lit, the
+#   second arc only has its first word "and", faint. lower: up to "town" in the lower arc, which is lit. last: the whole line,
+#   "asleep" lit.
+# 5 (translation-off, translation-on): a line joined with its translation.
+# 6 (row-en, row-ru, row-de): the switch on the Lyrics tab; ru and de in the smallest window (320 wide): the name isn't cut.
 
 cmd weather clear
 cmd gamerule doDaylightCycle false
@@ -10,54 +20,133 @@ cmd time set midnight
 set placement SKY
 set showRomaji false
 set layout ARC
-look 0 -15
-fastlines 8000 Before the morning came I set a little paper boat on the water in a quiet street, and the face you made when you laughed and said we would meet again is one I still remember now. | 새벽이 오기 전 조용한 골목에서, 작은 종이배를 물 위에 띄우며 "우리 다시 만날 수 있겠지"라고 웃던 너의 옆모습을, 지금도 계속 기억하고 있어. | 夜明け前の静かな街角で、小さな紙の舟を水に浮かべたら、「また会えるよね」と笑った君の横顔を、今もずっと覚えている。 | The water was very still | the end
-romaji a | b | yoake mae no shizuka na machikado de, chiisana kami no fune wo mizu ni ukabetara, "mata aeru yo ne" to waratta kimi no yokogao wo, ima mo zutto oboete iru. | d | e
-music pause
 set arcSplitLong false
-seek 7
+look 0 -15
 sleep 6
+fastlines 8000 Before the morning came I set a little paper boat on the water in a quiet street, and the face you made when you laughed and said we would meet again is one I still remember now. | לפני שהבוקר הגיע הנחתי סירת נייר קטנה על המים ברחוב שקט, ואת הפנים שלך כשצחקת ואמרת שעוד ניפגש אני זוכר גם היום. | 새벽이 오기 전 조용한 골목에서, 작은 종이배를 물 위에 띄우며 "우리 다시 만날 수 있겠지"라고 웃던 너의 옆모습을, 지금도 계속 기억하고 있어. | 夜明け前の静かな街角で、小さな紙の舟を水に浮かべたら、「また会えるよね」と笑った君の横顔を、今もずっと覚えている。 | Bevor der Morgen kam, setzte ich in einer stillen Straße ein kleines Papierboot aufs Wasser, und dein Gesicht, als du lachend sagtest, wir sehen uns wieder, vergesse ich bis heute nicht. | I walked along the river till the lights went out, and all the town was fast asleep | The water was very still | the end
+romaji a | b | c | yoake mae no shizuka na machikado de, chiisana kami no fune wo mizu ni ukabetara, "mata aeru yo ne" to waratta kimi no yokogao wo, ima mo zutto oboete iru. | e | f | g | h
+music pause
+
+# 1: each long line whole, off and on, then half sung
+seek 7.8
+sleep 5
 shot en-off
 set arcSplitLong true
-sleep 3
+sleep 2
 shot en-on
 seek 4
-sleep 3
+sleep 2
 shot en-on-half
 set arcSplitLong false
-seek 15
-sleep 6
+seek 15.8
+sleep 5
+shot he-off
+set arcSplitLong true
+sleep 2
+shot he-on
+seek 11.5
+sleep 2
+shot he-on-half
+set arcSplitLong false
+seek 23.8
+sleep 5
 shot ko-off
 set arcSplitLong true
-sleep 3
+sleep 2
 shot ko-on
-seek 12
-sleep 3
+seek 20
+sleep 2
 shot ko-on-half
 set arcSplitLong false
-seek 23
-sleep 6
+seek 31.8
+sleep 5
 shot ja-off
 set arcSplitLong true
-sleep 3
+sleep 2
 shot ja-on
-seek 20
-sleep 3
+seek 28
+sleep 2
 shot ja-on-half
 set arcSplitLong false
-seek 31
-sleep 6
+seek 39.8
+sleep 5
+shot de-off
+set arcSplitLong true
+sleep 2
+shot de-on
+seek 36
+sleep 2
+shot de-on-half
+set arcSplitLong false
+seek 47.8
+sleep 5
+shot usual-off
+set arcSplitLong true
+sleep 2
+shot usual-on
+
+# 2: a short line
+set arcSplitLong false
+seek 55.8
+sleep 5
 shot short-off
 set arcSplitLong true
-sleep 3
+sleep 2
 shot short-on
-set showRomaji true
-seek 23
-sleep 6
-shot ja-romaji-on
 
-# leave things as they were
-set arcSplitLong false
+# 3: romaji under the lower arc
+set showRomaji true
+seek 31.8
+sleep 5
+shot ja-romaji-on
 set showRomaji false
-set layout WORLD
-music play
+
+# 4: word stamps
+lrc [00:08.00]<00:08.00>I <00:08.30>walked <00:08.70>along <00:09.00>the <00:09.30>river <00:09.80>till <00:10.10>the <00:10.40>lights, <00:13.40>and <00:13.70>all <00:14.00>the <00:14.40>town <00:14.80>beside <00:15.20>it <00:15.60>was <00:16.00>asleep | [00:17.50]End of the made up song
+seek 12.5
+sleep 5
+where
+shot stamped-held
+seek 14.78
+sleep 2
+where
+shot stamped-lower
+seek 16.9
+sleep 2
+where
+shot stamped-last
+
+# 5: a line and its translation
+set arcSplitLong false
+lrc [00:08.00]All of the paper lanterns drift across the river | [00:08.00]Todas las linternas de papel cruzan flotando el río | [00:16.00]End of the made up song
+seek 15.8
+sleep 5
+shot translation-off
+set arcSplitLong true
+sleep 2
+shot translation-on
+
+# 6: the switch
+gui 0
+sleep 3
+search two arcs
+sleep 2
+shot row-en
+close
+lang ru_ru
+sleep 15
+guiscale 4
+gui 0
+sleep 3
+search дуги
+sleep 2
+shot row-ru
+close
+lang de_de
+sleep 15
+gui 0
+sleep 3
+search Bögen
+sleep 2
+shot row-de
+close

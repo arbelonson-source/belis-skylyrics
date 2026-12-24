@@ -45,6 +45,9 @@ class Every090SettingTest {
 	/** Timings are compared song by song: their keys are cleaned on load. */
 	private static final Set<String> NOT_COMPARED = Set.of("songOffsets");
 
+	/** The settings that came after 0.9.0: its file can't name them. A new setting goes here. */
+	private static final Set<String> SINCE_090 = Set.of("arcSplitLong");
+
 	private static String resource(String name) throws Exception {
 		try (InputStream in = Every090SettingTest.class.getResourceAsStream("/upgrade/" + name)) {
 			assertNotNull(in, name);
@@ -110,8 +113,9 @@ class Every090SettingTest {
 	void theFileChangesEverySettingAndOnlyNamesSettings() throws Exception {
 		JsonObject old = JsonParser.parseString(resource("skylyrics-0.9.0.json")).getAsJsonObject();
 		JsonObject defaults = tree(new SkyLyricsConfig());
-		assertEquals(defaults.keySet(), old.keySet(), "the 0.9.0 file names every setting 0.9.0 had (the same as today's), in its order");
-		assertEquals(List.copyOf(defaults.keySet()), List.copyOf(old.keySet()), "in 0.9.0's writer's order");
+		assertTrue(defaults.keySet().containsAll(SINCE_090), "settings that came after 0.9.0: " + SINCE_090);
+		List<String> had = defaults.keySet().stream().filter(k -> !SINCE_090.contains(k)).toList();
+		assertEquals(had, List.copyOf(old.keySet()), "the 0.9.0 file names every setting 0.9.0 had (today's less the ones added since), in its writer's order");
 		for (String key : old.keySet()) {
 			assertFalse(same(defaults.get(key), old.get(key)), key + " is left at its default: it proves nothing");
 		}
