@@ -47,7 +47,6 @@ OUT=$(realpath -m "${OUT:-check-out}")
 SIZE=${SIZE:-1280x720}
 GRAPHICS=${GRAPHICS:-opengl}
 SUMMARY=${GITHUB_STEP_SUMMARY:-/dev/null}
-HERE=$(realpath -m "$(dirname "$0")")
 WORK=$(realpath -m .check)
 # build.gradle.kts: runProductionClient plays 1.21.11 in run-prod and every other version in run-prod-<version>
 if [ "$VER" = 1.21.11 ]; then RUN=$(realpath -m run-prod); else RUN=$(realpath -m "run-prod-$VER"); fi
@@ -181,6 +180,7 @@ for raw in "${LINES[@]}"; do
 done
 
 if [ "${LOADER:-}" = neoforge ]; then
+	HERE=$(realpath -m "$(dirname "$0")")
 	[ "$VER" = 1.21.11 ] || fail "NeoForge is only set up for 1.21.11"
 	[ -z "$RELEASE_JAR" ] || fail "NeoForge plays no release jar"
 	# NeoForge's own loading window needs more of a graphics card than the virtual screen has

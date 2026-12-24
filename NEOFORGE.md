@@ -12,6 +12,7 @@ SkyLyrics error or warning in any log):
 | What | Test game |
 |---|---|
 | Starts; Mods list with icon, version and a working Config button; J and N under "Beli's SkyLyrics" in Key Binds; Arc and Lines in the sky, the aurora, the top bar (below a boss bar too), the settings, the library, the title screen's lyrics, leaving and rejoining a world; the Linux music reader (dbus-java) loads | 51654927715 |
+| The same script on commit d39485d5, with World by day and F3 added: the mod sees where F3's text is, and the bar at the bottom keeps clear of it | 51659226652 |
 | With Jade: World, Lines, the Record card and F3; the top bar sits below Jade's block panel | 51656457710 |
 | With Sodium 0.8.15, Iris 1.10.8 and the Complementary Unbound shader pack: Arc, Lines and World at night and at noon | 51656457702 |
 | With Controlify, on a made-up controller: a new player's tour, then the settings and the library opened and used by its buttons alone (all 20 expected answers came) | 51656457679 |
