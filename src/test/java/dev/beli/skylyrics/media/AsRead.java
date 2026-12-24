@@ -10,16 +10,15 @@ import com.google.gson.JsonObject;
 
 /** The song a reader makes of what a player sends, for tests outside this package (the readers' parsing is package-private). */
 public final class AsRead {
-	static {
-		// A test's folders are on this machine's disk and always answer: a busy test machine never makes one a guess
-		MprisSource.discCheck = new DiscFolderCheck(MprisSource::sameDiscFile, 30_000);
-	}
-
 	private AsRead() {
 	}
 
 	/** The Linux reader's song for a player on {@code busName} ("org.mpris.MediaPlayer2.firefox") that plays this. */
 	public static Track linux(String busName, String title, String artist, String album, String url) {
+		if (MprisSource.discCheck.timeoutMs == DiscFolderCheck.LOOK_TIMEOUT_MS) {
+			// The game's own check: a test's folders are on this machine's disk and always answer, however busy it is
+			MprisSource.discCheck.timeoutMs = 30_000;
+		}
 		Map<String, Variant<?>> meta = Map.of(
 				"xesam:title", new Variant<>(title),
 				"xesam:artist", new Variant<>(new String[] {artist}, "as"),
