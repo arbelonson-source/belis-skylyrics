@@ -19,7 +19,7 @@ sleep 6
 
 guiscale 3
 music play
-gui 0
+gui 3
 sleep 3
 shot headerplay283-playing-g3
 music pause
@@ -30,7 +30,7 @@ sleep 1
 
 guiscale 2
 music play
-gui 0
+gui 3
 sleep 3
 shot headerplay283-playing-g2
 music pause
@@ -42,7 +42,7 @@ sleep 1
 guiscale 3
 songcover screenshots/headerplay283-playing-g3.png
 music play
-gui 0
+gui 3
 sleep 3
 shot headerplay283-dark-playing
 music pause
