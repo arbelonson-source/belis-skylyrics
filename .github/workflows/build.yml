@@ -33,7 +33,7 @@ jobs:
           EVENT: ${{ github.event_name }}
           REF: ${{ github.ref }}
         run: |
-          changed=$(git diff --name-only origin/main...HEAD) || changed='?'
+          changed=$(git diff --name-only --no-renames origin/main...HEAD) || changed='?'
           echo "$changed"
           os=$(bash .github/scripts/build-systems.sh "$EVENT" "$REF" <<< "$changed")
           echo "os=$os" | tee -a "$GITHUB_OUTPUT"

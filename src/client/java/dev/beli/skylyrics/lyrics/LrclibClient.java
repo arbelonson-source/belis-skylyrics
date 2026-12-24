@@ -205,7 +205,9 @@ public final class LrclibClient implements LyricsSource {
 		// is often like that), so then several artists sharing the title also count as no match
 		boolean titleOnly = artist.isEmpty();
 		String main = TitleCleaner.mainArtist(artist);
-		// "Bob Dylan, The Band" may be two artists: a song listed under the first one alone is asked for last, and only as theirs
+		// "Bob Dylan, The Band" may be two artists: a song listed under the first one alone is asked for last, and only as theirs.
+		// Never when anything by the whole credit was found, even untimed: "Tyler, The Creator" is one, and another Tyler's timed
+		// song must not replace his words, nor a busy site's answer to that last search lose them
 		String first = TitleCleaner.beforeCommaThe(artist);
 		Predicate<String> byMain = TitleCleaner.key(main).isEmpty() ? null : found -> TitleCleaner.artistMatches(main, found);
 		Predicate<String> byFirst = found -> TitleCleaner.creditedFirst(first, found);
@@ -221,7 +223,7 @@ public final class LrclibClient implements LyricsSource {
 		if (best == null) {
 			best = searchBest(Map.of("q", (title + " " + main).trim()), seconds, title, byMain, titleOnly, far, wanted);
 		}
-		if (best == null && !first.isEmpty()) {
+		if (best == null && weakExact == null && far[0] == null && !first.isEmpty()) {
 			best = searchBest(Map.of("track_name", title, "artist_name", first), seconds, title, byFirst, false, far, wanted);
 		}
 		if (best == null && weakExact == null) {
@@ -233,7 +235,7 @@ public final class LrclibClient implements LyricsSource {
 				if (best == null) {
 					best = searchBest(Map.of("q", (bare + " " + main).trim()), seconds, title, byMain, titleOnly, far, wanted);
 				}
-				if (best == null && !first.isEmpty()) {
+				if (best == null && far[0] == null && !first.isEmpty()) {
 					best = searchBest(Map.of("track_name", bare, "artist_name", first), seconds, title, byFirst, false, far, wanted);
 				}
 			}
