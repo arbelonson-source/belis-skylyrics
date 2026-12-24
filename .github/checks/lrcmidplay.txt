@@ -1,0 +1,107 @@
+# A .lrc saved beside a song while the song plays (Q-G388, J100 and J115). Needs a music player: run it with
+# .github/scripts/player-check.sh lrcmidplay, which gives the first two songs a saved answer of a lyrics site (made-up words),
+# saves the .lrc files after the pictures named below, and takes them away again before the next song.
+#
+# 1. "VLC Fixture Song": the site's lyrics are on show (lrcmid-1-site); VLC.lrc with the very same lines is saved after
+#    lrcmid-1-row: the line goes on as it was (lrcmid-1-file) and the Lyrics row now says it is from the file (-1-filerow)
+# 2. "Second Fixture Song": the site's lyrics (lrcmid-2-site); "VLC.Lrc" (that spelling) with other words is saved after
+#    lrcmid-2-row: the file's words take over by themselves within a few seconds (lrcmid-2-file, -2-filerow)
+# 3. "Third Fixture Song": nothing on the sites (lrcmid-3-none, -3-row); VLC.lrc is saved after lrcmid-3-row and shows
+#    by itself, no Retry pressed (lrcmid-3-file, -3-filerow)
+# The "where" lines, one a second after each save, say in the log how long it took.
+set barLyrics true
+set nowPlayingHud true
+set hudOnlyOnChange false
+cmd time set midnight
+cmd weather clear
+guiscale 3
+look 0 -20
+sleep 4
+where
+expect 'Harbour lamp
+shot lrcmid-1-site
+gui 2
+sleep 2
+shot lrcmid-1-row
+close
+sleep 1
+where
+sleep 1
+where
+sleep 1
+where
+sleep 1
+where
+sleep 1
+where
+sleep 1
+where
+sleep 1
+where
+sleep 1
+where
+expect 'Harbour lamp
+shot lrcmid-1-file
+gui 2
+sleep 2
+shot lrcmid-1-filerow
+close
+sleep 9
+where
+expect 'Second site
+shot lrcmid-2-site
+gui 2
+sleep 2
+shot lrcmid-2-row
+close
+sleep 1
+where
+sleep 1
+where
+sleep 1
+where
+sleep 1
+where
+sleep 1
+where
+sleep 1
+where
+sleep 1
+where
+sleep 1
+where
+expect 'Copper kite
+shot lrcmid-2-file
+gui 2
+sleep 2
+shot lrcmid-2-filerow
+close
+sleep 14
+where
+shot lrcmid-3-none
+gui 2
+sleep 2
+shot lrcmid-3-row
+close
+sleep 1
+where
+sleep 1
+where
+sleep 1
+where
+sleep 1
+where
+sleep 1
+where
+sleep 1
+where
+sleep 1
+where
+sleep 1
+where
+expect 'Velvet teapot
+shot lrcmid-3-file
+gui 2
+sleep 2
+shot lrcmid-3-filerow
+close

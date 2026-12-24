@@ -1,0 +1,49 @@
+# The Music tab's Now playing card with a Linux player that can't skip or seek (Q-G388, J118), GUI scale 3. Needs a music player:
+# run it with .github/scripts/player-check.sh cantskip, which changes what the player says it can do after some of the pictures
+# named below, and checks at the end which controls the player was really asked for.
+#
+# 1. cantskip-neither, -neither-hover, -neither-keys: both skips hollow and dim (◁◁ and ▷▷); the mouse on Next lights nothing;
+#    clicks on both and on the bar, and Left and Right with the keyboard on the card, reach the player as nothing at all
+# 2. cantskip-no-previous: only ◁◁ is hollow, ▶▶ is filled; a click on Next is sent (one Next)
+# 3. cantskip-no-next: only ▷▷ is hollow
+# 4. cantskip-both: both filled; Right on the card is sent (a second Next), and a click on the bar (one seek)
+guiscale 3
+look 0 -20
+gui 2
+sleep 4
+shot cantskip-neither
+hover 388 78
+sleep 1
+shot cantskip-neither-hover
+click 388 78
+click 348 78
+click 280 97
+sleep 1
+key tab
+key tab
+key tab
+key tab
+sleep 0.5
+key right
+expect sent key right to SkyLyricsScreen
+key left
+expect sent key left to SkyLyricsScreen
+sleep 2
+shot cantskip-neither-keys
+sleep 7
+shot cantskip-no-previous
+click 348 78
+click 388 78
+sleep 2
+shot cantskip-no-previous-done
+sleep 7
+shot cantskip-no-next
+sleep 7
+shot cantskip-both
+key right
+expect sent key right to SkyLyricsScreen
+click 280 97
+sleep 2
+shot cantskip-both-done
+key escape
+expect sent key escape to SkyLyricsScreen
