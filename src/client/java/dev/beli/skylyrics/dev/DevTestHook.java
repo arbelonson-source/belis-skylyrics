@@ -596,6 +596,17 @@ public final class DevTestHook {
 	// "lrc [00:08.00]<00:08.00>a <00:11.00>b | [00:12.00]c": raw LRC lines, given as written (enhanced LRC's word stamps
 	// too), cut at "|". Made-up test phrases only, never real lyrics.
 
+	/**
+	 * "lrclib {json}": shows what this LRCLIB answer would (one song's JSON on one line, with "hasWordSync" and "lyricsfile"
+	 * for word times), and logs how many of its lines are timed word by word. Made-up answers only, never real lyrics.
+	 */
+	private static void lrclib(String arg) {
+		SkyLyricsClient.get().lyrics().swapAnswerForTest(arg);
+		dev.beli.skylyrics.lyrics.Lyrics shown = SkyLyricsClient.get().lyrics().lyrics();
+		long timed = java.util.stream.IntStream.range(0, shown.lines().size()).filter(shown::wordTimed).count();
+		SkyLyricsClient.LOG.info("Test hook: lrclib answer with {} lines, {} timed word by word", shown.lines().size(), timed);
+	}
+
 	/** "fastlines ms a | b | c": like "lines", but one line every {@code ms} milliseconds (fast songs, rap). */
 	private static void fastLines(String arg) {
 		String[] stepAndLines = arg.split("\\s+", 2);
@@ -1355,6 +1366,7 @@ public final class DevTestHook {
 				case "translated" -> translated(arg);
 				case "fastlines" -> fastLines(arg);
 				case "lrc" -> swapLyrics(LrcParser.parseSynced(String.join("\n", arg.split("\\s*\\|\\s*"))));
+				case "lrclib" -> lrclib(arg);
 			case "plain" -> plain(arg);
 				case "uncap" -> {
 					client.options.enableVsync().set(false);

@@ -1,0 +1,78 @@
+# LRCLIB's word times (feat/lyricsfileG391): an answer with "hasWordSync" and a "lyricsfile" lights and throws each word when it
+# is sung. The same made-up lines at the same times as wordstamps284.txt, but as LRCLIB sends them, so the "timed" pictures here
+# must look like that check's; the "before" ones show the same answer with hasWordSync false, which is what every version
+# without this branch makes of it (words spread over the line by letter count).
+# Run: gh workflow run screenshots.yml --ref main -f version=1.21.11 -f mod_ref=feat/lyricsfileG391 -f script=.github/checks/lrclibwords391.txt -f strict_log=true
+#
+# "Hold" is held for 3 s, then "the lantern high" comes quickly; "Over the quiet" comes quickly, then "hill" is held; in the third
+# line "water" comes late, at 19.70 s.
+# lines-held (10.5 s): only "Hold" is lit, part way; before: about half the line. The top bar says the same.
+# lines-fast (12.9 s): "Over the quiet" is all lit and "hill" just started; before: only "Over" or "Over the".
+# world-held (10.6 s): only "Hold" is out; before: "Hold", "the" and "lantern".
+# arc-late_00 .. _04 (19.45 s to 19.85 s): "water" rises in over the shots.
+
+cmd weather clear
+cmd time set midnight
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+set karaoke true
+set nowPlayingHud true
+set hudOnlyOnChange false
+lrclib {"trackName": "Made up", "artistName": "Nobody", "duration": 90.0, "instrumental": false, "hasWordSync": false, "plainLyrics": null, "syncedLyrics": "[00:08.00]Hold the lantern high\n[00:12.00]Over the quiet hill\n[00:16.00]Down by the water\n[00:20.00]End of the made up song", "lyricsfile": "version: '1.0'\nmetadata:\n  title: Made up\n  artist: Nobody\n  instrumental: false\nlines:\n- text: Hold the lantern high\n  start_ms: 8000\n  end_ms: 12000\n  words:\n  - text: 'Hold '\n    start_ms: 8000\n  - text: 'the '\n    start_ms: 11000\n  - text: 'lantern '\n    start_ms: 11200\n  - text: high\n    start_ms: 11400\n- text: Over the quiet hill\n  start_ms: 12000\n  end_ms: 16000\n  words:\n  - text: 'Over '\n    start_ms: 12000\n  - text: 'the '\n    start_ms: 12200\n  - text: 'quiet '\n    start_ms: 12400\n  - text: hill\n    start_ms: 12800\n- text: Down by the water\n  start_ms: 16000\n  end_ms: 20000\n  words:\n  - text: 'Down '\n    start_ms: 16000\n  - text: 'by '\n    start_ms: 16500\n  - text: 'the '\n    start_ms: 17000\n  - text: water\n    start_ms: 19700\n- text: End of the made up song\n  start_ms: 20000\nplain: |-\n  Hold the lantern high\n  Over the quiet hill\n"}
+expect Test hook: lrclib answer with 4 lines, 0 timed word by word
+set layout LINES
+set animation FADE
+look 0 -22
+sleep 6
+
+# As before this branch: Lines, then World
+seek 8
+sleep 2.5
+where
+shot before-lines-held
+seek 12
+sleep 0.9
+where
+shot before-lines-fast
+set layout WORLD
+look 0 8
+sleep 4
+seek 8
+sleep 2.6
+where
+shot before-world-held
+
+# With the word times
+lrclib {"trackName": "Made up", "artistName": "Nobody", "duration": 90.0, "instrumental": false, "hasWordSync": true, "plainLyrics": null, "syncedLyrics": "[00:08.00]Hold the lantern high\n[00:12.00]Over the quiet hill\n[00:16.00]Down by the water\n[00:20.00]End of the made up song", "lyricsfile": "version: '1.0'\nmetadata:\n  title: Made up\n  artist: Nobody\n  instrumental: false\nlines:\n- text: Hold the lantern high\n  start_ms: 8000\n  end_ms: 12000\n  words:\n  - text: 'Hold '\n    start_ms: 8000\n  - text: 'the '\n    start_ms: 11000\n  - text: 'lantern '\n    start_ms: 11200\n  - text: high\n    start_ms: 11400\n- text: Over the quiet hill\n  start_ms: 12000\n  end_ms: 16000\n  words:\n  - text: 'Over '\n    start_ms: 12000\n  - text: 'the '\n    start_ms: 12200\n  - text: 'quiet '\n    start_ms: 12400\n  - text: hill\n    start_ms: 12800\n- text: Down by the water\n  start_ms: 16000\n  end_ms: 20000\n  words:\n  - text: 'Down '\n    start_ms: 16000\n  - text: 'by '\n    start_ms: 16500\n  - text: 'the '\n    start_ms: 17000\n  - text: water\n    start_ms: 19700\n- text: End of the made up song\n  start_ms: 20000\nplain: |-\n  Hold the lantern high\n  Over the quiet hill\n"}
+expect Test hook: lrclib answer with 4 lines, 3 timed word by word
+set layout LINES
+look 0 -22
+sleep 4
+seek 8
+sleep 2.5
+where
+shot timed-lines-held
+seek 12
+sleep 0.9
+where
+shot timed-lines-fast
+set layout WORLD
+look 0 8
+sleep 4
+seek 8
+sleep 2.6
+where
+shot timed-world-held
+
+# Arc just before the line at 16 s leaves (the line is placed where you look as it starts, so seek before it)
+set layout ARC
+set showNext false
+look 0 -20
+sleep 2
+seek 15.5
+sleep 2
+seek 19.45
+where
+burst arc-late 5 100
+sleep 1
+quit

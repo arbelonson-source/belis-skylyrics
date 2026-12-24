@@ -864,4 +864,110 @@ class LrclibClientTest {
 		client.find(new Track("(2011 Remaster)", "Made Up Band", "Made Up Album", 200_000, "", "spotify"));
 		assertEquals(2, asked.stream().filter(a -> a.endsWith("/search")).count(), "the two usual searches only");
 	}
+
+	// LRCLIB's word times ("hasWordSync" and "lyricsfile")
+
+	/** A copy with word times: {@code file} is its lyricsfile, {@code synced} its synced lyrics as LRCLIB makes them from it. */
+	private static String wordTimed(String synced, String file) {
+		com.google.gson.JsonObject o = com.google.gson.JsonParser.parseString(hit("A Made-Up Song", 200, "x", "plain words", false)).getAsJsonObject();
+		o.addProperty("syncedLyrics", synced);
+		o.addProperty("hasWordSync", true);
+		o.addProperty("lyricsfile", file);
+		return o.toString();
+	}
+
+	private static final String LANTERN = "[00:08.00]Hold the lantern high \n[00:12.00]Over the quiet hill\n[00:16.00]";
+
+	@Test
+	void wordTimesComeWithTheExactHit() throws Exception {
+		getCode = 200;
+		getBody = wordTimed(LANTERN, LyricsfileTest.SERVER_STYLE);
+		LrclibClient.Result r = client.find(TRACK);
+		assertEquals("plain words", r.plain());
+		Lyrics lyrics = LyricsService.parse(r, 200_000);
+		assertEquals(List.of("Hold the lantern high", "Over the quiet hill", ""), lyrics.lines().stream().map(LyricLine::text).toList());
+		assertEquals(List.of(8_000L, 12_000L, 16_000L), lyrics.lines().stream().map(LyricLine::timeMs).toList());
+		assertTrue(lyrics.wordTimed(0) && lyrics.wordTimed(1), "timed by its words");
+		// "the" is sung at 11 s: letter count would have been there after a second
+		assertEquals(11_000, lyrics.sungAt(0, 5, 21));
+		assertEquals(12_800, lyrics.sungAt(1, 15, 19));
+	}
+
+	@Test
+	void wordTimesComeWithASearchHit() throws Exception {
+		searchBody = "[" + wordTimed(LANTERN, LyricsfileTest.SERVER_STYLE) + "]";
+		assertTrue(LyricsService.parse(client.find(TRACK), 200_000).wordTimed(0));
+	}
+
+	/** Whatever is odd about the word times, the synced lyrics are shown as they always were. */
+	@Test
+	void oddWordTimesLeaveTheSyncedLyricsAsTheyAre() throws Exception {
+		getCode = 200;
+		String good = LyricsfileTest.SERVER_STYLE;
+		String[][] odd = {
+				{LANTERN, good.replace("'1.0'", "'2.0'")},
+				{LANTERN, good.substring(0, 400)},
+				{LANTERN, "not a file"},
+				{LANTERN, ""},
+				{LANTERN, good.replace("text: 'lantern '", "text: 'candle '")},
+				{LANTERN, good.replace("text: 'lantern '", "text: 'lantern'")},
+				{LANTERN, good.replace("start_ms: 12000", "start_ms: 13000")},
+				{LANTERN + "\n[00:20.00]One line more", good},
+				{"[offset:+500]\n" + LANTERN, good},
+				{"Words with no stamps", good}};
+		for (String[] o : odd) {
+			getBody = wordTimed(o[0], o[1]);
+			searchBody = "[" + getBody + "]";
+			assertEquals(o[0], client.find(TRACK).synced(), o[1]);
+		}
+		// Not said to have word times, or something else than text
+		getBody = wordTimed(LANTERN, good).replace("\"hasWordSync\":true", "\"hasWordSync\":false");
+		assertEquals(LANTERN, client.find(TRACK).synced());
+		getBody = wordTimed(LANTERN, "FILE").replace("\"FILE\"", "{\"lines\":[]}");
+		assertEquals(LANTERN, client.find(TRACK).synced());
+		getBody = wordTimed(LANTERN, "FILE").replace("\"FILE\"", "null");
+		assertEquals(LANTERN, client.find(TRACK).synced());
+	}
+
+	/** An instrumental's file, or one of only word times: with no synced lyrics beside it there is nothing to check it against. */
+	@Test
+	void wordTimesWithoutSyncedLyricsAreNotUsed() throws Exception {
+		getCode = 200;
+		getBody = wordTimed("", LyricsfileTest.SERVER_STYLE);
+		assertNull(client.find(TRACK).synced());
+	}
+
+	@Test
+	void creditLinesTimedWordByWordAreNotSungEither() throws Exception {
+		getCode = 200;
+		String credits = "- start_ms: 0\n  words:\n  - text: '作词 '\n    start_ms: 0\n  - text: ': Somebody'\n    start_ms: 500\n";
+		getBody = wordTimed("[00:00.00]作词 : Somebody\n" + LANTERN, LyricsfileTest.SERVER_STYLE.replace("lines:\n", "lines:\n" + credits));
+		Lyrics lyrics = LyricsService.parse(client.find(TRACK), 200_000);
+		assertEquals("Hold the lantern high", lyrics.get(0).text());
+		assertTrue(lyrics.wordTimed(0));
+	}
+
+	/** The saved file is an ordinary one with word stamps in its LRC text: read back, the words keep their times. */
+	@Test
+	void wordTimesAreKeptInTheSavedFile(@org.junit.jupiter.api.io.TempDir java.nio.file.Path cache) throws Exception {
+		getCode = 200;
+		getBody = wordTimed(LANTERN, LyricsfileTest.SERVER_STYLE);
+		LrclibClient.Result found = client.find(TRACK);
+		java.nio.file.Path file = cache.resolve("song.json");
+		LyricsService.writeCache(file, LyricsService.CacheEntry.of(found));
+		LyricsService.CacheEntry saved = new com.google.gson.Gson().fromJson(java.nio.file.Files.readString(file), LyricsService.CacheEntry.class);
+		Lyrics read = LyricsService.parse(saved.result(), 200_000);
+		assertTrue(read.sameWords(LyricsService.parse(found, 200_000)));
+		assertTrue(read.wordTimed(0));
+	}
+
+	@Test
+	void romajiStillFindsItsLineByTime() throws Exception {
+		getCode = 200;
+		String lines = "- start_ms: 1007\n  words:\n  - text: 紙の\n    start_ms: 1007\n  - text: 舟\n    start_ms: 2000\n";
+		getBody = wordTimed("[00:01.00]紙の舟", "version: '1.0'\nlines:\n" + lines);
+		Lyrics lyrics = LyricsService.parse(client.find(TRACK).withRomaji("[00:01.00]kami no fune"), 200_000);
+		assertEquals("kami no fune", lyrics.get(0).romaji());
+		assertTrue(lyrics.wordTimed(0));
+	}
 }

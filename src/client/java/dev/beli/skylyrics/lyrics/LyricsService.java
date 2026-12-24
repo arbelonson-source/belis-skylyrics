@@ -261,6 +261,12 @@ public final class LyricsService {
 		}
 	}
 
+	/** Dev test hook only: swaps the shown lyrics for what this LRCLIB answer (one song's JSON) gives. */
+	public void swapAnswerForTest(String json) {
+		LrclibClient.Result answer = LrclibClient.toResult(com.google.gson.JsonParser.parseString(json).getAsJsonObject());
+		swapLyricsForTest(parse(answer, current.track.lengthMs()));
+	}
+
 	public Track track() {
 		return current.track;
 	}

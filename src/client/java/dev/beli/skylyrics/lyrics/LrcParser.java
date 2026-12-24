@@ -82,6 +82,11 @@ public final class LrcParser {
 		return LEADING.matcher(line).replaceFirst("");
 	}
 
+	/** {@code line} without the word stamps of "enhanced" LRC. */
+	static String withoutWordStamps(String line) {
+		return line.indexOf('<') < 0 ? line : WORD_TIME.matcher(line).replaceAll("");
+	}
+
 	/** A whole line that is only notes, blanks or a marker like "(Instrumental)" or "[Chorus]": it has no sung words. */
 	static boolean isMarkerOnly(String text) {
 		text = FORMAT.matcher(text).replaceAll("");
@@ -450,7 +455,7 @@ public final class LrcParser {
 	}
 
 	/** Lower-case letters and digits only, so a copy in another case or spacing still matches. */
-	private static String lettersOnly(String text) {
+	static String lettersOnly(String text) {
 		StringBuilder b = new StringBuilder(text.length());
 		text.codePoints().filter(Character::isLetterOrDigit).forEach(cp -> b.appendCodePoint(Character.toLowerCase(cp)));
 		return b.toString();
