@@ -74,10 +74,8 @@ class HeldAtStartTest {
 		SkyLyricsConfig none = SkyLyricsConfig.load(file, SafeFile::readText, 3, 0);
 		assertFalse(none.introSeen);
 		assertTrue(KeyMigration.due(none.keysMigrated));
-		Files.writeString(file, "");
-		SkyLyricsConfig empty = SkyLyricsConfig.load(file, SafeFile::readText, 3, 0);
-		assertFalse(empty.introSeen);
-		assertTrue(KeyMigration.due(empty.keysMigrated));
+		// An empty file is no new player: the game never writes one (saves go through a temp file), so it is a save cut
+		// short and the player has been here before (DamagedFileNotFirstRunTest)
 	}
 
 	@Test

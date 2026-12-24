@@ -509,7 +509,7 @@ public final class SkyLyricsConfig {
 			return blocked;
 		}
 		if (text.strip().isEmpty() || text.equals("\uFEFF")) {
-			return damagedStart(); // nothing in it (usually a save cut short): no copy to keep, but never an install without a clear yes
+			return damagedStart(); // nothing in it (a save cut short: the game never writes an empty file): no copy to keep
 		}
 		try {
 			Parsed parsed = parse(text);
@@ -527,13 +527,23 @@ public final class SkyLyricsConfig {
 	}
 
 	/**
-	 * Defaults for a settings file that is there but unusable. The player's update choice is lost with it, and the default
-	 * (download and install) is for a new player: this one gets "tell me" instead, so a damaged file never turns on
-	 * installing by itself.
+	 * Defaults for a settings file that is there but unusable (empty, cut off, not JSON, not text, far too big). The settings
+	 * are lost with it, but the player isn't new: see {@link #notNew}.
 	 */
 	private static SkyLyricsConfig damagedStart() {
-		SkyLyricsConfig cfg = new SkyLyricsConfig();
+		return notNew(new SkyLyricsConfig());
+	}
+
+	/**
+	 * Defaults made fit for a player whose settings file was there but couldn't be read. The update default (download and
+	 * install) is for a new player: this one gets "tell me", so a damaged file never turns on installing by itself. And a
+	 * file only exists once SkyLyrics has run, so no first-run tour and no one-time library key move on top of the loss
+	 * (only a missing file is a first run).
+	 */
+	private static SkyLyricsConfig notNew(SkyLyricsConfig cfg) {
 		cfg.updates = Updates.NOTIFY;
+		cfg.introSeen = true;
+		cfg.keysMigrated = true;
 		return cfg;
 	}
 
@@ -661,8 +671,7 @@ public final class SkyLyricsConfig {
 		java.util.List<String> bad = new java.util.ArrayList<>();
 		JsonObject json = readObject(text);
 		if (json == null) {
-			config.updates = Updates.NOTIFY; // the player's choice is lost with the file: see damagedStart()
-			return new Parsed(config, bad, true);
+			return new Parsed(notNew(config), bad, true); // the player's choices are lost with the file, but not that they were here
 		}
 		for (var field : SkyLyricsConfig.class.getDeclaredFields()) {
 			int mods = field.getModifiers();
@@ -716,6 +725,10 @@ public final class SkyLyricsConfig {
 				bad.add(field.getName());
 				if (field.getName().equals("updates")) {
 					config.updates = Updates.NOTIFY;
+				} else if (field.getName().equals("introSeen")) {
+					config.introSeen = true; // there but unreadable ("yes" typed by hand): no new player, like a damaged file
+				} else if (field.getName().equals("keysMigrated")) {
+					config.keysMigrated = true; // the same: no key move on top of it
 				}
 			}
 		}
