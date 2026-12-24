@@ -986,6 +986,45 @@ class TitleCleanerTest {
 	}
 
 	@Test
+	void aPlatformOrChartTagBeforeTitleMarksNamesNoArtist() {
+		// Chinese uploads put the site, the chart or the playlist it came from in 【】 before the song: not a singer
+		for (String tag : new String[] {"抖音", "TikTok", "快手", "网易云", "網易雲", "网易云音乐", "網易雲音樂", "QQ音乐", "QQ音樂", "酷狗", "酷狗音乐", "酷我",
+				"B站", "bilibili", "热门", "熱門", "热歌", "熱歌", "新歌", "推荐", "推薦", "华语", "華語", "经典", "經典", "怀旧", "懷舊", "无损", "無損",
+				"Hi-Res", "抖音热歌", "抖音熱歌", "中文歌曲", "车载", "車載", "DJ", "伤感", "傷感", "治愈", "治癒", "1", "No.1", "NO.1", "TOP10", "Top 10",
+				"第1名", "抖音 热歌", "2024新歌", "TikTok热门"}) {
+			String title = "【" + tag + "】《夜灯》MV";
+			Track t = TitleCleaner.clean(track(title, "x", "firefox"));
+			assertEquals("x", t.artist(), title);
+			assertEquals(title, t.title());
+		}
+		// a bracket that looks like a tag though no list has it (a site's or chart's word in it, a number, or a playlist's ending
+		// like 金曲, 情歌, 排行榜): unread too unless the channel names it
+		for (String tag : new String[] {"抖音神曲", "华语流行", "粤语金曲", "夏日情歌", "经典老歌", "热歌排行榜", "DJ Nova", "Nova 2"}) {
+			String title = "【" + tag + "】《夜灯》MV";
+			Track t = TitleCleaner.clean(track(title, "x", "firefox"));
+			assertEquals("x", t.artist(), title);
+			assertEquals(title, t.title());
+		}
+		// on the channel of that name it is the singer's
+		Track dj = TitleCleaner.clean(track("【DJ Nova】《夜灯》MV", "DJ Nova", "firefox"));
+		assertEquals("DJ Nova", dj.artist());
+		assertEquals("夜灯", dj.title());
+		Track numbered = TitleCleaner.clean(track("【Nova 2】《夜灯》MV", "Nova 2 Official", "firefox"));
+		assertEquals("Nova 2", numbered.artist());
+		assertEquals("夜灯", numbered.title());
+		// a listed tag stays a tag even on a channel that holds its name
+		Track site = TitleCleaner.clean(track("【抖音】《夜灯》MV", "抖音热歌榜", "firefox"));
+		assertEquals("【抖音】《夜灯》MV", site.title());
+		// a singer whose name only shares a character with a tag word is still read, on any channel
+		for (String name : new String[] {"热狗", "新裤子", "曲婉婷", "李明", "Nova Lane"}) {
+			String title = "【" + name + "】《夜灯》MV";
+			Track t = TitleCleaner.clean(track(title, "x", "firefox"));
+			assertEquals(name, t.artist(), title);
+			assertEquals("夜灯", t.title(), title);
+		}
+	}
+
+	@Test
 	void portugueseAndSpanishVideoWordsAreDropped() {
 		for (String tag : new String[] {"(Clipe Oficial)", "(Videoclipe Oficial)", "(Clipe)", "(Videoclip Oficial)", "(Video Oficial)",
 				"(Vídeo Oficial)", "[CLIPE OFICIAL]", "(Áudio Oficial)", "| Clipe Oficial", "- Videoclip Oficial", "(Videoclip)"}) {
