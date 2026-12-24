@@ -1,91 +1,77 @@
-# NeoForge feasibility (Minecraft 1.21.11 only, this branch never lands)
+# NeoForge beta (Minecraft 1.21.11 only)
 
-## Summary (2026-12-08, queue item Q-G66)
+## Summary (2026-12-24, queue item Q-G390)
 
-**Verdict: a NeoForge port is much cheaper than "weeks".** The shared code compiles for NeoForge with only small, local
-changes, and a 1.21.11 jar builds. The built jar has **never been run in a real install** (for the test games see
-open point 1).
+**The 1.21.11 beta works in a real NeoForge install, and it holds everything on main up to batch 286. It is not released:
+that is the owner's decision (D35).** Players get it as `belis-skylyrics-<version>+1.21.11-neoforge.jar`, with the two
+dbus-java libraries for Linux players inside.
 
-How far the goals got:
+What works, seen in test games with the built jar in the `mods` folder of a real NeoForge 21.11.48 client:
 
-- (a) the NeoForge jar compiles: **yes** (`belis-skylyrics-0.9.0+1.21.11-neoforge.jar`, dbus-java nested inside).
-- (b) the common code compiles for both loaders: **yes**. The shared tests pass on the NeoForge node (Q-O15, 2026-12-08):
-  4,580 run, 25 skipped, none failing (how, under "Tests on the NeoForge node"). The updater's tests and the
-  Fabric-only ones are left out there. The mixin test classes pass against NeoForge's patched Minecraft classes, so
-  every mixin target exists.
-- (c) entry point, sky and HUD drawing, key bindings through NeoForge events: **written and compiling** (see open point 1 for what was seen in a game).
-- (d) the settings screen from the Mods list's Config button: **written and compiling** (see open point 1 for what was seen in a game).
-- (e) Fabric build of all 9 versions: **green**, with main up to batch 240 merged in. `./gradlew build --continue`
-  through remote.sh on builder-48gb (commit cbc90950, 2026-12-08 10:15, 12 min): all 9 Fabric versions (4,753 to 4,756
-  tests each) and the NeoForge node, no failures. Fabric behaviour was not checked in a test game.
+@@SEEN@@
 
-Refreshed 2026-12-10 (Q-G75): main up to batch 248 merged in (Minecraft 26.4, Japanese, Chinese and Korean, CJK line
-breaks, the new test-game inputs). `./gradlew build` through remote.sh (commit 87812bcb): all 10 Fabric versions (4,770
-to 4,774 tests each) and the NeoForge node (4,600), no failures. No NeoForge code had to change; the only gap was the
-branch's own language line in the three new languages. The jar holds all 21. `-f lang=` and `-f new_player=true` work
-with `-f loader=neoforge` (a new player gets no quick play). No test game since this merge.
+Seen on 2026-12-08 and 2026-12-11, before main's batches 262 to 286, and not played again since unless listed above:
 
-Refreshed 2026-12-11 (Q-O35): main up to batch 258 merged in (CJK line breaks and Arc runs, controller navigation, the
-Narrator with a controller, the test hook's pad commands, NetEase own-artist matching, the song clock fix) without
-conflicts, and no NeoForge code had to change. The NeoForge build takes Modrinth's packages only from Modrinth, like the
-Fabric one. `:1.21.11:build` and `:1.21.11-neoforge:build` passed (commit 163a257d): Fabric 4,859 tests (37 skipped),
-NeoForge 33 in `test` and 4,655 in `plainTest` (26 skipped), none failing. No test game since this merge. Controlify has a
-NeoForge 1.21.11 build (3.0.1), so the controller game can run here: `-f loader=neoforge -f extra_mods=controlify -f
-new_player=true -f script=.github/checks/controller.txt`.
+| What | Test game |
+|---|---|
+| Base game: Mods list, keys, all three layouts, settings, leaving and rejoining a world | 48037854271, 48473628246 |
+| Sodium 0.8.15 + Iris 1.10.8 with the Complementary shader pack: lyrics crisp at night, readable at noon | 48037877538 |
+| Jade, and WTHIT: the top bar sits below their block panel | 48037883909, 48037891246 |
+| A new player's first minute in Japanese: the tour, joining the world, the settings | 48473631885, 48707549385 |
+| Controlify 3.0.1: 20 of 20 steps, "Gave Controlify SkyLyrics' keys", settings opened from a controller button | 48746892676 |
 
-Controller keys (2026-12-11, Q-O39): in the NeoForge controller game Controlify 3.0.1 offered none of SkyLyrics' keys,
-so no controller button could be given to them. Controlify's NeoForge jar saves the game's own key list when `Options`
-is built, which on 1.21.11 NeoForge is after `RegisterKeyMappingsEvent`, so every mod's keys count as the game's own.
-`neoforge/ControlifyKeys` takes SkyLyrics' keys out of that saved list at client setup. Unit tested only until the
-controller game is run again. Controlify gives these actions ids like `fabric-key-binding-api-v1:key.skylyrics.library`.
+Tests, tonight's merge:
 
-Build structure: a second Stonecutter node `1.21.11-neoforge` with its own build script (details below). It was set up
-within the first hour, so no fallback was needed.
+@@TESTS@@
 
-Booting it (orchestrator): `gh workflow run screenshots.yml --ref feat/neoforgeQG66 -f version=1.21.11 -f
-mod_ref=feat/neoforgeQG66 -f loader=neoforge` (the `--ref` must be this branch: it holds the changed game-check.sh).
-Since Q-O16 (2026-12-08) it plays the **built jar in a real NeoForge client**: `.github/scripts/neoforge-client.py` runs
-NeoForge's official installer (`--install-client`), fetches Mojang's libraries and assets, and starts the client on
-Java 21 as a launcher does, with our jar in `mods` (alone unless `extra_mods` names others). It runs `.github/checks/neoforge-beta.txt` by default; that
-file's top lines say what to look at in the pictures and the log. A private session bus is started, and the test hook's
-`dbus` command connects to it, so the nested dbus-java is loaded and used. The old development run is gone.
-Install and start line were tried on a builder up to (not including) starting the game.
+What the merge of batches 262 to 286 needed: four small text conflicts (the 26.4.1 node, the start-language lines, the test
+game's start command, comments). No NeoForge code had to change. Checked by hand against NeoForge's patched Minecraft:
 
-What the jar holds for players: dbus-java-core and dbus-java-transport-native-unixsocket 5.2.2 under
-`META-INF/jarjar/` (the same two libraries as the Fabric jar), `META-INF/neoforge.mods.toml`, the mixin config (no
-refmap: 1.21.11 NeoForge runs under Mojang's names, which the code already uses), the licence. No access transformers.
+- The start-language check (a "can't read your music player" pop-up waits until the player's language is loaded) sits outside
+  the Fabric-only part of `onInitializeClient`, so NeoForge's entry point runs it too. The language is still Minecraft's
+  built-in English at that moment (`RegisterKeyMappingsEvent`), as on Fabric.
+- `DebugScreenOverlay.renderLines` and `LevelRenderer.renderLevel` have the arguments the mixins expect. The two new mixins do
+  nothing on 1.21.11: `SubmitTextMixin` is empty there and the plugin leaves `DebugGroupContentsMixin` out.
+- A NeoForge test game now notes its private display like a Fabric one, so `xkey` works in its scripts.
 
-GitHub's `build` workflow builds the NeoForge node too (`buildShard` takes every project, this one included). Its
-tests passed on Linux on the builder; Windows and macOS have only GitHub's run to show. Should this branch ever land,
-a failing NeoForge test would turn the whole `build` run red.
+### Playing it in a test game
 
-### Blockers and open points
+`gh workflow run screenshots.yml --ref feat/neoforgeG390 -f version=1.21.11 -f mod_ref=<commit> -f loader=neoforge -f
+strict_log=true`. The `--ref` must be a branch that holds this file: main's workflow does not know `loader=neoforge`.
+`.github/scripts/neoforge-client.py` runs NeoForge's official installer, fetches Mojang's libraries and assets, and starts the
+client on Java 21 as a launcher does, with our jar in `mods` (alone unless `extra_mods` names others). It plays
+`.github/checks/neoforge-beta.txt` by default; that file's top lines say what to look at. A private session bus is started, and
+the test hook's `dbus` command connects to it, so the bundled dbus-java is really loaded. `lang`, `new_player`, `extra_mods` and
+`shaderpack` work here too (a shader pack needs `extra_mods=sodium,iris`); `vanilla`, `vulkan` and `release_jar` do not apply.
 
-1. A NeoForge development test game started and drew all three layouts (reported by the orchestrator, before the merge
-   of main). The built jar in a real install has not been played yet: that is the run above.
-2. Tests that start Minecraft's registries are picked for the loader by the words `Bootstrap.bootStrap()` in their
-   source. A test that needs the loader some other way fails in `plainTest` with "There is no current FML Loader".
-3. The updater is off on NeoForge (`Platform.UPDATES`), decided in Q-O17: the About tab's Updates card shows one line
-   ("Your launcher or the mod page tells you about new versions.") instead of the Install / Tell me / Off choice, no
-   check is started, and neoforge.mods.toml has no `updateJSONURL`, so NeoForge asks nothing either. The mod asks
-   GitHub's latest release, which holds no NeoForge jar and release.yml attaches none. Once releases carry
-   `belis-skylyrics-<version>+1.21.11-neoforge.jar`, "Tell me" alone is a small change (`UpdateCheck.pick` already
-   matches that name); Install needs its own reading of neoforge.mods.toml and a swap proven on Windows.
-4. Jade and WTHIT (Q-O18): hooked as on Fabric, so the top bar steps aside for their panels. NeoForge's Jade finds
-   `JadeCompat` by its `@WailaPlugin` annotation, WTHIT reads the same `waila_plugins.json`. Compiled against Jade
-   21.1.7 and WTHIT neo-18.3.0; not yet seen in a game. Mod Menu has no part here (the Mods list's Config button).
-5. Attack key: NeoForge has no event with the click count; `InteractionKeyMappingTriggered` also fires while mining.
-6. dbus-java inside NeoForge's jar-in-jar (module loading, its ServiceLoader transport) is not proven until the test
-   game's "Linux music reader (dbus) works" line.
-7. Sodium (0.8.15) and Iris (1.10.8) have NeoForge builds for 1.21.11; not yet seen in a game next to our jar. The
-   mod calls neither: Iris is asked "is a shader pack in use" by reflection under the same mod id and class as on
-   Fabric. Embeddium and Oculus have no 1.21.11 build on Modrinth. ImmediatelyFast and Exordium keep the same mod ids,
-   so their rules apply as on Fabric. Test games: `-f loader=neoforge -f extra_mods=sodium,iris -f
-   shaderpack=complementary-unbound -f script=.github/checks/shader-lyrics.txt`, and `-f extra_mods=jade` / `wthit` with
-   `-f script=.github/checks/popular-mods.txt`.
-8. src/neoforge is not run through Stonecutter. For more versions its code must move to where `//?` comments work.
-9. Stonecutter trap found: the `.drawString(` to `.text(` swap runs backwards on any second 1.21.11 node and broke
+What the jar holds: dbus-java-core and dbus-java-transport-native-unixsocket 5.2.2 under `META-INF/jarjar/` (the same two
+libraries as the Fabric jar), `META-INF/neoforge.mods.toml`, the mixin config (no refmap: 1.21.11 NeoForge runs under Mojang's
+names, which the code already uses), the licence. No access transformers.
+
+### Before a beta can go out
+
+1. The owner's go (D35).
+2. A release step: release.yml neither builds nor attaches the NeoForge jar (its count of ten Fabric jars is not disturbed by
+   the extra node), the store pages and the README say Fabric and Quilt only, and there are no release notes for it.
+3. Windows and macOS: the tests run there, but no NeoForge game has been played on either.
+
+### Known limits, none of which stops a beta
+
+1. The updater is off on NeoForge (`Platform.UPDATES`), decided in Q-O17: the About tab's Updates card shows one line ("Your
+   launcher or the mod page tells you about new versions.") instead of the Install / Tell me / Off choice, no check is started,
+   and neoforge.mods.toml has no `updateJSONURL`, so NeoForge asks nothing either. Once releases carry the NeoForge jar, "Tell
+   me" alone is a small change (`UpdateCheck.pick` already matches that name); Install needs its own reading of
+   neoforge.mods.toml and a swap proven on Windows.
+2. Attack key: `InteractionKeyMappingTriggered` also fires every tick while a block is being mined. `AttackPress` acts once per
+   press, however many clicks a held key brings, so mining does not knock a World word again and again.
+3. Tests that start Minecraft's registries are picked for the loader by the words `Bootstrap.bootStrap()` in their source. A
+   test that needs the loader some other way fails in `plainTest` with "There is no current FML Loader".
+4. src/neoforge is not run through Stonecutter. For more versions its code must move to where `//?` comments work.
+5. Stonecutter trap: the `.drawString(` to `.text(` swap runs backwards on any second 1.21.11 node and broke
    `LyricLine.text()`. Guarded by loader now; every other "only forwards" swap needs the same care per new node.
+6. The mod calls neither Sodium nor Iris: Iris is asked "is a shader pack in use" by reflection under the same mod id and class
+   as on Fabric. Embeddium and Oculus had no 1.21.11 build on Modrinth. ImmediatelyFast and Exordium keep the same mod ids, so
+   their rules apply as on Fabric. Mod Menu has no part here: NeoForge's Mods list has its own Config button.
 
 ### Cost of a full port (estimate, helper-days; a judgement from this day, not a measurement)
 
@@ -94,16 +80,17 @@ NeoForge has builds for all 9 versions (newest: 21.1.268, 21.4.161, 21.5.101, 21
 
 | Area | Helper-days |
 |---|---|
-| Finish 1.21.11 (boot fixes, attack key, tests under the loader, jar in a real install) | 2 |
+| Finish 1.21.11 (done: boot fixes, tests under the loader, jar in a real install) | 0 |
 | 1.21.1 to 1.21.10 (older HUD and world-render events; 1.21.1 draws differently) | 3.5 |
 | 26.1.2, 26.2, 26.3 | 2 |
 | Updater for NeoForge jars | 1.5 |
-| Jade, WTHIT, Sodium, Iris (hooked on 1.21.11; other versions) | 1 |
+| Jade, WTHIT, Sodium, Iris (done on 1.21.11; other versions) | 1 |
 | CI matrix and test games (install NeoForge for real, 9 versions, look at pictures) | 2 |
 | Release packaging (jar names, release.yml jar count, notes, README, store pages) | 1 |
-| **Total** | **about 13 (10 to 17)** |
+| **Total** | **about 11 (8 to 15)** |
 
-The ongoing cost is separate: every change would then have to hold on 18 jars instead of 9.
+The estimate is from 2026-12-08; Minecraft 26.4 has come since and is not in it. The ongoing cost is separate: every change
+would then have to hold on two jars per Minecraft version instead of one.
 
 ## Survey: every Fabric touch point (main at f8a07a38)
 

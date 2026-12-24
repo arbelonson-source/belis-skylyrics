@@ -78,10 +78,15 @@ expect Test hook: debug where: left
 shot neo-f3
 debug off
 set barPosition TOP
+# Paused inside a sung line, looking up at where World's words float: a shot by chance during the song's title shows none
 set layout WORLD
-look 0 8
+music pause
+sleep 1
+seek 27.6
+look 0 -45
 sleep 8
 shot neo-world-day
+music play
 cmd time set midnight
 set layout LINES
 look 0 -28
