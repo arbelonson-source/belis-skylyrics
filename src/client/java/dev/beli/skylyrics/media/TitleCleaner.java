@@ -301,7 +301,9 @@ public final class TitleCleaner {
 				// "Song | Artist" on the artist's own channel: the channel names the second part, so that is the artist
 				boolean songFirst = !channel.isEmpty() && key(parts[1]).equals(channel) && !key(parts[0]).equals(channel);
 				artist = parts[songFirst ? 1 : 0].trim();
-				title = unquoted(parts[songFirst ? 0 : 1].trim());
+				String song = unquoted(parts[songFirst ? 0 : 1].trim());
+				// a video's "Artist - 《Song》": the marks go as quotes do; a music site's release keeps the name it gives
+				title = track.album().isBlank() ? unmarked(song, channel) : song;
 			} else if (!topic) {
 				String[] quoted = quotedSong(title, videoTag);
 				// "Song / Artist" from a video only: a music site names an album, and its "Love / Hate" is a song's own name
@@ -476,6 +478,13 @@ public final class TitleCleaner {
 
 	/** "Artist【Song】rest", as Chinese uploads name their videos. */
 	private static final Pattern BRACKETED_SONG = Pattern.compile("([^【】]+)【([^【】]+)】([^【】]*)");
+	/**
+	 * "Artist《Song》rest" and "Artist〈Song〉rest": 《》 are the Chinese marks round a work's name, and 〈〉 are used the same way in
+	 * some Chinese and Korean titles. Unlike 【】 they are never a tag's or a singer's brackets.
+	 */
+	private static final List<Pattern> TITLE_MARKED_SONG = List.of(
+			Pattern.compile("([^《》【】]+)《([^《》]+)》([^《》【】]*)"),
+			Pattern.compile("([^〈〉【】]+)〈([^〈〉]+)〉([^〈〉【】]*)"));
 	/** The rest after 】 when it is only about the video: "Official MV", "官方完整版", "動態歌詞". */
 	private static final Pattern VIDEO_REST = Pattern.compile(
 			"(?i)(?:\\s*(?:official|music|video|mv|m/v|hd|4k|官方版?|正式版?|首播|完整版|高清版?|超清版?|[動动][態态]歌[詞词]版?|歌[詞词]版?))+");
@@ -487,27 +496,116 @@ public final class TitleCleaner {
 	 */
 	private static final Pattern WITH_ENGLISH = Pattern.compile(
 			"(\\p{IsHan}{2,})\\s+[\\p{IsLatin}\\p{Nd}'’,.!?&-]+(?:\\s+[\\p{IsLatin}\\p{Nd}'’,.!?&-]+)+");
+	/** 《Song》 or 〈Song〉 starting a title or the part after its dash: the song in group 1, what follows the marks in group 2. */
+	private static final List<Pattern> MARKED_FIRST = List.of(
+			Pattern.compile("《([^《》]+)》([^《》【】]*)"),
+			Pattern.compile("〈([^〈〉]+)〉([^〈〉【】]*)"));
+	/** A dash or bar ending the artist before a bracketed song ("Artist - 《Song》 MV"): it only says the song comes next. */
+	private static final Pattern DASH_BEFORE = Pattern.compile("\\s+[" + DASHES + "|\uFF5C_]$");
+	/** A dash or bar between a song in marks and its artist ("《Song》 - Artist"). */
+	private static final Pattern DASH_AFTER = Pattern.compile("^[" + DASHES + "|\uFF5C_]\\s*");
+	/** {@link #VIDEO_REST}'s video words ending a title ("《Song》Artist 官方MV"). */
+	private static final Pattern VIDEO_REST_END = Pattern.compile("(?:" + VIDEO_REST.pattern() + ")$");
 
 	/**
-	 * A video title "Artist【Song】Official MV": {artist, song}, or null. Only when nothing but video words follows the bracket
-	 * (or they were in brackets already cut, {@code videoTag}). Japanese and Korean titles use 【】 for tags and singers, so a
-	 * title with kana or Hangul is left alone, as is one where the channel names the bracket.
+	 * A video title "Artist【Song】Official MV" or "Artist《Song》MV": {artist, song}, or null. Only when nothing but video words
+	 * follows the bracket (or they were in brackets already cut, {@code videoTag}). Japanese and Korean titles use 【】 for tags and
+	 * singers, so a 【】 title with kana or Hangul is left alone, as is one where the channel names the bracket.
 	 */
 	private static String @Nullable [] bracketedSong(String title, String channel, boolean videoTag) {
 		Matcher m = BRACKETED_SONG.matcher(title);
-		if (!m.matches() || title.codePoints().anyMatch(TitleCleaner::kanaOrHangul)) {
-			return null;
+		if (m.matches()) {
+			if (title.codePoints().anyMatch(TitleCleaner::kanaOrHangul)) {
+				return null;
+			}
+		} else {
+			m = null;
+			for (Pattern marks : TITLE_MARKED_SONG) {
+				Matcher marked = marks.matcher(title);
+				if (marked.matches()) {
+					m = marked;
+					break;
+				}
+			}
+			if (m == null) {
+				return markedSongFirst(title, channel);
+			}
 		}
 		String artist = m.group(1).strip();
+		Matcher dash = DASH_BEFORE.matcher(artist);
+		if (dash.find()) {
+			artist = artist.substring(0, dash.start()).strip(); // "Artist - 《Song》 MV"
+		}
 		String song = m.group(2).strip();
 		String rest = m.group(3).strip();
-		if (artist.isEmpty() || song.isEmpty() || DASH.matcher(artist).find() || !(rest.isEmpty() ? videoTag : VIDEO_REST.matcher(rest).matches())
-				|| NOT_SONG.matcher(song).find() || VERSION_TAG.matcher(song).matches() || VERSION_END.matcher(song).matches() || NO_VOCALS.matcher(song).find() || retimed(song)
-				|| voices(song) || channelNames(channel, song)) {
+		if (artist.isEmpty() || DASH.matcher(artist).find() || !(rest.isEmpty() ? videoTag : VIDEO_REST.matcher(rest).matches())
+				|| !namesSong(song, channel)) {
 			return null;
 		}
+		return new String[] {artist, withoutEnglishName(song)};
+	}
+
+	/**
+	 * Whether a song's name found in brackets or marks names the song: not what it is from (a theme), a version, a cover, a
+	 * track with no singing or played faster, a Vocaloid voice, or the channel.
+	 */
+	private static boolean namesSong(String song, String channel) {
+		return !song.isEmpty() && !NOT_SONG.matcher(song).find() && !VERSION_TAG.matcher(song).matches() && !VERSION_END.matcher(song).matches()
+				&& !NO_VOCALS.matcher(song).find() && !retimed(song) && !voices(song) && !channelNames(channel, song);
+	}
+
+	/** The song's Chinese name without its English one behind it ("唯一 The One" -> "唯一", see {@link #WITH_ENGLISH}). */
+	private static String withoutEnglishName(String song) {
 		Matcher english = WITH_ENGLISH.matcher(song);
-		return new String[] {artist, english.matches() ? english.group(1) : song};
+		return english.matches() ? english.group(1) : song;
+	}
+
+	/**
+	 * A video title with the song first in its marks, "《Song》Artist MV" or "《Song》 - Artist": {artist, song}, or null. Only when
+	 * the channel names that artist: on another channel the words after the marks may be more of the song's name.
+	 */
+	private static String @Nullable [] markedSongFirst(String title, String channel) {
+		for (Pattern marks : MARKED_FIRST) {
+			Matcher m = marks.matcher(title);
+			if (m.matches()) {
+				String song = m.group(1).strip();
+				String artist = DASH_AFTER.matcher(m.group(2).strip()).replaceFirst("");
+				Matcher video = VIDEO_REST_END.matcher(artist);
+				if (video.find()) {
+					artist = artist.substring(0, video.start()).strip();
+				}
+				// "《Song》 MV - Artist" is for the dash reading
+				return !artist.isEmpty() && !DASH.matcher(artist).find() && channelNamesArtist(channel, artist) && namesSong(song, channel)
+						? new String[] {artist, withoutEnglishName(song)} : null;
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * {@link #channelNames}, and a two-character Chinese name the channel starts with, its English name behind it ("王菲 Faye
+	 * Wong"): too short for {@link #channelNames} to find inside a longer name, but Chinese names are often two characters.
+	 */
+	private static boolean channelNamesArtist(String channel, String artist) {
+		String k = key(artist);
+		return channelNames(channel, artist) || k.length() >= 2 && channel.startsWith(k)
+				&& k.codePoints().allMatch(c -> Character.UnicodeScript.of(c) == Character.UnicodeScript.HAN);
+	}
+
+	/**
+	 * The part after "Artist - " without the 《》 or 〈〉 round its song, as {@link #unquoted} does with quotes: when nothing but
+	 * video words ({@link #VIDEO_REST}) follows the marks and they name a song; else as it was ("《Song》 Live" names that version).
+	 */
+	private static String unmarked(String part, String channel) {
+		for (Pattern marks : MARKED_FIRST) {
+			Matcher m = marks.matcher(part);
+			if (m.matches()) {
+				String rest = m.group(2).strip();
+				String song = m.group(1).strip();
+				return (rest.isEmpty() || VIDEO_REST.matcher(rest).matches()) && namesSong(song, channel) ? withoutEnglishName(song) : part;
+			}
+		}
+		return part;
 	}
 
 	private static boolean kanaOrHangul(int c) {
@@ -976,9 +1074,11 @@ public final class TitleCleaner {
 
 	/**
 	 * What joins two artists in a credit; a file's tags often join them with "; " or " / " too ("AB/CD" is one name). A comma
-	 * before "The" is part of a band's name ("Tyler, The Creator"), as in {@link #CREDIT_SPLIT}.
+	 * before "The" is part of a band's name ("Tyler, The Creator"), as in {@link #CREDIT_SPLIT}. Japanese and Chinese credits join
+	 * names with "、" or a full-width comma "，", Arabic ones with "،", and Japanese collaborations with "×" ("Ado × YOASOBI").
 	 */
-	private static final Pattern CREDIT_JOIN = Pattern.compile("\\s*(,(?!(?i:\\s*the\\s))|&|;|\\bfeat\\.?|\\bft\\.?|\\bx\\b)\\s*|\\s+/\\s+");
+	private static final Pattern CREDIT_JOIN = Pattern.compile(
+			"\\s*(,(?!(?i:\\s*the\\s))|&|;|\u3001|\uFF0C|\u060C|\u00D7|\\bfeat\\.?|\\bft\\.?|\\bx\\b)\\s*|\\s+/\\s+");
 
 	/**
 	 * First artist only: "A, B & C" -> "A", "A; B" -> "A". A name that starts with one of the joining signs ("&Nova") keeps it: cut there
