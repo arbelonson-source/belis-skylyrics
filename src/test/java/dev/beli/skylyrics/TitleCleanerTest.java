@@ -1014,6 +1014,57 @@ class TitleCleanerTest {
 	}
 
 	@Test
+	void aDuetInABracketBeforeTitleMarksIsReadOnEitherSingersChannel() {
+		// "【A & B】《Song》MV" on A's or B's own channel: the channel names one of the bracket's singers, so the bracket is the
+		// credit, two-character Chinese names too
+		for (String bracket : new String[] {"张三 & 李四", "张三、李四", "张三，李四", "张三 × 李四", "张三 feat. 李四"}) {
+			for (String channel : new String[] {"张三", "李四", "张三 Zhang San", "Li Si 李四", "张三官方频道"}) {
+				String title = "【" + bracket + "】《夜灯》MV";
+				Track t = TitleCleaner.clean(track(title, channel, "firefox"));
+				assertEquals(bracket, t.artist(), title + " on " + channel);
+				assertEquals("夜灯", t.title(), title + " on " + channel);
+			}
+			// on any other channel it stays unread, as a single name's bracket does
+			String title = "【" + bracket + "】《夜灯》MV";
+			Track other = TitleCleaner.clean(track(title, "Some Uploads", "firefox"));
+			assertEquals("Some Uploads", other.artist(), title);
+			assertEquals(title, other.title());
+		}
+		// a three-character name, as before
+		Track three = TitleCleaner.clean(track("【周杰伦 & 方文山】《夜灯》MV", "周杰伦", "firefox"));
+		assertEquals("周杰伦 & 方文山", three.artist());
+		assertEquals("夜灯", three.title());
+		// a bracket of only tags is never the artist, joined or not
+		for (String tags : new String[] {"粤语 & 现场", "粤语、现场"}) {
+			String title = "【" + tags + "】《夜灯》MV";
+			assertEquals("李明", TitleCleaner.clean(track(title, "李明", "firefox")).artist(), title);
+		}
+	}
+
+	@Test
+	void aTwoCharacterSingerIsReadOnAChannelThatGivesTheNameAsAWholeWord() {
+		// the singer's Chinese name as its own word anywhere in the channel's name: after the English name, between spaces,
+		// or right next to Latin letters; or before the channel's own words (官方, 工作室, 的音乐, 频道)
+		for (String channel : new String[] {"Li Ming 李明", "Li Ming - 李明", "LiMing李明", "李明LiMing", "音乐人 李明", "李明 官方",
+				"李明工作室", "李明的音乐", "李明官方", "李明官方频道", "李明 Li Ming", "李明"}) {
+			Track t = TitleCleaner.clean(track("【李明】《夜灯》MV", channel, "firefox"));
+			assertEquals("李明", t.artist(), channel);
+			assertEquals("夜灯", t.title(), channel);
+		}
+	}
+
+	@Test
+	void aTwoCharacterNameInsideALongerChineseNameIsAnotherSinger() {
+		// 李明月 is not 李明: the bracket names someone else, so the title stays as it was
+		for (String channel : new String[] {"李明月", "李明月 Music", "Li Mingyue 李明月", "张李明", "李明月工作室"}) {
+			String title = "【李明】《夜灯》MV";
+			Track t = TitleCleaner.clean(track(title, channel, "firefox"));
+			assertEquals(channel, t.artist(), channel);
+			assertEquals(title, t.title(), channel);
+		}
+	}
+
+	@Test
 	void aBracketBeforeTitleMarksOnAnotherChannelIsLeftUnread() {
 		// on any other channel the bracket may be one of the many tags no list has (a language, a version, a show, a drama's
 		// name): the title stays as it was, as it did before such brackets were read at all
