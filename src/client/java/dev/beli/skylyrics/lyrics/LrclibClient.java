@@ -12,6 +12,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.StringJoiner;
 import java.util.function.BooleanSupplier;
+import java.util.function.Predicate;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -204,6 +205,10 @@ public final class LrclibClient implements LyricsSource {
 		// is often like that), so then several artists sharing the title also count as no match
 		boolean titleOnly = artist.isEmpty();
 		String main = TitleCleaner.mainArtist(artist);
+		// "Bob Dylan, The Band" may be two artists: a song listed under the first one alone is asked for last, and only as theirs
+		String first = TitleCleaner.beforeCommaThe(artist);
+		Predicate<String> byMain = TitleCleaner.key(main).isEmpty() ? null : found -> TitleCleaner.artistMatches(main, found);
+		Predicate<String> byFirst = found -> TitleCleaner.creditedFirst(first, found);
 
 		// Untimed words of another edit, 10 to 20 s off: the first search that finds only those keeps them here, and the next
 		// searches still run, as a later one can have this edit's own copy
@@ -214,7 +219,10 @@ public final class LrclibClient implements LyricsSource {
 			best = searchBest(Map.of("track_name", title, "artist_name", main), seconds, title, null, false, far, wanted);
 		}
 		if (best == null) {
-			best = searchBest(Map.of("q", (title + " " + main).trim()), seconds, title, main, titleOnly, far, wanted);
+			best = searchBest(Map.of("q", (title + " " + main).trim()), seconds, title, byMain, titleOnly, far, wanted);
+		}
+		if (best == null && !first.isEmpty()) {
+			best = searchBest(Map.of("track_name", title, "artist_name", first), seconds, title, byFirst, false, far, wanted);
 		}
 		if (best == null && weakExact == null) {
 			// "Song (2011 Remaster)" can find nothing although LRCLIB has "Song": ask once more without the version tag.
@@ -223,7 +231,10 @@ public final class LrclibClient implements LyricsSource {
 			if (!bare.isBlank() && !bare.equals(title)) {
 				best = searchBest(Map.of("track_name", bare, "artist_name", artist), seconds, title, null, titleOnly, far, wanted);
 				if (best == null) {
-					best = searchBest(Map.of("q", (bare + " " + main).trim()), seconds, title, main, titleOnly, far, wanted);
+					best = searchBest(Map.of("q", (bare + " " + main).trim()), seconds, title, byMain, titleOnly, far, wanted);
+				}
+				if (best == null && !first.isEmpty()) {
+					best = searchBest(Map.of("track_name", bare, "artist_name", first), seconds, title, byFirst, false, far, wanted);
 				}
 			}
 		}
@@ -249,14 +260,14 @@ public final class LrclibClient implements LyricsSource {
 
 	/**
 	 * @param title the wanted title: a result must be the same song
-	 * @param mainArtist when not null/empty, the result's artist must name it as whole words, or the reverse (free-text
-	 *                   tier, where nothing else ties the result to the artist; see {@link TitleCleaner#artistMatches})
+	 * @param byArtist when not null, the result's artist must pass it (the free-text tier, where nothing else ties the result
+	 *                 to the artist, and the search for the name before a ", The")
 	 * @param titleOnly no artist is known: several artists sharing the title means no match, and a known length
 	 *                  must match closely
 	 * @param far       where a best hit of untimed words 10 to 20 s off goes when it is empty, instead of being returned: it
 	 *                  is shown only when no search finds a closer copy
 	 */
-	private @Nullable Result searchBest(Map<String, String> query, double seconds, String title, @Nullable String mainArtist, boolean titleOnly,
+	private @Nullable Result searchBest(Map<String, String> query, double seconds, String title, @Nullable Predicate<String> byArtist, boolean titleOnly,
 			@Nullable Result[] far, BooleanSupplier wanted) throws IOException, InterruptedException {
 		if (query.values().stream().allMatch(String::isBlank)) {
 			return null;
@@ -271,7 +282,6 @@ public final class LrclibClient implements LyricsSource {
 			throw new IOException("LRCLIB sent a search reply that isn't a list");
 		}
 		JsonArray results = json.getAsJsonArray();
-		String wantArtist = mainArtist == null ? "" : TitleCleaner.key(mainArtist);
 		JsonObject best = null;
 		int bestScore = Integer.MIN_VALUE;
 		java.util.Set<String> sameTitleArtists = new java.util.HashSet<>();
@@ -283,7 +293,7 @@ public final class LrclibClient implements LyricsSource {
 			if (!TitleCleaner.sameSong(title, string(o, "trackName"))) {
 				continue;
 			}
-			if (!wantArtist.isEmpty() && !TitleCleaner.artistMatches(mainArtist, string(o, "artistName"))) {
+			if (byArtist != null && !byArtist.test(string(o, "artistName"))) {
 				continue;
 			}
 			int score = 0;

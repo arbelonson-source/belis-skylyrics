@@ -1233,4 +1233,24 @@ public final class TitleCleaner {
 		}
 		return a;
 	}
+
+	/** The comma before "The" that {@link #CREDIT_JOIN} leaves alone. */
+	private static final Pattern COMMA_THE = Pattern.compile("\\s*,(?i:\\s*the\\s)");
+
+	/**
+	 * The name before a ", The" in a credit's first artist, or "" when it has none: "Tyler" in "Tyler, The Creator", which is one
+	 * name, but also "Bob Dylan" in "Bob Dylan, The Band", which is two. Nothing in the text tells them apart, so {@link #mainArtist}
+	 * keeps both whole, and a lookup by this name must accept only that very artist (see {@link #creditedFirst}).
+	 */
+	public static String beforeCommaThe(String artist) {
+		String a = mainArtist(artist);
+		Matcher m = COMMA_THE.matcher(a).region(0, capped(a).length());
+		return m.find() ? a.substring(0, m.start()).trim() : "";
+	}
+
+	/** Whether a found credit's first artist is exactly this one: "Bob Dylan feat. Guest" is by "Bob Dylan", "Bob Dylan Jr." isn't. */
+	public static boolean creditedFirst(String artist, String found) {
+		String k = key(artist);
+		return !k.isEmpty() && k.equals(key(mainArtist(found)));
+	}
 }
