@@ -224,7 +224,9 @@ class NowPlayingDeadControlsTest {
 			s.key(TAB);
 			assertSame(row, s.focus());
 			ScreenNarrationCollector narration = new ScreenNarrationCollector();
-			narrate(narration, s);
+			String first = narrate(narration, s);
+			assertEquals(List.of(), s.errors(), "the narration failed");
+			assertTrue(first.contains("Now playing, Made Up Song"), first);
 			s.key(RIGHT);
 			s.release(RIGHT);
 			assertEquals("This player can't go to the next song", narrate(narration, s), "Right on a player that can't skip said nothing");

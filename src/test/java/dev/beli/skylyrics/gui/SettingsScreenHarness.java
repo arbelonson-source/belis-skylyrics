@@ -103,6 +103,8 @@ final class SettingsScreenHarness implements AutoCloseable {
 				}
 			}
 		}
+		// The screen's name, which its constructor would have set; the game's narration starts with it
+		setOnScreen("title", net.minecraft.network.chat.Component.literal("Beli's SkyLyrics"));
 		setOnScreen("font", new ControlsTest.SixPixelFont());
 		setOnScreen("width", WIDTH);
 		setOnScreen("height", HEIGHT);
