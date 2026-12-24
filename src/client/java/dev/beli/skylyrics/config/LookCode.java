@@ -50,7 +50,7 @@ public final class LookCode {
 				"constellations": true, "shootingStars": false, "twinkle": false,
 				"worldWords": 7, "worldFade": 1.2, "worldDistance": 1, "worldTilt": 1, "worldRise": 1,
 				"worldFlow": false, "worldCurve": 1, "worldHold": true, "worldNudge": true,
-				"worldArrival": "POP", "worldLeave": "SHRINK", "worldSoft": false, "worldBig": true, "worldTint": true
+				"worldArrival": "POP", "worldLeave": "SHRINK", "worldSoft": false, "worldBig": true, "worldTint": true, "updates": "INSTALL"
 			}
 			""";
 
@@ -136,7 +136,7 @@ public final class LookCode {
 		}
 		String json = new String(Base64.getUrlDecoder().decode(code.toString()), StandardCharsets.UTF_8);
 		int end = json.indexOf('}');
-		return end < 0 ? null : SkyLyricsConfig.readObject(json.substring(0, end + 1));
+		return end < 0 ? null : SkyLyricsConfig.readObject(json);
 	}
 
 	/** Gives {@code to} the look of {@code from}: every setting a code can hold, and no other. */

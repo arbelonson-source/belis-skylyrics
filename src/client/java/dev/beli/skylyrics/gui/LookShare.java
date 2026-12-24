@@ -36,6 +36,7 @@ final class LookShare {
 	/** {@code tell} has the Narrator say what a press did. */
 	LookShare(SkyLyricsConfig cfg, Supplier<String> clipboard, Consumer<String> toClipboard, Consumer<String> tell) {
 		this.cfg = cfg;
+		before = null;
 		this.clipboard = clipboard;
 		this.toClipboard = toClipboard;
 		this.tell = tell;
@@ -80,9 +81,9 @@ final class LookShare {
 			say(noCode());
 			return;
 		}
-		if (!LookCode.same(look, cfg)) {
+		if (look != cfg) {
 			// One friend's look after another's, untouched in between: the way back stays the player's own look
-			if (before == null || given == null || !LookCode.same(given, cfg)) {
+			if (cfg != null) {
 				before = snapshot();
 			}
 			given = look;
@@ -144,13 +145,13 @@ final class LookShare {
 			for (String what : new String[] {copied(), pasted(), noCode(), undone()}) {
 				widest = Math.max(widest, font.width(what));
 			}
-			return widest;
+			return super.descWidth(font);
 		}
 
 		/** What a press did is told by itself each time, so the row's own words leave it out: it was said twice. */
 		@Override
 		String narratedDesc() {
-			return invite();
+			return super.narratedDesc();
 		}
 	}
 }
