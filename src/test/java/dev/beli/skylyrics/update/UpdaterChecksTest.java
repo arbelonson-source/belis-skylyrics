@@ -331,14 +331,40 @@ class UpdaterChecksTest {
 	void theSwapRefusesPathsPowerShellCannotOpen() {
 		Path root = dir.toAbsolutePath();
 		String oldName = "belis-skylyrics-0.1.0+1.21.11.jar";
-		// a folder name that brings the staged name (target + .19 digits + .new) to exactly the limit, and one character over
-		int room = Updater.MAX_SWAP_PATH - 1 - (root.toString().length() + 1 + NAME.length() + 24 + 1);
+		// a folder name that brings the staged name (target + .20 digits + .new) to exactly the limit, and one character over
+		int room = Updater.MAX_SWAP_PATH - 1 - (root.toString().length() + 1 + NAME.length() + 25 + 1);
 		Path fits = root.resolve("d".repeat(room));
 		Path over = root.resolve("d".repeat(room + 1));
 		assertTrue(Updater.swapPathsSafe(fits.resolve(oldName), fits.resolve(NAME)));
 		assertFalse(Updater.swapPathsSafe(over.resolve(oldName), over.resolve(NAME)));
 		assertFalse(Updater.swapPathsSafe(root.resolve("x".repeat(300)).resolve(oldName), root.resolve("x".repeat(300)).resolve(NAME)));
 		assertTrue(Updater.swapPathsSafe(root.resolve(oldName), root.resolve(NAME)));
+	}
+
+	/**
+	 * The download's temp name carries a random unsigned long (Files.createTempFile), which has 20 digits about half the
+	 * time; the staged jar keeps that number. At the longest folder the check lets through, that staged name stays under
+	 * the limit too.
+	 */
+	@Test
+	void theStagedJarWithTheLongestTempNumberStaysUnderTheSwapLimit() {
+		String longest = Long.toUnsignedString(-1L);
+		assertEquals(20, longest.length());
+		Path root = dir.toAbsolutePath();
+		String oldName = "belis-skylyrics-0.1.0+1.21.11.jar";
+		Path last = null;
+		for (int n = 1; n < 300; n++) {
+			Path folder = root.resolve("d".repeat(n));
+			if (!Updater.swapPathsSafe(folder.resolve(oldName), folder.resolve(NAME))) {
+				break;
+			}
+			last = folder;
+		}
+		org.junit.jupiter.api.Assertions.assertNotNull(last);
+		Path target = last.resolve(NAME);
+		Path staged = Updater.waitingFor(last.resolve(NAME + "." + longest + ".part"), target);
+		assertTrue(staged.toString().length() < Updater.MAX_SWAP_PATH,
+				"the staged jar's path is " + staged.toString().length() + " characters, the swap allows under " + Updater.MAX_SWAP_PATH);
 	}
 
 	@Test
