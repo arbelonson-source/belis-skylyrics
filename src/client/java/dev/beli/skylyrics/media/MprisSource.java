@@ -760,10 +760,11 @@ public final class MprisSource implements MediaSource {
 
 	/**
 	 * Whether the song file at {@code path}, whose name starts with three digits ("101 - Song.mp3"), is on a multi-disc album
-	 * numbered disc first (disc 1, track 01) rather than by a band named "101" ("311 - Amber.mp3"): it is in a disc's own folder
-	 * ("CD1"), or its folder holds another song file numbered for the same disc with another track ("102 - ..."). A band's own
-	 * folder has its name in front of every file ("311 - Down.mp3"), and two bands' songs ("311", "112") are on no one disc.
-	 * A folder that takes too long to look through (a network share that stopped answering) counts as a band's.
+	 * numbered disc first (disc 1, track 01) rather than by a band named "101" ("311 - Amber.mp3"): it is in that disc's own
+	 * folder ("CD1" for "1xx"), or its folder holds another song file numbered for the same disc with another track ("102 - ...").
+	 * A band's own folder has its name in front of every file ("311 - Down.mp3"), also on its deluxe edition's "CD1", and two
+	 * bands' songs ("311", "112") are on no one disc. A folder that takes too long to look through (a network share that stopped
+	 * answering) counts as a disc's, as on Windows (see {@link DiscFolderCheck}).
 	 */
 	static boolean discNumbered(String path) {
 		return discCheck.numbered(path);
