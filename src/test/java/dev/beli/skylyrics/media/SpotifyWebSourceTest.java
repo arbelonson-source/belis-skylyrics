@@ -648,7 +648,7 @@ class SpotifyWebSourceTest {
 	void aRefreshRefusedForAnyLastingReasonSignsOutInsteadOfSayingTryAgainForever(@TempDir Path dir) throws Exception {
 		// invalid_request is what a damaged sign-in file gets; the others can't fix themselves either
 		for (String error : new String[] {"invalid_request", "invalid_scope", "unsupported_grant_type", "something_new"}) {
-			for (int status : new int[] {400, 401, 403}) {
+			for (int status : new int[] {400, 401}) {
 				FakeHttp http = new FakeHttp(200);
 				http.tokenStatus = status;
 				http.tokenStatusBody = "{\"error\":\"" + error + "\",\"error_description\":\"Bad request\"}";
@@ -669,7 +669,10 @@ class SpotifyWebSourceTest {
 		String[][] answers = {
 				{"500", "{\"error\":\"server_error\"}"}, {"503", "{}"}, {"502", "<html>bad gateway</html>"},
 				{"400", "{\"error\":\"temporarily_unavailable\"}"}, {"400", "{\"error\":\"server_error\"}"},
-				{"408", "{\"error\":\"timeout\"}"}, {"400", "{}"}, {"400", "<html>captive portal</html>"}};
+				{"408", "{\"error\":\"timeout\"}"}, {"400", "{}"}, {"400", "<html>captive portal</html>"},
+				// OAuth token errors come as 400 or 401: a 403 or 404 with an error in it is a proxy's or a regional block's
+				{"403", "{\"error\":\"invalid_request\"}"}, {"403", "{\"error\":\"invalid_grant\"}"}, {"404", "{\"error\":\"not_found\"}"},
+				{"405", "{\"error\":\"invalid_client\"}"}};
 		for (String[] answer : answers) {
 			FakeHttp http = new FakeHttp(200);
 			http.tokenStatus = Integer.parseInt(answer[0]);
