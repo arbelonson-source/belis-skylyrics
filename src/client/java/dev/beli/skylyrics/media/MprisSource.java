@@ -515,6 +515,7 @@ public final class MprisSource implements MediaSource {
 		});
 		lastGood.keySet().retainAll(names);
 		browserNames.keySet().retainAll(names);
+		discCheck.onlyThese(names); // a player that went away mid-song: a disc guess for its file ends with that play
 
 		// Ask every player at once; one that's stuck only costs ANSWER_WAIT_MS, and is not asked again until it answers
 		Set<String> fresh = new HashSet<>();

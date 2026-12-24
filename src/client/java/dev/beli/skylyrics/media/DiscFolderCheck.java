@@ -2,6 +2,8 @@ package dev.beli.skylyrics.media;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
@@ -117,6 +119,22 @@ final class DiscFolderCheck {
 			Answer a = kept.get(was);
 			if (a != null && a.guess()) {
 				kept.remove(was);
+			}
+		}
+	}
+
+	/**
+	 * The players on the bus now: each other player this remembers went away (it quit, or came back under a new bus name)
+	 * without a reading that said it stopped, so it is read as on no file ({@link #on}) and forgotten. A guess for the file it
+	 * was on then ends with that play, as when it stops.
+	 */
+	void onlyThese(Collection<String> players) {
+		synchronized (kept) {
+			for (String gone : new ArrayList<>(playing.keySet())) {
+				if (!players.contains(gone)) {
+					on(gone, "");
+					playing.remove(gone);
+				}
 			}
 		}
 	}
