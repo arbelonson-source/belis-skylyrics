@@ -1003,11 +1003,41 @@ class TitleCleanerTest {
 
 	@Test
 	void anArtistInABracketBeforeTitleMarksIsRead() {
-		// "【Artist】《Song》MV": the bracket names the singer, the marks the song
-		for (String title : new String[] {"【李明】《夜灯》MV", "【李明】 《夜灯》 官方MV", "【李明】《夜灯》Lyrics", "【李明】〈夜灯〉MV", "【李明】《夜灯》(Official Video)"}) {
-			Track t = TitleCleaner.clean(track(title, "x", "firefox"));
-			assertEquals("李明", t.artist(), title);
-			assertEquals("夜灯", t.title(), title);
+		// "【Artist】《Song》MV" on the artist's own channel: the bracket names the singer, the marks the song
+		for (String channel : new String[] {"李明", "李明官方频道", "李明 Li Ming"}) {
+			for (String title : new String[] {"【李明】《夜灯》MV", "【李明】 《夜灯》 官方MV", "【李明】《夜灯》Lyrics", "【李明】〈夜灯〉MV", "【李明】《夜灯》(Official Video)"}) {
+				Track t = TitleCleaner.clean(track(title, channel, "firefox"));
+				assertEquals("李明", t.artist(), title + " on " + channel);
+				assertEquals("夜灯", t.title(), title + " on " + channel);
+			}
+		}
+	}
+
+	@Test
+	void aBracketBeforeTitleMarksOnAnotherChannelIsLeftUnread() {
+		// on any other channel the bracket may be one of the many tags no list has (a language, a version, a show, a drama's
+		// name): the title stays as it was, as it did before such brackets were read at all
+		for (String tag : new String[] {"李明", "粤语", "现场", "纯享", "独家", "首发", "原唱", "男声", "钢琴", "KTV", "中国好声音", "甄嬛传"}) {
+			String title = "【" + tag + "】《夜灯》MV";
+			Track t = TitleCleaner.clean(track(title, "Some Uploads", "firefox"));
+			assertEquals("Some Uploads", t.artist(), title);
+			assertEquals(title, t.title());
+		}
+	}
+
+	@Test
+	void aLanguageOrVersionTagBeforeTitleMarksNamesNoArtistEvenOnASingersChannel() {
+		// a singer's channel posting "【粤语】《Song》" names the language, not another singer; and a channel named after the tag
+		// ("粤语金曲台") doesn't make it a singer either
+		for (String tag : new String[] {"粤语", "粵語", "国语", "國語", "闽南语", "閩南語", "台语", "台語", "英文", "英语", "日语", "韩语", "现场", "現場",
+				"纯享", "純享", "独家", "獨家", "首发", "首發", "原唱", "男声", "女声", "男聲", "女聲", "伴唱", "钢琴", "鋼琴", "吉他", "KTV", "ktv", "卡拉OK",
+				"粤语 现场", "抖音 粤语"}) {
+			for (String channel : new String[] {"李明", tag + "金曲台"}) {
+				String title = "【" + tag + "】《夜灯》MV";
+				Track t = TitleCleaner.clean(track(title, channel, "firefox"));
+				assertEquals(channel, t.artist(), title + " on " + channel);
+				assertEquals(title, t.title(), channel);
+			}
 		}
 	}
 
@@ -1054,10 +1084,10 @@ class TitleCleanerTest {
 		// a listed tag stays a tag even on a channel that holds its name
 		Track site = TitleCleaner.clean(track("【抖音】《夜灯》MV", "抖音热歌榜", "firefox"));
 		assertEquals("【抖音】《夜灯》MV", site.title());
-		// a singer whose name only shares a character with a tag word is still read, on any channel
+		// a singer whose name only shares a character with a tag word is still read on their channel
 		for (String name : new String[] {"热狗", "新裤子", "曲婉婷", "李明", "Nova Lane"}) {
 			String title = "【" + name + "】《夜灯》MV";
-			Track t = TitleCleaner.clean(track(title, "x", "firefox"));
+			Track t = TitleCleaner.clean(track(title, name, "firefox"));
 			assertEquals(name, t.artist(), title);
 			assertEquals("夜灯", t.title(), title);
 		}
