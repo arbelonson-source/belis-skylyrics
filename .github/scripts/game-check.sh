@@ -29,6 +29,8 @@
 #   # ...              a comment; blank lines are skipped too
 #   sleep <seconds>    waits (decimals are fine)
 #   xkey <letter>     sends a real key on the private Xvfb display (requires xdotool)
+#   xmouse <x> <y>    moves the real mouse there on the private Xvfb display, in window pixels (requires xdotool). What lights
+#                     up or grows under the mouse follows this one; the hook's "hover" only tells the screen it moved
 #   wait <text>        waits up to 120 s for a game log line with that text, e.g. "wait world line starts over"
 #   expect <text>      like wait, but the run FAILS if no log line with that text (plain text) comes within 30 s. It looks
 #                      at what the game logged since the commands before it were sent, so put it right after them,
@@ -442,6 +444,13 @@ if [ "$GRAPHICS" = vulkan ]; then
 	echo "- Vulkan: $backend; $(grep -m1 -o 'Using graphics device: .*' "$LOG" || true)" >> "$SUMMARY"
 fi
 
+on_display() { # command...: runs it on the game's own private Xvfb display, never on another one
+	local display_env
+	mapfile -t display_env < "$OUT/game-display"
+	[[ ${display_env[0]} =~ ^:[0-9]+$ && -f ${display_env[1]} ]] || fail "no authorized private Xvfb display"
+	DISPLAY=${display_env[0]} XAUTHORITY=${display_env[1]} "$@"
+}
+
 BATCH=()
 SENT_AT=0
 send() { # sends the commands gathered so far and waits until the game has done them
@@ -529,9 +538,18 @@ for raw in "${LINES[@]}"; do
 			send
 			key=$(trim "${line#xkey}")
 			[[ $key =~ ^[a-z]$ ]] || fail "xkey needs one lowercase letter"
-			mapfile -t display_env < "$OUT/game-display"
-			[[ ${display_env[0]} =~ ^:[0-9]+$ && -f ${display_env[1]} ]] || fail "no authorized private Xvfb display"
-			DISPLAY=${display_env[0]} XAUTHORITY=${display_env[1]} xdotool key --clearmodifiers "$key" || fail "could not send $key to the private Xvfb display"
+			on_display xdotool key --clearmodifiers "$key" || fail "could not send $key to the private Xvfb display"
+			;;
+		xmouse\ *)
+			send
+			[[ $line =~ ^xmouse[[:space:]]+([0-9]+)[[:space:]]+([0-9]+)$ ]] || fail "xmouse needs two whole numbers, like xmouse 640 360"
+			mouse_x=${BASH_REMATCH[1]} mouse_y=${BASH_REMATCH[2]}
+			window=$(on_display xdotool search --onlyvisible --name '^Minecraft' | head -n 1) || true
+			[ -n "$window" ] || fail "no Minecraft window on the private Xvfb display"
+			# Two moves: the game skips the first one after it lets go of the mouse
+			on_display xdotool mousemove --window "$window" "$((mouse_x + 1))" "$mouse_y" sleep 0.2 mousemove --window "$window" "$mouse_x" "$mouse_y" \
+				|| fail "could not move the mouse on the private Xvfb display"
+			echo "> xmouse $mouse_x $mouse_y"
 			;;
 		*) BATCH+=("$line") ;;
 	esac
