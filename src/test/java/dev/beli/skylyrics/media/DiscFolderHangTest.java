@@ -29,11 +29,11 @@ import org.junit.jupiter.api.Test;
  */
 class DiscFolderHangTest {
 	/** Far more than the look's limit, so a slow test machine never fails a reading that did give up in time. */
-	private static final Duration READ_WITHIN = Duration.ofSeconds(5);
-	/** For a look that hangs. */
-	private static final long LIMIT_MS = 200;
-	/** For a look that answers: a busy machine may take longer than {@link #LIMIT_MS} only to start its thread. */
-	private static final long ANSWERS_MS = 4000;
+	private static final Duration READ_WITHIN = Duration.ofSeconds(20);
+	/** For a look that hangs: long enough that a busy machine has started its thread by then (0.2 s wasn't always, on Windows). */
+	private static final long LIMIT_MS = 1500;
+	/** For a look that answers, which must never run out of time however busy the machine is. */
+	private static final long ANSWERS_MS = 15_000;
 
 	private final DiscFolderCheck original = MprisSource.discCheck;
 	private final CountDownLatch answer = new CountDownLatch(1);
@@ -78,7 +78,7 @@ class DiscFolderHangTest {
 	}
 
 	private static void waitUntilFree(DiscFolderCheck check) throws InterruptedException {
-		long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+		long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
 		while (check.stuck() && System.nanoTime() < until) {
 			Thread.sleep(5);
 		}
@@ -152,8 +152,8 @@ class DiscFolderHangTest {
 					together.await();
 					return read(bPath);
 				});
-				assertEquals(" | Paper Moon", a.get(5, TimeUnit.SECONDS), "player A on poll " + poll);
-				assertEquals(" | " + bSong, b.get(5, TimeUnit.SECONDS), "player B on poll " + poll);
+				assertEquals(" | Paper Moon", a.get(20, TimeUnit.SECONDS), "player A on poll " + poll);
+				assertEquals(" | " + bSong, b.get(20, TimeUnit.SECONDS), "player B on poll " + poll);
 			}
 			// each file is looked at once, not on every poll: A's one song and B's six
 			assertEquals(1 + polls / 2, looks.get());
@@ -243,12 +243,12 @@ class DiscFolderHangTest {
 		ExecutorService other = Executors.newSingleThreadExecutor();
 		try {
 			Future<String> first = other.submit(() -> read("/share/Album/101 - Paper Moon.mp3"));
-			long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+			long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
 			while (!check.stuck() && System.nanoTime() < until) {
 				Thread.sleep(1);
 			}
 			assertEquals(" | Elsewhere", assertTimeoutPreemptively(READ_WITHIN, () -> read("/share/Other/301 - Elsewhere.mp3")));
-			assertEquals(" | Paper Moon", first.get(5, TimeUnit.SECONDS));
+			assertEquals(" | Paper Moon", first.get(20, TimeUnit.SECONDS));
 		} finally {
 			other.shutdownNow();
 		}
@@ -299,7 +299,7 @@ class DiscFolderHangTest {
 
 	/** "artist | title" of the song the source follows, once one answers. */
 	private static String pollSong(MprisSource source) throws Exception {
-		long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+		long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
 		Snapshot s = source.poll();
 		while (s.track().isNone() && System.nanoTime() < until) {
 			Thread.sleep(10);
@@ -341,7 +341,7 @@ class DiscFolderHangTest {
 				}
 			});
 			try {
-				source.answerWaitMs = 1000;
+				source.answerWaitMs = 2 * LIMIT_MS;
 				String which = players[0] + " then " + players[1];
 				assertEquals(" | Amber", pollSong(source), "the look hung: disc and track, " + which);
 				assertEquals(" | Amber", pollSong(source), which);
