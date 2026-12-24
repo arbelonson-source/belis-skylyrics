@@ -321,7 +321,7 @@ public final class TitleCleaner {
 				title = cover[1];
 			} else if (producer != null) {
 				artist = producer;
-			} else if (!topic && track.album().isBlank() && bracketedSong(title, channel, videoTag) instanceof String[] named) {
+			} else if (!topic && track.album().isBlank() && bracketedSong(title, channel, artist, videoTag) instanceof String[] named) {
 				artist = named[0];
 				title = named[1];
 			} else if (parts.length == 2 && !parts[0].isBlank() && !parts[1].isBlank() && !topic
@@ -577,7 +577,7 @@ public final class TitleCleaner {
 	 * follows the bracket (or they were in brackets already cut, {@code videoTag}). Japanese and Korean titles use 【】 for tags and
 	 * singers, so a 【】 title with kana or Hangul is left alone, as is one where the channel names the bracket.
 	 */
-	private static String @Nullable [] bracketedSong(String title, String channel, boolean videoTag) {
+	private static String @Nullable [] bracketedSong(String title, String channel, String channelName, boolean videoTag) {
 		Matcher m = BRACKETED_SONG.matcher(title);
 		if (m.matches()) {
 			if (title.codePoints().anyMatch(TitleCleaner::kanaOrHangul)) {
@@ -593,10 +593,10 @@ public final class TitleCleaner {
 				}
 			}
 			if (m == null) {
-				m = frontArtistMarked(title, channel);
+				m = frontArtistMarked(title, channel, channelName);
 			}
 			if (m == null) {
-				return markedSongFirst(title, channel);
+				return markedSongFirst(title, channel, channelName);
 			}
 		}
 		String artist = m.group(1).strip();
@@ -617,29 +617,46 @@ public final class TitleCleaner {
 	 * "【Artist】《Song》rest" ({@link #FRONT_ARTIST_MARKED}) when the bracket names a singer, not a tag, and the title has no kana or
 	 * Hangul (Japanese and Korean titles use 【】 for tags and series); else null.
 	 */
-	private static @Nullable Matcher frontArtistMarked(String title, String channel) {
+	private static @Nullable Matcher frontArtistMarked(String title, String channel, String channelName) {
 		for (Pattern marks : FRONT_ARTIST_MARKED) {
 			Matcher m = marks.matcher(title);
 			if (m.matches()) {
-				return namesArtist(m.group(1).strip(), channel) && title.codePoints().noneMatch(TitleCleaner::kanaOrHangul) ? m : null;
+				return namesArtist(m.group(1).strip(), channel, channelName) && title.codePoints().noneMatch(TitleCleaner::kanaOrHangul) ? m : null;
 			}
 		}
 		return null;
 	}
 
 	/**
-	 * Whether a bracket in front of the song names its singer: only when the channel names it ({@link #channelNamesArtist}), as
-	 * for the song-first readings, and it is not a tag the title patterns know: a video word ({@link #NOISE}, {@link #VIDEO_REST}:
+	 * Whether a bracket in front of the song names its singer: only when the channel names it or one of the singers it credits
+	 * ({@link #channelNamesCredit}: "【A & B】" on A's own channel), as for the song-first readings, and it is not a tag the title patterns know: a video word ({@link #NOISE}, {@link #VIDEO_REST}:
 	 * "官方", "MV", "4K", "首播"), a year, a series, a cover, what {@link #namesSong} turns down for a song (a version, a theme, a
 	 * backing track, a Vocaloid voice), or a site's, chart's, playlist's, language's or version's tag ({@link #PLATFORM_TAG}).
 	 * Many tags are in no list (a show, a drama's name, "粤语金曲"), so on any other channel the title is left unread: a title left
 	 * unread finds no lyrics, but a wrong artist finds the wrong ones.
 	 */
-	private static boolean namesArtist(String words, String channel) {
+	private static boolean namesArtist(String words, String channel, String channelName) {
 		String bracket = "【" + words + "】";
 		return namesSong(words, "") && !VIDEO_REST.matcher(words).matches() && !YEAR_TAG.matcher(words).matches()
 				&& !NOISE.matcher(bracket).matches() && !COVER_BRACKET.matcher(bracket).matches() && !SERIES_TAG.matcher(words).matches()
-				&& !PLATFORM_TAG.matcher(words).matches() && channelNamesArtist(channel, words);
+				&& !PLATFORM_TAG.matcher(words).matches() && channelNamesCredit(channel, channelName, words);
+	}
+
+	/**
+	 * Whether the channel names the credit or one of the singers in it ({@link #channelNamesArtist}), split where
+	 * {@link #mainArtist} splits a credit ("张三 & 李四", "张三、李四", "张三 feat. 李四"): a duet on one singer's own channel. A
+	 * two-character name is too short for the whole credit to hold the channel's name.
+	 */
+	private static boolean channelNamesCredit(String channel, String channelName, String credit) {
+		if (channelNamesArtist(channel, channelName, credit)) {
+			return true;
+		}
+		for (String name : CREDIT_JOIN.split(capped(credit))) {
+			if (!name.isBlank() && channelNamesArtist(channel, channelName, name.strip())) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**
@@ -661,7 +678,7 @@ public final class TitleCleaner {
 	 * A video title with the song first in its marks, "《Song》Artist MV" or "《Song》 - Artist": {artist, song}, or null. Only when
 	 * the channel names that artist: on another channel the words after the marks may be more of the song's name.
 	 */
-	private static String @Nullable [] markedSongFirst(String title, String channel) {
+	private static String @Nullable [] markedSongFirst(String title, String channel, String channelName) {
 		for (Pattern marks : MARKED_FIRST) {
 			Matcher m = marks.matcher(title);
 			if (m.matches()) {
@@ -672,21 +689,43 @@ public final class TitleCleaner {
 					artist = artist.substring(0, video.start()).strip();
 				}
 				// "《Song》 MV - Artist" is for the dash reading
-				return !artist.isEmpty() && !DASH.matcher(artist).find() && channelNamesArtist(channel, artist) && namesSong(song, channel)
+				return !artist.isEmpty() && !DASH.matcher(artist).find() && channelNamesArtist(channel, channelName, artist) && namesSong(song, channel)
 						? new String[] {artist, withoutEnglishName(song)} : null;
 			}
 		}
 		return null;
 	}
 
+	/** A run of Chinese characters in a channel's name: a word, as spaces and Latin letters end it. */
+	private static final Pattern HAN_WORD = Pattern.compile("\\p{IsHan}+");
 	/**
-	 * {@link #channelNames}, and a two-character Chinese name the channel starts with, its English name behind it ("王菲 Faye
-	 * Wong"): too short for {@link #channelNames} to find inside a longer name, but Chinese names are often two characters.
+	 * What a channel adds after its singer's Chinese name, as {@link #key} gives it (Simplified): 官方 and 官网 (official), 工作室
+	 * (studio), 的 (my, the singer's), 音乐 (music), 频道 (channel), 台 (station), 唱片 (records), 账号 (account), 粉丝 (fans).
 	 */
-	private static boolean channelNamesArtist(String channel, String artist) {
+	private static final Pattern CHANNEL_WORDS = Pattern.compile("(?:官方|官网|工作室|的|音乐|频道|台|唱片|[账帐]号|粉丝)+");
+
+	/**
+	 * {@link #channelNames}, and a Chinese name of two characters or more that is a whole word of the channel's name: a run of
+	 * Chinese characters on its own ("王菲 Faye Wong", "Faye Wong 王菲", "音乐人 王菲") or followed only by {@link #CHANNEL_WORDS}
+	 * ("王菲官方", "王菲工作室"). Too short for {@link #channelNames} to find inside a longer name, but Chinese names are often two
+	 * characters; and inside a longer run it is part of another name ("李明" in "李明月").
+	 */
+	private static boolean channelNamesArtist(String channel, String channelName, String artist) {
+		if (channelNames(channel, artist)) {
+			return true;
+		}
 		String k = key(artist);
-		return channelNames(channel, artist) || k.length() >= 2 && channel.startsWith(k)
-				&& k.codePoints().allMatch(c -> Character.UnicodeScript.of(c) == Character.UnicodeScript.HAN);
+		if (k.length() < 2 || !k.codePoints().allMatch(c -> Character.UnicodeScript.of(c) == Character.UnicodeScript.HAN)) {
+			return false;
+		}
+		Matcher word = HAN_WORD.matcher(capped(channelName));
+		while (word.find()) {
+			String w = key(word.group());
+			if (w.startsWith(k) && (w.length() == k.length() || CHANNEL_WORDS.matcher(w.substring(k.length())).matches())) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**
