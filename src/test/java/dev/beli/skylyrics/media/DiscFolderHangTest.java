@@ -79,19 +79,20 @@ class DiscFolderHangTest {
 		AtomicInteger looks = new AtomicInteger();
 		DiscFolderCheck check = new DiscFolderCheck((folder, number) -> {
 			looks.incrementAndGet();
-			return hang();
+			return folder.endsWith("Band") ? false : hang(); // the band's folder answers at once, once the share does
 		}, LIMIT_MS);
 		MprisSource.discCheck = check;
 
-		// the reading comes back, the file read as by a band "101", as with no folder known
-		assertEquals("101 | Paper Moon", assertTimeoutPreemptively(READ_WITHIN, () -> read("/share/Album/101 - Paper Moon.mp3")));
+		// the reading comes back, the file read as disc 1, track 01 (as on Windows, which never looks: a band "101"'s song is
+		// still found by its title and length, while "Paper Moon" by "101" finds no disc's song)
+		assertEquals(" | Paper Moon", assertTimeoutPreemptively(READ_WITHIN, () -> read("/share/Album/101 - Paper Moon.mp3")));
 		assertEquals(1, looks.get());
 		assertTrue(check.stuck(), "the look still hangs");
 
 		// the same song read again: kept, no new look
-		assertEquals("101 | Paper Moon", assertTimeoutPreemptively(READ_WITHIN, () -> read("/share/Album/101 - Paper Moon.mp3")));
+		assertEquals(" | Paper Moon", assertTimeoutPreemptively(READ_WITHIN, () -> read("/share/Album/101 - Paper Moon.mp3")));
 		// the next track while the share still hangs: read at once, and no second look piles up behind the first
-		assertEquals("102 | Other Song", assertTimeoutPreemptively(READ_WITHIN, () -> read("/share/Album/102 - Other Song.mp3")));
+		assertEquals(" | Other Song", assertTimeoutPreemptively(READ_WITHIN, () -> read("/share/Album/102 - Other Song.mp3")));
 		assertEquals(1, looks.get());
 		// a disc's own folder needs no look at all (another player's song, so the first player still plays track 102)
 		assertEquals(" | Third Song", assertTimeoutPreemptively(READ_WITHIN, () -> read("org.mpris.MediaPlayer2.mpv", "/share/CD2/201 - Third Song.mp3")));
@@ -100,9 +101,10 @@ class DiscFolderHangTest {
 		// is looked at again, and what it finds counts
 		answer.countDown();
 		waitUntilFree(check);
-		assertEquals("102 | Other Song", assertTimeoutPreemptively(READ_WITHIN, () -> read("/share/Album/102 - Other Song.mp3")));
+		assertEquals(" | Other Song", assertTimeoutPreemptively(READ_WITHIN, () -> read("/share/Album/102 - Other Song.mp3")));
 		assertEquals(" | Fourth Song", assertTimeoutPreemptively(READ_WITHIN, () -> read("/share/Album/103 - Fourth Song.mp3")));
-		assertEquals(2, looks.get());
+		assertEquals("311 | Amber", assertTimeoutPreemptively(READ_WITHIN, () -> read("/share/Band/311 - Amber.mp3")));
+		assertEquals(3, looks.get());
 	}
 
 	/**
@@ -157,14 +159,14 @@ class DiscFolderHangTest {
 		AtomicInteger looks = new AtomicInteger();
 		DiscFolderCheck check = new DiscFolderCheck((folder, number) -> {
 			looks.incrementAndGet();
-			return folder.startsWith("/share") ? hang() : true;
+			return folder.startsWith("/share") ? hang() : false; // the local folder is a band's: its look would differ from the guess
 		}, LIMIT_MS);
 		MprisSource.discCheck = check;
 
-		assertEquals("101 | Paper Moon", assertTimeoutPreemptively(READ_WITHIN, () -> read("/share/Album/101 - Paper Moon.mp3")));
+		assertEquals(" | Paper Moon", assertTimeoutPreemptively(READ_WITHIN, () -> read("/share/Album/101 - Paper Moon.mp3")));
 		assertTrue(check.stuck(), "the look still hangs");
 
-		String local = "/home/me/Music/Album/105 - Local Song.mp3";
+		String local = "/home/me/Music/311/311 - Local Song.mp3";
 		String first = assertTimeoutPreemptively(READ_WITHIN, () -> read(local));
 		List<String> readings = new ArrayList<>();
 		for (int i = 0; i < 5; i++) {
@@ -182,41 +184,41 @@ class DiscFolderHangTest {
 	}
 
 	/**
-	 * A local song read as a band's only because a look on a share hung: the name stays while the song plays, also after the
-	 * share answers and while another player changes song, but once its player has gone on to another song, the local song
-	 * played again later is looked at again and gets its real name (disc and track), not the guess for the rest of the session.
+	 * A local song read as disc and track only because a look on a share hung: the name stays while the song plays, also after
+	 * the share answers and while another player changes song, but once its player has gone on to another song, the local song
+	 * played again later is looked at again and gets its real name (by the band "311"), not the guess for the rest of the session.
 	 */
 	@Test
-	void aLocalSongReadAsABandWhileAShareHungGetsItsRealNameWhenPlayedAgain() throws InterruptedException {
+	void aLocalSongGuessedWhileAShareHungGetsItsRealNameWhenPlayedAgain() throws InterruptedException {
 		AtomicInteger looks = new AtomicInteger();
 		DiscFolderCheck check = new DiscFolderCheck((folder, number) -> {
 			looks.incrementAndGet();
-			return folder.startsWith("/share") ? hang() : true; // the local album has other songs of disc 1
+			return folder.startsWith("/share") ? hang() : false; // the local folder is the band 311's own
 		}, LIMIT_MS);
 		MprisSource.discCheck = check;
 		String other = "org.mpris.MediaPlayer2.mpv";
 
-		assertEquals("101 | Paper Moon", assertTimeoutPreemptively(READ_WITHIN, () -> read(other, "/share/Album/101 - Paper Moon.mp3")));
+		assertEquals(" | Paper Moon", assertTimeoutPreemptively(READ_WITHIN, () -> read(other, "/share/Album/101 - Paper Moon.mp3")));
 		assertTrue(check.stuck(), "the look still hangs");
 
-		String local = "/home/me/Music/Album/105 - Local Song.mp3";
-		// read while the share's look hangs: a band's name, and it stays while the song plays
-		assertEquals("105 | Local Song", assertTimeoutPreemptively(READ_WITHIN, () -> read(local)));
-		assertEquals("105 | Local Song", assertTimeoutPreemptively(READ_WITHIN, () -> read(local)));
+		String local = "/home/me/Music/311/311 - Local Song.mp3";
+		// read while the share's look hangs: disc and track, and it stays while the song plays
+		assertEquals(" | Local Song", assertTimeoutPreemptively(READ_WITHIN, () -> read(local)));
+		assertEquals(" | Local Song", assertTimeoutPreemptively(READ_WITHIN, () -> read(local)));
 		// the other player goes on to a tagged song meanwhile: the local song still plays, its name doesn't change
 		assertEquals("Tagged", AsRead.linux(other, "Tagged", "Someone", "", "file:///share/Album/Tagged.mp3").title());
-		assertEquals("105 | Local Song", assertTimeoutPreemptively(READ_WITHIN, () -> read(local)));
+		assertEquals(" | Local Song", assertTimeoutPreemptively(READ_WITHIN, () -> read(local)));
 		// the share answers: still the same play of the local song, still the same name
 		answer.countDown();
 		waitUntilFree(check);
-		assertEquals("105 | Local Song", assertTimeoutPreemptively(READ_WITHIN, () -> read(local)));
+		assertEquals(" | Local Song", assertTimeoutPreemptively(READ_WITHIN, () -> read(local)));
 		assertEquals(1, looks.get(), "the local folder wasn't looked at while the song played");
 
-		// another song (tagged, so no look), then the local song again: looked at now, read as disc 1 track 05
+		// another song (tagged, so no look), then the local song again: looked at now, read as by the band 311
 		Track next = AsRead.linux("org.mpris.MediaPlayer2.vlc", "Next Song", "Someone", "", "file:///home/me/Music/Other/Next.mp3");
 		assertEquals("Next Song", next.title());
-		assertEquals(" | Local Song", assertTimeoutPreemptively(READ_WITHIN, () -> read(local)));
-		assertEquals(" | Local Song", assertTimeoutPreemptively(READ_WITHIN, () -> read(local)));
+		assertEquals("311 | Local Song", assertTimeoutPreemptively(READ_WITHIN, () -> read(local)));
+		assertEquals("311 | Local Song", assertTimeoutPreemptively(READ_WITHIN, () -> read(local)));
 		assertEquals(2, looks.get(), "looked at once more, then kept");
 	}
 
@@ -232,11 +234,30 @@ class DiscFolderHangTest {
 			while (!check.stuck() && System.nanoTime() < until) {
 				Thread.sleep(1);
 			}
-			assertEquals("301 | Elsewhere", assertTimeoutPreemptively(READ_WITHIN, () -> read("/share/Other/301 - Elsewhere.mp3")));
-			assertEquals("101 | Paper Moon", first.get(5, TimeUnit.SECONDS));
+			assertEquals(" | Elsewhere", assertTimeoutPreemptively(READ_WITHIN, () -> read("/share/Other/301 - Elsewhere.mp3")));
+			assertEquals(" | Paper Moon", first.get(5, TimeUnit.SECONDS));
 		} finally {
 			other.shutdownNow();
 		}
+	}
+
+	/**
+	 * A disc's folder ("CD2") says a file is numbered disc first without a look only when the file's first digit is that disc's;
+	 * any other three digits there ("311" in "CD1") are looked at like in any folder, so a band's deluxe edition keeps its name.
+	 */
+	@Test
+	void aDiscFolderIsLookedThroughOnlyForAnotherDiscsNumber() {
+		List<String> looked = java.util.Collections.synchronizedList(new ArrayList<>());
+		MprisSource.discCheck = new DiscFolderCheck((folder, number) -> {
+			looked.add(folder.getFileName() + " " + number);
+			return false;
+		}, LIMIT_MS);
+		assertEquals(" | Third Song", assertTimeoutPreemptively(READ_WITHIN, () -> read("/m/X/CD2/201 - Third Song.mp3")));
+		assertEquals(" | Fourth Song", assertTimeoutPreemptively(READ_WITHIN, () -> read("/m/X/Disk 02/204 - Fourth Song.mp3")));
+		assertEquals(List.of(), looked);
+		assertEquals("311 | Amber", assertTimeoutPreemptively(READ_WITHIN, () -> read("/m/311/Deluxe/CD1/311 - Amber.mp3")));
+		assertEquals("101 | Paper Moon", assertTimeoutPreemptively(READ_WITHIN, () -> read("/m/Y/CD2/101 - Paper Moon.mp3")));
+		assertEquals(List.of("CD1 311", "CD2 101"), looked);
 	}
 
 	@Test

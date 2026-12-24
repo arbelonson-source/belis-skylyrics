@@ -11,6 +11,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import org.jspecify.annotations.Nullable;
@@ -21,14 +22,15 @@ import org.slf4j.LoggerFactory;
  * Whether an untagged song file whose name starts with three digits ("101 - Song.mp3") is on a multi-disc album numbered disc
  * first (see {@link MprisSource#discNumbered}). It may have to look through the file's folder, on the thread that reads the
  * Linux player: a folder on a network share that stopped answering would hang that player's reading for good. So the look
- * runs on a thread of its own and is given up after {@link #LOOK_TIMEOUT_MS}, with the file read as by a band "101" (as with no
- * folder known). The stuck thread is left behind (a daemon; it ends when the share answers) and until it does no other look
+ * runs on a thread of its own and is given up after {@link #LOOK_TIMEOUT_MS}, with the file read as disc and track, as the
+ * Windows reader (which has no folder) always reads it: a band "311"'s song read with no artist is still found by its title and
+ * length, while a disc's song looked up by an artist "101" finds nothing on either lyrics site. The stuck thread is left behind (a daemon; it ends when the share answers) and until it does no other look
  * starts, so a hung share never piles up threads, however often the song changes.
  * <p>
  * Every Linux player is read at the same moment, so two readings may want a look at once. The later one waits for the
  * running look while it is younger than the limit (a local disk answers in ms), then makes its own: it never reads a
  * disc-numbered file as a band's only because another player's look was running. Only a look stuck past the limit makes it
- * answer "band" at once, and that answer is kept for the file, so the song's name doesn't change mid-song when the share
+ * answer at once without a look, and that answer is kept for the file, so the song's name doesn't change mid-song when the share
  * answers. A few answers are kept by path, so two players' songs don't push each other out.
  * <p>
  * An answer given only because a look was stuck or ran out of time is a guess: it is kept only while a player is still on
@@ -43,8 +45,8 @@ final class DiscFolderCheck {
 	 * reading ({@link MprisSource#ANSWER_WAIT_MS}).
 	 */
 	static final long LOOK_TIMEOUT_MS = 350;
-	/** A disc's own folder: "CD1", "CD 2", "Disc 1", "Disk 02", "cd1 (Bonus)". */
-	private static final Pattern DISC_FOLDER = Pattern.compile("(?i)(?:cd|dis[ck])[\\s_-]*\\d{1,2}(?:[\\s_(\\[-].*)?");
+	/** A disc's own folder and its number: "CD1", "CD 2", "Disc 1", "Disk 02", "cd1 (Bonus)". */
+	private static final Pattern DISC_FOLDER = Pattern.compile("(?i)(?:cd|dis[ck])[\\s_-]*(\\d{1,2})(?:[\\s_(\\[-].*)?");
 
 	/** Looks through a song's folder for another song file numbered for the same disc; a test may give one that hangs. */
 	@FunctionalInterface
@@ -58,7 +60,8 @@ final class DiscFolderCheck {
 	/** What a file gave: whether it is disc-numbered, and whether that was only a guess because a look hung. */
 	private record Answer(boolean numbered, boolean guess) {
 		static final Answer BAND = new Answer(false, false);
-		static final Answer GUESS = new Answer(false, true);
+		/** No look could answer: disc and track, as on Windows (see the class's note). */
+		static final Answer GUESS = new Answer(true, true);
 	}
 
 	/** How many players' files are remembered: far more players than anyone runs at once. */
@@ -137,8 +140,11 @@ final class DiscFolderCheck {
 			return keep(path, Answer.BAND); // a path the system can't take: a band's name, as with no folder known
 		}
 		Path dirName = dir.getFileName();
-		if (dirName != null && DISC_FOLDER.matcher(dirName.toString()).matches()) {
-			return keep(path, new Answer(true, false)); // only the name: no need to ask the disk
+		Matcher disc = dirName == null ? null : DISC_FOLDER.matcher(dirName.toString());
+		if (disc != null && disc.matches() && Integer.parseInt(disc.group(1)) == number.charAt(0) - '0') {
+			// only the name: no need to ask the disk. Another number in a disc's folder ("311 - Song" in a band's deluxe "CD1",
+			// or a rip numbering every disc "1xx") is looked at like in any folder
+			return keep(path, new Answer(true, false));
 		}
 		long timeoutNanos = TimeUnit.MILLISECONDS.toNanos(timeoutMs);
 		// Waiting for other readings' looks ends by then however many players there are: each one waited for is younger than
@@ -160,14 +166,14 @@ final class DiscFolderCheck {
 			long now = System.nanoTime();
 			long heldLeft = held.started + timeoutNanos - now;
 			if (heldLeft <= 0) {
-				// the share hasn't answered a look that ran out of time: a band's name, kept as a guess so it can't change
+				// the share hasn't answered a look that ran out of time: disc and track, kept as a guess so it can't change
 				// mid-song when the share answers
 				return keep(path, Answer.GUESS);
 			}
 			long waitLeft = waitUntil - now;
 			if (waitLeft <= 0) {
-				// other players' looks kept taking the turn (many players at once): a band's name this once, not kept
-				return false;
+				// other players' looks kept taking the turn (many players at once): disc and track this once, not kept
+				return Answer.GUESS.numbered();
 			}
 			try {
 				held.done.await(Math.min(heldLeft, waitLeft), TimeUnit.NANOSECONDS);
@@ -201,7 +207,10 @@ final class DiscFolderCheck {
 		mine.done.countDown();
 	}
 
-	/** What the look found; a band when it failed, a guessed band when it ran out of time; null when the read was called off. */
+	/**
+	 * What the look found; a band when the folder couldn't be read, a guess when it ran out of time or couldn't start; null when
+	 * the read was called off.
+	 */
 	private @Nullable Answer timed(Running mine, Path dir, String number) {
 		AtomicBoolean ran = new AtomicBoolean();
 		FutureTask<Boolean> job = new FutureTask<>(() -> {
@@ -235,7 +244,7 @@ final class DiscFolderCheck {
 		} catch (TimeoutException e) {
 			job.cancel(true); // frees it if it can be interrupted; if not it ends when the disk answers
 			if (told.compareAndSet(false, true)) {
-				LOG.warn("A song's folder took over {} ms to look through (a network drive that doesn't answer?). Its three-digit name is read as a band's", timeoutMs);
+				LOG.warn("A song's folder took over {} ms to look through (a network drive that doesn't answer?). Its three-digit name is read as a disc and track", timeoutMs);
 			}
 			return Answer.GUESS;
 		} catch (InterruptedException e) {
