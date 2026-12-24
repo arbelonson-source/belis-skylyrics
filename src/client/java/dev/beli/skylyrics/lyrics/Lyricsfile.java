@@ -73,7 +73,7 @@ final class Lyricsfile {
 	private record Timed(long startMs, String words) {
 	}
 
-	/** How far apart the same line may start in the two texts: many songs had them uploaded separately, up to 0.1 s apart. */
+	/** How far apart the same line may start in the two texts: many songs had them uploaded separately, most within 0.1 s. */
 	private static final long SAME_LINE_MS = 500;
 
 	/**
