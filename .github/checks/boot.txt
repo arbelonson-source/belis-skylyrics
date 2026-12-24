@@ -1,6 +1,6 @@
 # The short boot check (boot.yml, and quilt.yml on Quilt Loader): the game starts, the world opens, the demo song's lyrics are drawn
-# and the settings open. game-check.sh itself waits for the mod to start and the world to open and fails on a
-# SkyLyrics error in the game log.
+# and the settings open. game-check.sh itself waits for the mod to start and the world to open; in boot.yml (strict_log) it
+# also fails when the game log shows a SkyLyrics error or warning (the list is in .github/scripts/log-check.sh).
 sleep 8
 where
 shot boot
