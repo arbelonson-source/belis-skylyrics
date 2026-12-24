@@ -431,7 +431,10 @@ class NeteaseClientTest {
 		lyric(35, LYRIC);
 		asked.clear();
 		assertFalse(client.find(track("A Made-Up Song", "Made Up Band", 200_000)).found());
-		assertEquals(4, asked.size(), asked.toString()); // one search, then three copies
+		// one search, then three copies; counted once each, because Java's HTTP client may send a GET again by itself when the
+		// kept connection to the test server drops (seen on a busy CI runner: id=31 twice)
+		assertEquals(4, asked.stream().distinct().count(), asked.toString());
+		assertTrue(asked.stream().noneMatch(a -> a.contains("id=34") || a.contains("id=35")), asked.toString());
 	}
 
 	@Test
