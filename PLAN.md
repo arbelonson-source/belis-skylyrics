@@ -87,7 +87,7 @@ Q-numbers refer to the night shift's work queue; folded in daily, last on 2026-1
 - [x] CI builds and tests on windows-2025 too (talks to the real Windows media API there)
 - [x] README, FAQ, Troubleshooting, store pages and v0.2.0 notes mention Windows
 - [ ] First run on a real Windows PC: Spotify, Chrome/Edge, covers, controls, no console window flashing, Hebrew user names (Q10)
-- [ ] Settings screen on Windows: "Media Player" fits in the Player button
+- [x] Settings screen on Windows: "Media Player" fits in the Player button (PlayerRowFitTest checks the Windows, Mac and Linux lists in every language at 320, 427 and 480 wide; Russian is tightest: 161 px in 164 stacked, 168 beside)
 
 ### macOS
 - [x] Spotify and Apple Music through AppleScript (osascript), only asked while they're open; Automation permission explained in the Music tab
