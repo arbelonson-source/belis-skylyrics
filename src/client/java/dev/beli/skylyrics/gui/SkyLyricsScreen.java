@@ -1754,9 +1754,40 @@ public final class SkyLyricsScreen extends Screen {
 		pillX = bx - 6 - pillW;
 		boolean hover = f.hoverAllowed() && Ui.inside(f.mx(), f.my(), pillX, py + 12, pillW, 16);
 		Ui.rect(g, pillX, py + 12, pillW, 16, 8, hover ? Ui.CONTROL_HOVER : Ui.CONTROL);
-		int dot = track == Track.NONE ? Ui.DIM : mod.tracker().playing() ? 0xFF000000 | mod.art().color() : Ui.MUTED;
-		Ui.rect(g, pillX + 7, py + 18, 4, 4, 2, dot);
+		PlayMark mark = playMark(track != Track.NONE, mod.tracker().playing(), mod.art().color());
+		if (mark.bars()) {
+			for (int[] bar : pauseBars(pillX, py)) {
+				Ui.rect(g, bar[0], bar[1], bar[2], bar[3], 0, mark.color());
+			}
+		} else {
+			Ui.rect(g, pillX + 7, py + 18, 4, 4, 2, mark.color());
+		}
 		g.drawString(font, Ui.visual(Ui.clip(font, text, pillW - 22)), pillX + 15, py + 16, hover ? 0xFFFFFFFF : Ui.TEXT, false);
+	}
+
+	/** The mark before the song's name in the header pill: two bars ({@code bars}) or a dot, in {@code color}. */
+	record PlayMark(boolean bars, int color) {
+	}
+
+	/**
+	 * The header pill's mark for a song ({@code song}) that is {@code playing} or paused, with album art whose colour is
+	 * {@code coverColor} (no alpha): a dot in the cover's colour while it plays, two bars (❚❚) while it is paused, a dim
+	 * dot with no song. Paused has a shape and not only a grey: a grey or dark cover looked just like it, and colour-blind
+	 * players could not tell the two apart.
+	 */
+	static PlayMark playMark(boolean song, boolean playing, int coverColor) {
+		if (!song) {
+			return new PlayMark(false, Ui.DIM);
+		}
+		return playing ? new PlayMark(false, 0xFF000000 | coverColor) : new PlayMark(true, Ui.MUTED);
+	}
+
+	/**
+	 * The paused mark's two bars, {x, y, width, height} each, for the pill at {@code pillX} in the header at {@code py}:
+	 * 6 tall like the name's capitals, centred where the playing dot is, ending 3 before the name.
+	 */
+	static int[][] pauseBars(int pillX, int py) {
+		return new int[][] {{pillX + 6, py + 17, 2, 6}, {pillX + 10, py + 17, 2, 6}};
 	}
 
 	/** Widest a hovered description's tooltip gets before it wraps. */
