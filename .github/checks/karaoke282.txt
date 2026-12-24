@@ -1,0 +1,50 @@
+# Karaoke timing (fix/karaokeB282): a line joined from an original and its translation ("original / translation", as
+# lyrics with a translation are written) is timed by its original, and Lines and the top bar light words at the same
+# moment as World and Arc. Compare the branch with main by running it twice.
+# Run: gh workflow run screenshots.yml --ref main -f version=1.21.11 -f mod_ref=fix/karaokeB282 -f script=.github/checks/karaoke282.txt
+#
+# Test lines every 4 s, each an original and a made-up "translation" on the same stamp. A line's original is sung over
+# its whole 4 s (the slowest-singing cap is 1 s + 0.22 s a letter of the original).
+# 1 (lines-*): -early is about 1 s into the line: the first word or two of the original lit, nothing after the " / ".
+#   -late is about 3.5 s in: the whole original lit, the " / " and the translation still unlit (main: the original is
+#   lit by about the middle of the time, then the " / " and the translation are swept too).
+# 2 (bar-*): the top bar at the same moments: -early colours the first word or two, -late the whole original and not
+#   the translation (main: the translation is coloured too).
+# 3 (world-*): World throws only the original's words, about one every 0.7 s; no "/" and no translation word comes up
+#   (main: the original is out by about 2 s, then "/" and the translation's words follow as if sung).
+
+cmd weather clear
+cmd time set midnight
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+set karaoke true
+set nowPlayingHud true
+set hudOnlyOnChange false
+translated Over the silver water / Sobre el agua plata | Under the quiet hill / Bajo la colina quieta | Lanterns in the rain / Faroles en la lluvia
+set layout LINES
+set animation FADE
+look 0 -22
+sleep 6
+
+# 1 and 2: Lines and the bar early and late in the line at 8 s
+seek 9
+sleep 0.1
+where
+shot lines-early
+seek 11.5
+sleep 0.1
+where
+shot lines-late
+
+# 3: World, a moment into the line at 16 s and late in it
+set layout WORLD
+look 0 8
+sleep 4
+seek 16.2
+sleep 1.6
+where
+shot world-early
+sleep 1.8
+where
+shot world-late
+quit

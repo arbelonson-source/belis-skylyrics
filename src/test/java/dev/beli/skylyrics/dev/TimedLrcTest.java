@@ -19,6 +19,14 @@ class TimedLrcTest {
 	}
 
 	@Test
+	void aTranslatedLineIsTwoLinesOnOneStamp() {
+		assertEquals("[00:00.00]a b%n[00:00.00]x y%n[00:04.00]c%n".formatted(), TimedLrc.sameStamp("a b / x y | c", 4000, 8000));
+		dev.beli.skylyrics.lyrics.Lyrics lyrics = dev.beli.skylyrics.lyrics.LrcParser.parseSynced(TimedLrc.sameStamp("a b / x y | c", 4000, 8000));
+		assertEquals("a b / x y", lyrics.get(0).text());
+		assertEquals("a b", lyrics.get(0).sungText());
+	}
+
+	@Test
 	void aZeroStepIsRefused() {
 		assertThrows(IllegalArgumentException.class, () -> TimedLrc.of("x", 0, 1000));
 	}
