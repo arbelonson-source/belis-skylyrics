@@ -12,7 +12,7 @@ import dev.beli.skylyrics.media.Track;
  * Each site is wrapped on its own (not the {@link FallbackSource} around them), so the lyrics service still sees the
  * fallback, and the backup is asked and skipped as in a real outage.
  * <p>
- * Only the test hook turns it on, and the hook exists only in test games ({@code DevTestHook.enabled()}): in a player's game
+ * Only the test hook turns it on, and the hook runs only in test games (the dev game and runProductionClient): in a player's game
  * it is always off.
  */
 public final class SitesDown implements LyricsSource {
