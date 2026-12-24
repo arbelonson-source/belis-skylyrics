@@ -57,7 +57,7 @@ public final class TitleCleaner {
 	 * клип", "премьера клипа", "текст песни"; "فيديو كليب", "الفيديو الرسمي", "حصرياً", "مع الكلمات" (official clip, premiere, exclusive, with
 	 * lyrics). Whole words only: {@code \\b} knows just Latin letters.
 	 */
-	private static final String VIDEO_WORDS = "(?<![\\p{L}\\p{M}\\p{N}])(?:"
+	private static final String CLIP_WORDS = "(?<![\\p{L}\\p{M}\\p{N}])(?:"
 			+ "ה?(?:קליפ|ווידאו|וידאו|וידיאו|אודיו|רשמי|רשמית|מילים)"
 			+ "|клип[аы]?|видео|видеоклип[аы]?|аудио|официальн(?:ый|ое|ая)|премьера|текст"
 			+ "|(?:ال)?(?:فيديو|كليب|رسمي|كلمات)|حصري(?:ا|\u064B\u0627|\u0627\u064B)?)(?![\\p{L}\\p{M}\\p{N}])";
@@ -74,7 +74,7 @@ public final class TitleCleaner {
 			"\\s*[(\\[（［【〔][^)\\]）］】〕]*"
 					+ "(?:\\b(official|oficial|video|v[iíÍ]deo|videoclipe?|clipe|lyrics?|audio|visuali[sz]er|hd|hq|4k|mv|m/v|pv|clip|explicit|dance\\s+practice|relay\\s+dance|choreography)\\b|公式|官方|歌詞|歌词|字幕|中字|高音質|高音质|뮤직비디오|(?<![가-힣])가사)"
 					+ "[^)\\]）］】〕]*[)\\]）］】〕]"
-					+ "|\\s*[(\\[](?![^)\\]]*" + OTHER_RECORDING + ")[^)\\]]*?" + VIDEO_WORDS + "[^)\\]]*[)\\]]",
+					+ "|\\s*[(\\[](?![^)\\]]*" + OTHER_RECORDING + ")[^)\\]]*?" + CLIP_WORDS + "[^)\\]]*[)\\]]",
 			Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 	private static final Pattern ARTIST_NOISE = Pattern.compile("(?i)(\\s*-\\s*topic|vevo|\\s+official)$");
 	/**
@@ -112,7 +112,7 @@ public final class TitleCleaner {
 	private static final Pattern NOISE_TAIL = Pattern.compile(
 			"(?i)\\s+[|\uFF5C" + DASHES + "]\\s+(?:" + NOISE_WORD + "(?:\\s+" + NOISE_WORD + ")+|" + NOISE_ALONE + ")$"
 					// "| Премьера клипа 2021", "- הקליפ הרשמי!", "| فيديو كليب": two such words or more, as one alone may be the song
-					+ "|(?iu)\\s+[|\uFF5C" + DASHES + "]\\s+" + VIDEO_WORDS + "(?:\\s+(?:" + VIDEO_WORDS + "|песни|трека|\\d{4}))+[!.]*$"
+					+ "|(?iu)\\s+[|\uFF5C" + DASHES + "]\\s+" + CLIP_WORDS + "(?:\\s+(?:" + CLIP_WORDS + "|песни|трека|\\d{4}))+[!.]*$"
 					// "official clip" with nothing in front of it: no song's name ends so
 					+ "|(?iu)(?<=\\S)\\s+(?:ה?קליפ\\s+ה?רשמי|официальн(?:ый\\s+(?:видео)?клип|ое\\s+видео)|(?:ال)?فيديو\\s+كليب|(?:ال)?كليب\\s+(?:ال)?رسمي)[!.]*$");
 	/** "Song | Name" with a song in Hebrew, Arabic or Cyrillic letters: Latin letters after the bar are the artist or the song once more. */
