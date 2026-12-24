@@ -62,6 +62,7 @@ import dev.beli.skylyrics.lyrics.LrclibClient;
 import dev.beli.skylyrics.lyrics.Lyrics;
 import dev.beli.skylyrics.lyrics.LyricsService;
 import dev.beli.skylyrics.lyrics.NeteaseClient;
+import dev.beli.skylyrics.lyrics.SitesDown;
 import dev.beli.skylyrics.media.ChosenSource;
 import dev.beli.skylyrics.media.HeardLibrary;
 import dev.beli.skylyrics.media.Library;
@@ -188,8 +189,10 @@ public final class SkyLyricsClient implements ClientModInitializer {
 		Guard.setContext(() -> dev.beli.skylyrics.util.ErrorContext.tag(version, SkyLyricsConfig.get().layout, "LRCLIB+NetEase", readerName));
 		MediaSource music = new ChosenSource(reader, spotify, () -> SkyLyricsConfig.get().preferredPlayer);
 		tracker = new MediaTracker(music, () -> SkyLyricsConfig.get().demoMode);
-		// With Lyrics off nothing shows them or a cover, so no song goes to the lyrics sites or a cover server meanwhile
-		lyrics = new LyricsService(new FallbackSource(new LrclibClient(version), new NeteaseClient(version)), cache,
+		// With Lyrics off nothing shows them or a cover, so no song goes to the lyrics sites or a cover server meanwhile.
+		// SitesDown passes every call on; only a test check's "sitesdown on" makes the sites unreachable
+		lyrics = new LyricsService(new FallbackSource(new SitesDown(new LrclibClient(version), "LRCLIB"),
+				new SitesDown(new NeteaseClient(version), "NetEase")), cache,
 				() -> SkyLyricsConfig.get().enabled, () -> SkyLyricsConfig.get().showRomaji);
 		art = new AlbumArt(() -> SkyLyricsConfig.get().enabled);
 		covers = new CoverCache(cache.resolve("covers"));
