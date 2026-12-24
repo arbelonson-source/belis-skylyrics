@@ -1,0 +1,46 @@
+# Word stamps (fix/wordStampsB284): a line of "enhanced" LRC, where every word has its own <mm:ss.xx> stamp, lights and
+# throws each word at its own stamp in every layout, instead of spreading the line by letter count. Compare the branch
+# with main by running it twice.
+# Run: gh workflow run screenshots.yml --ref main -f version=1.21.11 -f mod_ref=fix/wordStampsB284 -f script=.github/checks/wordstamps284.txt
+#
+# Made-up lines. The first holds "Hold" for 3 s, then sings "the lantern high" quickly; the second sings "Over the quiet"
+# quickly, then holds "hill" (to about 14.7 s).
+# 1 (lines-held): at 10.5 s only "Hold" is lit, part way (main: about half the line, "Hold the lan..", is lit).
+# 2 (lines-fast): at 12.9 s "Over the quiet" is all lit and "hill" just started (main: only "Over" or "Over the").
+# 3 (the top bar in lines-held): it colours "Hold" only (main: about half the line).
+# 4 (world-held): World at 10.6 s has thrown only "Hold" (main: "Hold", "the" and "lantern").
+
+cmd weather clear
+cmd time set midnight
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+set karaoke true
+set nowPlayingHud true
+set hudOnlyOnChange false
+lrc [00:08.00]<00:08.00>Hold <00:11.00>the <00:11.20>lantern <00:11.40>high | [00:12.00]<00:12.00>Over <00:12.20>the <00:12.40>quiet <00:12.80>hill | [00:16.00]<00:16.00>Down <00:16.50>by <00:17.00>the <00:17.50>water | [00:20.00]End of the made up song
+set layout LINES
+set animation FADE
+look 0 -22
+sleep 6
+
+# 1 and 3: Lines and the bar while "Hold" is held
+seek 10.5
+sleep 0.1
+where
+shot lines-held
+
+# 2: Lines after the quick words
+seek 12.9
+sleep 0.1
+where
+shot lines-fast
+
+# 4: World while "Hold" is held
+set layout WORLD
+look 0 8
+sleep 4
+seek 8
+sleep 2.6
+where
+shot world-held
+quit
