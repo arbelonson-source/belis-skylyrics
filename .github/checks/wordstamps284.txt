@@ -1,0 +1,64 @@
+# Word stamps (fix/wordStampsArcB284): a line of "enhanced" LRC, where every word has its own <mm:ss.xx> stamp, lights and
+# throws each word at its own stamp in every layout, instead of spreading the line by letter count.
+# Main's mod has no 'lrc' test hook, so only the branch can play it (mod_ref); the "main:"
+# notes below say what letter-count timing gave.
+# Run: gh workflow run screenshots.yml --ref main -f version=1.21.11 -f mod_ref=fix/wordStampsArcB284 -f script=.github/checks/wordstamps284.txt
+#
+# Made-up lines. The first holds "Hold" for 3 s, then sings "the lantern high" quickly; the second sings "Over the quiet"
+# quickly, then holds "hill" (to about 14.7 s). The third sings "Down by the", then "water" late, at 19.70 s, 0.3 s before
+# the next line.
+# 1 (lines-held): at 10.5 s only "Hold" is lit, part way (main: about half the line, "Hold the lan..", is lit).
+# 2 (lines-fast): at 12.9 s "Over the quiet" is all lit and "hill" just started (main: only "Over" or "Over the").
+# 3 (the top bar in lines-held): it colours "Hold" only (main: about half the line).
+# 4 (world-held): World at 10.6 s has thrown only "Hold" (main: "Hold", "the" and "lantern").
+# 5 (arc-late_00 .. arc-late_04): Arc from about 19.45 s to 19.85 s, the last moment before the line at 16 s leaves (the
+#   "where" line logs the real time). "water" rises in over the shots and is fully shown in the last ones, with the rest
+#   of the line (fix/wordStampsB284 without the Arc fix: no "water" in any of them, it only came in as the line faded;
+#   main: "water" already out in all of them, timed by letter count).
+
+cmd weather clear
+cmd time set midnight
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+set karaoke true
+set nowPlayingHud true
+set hudOnlyOnChange false
+lrc [00:08.00]<00:08.00>Hold <00:11.00>the <00:11.20>lantern <00:11.40>high | [00:12.00]<00:12.00>Over <00:12.20>the <00:12.40>quiet <00:12.80>hill | [00:16.00]<00:16.00>Down <00:16.50>by <00:17.00>the <00:19.70>water | [00:20.00]End of the made up song
+set layout LINES
+set animation FADE
+look 0 -22
+sleep 6
+
+# 1 and 3: Lines and the bar while "Hold" is held (played into from the line's start, so Lines has stopped fading)
+seek 8
+sleep 2.5
+where
+shot lines-held
+
+# 2: Lines after the quick words
+seek 12
+sleep 0.9
+where
+shot lines-fast
+
+# 4: World while "Hold" is held
+set layout WORLD
+look 0 8
+sleep 4
+seek 8
+sleep 2.6
+where
+shot world-held
+
+# 5: Arc just before the line at 16 s leaves (the line is placed where you look as it starts, so seek before it)
+set layout ARC
+set showNext false
+look 0 -20
+sleep 2
+seek 15.5
+sleep 2
+seek 19.45
+where
+burst arc-late 5 100
+sleep 1
+quit

@@ -1889,12 +1889,12 @@ public final class NowPlayingHud {
 	}
 
 	/**
-	 * How far the singing is through line {@code i} at song time {@code time}, 0 to 1. The song time is
+	 * How far the singing is through line {@code i} at song time {@code time}, 0 to 1 (by letter count, or by the line's word
+	 * stamps: {@link dev.beli.skylyrics.lyrics.Lyrics#sungShare}). The song time is
 	 * {@link LyricsRenderer#LEAD_MS} ahead, which only shows the line early, so it comes off first, as in every layout.
 	 */
 	static float barThrough(Lyrics lyrics, int i, long time) {
-		long start = lyrics.get(i).timeMs(), end = lyrics.sungEnd(i);
-		return Mth.clamp((time - LyricsRenderer.LEAD_MS - start) / (float) Math.max(1, end - start), 0, 1);
+		return Mth.clamp(lyrics.sungShare(i, time - LyricsRenderer.LEAD_MS), 0, 1);
 	}
 
 	/**
