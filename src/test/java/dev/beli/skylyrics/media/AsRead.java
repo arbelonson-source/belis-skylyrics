@@ -10,6 +10,11 @@ import com.google.gson.JsonObject;
 
 /** The song a reader makes of what a player sends, for tests outside this package (the readers' parsing is package-private). */
 public final class AsRead {
+	static {
+		// A test's folders are on this machine's disk and always answer: a busy test machine never makes one a guess
+		MprisSource.discCheck = new DiscFolderCheck(MprisSource::sameDiscFile, 30_000);
+	}
+
 	private AsRead() {
 	}
 

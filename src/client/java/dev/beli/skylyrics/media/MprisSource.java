@@ -776,7 +776,7 @@ public final class MprisSource implements MediaSource {
 	 * Whether {@code dir} holds another song file numbered for the disc of {@code number} ("102" for "101"), or two that are
 	 * numbered with three digits from 001 on (one alone, "007 - Theme.mp3", may be a name).
 	 */
-	private static boolean sameDiscFile(java.nio.file.Path dir, String number) throws java.io.IOException {
+	static boolean sameDiscFile(java.nio.file.Path dir, String number) throws java.io.IOException {
 		try (java.nio.file.DirectoryStream<java.nio.file.Path> files = java.nio.file.Files.newDirectoryStream(dir)) {
 			int seen = 0;
 			int padded = 0;

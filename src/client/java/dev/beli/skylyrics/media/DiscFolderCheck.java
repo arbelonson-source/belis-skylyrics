@@ -76,7 +76,8 @@ final class DiscFolderCheck {
 	}
 
 	private final Look look;
-	private final long timeoutMs;
+	/** {@link #LOOK_TIMEOUT_MS}; a test gives a folder that does answer far longer, as a busy machine may not even start the look by then. */
+	volatile long timeoutMs;
 	/** The one look that may run at a time; null when none does. */
 	private final AtomicReference<@Nullable Running> gate = new AtomicReference<>();
 	private final AtomicBoolean told = new AtomicBoolean();

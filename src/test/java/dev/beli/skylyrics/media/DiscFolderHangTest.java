@@ -30,7 +30,10 @@ import org.junit.jupiter.api.Test;
 class DiscFolderHangTest {
 	/** Far more than the look's limit, so a slow test machine never fails a reading that did give up in time. */
 	private static final Duration READ_WITHIN = Duration.ofSeconds(5);
+	/** For a look that hangs. */
 	private static final long LIMIT_MS = 200;
+	/** For a look that answers: a busy machine may take longer than {@link #LIMIT_MS} only to start its thread. */
+	private static final long ANSWERS_MS = 4000;
 
 	private final DiscFolderCheck original = MprisSource.discCheck;
 	private final CountDownLatch answer = new CountDownLatch(1);
@@ -109,6 +112,7 @@ class DiscFolderHangTest {
 		// is looked at again, and what it finds counts
 		answer.countDown();
 		waitUntilFree(check);
+		check.timeoutMs = ANSWERS_MS;
 		assertEquals(" | Other Song", assertTimeoutPreemptively(READ_WITHIN, () -> read("/share/Album/102 - Other Song.mp3")));
 		assertEquals(" | Fourth Song", assertTimeoutPreemptively(READ_WITHIN, () -> read("/share/Album/103 - Fourth Song.mp3")));
 		assertEquals("311 | Amber", assertTimeoutPreemptively(READ_WITHIN, () -> read("/share/Band/311 - Amber.mp3")));
@@ -219,6 +223,7 @@ class DiscFolderHangTest {
 		// the share answers: still the same play of the local song, still the same name
 		answer.countDown();
 		waitUntilFree(check);
+		check.timeoutMs = ANSWERS_MS;
 		assertEquals(" | Local Song", assertTimeoutPreemptively(READ_WITHIN, () -> read(local)));
 		assertEquals(1, looks.get(), "the local folder wasn't looked at while the song played");
 
@@ -259,7 +264,7 @@ class DiscFolderHangTest {
 		MprisSource.discCheck = new DiscFolderCheck((folder, number) -> {
 			looked.add(folder.getFileName() + " " + number);
 			return false;
-		}, LIMIT_MS);
+		}, ANSWERS_MS);
 		assertEquals(" | Third Song", assertTimeoutPreemptively(READ_WITHIN, () -> read("/m/X/CD2/201 - Third Song.mp3")));
 		assertEquals(" | Fourth Song", assertTimeoutPreemptively(READ_WITHIN, () -> read("/m/X/Disk 02/204 - Fourth Song.mp3")));
 		assertEquals(List.of(), looked);
@@ -272,11 +277,11 @@ class DiscFolderHangTest {
 	void aFolderThatCantBeReadIsABand() {
 		MprisSource.discCheck = new DiscFolderCheck((folder, number) -> {
 			throw new UncheckedIOException(new java.io.IOException("gone"));
-		}, LIMIT_MS);
+		}, ANSWERS_MS);
 		assertEquals("101 | Paper Moon", assertTimeoutPreemptively(READ_WITHIN, () -> read("/share/Album/101 - Paper Moon.mp3")));
 		MprisSource.discCheck = new DiscFolderCheck((folder, number) -> {
 			throw new java.nio.file.AccessDeniedException(folder.toString());
-		}, LIMIT_MS);
+		}, ANSWERS_MS);
 		assertEquals("101 | Paper Moon", assertTimeoutPreemptively(READ_WITHIN, () -> read("/share/Album/101 - Paper Moon.mp3")));
 	}
 
@@ -345,6 +350,7 @@ class DiscFolderHangTest {
 				assertTrue(source.poll().track().isNone(), which);
 				share.countDown();
 				waitUntilFree(check);
+				check.timeoutMs = ANSWERS_MS;
 
 				names.set(List.of(players[1])); // and plays the same song again
 				assertEquals("311 | Amber", pollSong(source), "looked at again, now that the share answers: " + which);
