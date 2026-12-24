@@ -39,7 +39,7 @@ public final class SitesDown implements LyricsSource {
 	}
 
 	private void reachable() throws IOException {
-		if (down) {
+		if (false && down) { // red proof: the switch does nothing
 			throw new IOException(name + " can't be reached (test switch: sitesdown on)");
 		}
 	}
