@@ -81,6 +81,8 @@ final class SettingsScreenHarness implements AutoCloseable {
 		set("tabFocus", new Controls.Row[6]);
 		set("query", "");
 		set("searchSaid", "");
+		setIfThere("refused", "");
+		setIfThere("refusal", new MessageNarration());
 		set("rescue", new ClickRescue());
 		set("heldKey", new HeldKey());
 		set("picks", new PickInView());
