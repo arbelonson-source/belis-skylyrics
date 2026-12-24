@@ -43,13 +43,13 @@ final class LookShare {
 
 	Controls.Row[] rows() {
 		Controls.Row code = new CodeRow(new Button(Tr.t("Copy look"), this::copy), new Button(Tr.t("Paste look"), this::paste))
-				.describe(() -> saidOf != null && LookCode.same(saidOf, cfg) ? said : hint());
+				.describe(() -> saidOf != null && LookCode.same(saidOf, cfg) ? said : invite());
 		Controls.Row undo = new Buttons(Tr.t("Undo paste"), Tr.t("Back to your old look"), new Button(Tr.t("Undo"), this::undo))
 				.when(() -> before != null);
 		return new Controls.Row[] {code, undo};
 	}
 
-	private static String hint() {
+	private static String invite() {
 		return Tr.t("Share it with a friend");
 	}
 
@@ -120,7 +120,7 @@ final class LookShare {
 	/** The row with the two buttons. */
 	private static final class CodeRow extends Buttons {
 		CodeRow(Button... buttons) {
-			super(Tr.t("Look code"), hint(), buttons);
+			super(Tr.t("Look code"), invite(), buttons);
 		}
 
 		/** The search finds the row by its buttons too: "Copy look" isn't in its name. */
@@ -140,7 +140,7 @@ final class LookShare {
 		 */
 		@Override
 		int descWidth(Font font) {
-			int widest = font.width(hint());
+			int widest = font.width(invite());
 			for (String what : new String[] {copied(), pasted(), noCode(), undone()}) {
 				widest = Math.max(widest, font.width(what));
 			}
@@ -150,7 +150,7 @@ final class LookShare {
 		/** What a press did is told by itself each time, so the row's own words leave it out: it was said twice. */
 		@Override
 		String narratedDesc() {
-			return hint();
+			return invite();
 		}
 	}
 }
