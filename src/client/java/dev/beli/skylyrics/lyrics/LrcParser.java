@@ -300,7 +300,7 @@ public final class LrcParser {
 		List<LyricLine> out = new ArrayList<>(mine.size());
 		for (int i = 0; i < mine.size(); i++) {
 			LyricLine line = mine.get(i);
-			out.add(matched[i] == null ? line : new LyricLine(line.timeMs(), line.text(), matched[i]));
+			out.add(matched[i] == null ? line : new LyricLine(line.timeMs(), line.text(), matched[i], line.sungLength()));
 		}
 		return new Lyrics(out, main.synced(), main.instrumental());
 	}
@@ -478,7 +478,8 @@ public final class LrcParser {
 			if (texts.isEmpty()) {
 				out.add(lines.get(i));
 			} else if (texts.size() <= MAX_JOINED) {
-				out.add(new LyricLine(t, String.join(" / ", texts)));
+				// Only the first (the original) is sung: the word timing is spread over it, not over its translation
+				out.add(new LyricLine(t, String.join(" / ", texts), "", texts.getFirst().length()));
 			} else {
 				long next = j < lines.size() ? lines.get(j).timeMs() : t + texts.size() * SPREAD_MS;
 				long step = Math.max(1, (next - t) / texts.size());

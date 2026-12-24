@@ -72,6 +72,8 @@ public final class MprisSource implements MediaSource {
 	private volatile boolean lastPlaying;
 	private volatile double lastRate = 1.0;
 	private String currentDisplayName = "";
+	/** What the followed player said it can do at the last poll (CanSeek...), null when none is followed. Read by the card. */
+	private volatile @Nullable Reading followed;
 
 	/** Where the players' state comes from; replaced in tests. */
 	interface Reader {
@@ -362,10 +364,21 @@ public final class MprisSource implements MediaSource {
 	}
 
 	/** @param ad a Spotify ad: no song to show, but the player plays it (see {@link #spotifyAd}) */
-	record Reading(String busName, Track track, long positionMs, boolean playing, String trackId, double rate, boolean ad) {
+	/**
+	 * @param canSeek       the player's CanSeek: false for one that ignores a seek (a live stream, some web pages)
+	 * @param canGoNext     its CanGoNext
+	 * @param canGoPrevious its CanGoPrevious
+	 */
+	record Reading(String busName, Track track, long positionMs, boolean playing, String trackId, double rate, boolean ad,
+			boolean canSeek, boolean canGoNext, boolean canGoPrevious) {
 		/** The speed as the song clock takes it, so a reading moved on by hand and a relative seek agree with the lyrics. */
 		Reading {
 			rate = Snapshot.usableRate(rate);
+		}
+
+		/** A reading of a player that can do everything (one that doesn't say otherwise). */
+		Reading(String busName, Track track, long positionMs, boolean playing, String trackId, double rate, boolean ad) {
+			this(busName, track, positionMs, playing, trackId, rate, ad, true, true, true);
 		}
 
 		Reading(String busName, Track track, long positionMs, boolean playing, String trackId, double rate) {
@@ -378,7 +391,7 @@ public final class MprisSource implements MediaSource {
 
 		/** The same reading, not playing. */
 		Reading halted() {
-			return new Reading(busName, track, positionMs, false, trackId, rate, ad);
+			return new Reading(busName, track, positionMs, false, trackId, rate, ad, canSeek, canGoNext, canGoPrevious);
 		}
 
 		/** The same reading {@code ms} later (a playing song has moved on). */
@@ -387,7 +400,7 @@ public final class MprisSource implements MediaSource {
 			if (track.lengthMs() > 0) {
 				pos = Math.min(pos, track.lengthMs());
 			}
-			return new Reading(busName, track, pos, playing, trackId, rate, ad);
+			return new Reading(busName, track, pos, playing, trackId, rate, ad, canSeek, canGoNext, canGoPrevious);
 		}
 	}
 
@@ -596,6 +609,7 @@ public final class MprisSource implements MediaSource {
 			current = null;
 			emptyPolls = 0;
 			currentTrackId = null;
+			followed = null;
 			return Snapshot.NOTHING;
 		}
 		if (!chosen.busName.equals(current)) {
@@ -603,6 +617,7 @@ public final class MprisSource implements MediaSource {
 		}
 		current = chosen.busName;
 		currentTrackId = chosen.trackId;
+		followed = chosen;
 		lastPositionMs = chosen.positionMs;
 		Long at = readAt.get(chosen);
 		lastPositionAtNs = at != null ? at : nanos.getAsLong();
@@ -673,15 +688,26 @@ public final class MprisSource implements MediaSource {
 
 		String player = playerId(busName);
 		double rate = value(all.get("Rate")) instanceof Number n ? n.doubleValue() : 1.0;
+		boolean canSeek = can(all, "CanSeek"), canGoNext = can(all, "CanGoNext"), canGoPrevious = can(all, "CanGoPrevious");
 		if (spotifyAd(trackId, url)) {
-			return new Reading(busName, new Track("", "", "", 0, "", player), Math.max(0, positionUs / 1000), playing, trackId, rate, true);
+			return new Reading(busName, new Track("", "", "", 0, "", player), Math.max(0, positionUs / 1000), playing, trackId, rate, true,
+					canSeek, canGoNext, canGoPrevious);
 		}
 
 		Track read = new Track(title, artist, album, lengthUs / 1000, art, player, url.length() > 1000 ? "" : songUri(player, url));
 		// 0.9.0 split a file's name at fewer dashes: its timing is under that name
 		Track track = SongNames090.note(fromFile ? Readers090.linuxFile(read, file, sentArtist) : read, TitleCleaner.clean(read));
 		track = SongNames080.note(new Track(sentTitle, sentArtist, album, 0, "", player), track);
-		return new Reading(busName, track, Math.max(0, positionUs / 1000), playing, trackId, rate);
+		return new Reading(busName, track, Math.max(0, positionUs / 1000), playing, trackId, rate, false, canSeek, canGoNext, canGoPrevious);
+	}
+
+	/**
+	 * Whether the player says it can do this (CanSeek, CanGoNext, CanGoPrevious). A player that ignores a control says so
+	 * here, and its Seek or Next then does nothing; one that doesn't say (not every player sends them) is taken at its word
+	 * that it can, as before.
+	 */
+	static boolean can(Map<String, Variant<?>> all, String property) {
+		return !(value(all.get(property)) instanceof Boolean b) || b;
 	}
 
 	/**
@@ -1001,6 +1027,24 @@ public final class MprisSource implements MediaSource {
 	@Override
 	public String displayName() {
 		return currentDisplayName;
+	}
+
+	@Override
+	public boolean canSeek() {
+		Reading r = followed;
+		return r == null || r.canSeek;
+	}
+
+	@Override
+	public boolean canGoNext() {
+		Reading r = followed;
+		return r == null || r.canGoNext;
+	}
+
+	@Override
+	public boolean canGoPrevious() {
+		Reading r = followed;
+		return r == null || r.canGoPrevious;
 	}
 
 	@Override

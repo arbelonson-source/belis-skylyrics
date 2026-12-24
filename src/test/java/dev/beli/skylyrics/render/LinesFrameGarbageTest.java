@@ -93,11 +93,15 @@ class LinesFrameGarbageTest {
 		final Object shot;
 
 		Frames(SkyLyricsConfig cfg) throws Exception {
+			this(cfg, SONG);
+		}
+
+		Frames(SkyLyricsConfig cfg, Lyrics song) throws Exception {
 			this.cfg = cfg;
 			Field instance = SkyLyricsConfig.class.getDeclaredField("instance");
 			instance.setAccessible(true);
 			instance.set(null, cfg);
-			set("shown", SONG);
+			set("shown", song);
 			set("visibility", 1f);
 			MethodHandles.Lookup lookup = MethodHandles.privateLookupIn(LyricsRenderer.class, MethodHandles.lookup());
 			Class<?> drawClass = Class.forName("dev.beli.skylyrics.render.LyricsRenderer$Draw");
@@ -238,6 +242,31 @@ class LinesFrameGarbageTest {
 			cfg.uppercase = false;
 			String plain = old.drawn(0xFF88CC, at + 32_000_000L);
 			assertTrue(plain.contains(":n,"), layout.name() + " as written: " + plain);
+		}
+	}
+
+	/** Made-up Korean lines, with no romaji from the site: the Romaji setting shows the one worked out here. */
+	private static final Lyrics KOREAN = new Lyrics(List.of(new LyricLine(1000, "푸른 바다 위의 작은 배"),
+			new LyricLine(5000, "별빛 아래 천천히 걸어가요"), new LyricLine(9000, "노란 등불 하나 둘"),
+			new LyricLine(13000, "바람이 부는 언덕 너머로"), new LyricLine(17000, "다시 한 번 더")), true, false);
+
+	/**
+	 * With Romaji on, a steady frame of a Korean song builds almost nothing more than with it off: each line's romaji is
+	 * worked out once and kept with the line, not made again (string, list and syllables) for every look every frame.
+	 */
+	@Test
+	void aSteadyKoreanFrameWithRomaji() throws Throwable {
+		for (SkyLyricsConfig.Layout layout : new SkyLyricsConfig.Layout[] {SkyLyricsConfig.Layout.LINES, SkyLyricsConfig.Layout.ARC}) {
+			SkyLyricsConfig off = cfg(layout, 0);
+			off.showRomaji = false;
+			long[] without = new Frames(off, KOREAN).perFrame(layout.name() + " Korean, Romaji off");
+			SkyLyricsConfig on = cfg(layout, 0);
+			on.showRomaji = true;
+			Frames frames = new Frames(on, KOREAN);
+			long[] with = frames.perFrame(layout.name() + " Korean, Romaji on");
+			assertTrue(letters(frames.drawn(0xFF88CC, NOW + 40_000 * 16_000_000L)).contains("byeolbit"), layout.name() + ": the romaji is drawn");
+			assertTrue(with[1] > without[1], layout.name() + ": romaji rows drawn: " + with[1] + " vs " + without[1]);
+			assertTrue(with[0] - without[0] < 300, layout.name() + ": " + with[0] + " bytes a frame with Romaji, " + without[0] + " without");
 		}
 	}
 

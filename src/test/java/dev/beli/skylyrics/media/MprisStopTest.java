@@ -68,13 +68,18 @@ class MprisStopTest {
 			long stoppedAt = first.positionMs();
 			assertTrue(stoppedAt >= 60_250 && stoppedAt <= 60_000 + 5_000, "stands where the song got to: " + stoppedAt);
 
-			Thread.sleep(300);
-			Snapshot second = source.poll();
-			if (!second.track().isNone()) {
-				assertFalse(second.playing());
-				assertEquals(stoppedAt, second.positionMs(), "it doesn't move on while kept");
+			// That was the first of EMPTY_GRACE_POLLS empty polls: every later one within the grace still keeps the song,
+			// standing still (a reader that dropped it early used to skip this check and pass)
+			assertTrue(MprisSource.EMPTY_GRACE_POLLS >= 2, "the check below needs a second kept poll");
+			Snapshot kept = first;
+			for (int poll = 2; poll <= MprisSource.EMPTY_GRACE_POLLS; poll++) {
+				Thread.sleep(300);
+				kept = source.poll();
+				assertFalse(kept.track().isNone(), "dropped at empty poll " + poll + " of " + MprisSource.EMPTY_GRACE_POLLS);
+				assertFalse(kept.playing());
+				assertEquals(stoppedAt, kept.positionMs(), "it doesn't move on while kept");
 			}
-			Snapshot gone = second;
+			Snapshot gone = kept;
 			for (int i = 0; i < MprisSource.EMPTY_GRACE_POLLS + 1 && !gone.track().isNone(); i++) {
 				gone = source.poll();
 			}

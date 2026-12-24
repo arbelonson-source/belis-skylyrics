@@ -82,7 +82,8 @@ class NoonInkTest {
 			rig.now += 2_000_000_000L;
 			Looking look = new Looking();
 			rig.canvas = look;
-			rig.frame(6900);
+			// The same moment of the singing as before Lines took off the lead (LEAD_MS), so the same letters are sung
+			rig.frame(6900 + LyricsRenderer.LEAD_MS);
 			assertFalse(look.letters.isEmpty(), "nothing drawn");
 			return look.letters;
 		}

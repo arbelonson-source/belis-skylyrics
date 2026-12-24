@@ -937,11 +937,87 @@ class MacMediaSourceTest {
 		runner.plans.add(slow);
 		IOException e = assertThrows(IOException.class, source::poll);
 		assertTrue(e.getMessage().contains("click OK"), e.getMessage());
-		source.playPause(); // no button presses while waiting
+		source.playPause(); // no second osascript while one waits: the press waits for it
 		assertThrows(IOException.class, source::poll);
-		assertEquals("Song One", source.poll().track().title(), "the answer, once it comes");
 		assertEquals(2, runner.starts);
+		runner.answer("Spotify\tdone\n");
+		assertEquals("Song One", source.poll().track().title(), "the answer, once it comes");
+		assertEquals(3, runner.starts, "then the press");
 		assertFalse(slow.killed);
+	}
+
+	/**
+	 * First use: macOS asks whether the launcher may control Spotify, and osascript waits for the answer. Play pressed
+	 * meanwhile was dropped with only a debug log line, so it seemed broken. The last press now waits and goes to the app
+	 * once the question is answered.
+	 */
+	@Test
+	void aPressWhileMacOSAsksGoesOnceItIsAnswered() throws Exception {
+		FakeRunner runner = new FakeRunner();
+		MacMediaSource source = new MacMediaSource(() -> "", runner, 0);
+		FakeRun asking = new FakeRun(new MacMediaSource.Result(0, SPOTIFY_PLAYING, ""), 2);
+		runner.plans.add(asking);
+		assertThrows(IOException.class, source::poll, "waiting for the question");
+		source.next();
+		source.playPause(); // the last press is the one that counts
+		assertEquals(1, runner.starts, "no second osascript while one waits");
+		assertThrows(IOException.class, source::poll);
+		runner.answer("Spotify\tdone\n");
+		assertEquals("Song One", source.poll().track().title());
+		assertEquals(2, runner.starts, "the press was dropped");
+		assertEquals(List.of("Spotify", SPOTIFY_STILL_OPEN + "tell application \"Spotify\" to playpause\nreturn {\"done\"}"), args(runner.commands.getLast()));
+		runner.answer(SPOTIFY_PAUSED);
+		source.poll();
+		assertEquals(3, runner.starts, "sent once, not again with every poll");
+	}
+
+	/** A press while the reader waits before trying osascript again (it kept failing) goes once a read works again. */
+	@Test
+	void aPressDuringTheBackOffGoesWhenTheReaderIsBack() throws Exception {
+		FakeRunner runner = new FakeRunner();
+		MacMediaSource source = new MacMediaSource(() -> "", runner, 0);
+		runner.answer(SPOTIFY_PLAYING);
+		source.poll();
+		runner.plans.add(new IOException("No such file"));
+		assertThrows(IOException.class, source::poll);
+		source.seek(65_000);
+		assertEquals(2, runner.starts, "nothing is started during the back-off");
+		java.lang.reflect.Field retry = MacMediaSource.class.getDeclaredField("retryAt");
+		retry.setAccessible(true);
+		retry.setLong(source, 0); // the pause is over
+		runner.answer(SPOTIFY_PLAYING);
+		runner.answer("Spotify\tdone\n");
+		assertEquals("Song One", source.poll().track().title());
+		assertEquals(4, runner.starts, "the seek was dropped");
+		assertTrue(args(runner.commands.getLast()).get(1).contains("set player position to (65000 / 1000)"));
+	}
+
+	/** A press that waited over a minute (a question nobody answered) is too old to act on: no song starts out of nowhere. */
+	@Test
+	void aPressThatWaitedOverAMinuteIsDropped() throws Exception {
+		FakeRunner runner = new FakeRunner();
+		long[] now = {0};
+		MacMediaSource source = onClock(runner, now);
+		runner.plans.add(new FakeRun(new MacMediaSource.Result(0, SPOTIFY_PLAYING, ""), 1));
+		assertThrows(IOException.class, source::poll);
+		source.playPause();
+		now[0] += 61_000;
+		assertEquals("Song One", source.poll().track().title());
+		assertEquals(1, runner.starts, "a press from over a minute ago was sent");
+	}
+
+	/** The demo song or Spotify Web taken over, or Reconnect: a press still waiting is forgotten with the osascript. */
+	@Test
+	void standByForgetsAWaitingPress() throws Exception {
+		FakeRunner runner = new FakeRunner();
+		MacMediaSource source = new MacMediaSource(() -> "", runner, 0);
+		runner.plans.add(new FakeRun(new MacMediaSource.Result(0, "", ""), Integer.MAX_VALUE));
+		assertThrows(IOException.class, source::poll);
+		source.playPause();
+		source.standBy();
+		runner.answer(SPOTIFY_PLAYING);
+		assertEquals("Song One", source.poll().track().title());
+		assertEquals(2, runner.starts, "the press from before was sent");
 	}
 
 	@Test

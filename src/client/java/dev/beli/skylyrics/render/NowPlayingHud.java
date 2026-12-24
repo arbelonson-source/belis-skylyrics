@@ -153,7 +153,8 @@ public final class NowPlayingHud {
 	private final LyricsService service;
 	private final AlbumArt art;
 
-	private long shownAt;
+	// Written by flash() on the tracker's thread when the song changes, read by every frame on the game thread
+	private volatile long shownAt;
 	private long lastFrame;
 	private float alpha;
 	private boolean forced;
@@ -1861,9 +1862,7 @@ public final class NowPlayingHud {
 		//?}
 			return null;
 		}
-		long end = lyrics.sungEnd(i);
-		float through = Mth.clamp((time - line.timeMs()) / (float) Math.max(1, end - line.timeMs()), 0, 1);
-		float sung = cfg.karaoke ? through : 1;
+		float through = barThrough(lyrics, i, time);
 		LineText shown = lineText;
 		if (shown == null || shown.source().index() != i || !shown.source().line().equals(line) || shown.source().uppercase() != cfg.uppercase) {
 			//? if >=26.1 {
@@ -1876,6 +1875,7 @@ public final class NowPlayingHud {
 			lineText = shown;
 		}
 		lineThrough = through;
+		float sung = cfg.karaoke ? barSung(line, shown.letters(), through) : 1;
 		// The song moves on every millisecond, but what the bar shows only when another word is sung
 		int sungNow = sungLetters(sung, shown.letters());
 		Content kept = lineContent;
@@ -1886,6 +1886,29 @@ public final class NowPlayingHud {
 		lineContent = made;
 		lineSung = sungNow;
 		return made;
+	}
+
+	/**
+	 * How far the singing is through line {@code i} at song time {@code time}, 0 to 1. The song time is
+	 * {@link LyricsRenderer#LEAD_MS} ahead, which only shows the line early, so it comes off first, as in every layout.
+	 */
+	static float barThrough(Lyrics lyrics, int i, long time) {
+		long start = lyrics.get(i).timeMs(), end = lyrics.sungEnd(i);
+		return Mth.clamp((time - LyricsRenderer.LEAD_MS - start) / (float) Math.max(1, end - start), 0, 1);
+	}
+
+	/**
+	 * The share of the bar's {@code letters} (its shown line's, {@link LineLayout#letters}) the karaoke colours when the
+	 * singing is {@code through} the line: all of it at the end, but of a joined "original / translation" line the original's
+	 * letters only, over the whole time, so the translation is never coloured as if sung.
+	 */
+	static float barSung(LyricLine line, int letters, float through) {
+		if (line.sungLength() == line.text().length()) {
+			return through;
+		}
+		int sung = Math.min(letters, LineLayout.letters(line.sungText()));
+		// A word is coloured once the letters before it are; the word right after the original (the " / ") never is
+		return Math.min(through * sung, sung - 0.5f) / Math.max(1, letters);
 	}
 
 	/**

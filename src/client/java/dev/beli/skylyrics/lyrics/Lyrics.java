@@ -117,12 +117,14 @@ public final class Lyrics {
 
 	/**
 	 * When the singing of line {@code index} is likely done, for spreading its words over its time: its end, or
-	 * sooner when that's more time than even slow singing would take for its length.
+	 * sooner when that's more time than even slow singing would take for its length (the sung part's: a joined
+	 * "original / translation" line is as long to sing as its original).
 	 */
 	public long sungEnd(int index) {
 		LyricLine line = get(index);
 		long start = line.timeMs();
-		long slowest = SLOWEST_EXTRA_MS + SLOWEST_MS_PER_CHAR * line.text().codePointCount(0, line.text().length());
+		String sung = line.sungText();
+		long slowest = SLOWEST_EXTRA_MS + SLOWEST_MS_PER_CHAR * sung.codePointCount(0, sung.length());
 		return Math.min(lineEnd(index), start + slowest);
 	}
 

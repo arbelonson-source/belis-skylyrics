@@ -576,9 +576,17 @@ public final class DevTestHook {
 		int next = 0;
 		for (dev.beli.skylyrics.lyrics.LyricLine line : shown.lines()) {
 			String romaji = parts.length == 0 || line.isBreak() ? "" : parts[next++ % parts.length];
-			lines.add(new dev.beli.skylyrics.lyrics.LyricLine(line.timeMs(), line.text(), romaji));
+			lines.add(new dev.beli.skylyrics.lyrics.LyricLine(line.timeMs(), line.text(), romaji, line.sungLength()));
 		}
 		swapLyrics(new dev.beli.skylyrics.lyrics.Lyrics(lines, shown.synced(), shown.instrumental()));
+	}
+
+	/**
+	 * "translated a / x | b / y": like "lines", but each "a / x" is two lines with the same stamp, an original and its
+	 * translation, as some lyrics sites write them. Made-up test phrases only, never real lyrics.
+	 */
+	private static void translated(String arg) {
+		swapLyrics(LrcParser.parseSynced(TimedLrc.sameStamp(arg, 4000, DemoSource.TRACK.lengthMs())));
 	}
 
 	/** "fastlines ms a | b | c": like "lines", but one line every {@code ms} milliseconds (fast songs, rap). */
@@ -1337,6 +1345,7 @@ public final class DevTestHook {
 				case "option" -> option(client, arg);
 				case "lines" -> lines(client, arg);
 				case "romaji" -> romaji(arg);
+				case "translated" -> translated(arg);
 				case "fastlines" -> fastLines(arg);
 			case "plain" -> plain(arg);
 				case "uncap" -> {
