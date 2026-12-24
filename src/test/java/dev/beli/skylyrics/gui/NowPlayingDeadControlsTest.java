@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import net.minecraft.client.gui.narration.ScreenNarrationCollector;
 import org.junit.jupiter.api.Test;
 
 import dev.beli.skylyrics.media.MediaSource;
@@ -183,5 +184,72 @@ class NowPlayingDeadControlsTest {
 		} finally {
 			tracker.shutdown();
 		}
+	}
+
+	/** One narration of the settings screen through the game's own collector, which says only the lines that changed. */
+	private static String narrate(ScreenNarrationCollector narration, SettingsScreenHarness s) {
+		//? if >=26.3 {
+		/*narration.update(s.screen::updateNarrationState, net.minecraft.client.gui.narration.NarrationTrigger.KEYBOARD);
+		*///?} else {
+		narration.update(s.screen::updateNarrationState);
+		//?}
+		return narration.collectNarrationText(false);
+	}
+
+	@Test
+	void theCardSaysWhichWayThePlayerCantSkip() throws Exception {
+		boolean[][] cases = {{false, false}, {true, false}, {false, true}, {true, true}};
+		String[] said = {", This player can't skip songs", ", This player can't go to the next song",
+				", This player can't go to the previous song", ""};
+		for (int i = 0; i < cases.length; i++) {
+			Player player = new Player(true, cases[i][1], cases[i][0]);
+			MediaTracker tracker = new MediaTracker(player, () -> false);
+			try (SettingsScreenHarness s = new SettingsScreenHarness()) {
+				Controls.Row row = nowPlaying(s, tracker, player);
+				// The skip buttons it can't do are only dimmer: a Narrator user heard nothing of it
+				assertEquals("Now playing, Made Up Song, Made Up Band, Playing, button" + said[i], row.narration(),
+						"previous " + cases[i][0] + ", next " + cases[i][1]);
+			} finally {
+				tracker.shutdown();
+			}
+		}
+	}
+
+	@Test
+	void anArrowThePlayerCantDoIsSaidInsteadOfNothing() throws Exception {
+		Player player = new Player(true, false, true);
+		MediaTracker tracker = new MediaTracker(player, () -> false);
+		try (SettingsScreenHarness s = new SettingsScreenHarness()) {
+			Controls.Row row = nowPlaying(s, tracker, player);
+			s.key(TAB);
+			assertSame(row, s.focus());
+			ScreenNarrationCollector narration = new ScreenNarrationCollector();
+			String first = narrate(narration, s);
+			assertEquals(List.of(), s.errors(), "the narration failed");
+			assertTrue(first.contains("Now playing, Made Up Song"), first);
+			s.key(RIGHT);
+			s.release(RIGHT);
+			assertEquals("This player can't go to the next song", narrate(narration, s), "Right on a player that can't skip said nothing");
+			s.key(RIGHT);
+			s.release(RIGHT);
+			assertEquals("This player can't go to the next song", narrate(narration, s), "the same words again are said again");
+			// Left still works: it goes back and says nothing of skipping
+			s.key(LEFT);
+			s.release(LEFT);
+			assertEquals("", narrate(narration, s));
+			settle(tracker, player);
+			assertEquals(1, player.previouses.get());
+			assertEquals(0, player.nexts.get());
+			assertEquals(List.of(), s.errors());
+		} finally {
+			tracker.shutdown();
+		}
+	}
+
+	@Test
+	void aSkipThePlayerCantDoIsHollowNotOnlyDimmer() {
+		assertEquals(List.of("◀◀", "❚❚", "▶▶"), List.of(SkyLyricsScreen.nowPlayingGlyphs(true, true, true)));
+		assertEquals(List.of("◁◁", "▶", "▷▷"), List.of(SkyLyricsScreen.nowPlayingGlyphs(false, false, false)));
+		assertEquals(List.of("◀◀", "▶", "▷▷"), List.of(SkyLyricsScreen.nowPlayingGlyphs(false, true, false)));
 	}
 }
