@@ -16,6 +16,8 @@
 # for the version plus its required dependencies; the summary lists what was found (a name with no build is skipped).
 # With -f shaderpack=complementary-reimagined (or a https link to a pack's .zip, which pins the version) Iris starts with
 # that pack on; the summary says whether the mod sees shaders on.
+# With -f vulkan=true a 26.x game draws with Vulkan (Mesa's lavapipe, in software) instead of OpenGL, which is what 26.4 picks
+# by default for a player; give it -f vanilla=true too (Iris calls OpenGL). The check fails unless the game's log says Vulkan.
 # With -f lang=he_il (any Minecraft language code: de_de, ja_jp, ...) the game starts in that language from its first frame
 # (empty = en_us). With -f new_player=true it plays a brand-new player's first minute: the tour was never seen, the game stops
 # at the title screen where the tour opens, and the script joins the world itself (see .github/checks/firstminute.txt):
@@ -71,6 +73,9 @@ on:
       vanilla:
         type: boolean
         default: false
+      vulkan:
+        type: boolean
+        default: false
   workflow_dispatch:
     inputs:
       version:
@@ -119,6 +124,10 @@ on:
         description: 'Without Sodium and Iris (the game draws with its own renderer)'
         type: boolean
         default: false
+      vulkan:
+        description: 'Draw with Vulkan (lavapipe, software) instead of OpenGL (26.x; use with vanilla, Iris needs OpenGL); fails unless the game really ran on Vulkan'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -141,6 +150,7 @@ jobs:
       NEW_PLAYER: ${{ inputs.new_player && 'true' || '' }}
       IMPROVED_TRANSPARENCY: ${{ inputs.improved_transparency && 'true' || '' }}
       NO_RENDER_MODS: ${{ inputs.vanilla && 'true' || '' }}
+      GRAPHICS: ${{ inputs.vulkan && 'vulkan' || 'opengl' }}
     steps:
       - name: checkout the check tools
         uses: actions/checkout@v6

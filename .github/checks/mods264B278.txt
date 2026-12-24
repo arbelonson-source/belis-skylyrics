@@ -8,6 +8,8 @@
 #   C. Sodium + Iris, Improved Transparency on:   ... the same plus -f improved_transparency=true
 #   D. vanilla (no Sodium, no Iris):              -f mod_ref=check/b278mods -f vanilla=true
 #   E. vanilla, Improved Transparency on:         -f mod_ref=check/b278mods -f vanilla=true -f improved_transparency=true
+#   F. vanilla on Vulkan (what 26.4 picks first for a player; job J87, run from check/vulkanB279):
+#      gh workflow run screenshots.yml --ref check/vulkanB279 -f version=26.4 -f mod_ref=check/vulkanB279 -f vanilla=true -f vulkan=true -f script=.github/checks/mods264B278.txt
 # What to look for (each picture against the same one on the other runs and on light264's 1.21.11 reference):
 # 1. mods-1-aurora-clouds, mods-1-nebula-clouds: the curtains and the nebula drawn, the clouds going on behind them.
 # 2. mods-2-sky-lyrics-behind-aurora: every letter of the Sky lyrics whole behind the aurora (See through blocks off).
