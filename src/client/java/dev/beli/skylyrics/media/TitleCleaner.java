@@ -36,14 +36,16 @@ public final class TitleCleaner {
 	/**
 	 * Whether the player is a web browser, whose "title" is the page's: a video title like "Artist - Song (Official Video)".
 	 * Any word of its name may say so, and a word ending in "browser" ("browser", "yandex_browser", "MullvadBrowser",
-	 * "plasma-browser-integration").
+	 * "plasma-browser-integration"). Not gmusicbrowser, a music player, nor Yandex's music app ("ru.yandex.desktop.music").
 	 */
 	private static boolean browser(String player) {
 		if (BROWSER_NAMED.matcher(player).find()) {
 			return true;
 		}
-		for (String word : NAME_WORDS.split(player.toLowerCase(Locale.ROOT))) {
-			if (BROWSER_WORDS.contains(word) || word.endsWith("browser")) {
+		List<String> words = List.of(NAME_WORDS.split(player.toLowerCase(Locale.ROOT)));
+		for (String word : words) {
+			if (BROWSER_WORDS.contains(word) && !(word.equals("yandex") && words.contains("music"))
+					|| word.endsWith("browser") && !word.equals("gmusicbrowser")) {
 				return true;
 			}
 		}
@@ -207,6 +209,14 @@ public final class TitleCleaner {
 		String name = fileName.strip();
 		Matcher number = FILE_DISC_TRACK.matcher(name);
 		return number.lookingAt() && !name.substring(number.end()).isBlank() ? name.substring(0, 3) : null;
+	}
+
+	/** A song file's track number written with three digits and a 0 in front: "001 - Song.mp3", "012. Song.mp3", "099 Song.mp3". */
+	private static final Pattern FILE_PADDED_TRACK = Pattern.compile("0\\d{2}(?:\\.\\s|\\s)\\s*\\S");
+
+	/** Whether a file is numbered with three digits and a 0 in front, so that "100 - Song.mp3" beside it is track 100. */
+	static boolean paddedTrack(String fileName) {
+		return FILE_PADDED_TRACK.matcher(fileName.strip()).lookingAt();
 	}
 
 	/** The fewest letters and digits of a station's name looked for in its server's: "Live" is in many a "live.example.com". */
