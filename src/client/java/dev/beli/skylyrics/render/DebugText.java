@@ -99,6 +99,11 @@ public final class DebugText {
 				return;
 			}
 			frame = null;
+			if (left.isEmpty() && right.isEmpty()) {
+				// No group seen this frame (the group hook didn't apply, or a mod draws F3 its own way): that is not an F3
+				// with no text, so nothing is recorded and the bar keeps to its estimate of where F3's text is
+				return;
+			}
 			lastLeft = same(lastLeft, inGui(left.toArray(new float[0][]), f.shrink()));
 			lastRight = same(lastRight, inGui(right.toArray(new float[0][]), f.shrink()));
 			record(lastLeft, true, now);
