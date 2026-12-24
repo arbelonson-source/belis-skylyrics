@@ -8,16 +8,17 @@
 #    (a click already puts the keyboard on the card; Tab and Shift+Tab only make its white ring show)
 # 2. cantskip-no-previous: only ◁◁ is hollow, ▶▶ is filled; a click on Next is sent (one Next)
 # 3. cantskip-no-next: only ▷▷ is hollow
-# 4. cantskip-both, -both-bar: both filled, the bar thicker under the mouse; Right on the card is sent (a second Next), and a click on the bar (one seek)
+# 4. cantskip-both, -both-hover, -both-bar: both filled; Next lights up and the bar is thicker (12 pixels, not 9)
+#    under the mouse; Right on the card is sent (a second Next), and a click on the bar (one seek)
 guiscale 3
 look 0 -20
 gui 2
 sleep 4
 shot cantskip-neither
-hover 388 78
+xmouse 1164 234
 sleep 1
 shot cantskip-neither-hover
-hover 280 97
+xmouse 840 291
 sleep 1
 shot cantskip-neither-bar
 click 388 78
@@ -44,7 +45,10 @@ sleep 7
 shot cantskip-no-next
 sleep 7
 shot cantskip-both
-hover 280 97
+xmouse 1164 234
+sleep 1
+shot cantskip-both-hover
+xmouse 840 291
 sleep 1
 shot cantskip-both-bar
 key right
