@@ -157,4 +157,16 @@ class DebugTextGroupsTest {
 				column(true, 640, new int[] {150, 90}, new int[] {150, 90}, new int[] {150, 90}, new int[] {150, 60}), rightGroups(640), now);
 		assertTrue(RecordCard.f3Covers(dev.beli.skylyrics.config.SkyLyricsConfig.CardCorner.BOTTOM_LEFT, card, true, DebugText.recent(now)));
 	}
+
+	/**
+	 * A frame of F3 whose groups SkyLyrics never saw (the group hook didn't apply, or a mod draws them its own way): not
+	 * taken as an F3 with no text, which kept a bottom bar under F3's text, but left to the estimate (J84).
+	 */
+	@Test
+	void aFrameWithNoGroupSeenLeavesTheBarToItsEstimate() {
+		long now = later();
+		draw(new DebugText.Frame(426, 240, 1), List.of(), List.of(), now);
+		assertNull(DebugText.recent(now), "a frame with no group seen should leave the bar to its estimate");
+		assertTrue(NowPlayingHud.f3Hides(true, true, bottomBar(426, 240), DebugText.recent(now)), "F3 open, a bottom bar at GUI scale 3: hidden by the estimate");
+	}
 }

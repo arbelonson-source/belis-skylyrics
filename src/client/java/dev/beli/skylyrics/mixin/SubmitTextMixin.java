@@ -21,10 +21,12 @@ abstract class SubmitTextMixin {
 	/*@Inject(method = "submitTextPart", at = @At("HEAD"), cancellable = true, require = 0)
 	private void skylyrics$afterWater(com.mojang.blaze3d.vertex.PoseStack pose, net.minecraft.client.gui.Font.DisplayMode mode, int light,
 			net.minecraft.client.renderer.feature.TextFeatureRenderer.Content content, CallbackInfo ci) {
-		// Only while the lyrics submit their words (a flag read first, so every other text makes no guarded call); a failure
+		// Only while the lyrics submit their words and not see-through text (checked first, so other text makes no guarded
+		// call, nor the lyrics' see-through text, which stays where vanilla puts it); a failure
 		// leaves the text to vanilla, where water may paint over it, as before
 		net.minecraft.client.renderer.SubmitNodeCollection to = (net.minecraft.client.renderer.SubmitNodeCollection) (Object) this;
-		if (TextAfterWater.submitting() && Guard.test("lyrics text after water", () -> TextAfterWater.route(to, pose, mode, light, content))) {
+		if (TextAfterWater.submitting() && mode != net.minecraft.client.gui.Font.DisplayMode.SEE_THROUGH
+				&& Guard.test("lyrics text after water", () -> TextAfterWater.route(to, pose, mode, light, content))) {
 			ci.cancel();
 		}
 	}

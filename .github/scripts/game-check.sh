@@ -8,6 +8,8 @@
 # OUT is where the pictures and logs go (default check-out), SIZE the window (default 1280x720), GRAPHICS the
 # graphics backend 26.x asks for (opengl, the default; vulkan; or default, the game's own pick), SHADERPACK a shader pack
 # for Iris (see below; empty = none), LOADER quilt to play on Quilt Loader instead of Fabric Loader (empty = Fabric).
+# GRAPHICS=vulkan plays on Mesa's lavapipe (software Vulkan, the runner has no GPU) and fails the check unless the game's
+# log says it really drew with Vulkan: 26.4 falls back to OpenGL by itself when Vulkan does not start.
 #
 # GAME_LANG (a Minecraft language code like he_il, de_de or ja_jp; empty = en_us) is the game's language from its very first
 # frame (options.txt "lang:"), not switched later. NEW_PLAYER=true plays the first minute of a brand-new player: the settings
@@ -228,6 +230,15 @@ inactivityFpsLimit:"minimized"
 preferredGraphicsBackend:"$GRAPHICS"
 lang:$GAME_LANG
 EOF
+# IMPROVED_TRANSPARENCY=true turns Video Settings > Improved Transparency on (26.x; the preset becomes Custom so the game
+# keeps it); NO_RENDER_MODS=true plays without Sodium and Iris (vanilla's renderer)
+if [ "${IMPROVED_TRANSPARENCY:-}" = true ]; then
+	printf '%s\n' 'graphicsPreset:"custom"' 'improvedTransparency:true' >> "$RUN/options.txt"
+	echo "- Improved Transparency: on" >> "$SUMMARY"
+fi
+NO_RENDER_MODS=${NO_RENDER_MODS:-}
+[ "$NO_RENDER_MODS" = true ] || NO_RENDER_MODS=""
+[ -z "$NO_RENDER_MODS" ] || echo "- vanilla renderer: no Sodium, no Iris" >> "$SUMMARY"
 
 # A shader pack (SHADERPACK: a Modrinth project name like complementary-reimagined, or a https link to a pack's .zip) goes
 # into the game's shaderpacks folder and Iris is told to use it. Without SHADERPACK the folder is left as it is.
@@ -298,10 +309,16 @@ export SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER=skip
 # The runner has no sound card, so the game turned its sound off and never played music (no "Now Playing" toast). OpenAL
 # Soft's null driver gives it a silent one.
 export ALSOFT_DRIVERS=null
+# 26.4 skips CPU Vulkan devices (VulkanBackend.findPhysicalDevice: "Skipping CPU device") unless this system property is
+# set, and lavapipe is the runner's only Vulkan device. JAVA_TOOL_OPTIONS reaches the game's own java process whatever
+# the mod branch's build file says. OpenGL ignores it.
+if [ "$GRAPHICS" != opengl ]; then
+	export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:+$JAVA_TOOL_OPTIONS }-Drenderpearl.vulkan.allowcpudevice=true"
+fi
 start_game() { # the game in the background, its console in $1
 	LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 ${SCREEN_W}x${SCREEN_H}x24" \
 		bash -c 'printf "%s\n" "$DISPLAY" "$XAUTHORITY" > "$1"; shift; exec "$@"' bash "$OUT/game-display" \
-		./gradlew --no-configuration-cache ":$VER:runProductionClient" ${QUICK_PLAY:+-PquickPlay="$QUICK_PLAY"} -PwindowSize="$SIZE" ${LOADER:+-Ploader="$LOADER"} ${EXTRA_MODS_DIR:+-Pextra_mods_dir="$EXTRA_MODS_DIR"} ${RELEASE_JAR:+-Pjar_from_mods=true} \
+		./gradlew --no-configuration-cache ":$VER:runProductionClient" ${QUICK_PLAY:+-PquickPlay="$QUICK_PLAY"} -PwindowSize="$SIZE" ${LOADER:+-Ploader="$LOADER"} ${EXTRA_MODS_DIR:+-Pextra_mods_dir="$EXTRA_MODS_DIR"} ${RELEASE_JAR:+-Pjar_from_mods=true} ${NO_RENDER_MODS:+-Pno_render_mods=true} \
 		> "$1" 2>&1 &
 	GAME=$!
 	CONSOLE=$1
@@ -351,6 +368,18 @@ await_world() { # settle seconds, console log: the mod has started (demo song on
 	sleep "$1"
 }
 await_world 20 "$OUT/game.log"
+# Asked for Vulkan: the game must really draw with it ("Using graphics backend Vulkan, using drivers: ..."), not with
+# the OpenGL it falls back to
+if [ "$GRAPHICS" = vulkan ]; then
+	backend=$(grep -m1 -o 'Using graphics backend.*' "$LOG" || true)
+	if ! grep -qi 'Using graphics backend vulkan' <<< "$backend"; then
+		why=$(grep -E -i 'Failed to create backend|vulkan|lavapipe|llvmpipe|Skipping CPU device|Device \[' "$LOG" | head -n 20 || true)
+		echo "- **FAILED: asked for Vulkan, the game says: ${backend:-no backend line}**" >> "$SUMMARY"
+		[ -z "$why" ] || printf '%s\n' '```' "$why" '```' >> "$SUMMARY"
+		fail "asked for Vulkan but the game did not draw with it (${backend:-no backend line})" "$LOG"
+	fi
+	echo "- Vulkan: $backend; $(grep -m1 -o 'Using graphics device: .*' "$LOG" || true)" >> "$SUMMARY"
+fi
 
 BATCH=()
 SENT_AT=0
