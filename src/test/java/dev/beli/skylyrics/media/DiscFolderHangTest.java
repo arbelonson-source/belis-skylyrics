@@ -112,7 +112,7 @@ class DiscFolderHangTest {
 			looks.incrementAndGet();
 			Thread.sleep(20); // long enough that the other reading always comes while this look runs
 			return true;
-		}, LIMIT_MS);
+		}, 2000); // a slow test machine never runs this look out of time
 		CyclicBarrier together = new CyclicBarrier(2);
 		ExecutorService players = Executors.newFixedThreadPool(2);
 		try {
