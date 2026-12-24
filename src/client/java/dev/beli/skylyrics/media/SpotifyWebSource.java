@@ -764,12 +764,14 @@ public final class SpotifyWebSource implements MediaSource {
 	}
 
 	/**
-	 * Spotify's own reason for refusing a token call, when it is one that won't fix itself by asking again: a 4xx answer
-	 * carrying an OAuth {@code error}. A busy or failing Spotify (429, 408, 5xx, "server_error", "temporarily_unavailable")
-	 * and an answer that isn't Spotify's JSON (a captive portal's page) are temporary, so null.
+	 * Spotify's own reason for refusing a token call, when it is one that won't fix itself by asking again: a 400 or 401
+	 * answer (the statuses OAuth token errors come with) carrying an OAuth {@code error}. A busy or failing Spotify (429,
+	 * 408, 5xx, "server_error", "temporarily_unavailable"), an answer that isn't Spotify's JSON (a captive portal's page) and
+	 * any other status (a filtering proxy's or a regional block's 403, even with an {@code error} in it) are temporary, so
+	 * null: those never sign the player out.
 	 */
 	static @Nullable String lastingRefusal(int status, @Nullable JsonObject json) {
-		if (json == null || status < 400 || status >= 500 || status == 408 || status == 429) {
+		if (json == null || (status != 400 && status != 401)) {
 			return null;
 		}
 		String error = string(json, "error");
