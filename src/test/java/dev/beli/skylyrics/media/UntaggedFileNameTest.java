@@ -78,7 +78,9 @@ class UntaggedFileNameTest {
 	}
 
 	@Test
-	void aDiscAndTrackNumberIsNoBand(@TempDir Path dir) throws IOException {
+	// The Linux reader only runs on Linux; on Windows the test's folder is a "C:\\" path it never sees from a player
+	@org.junit.jupiter.api.condition.DisabledOnOs(org.junit.jupiter.api.condition.OS.WINDOWS)
+	void aDiscAndTrackNumberIsNoBandOnLinux(@TempDir Path dir) throws IOException {
 		// another file numbered for the same disc
 		Path album = dir.resolve("Made Up Album");
 		file(album, "102 - Other Song.mp3");
@@ -88,6 +90,10 @@ class UntaggedFileNameTest {
 		// a disc's own folder, even with only one file in it
 		assertEquals(" | Paper Moon", linuxAt(file(dir.resolve("CD2"), "201 - Paper Moon.mp3")));
 		assertEquals(" | Paper Moon", linuxAt(file(dir.resolve("Disc 3"), "311. Paper Moon.mp3")));
+	}
+
+	@Test
+	void aDiscAndTrackNumberIsNoBandOnWindows() {
 		// Windows has only the name: three digits are a disc and track there (a three-digit band's song is then looked up
 		// by its title and length alone, which can still find it; read as by a band "101", a disc's song finds nothing)
 		assertEquals(" | Paper Moon", String.join(" | ", windows("101 - Paper Moon.mp3")));
