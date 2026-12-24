@@ -132,6 +132,33 @@ public final class TitleCleaner {
 	 * or a leading 0; a station plays bands called "311" or "112", so three digits are a name.
 	 */
 	private static final Pattern TRACK_NUMBER = Pattern.compile("0\\d{0,2}|\\d{1,2}");
+	/**
+	 * A track number in front of a song file's name: "01 - ", "3. ", or "03 " with a leading 0. Up to two digits or a leading 0,
+	 * as {@link #TRACK_NUMBER}: "311 - Amber" is by the band 311. A number followed by a space alone, with no leading 0, is the
+	 * title's own ("99 Balloons"), and so is a lone "0" ("0 to 100").
+	 */
+	private static final Pattern FILE_TRACK_NUMBER = Pattern.compile("(?:0\\d{0,2}|\\d{1,2})(?:\\.\\s+|\\s+[" + DASHES + "]\\s+)"
+			+ "|0\\d{1,2}\\s+");
+
+	/**
+	 * The {artist, title} of a song named after its file, {@code name} being the file's name without its ending and
+	 * {@code artist} the artist the player sent ("" for none). A track number in front goes ("01 - Band - Song", "03. Song",
+	 * "03 Song"); with no artist sent, "Band - Song" is "Song" by "Band". The Linux and Windows readers both read a file this way.
+	 */
+	static String[] fileSong(String name, String artist) {
+		String title = name.strip();
+		Matcher number = FILE_TRACK_NUMBER.matcher(title);
+		if (number.lookingAt() && !title.substring(number.end()).isBlank()) {
+			title = title.substring(number.end()).strip();
+		}
+		if (artist.isEmpty()) {
+			String[] parts = SPACED_DASH.split(title, 2);
+			if (parts.length == 2 && !parts[0].isBlank() && !parts[1].isBlank()) {
+				return new String[] {parts[0].strip(), parts[1].strip()};
+			}
+		}
+		return new String[] {artist, title};
+	}
 
 	/** The fewest letters and digits of a station's name looked for in its server's: "Live" is in many a "live.example.com". */
 	private static final int STATION_NAME_MIN = 5;
