@@ -47,6 +47,18 @@ class SongNames090Test {
 	}
 
 	@Test
+	void aTitleMarkedVideoKeepsItsOldName() {
+		// v0.9.0 read "Artist《Song》MV" as a song of that whole name by the channel
+		Track read = read("Nova Lane《Paper Moon》MV", "Some Uploads", "firefox");
+		Track today = TitleCleaner.clean(read);
+		assertEquals("Paper Moon / Nova Lane", today.title() + " / " + today.artist());
+		SongNames090.note(read, today);
+		Track then = SongNames090.named090(today);
+		assertNotNull(then);
+		assertEquals("Nova Lane《Paper Moon》MV / Some Uploads", then.title() + " / " + then.artist());
+	}
+
+	@Test
 	void aSongNamedAlikeIsNotNoted() {
 		Track read = read("Quiet Harbour", "Nova Lane", "spotify");
 		Track today = TitleCleaner.clean(read);
