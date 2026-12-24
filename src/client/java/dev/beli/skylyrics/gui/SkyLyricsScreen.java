@@ -36,6 +36,7 @@ import dev.beli.skylyrics.SkyLyricsClient;
 import dev.beli.skylyrics.Tr;
 import dev.beli.skylyrics.config.SkyLyricsConfig;
 import dev.beli.skylyrics.render.LyricsRenderer;
+import dev.beli.skylyrics.render.RecordCard;
 import dev.beli.skylyrics.media.SpotifyWebSource;
 import dev.beli.skylyrics.config.SkyLyricsConfig.BarAccent;
 import dev.beli.skylyrics.config.SkyLyricsConfig.BarPosition;
@@ -2539,6 +2540,18 @@ public final class SkyLyricsScreen extends Screen {
 	}
 
 	/**
+	 * The Now playing card's two times under its bar: the time played and the song's length ("--:--" when the player
+	 * gives none). They read like the Record card's: hours past an hour, the length rounded to the nearest second.
+	 */
+	static String[] nowPlayingTimes(long posMs, long lengthMs) {
+		if (lengthMs <= 0) {
+			return new String[] {RecordCard.clock(posMs), "--:--"};
+		}
+		String played = RecordCard.times(posMs, lengthMs)[0];
+		return new String[] {played, RecordCard.clock(Math.round(lengthMs / 1000.0) * 1000)};
+	}
+
+	/**
 	 * The whole of the playing song's {@code title} and {@code under} it (the artist, or the player) that the Now playing
 	 * card cuts short with "…" in a row {@code rowW} wide, joined with " · ", for its tooltip; empty when both fit.
 	 */
@@ -2666,8 +2679,9 @@ public final class SkyLyricsScreen extends Screen {
 			boolean hoverBar = length > 0 && f.hoverAllowed() && Ui.inside(f.mx(), f.my(), bx, barY - 3, bw, 9);
 			Ui.rect(g, bx, barY, bw, hoverBar ? 4 : 3, 1, Ui.TRACK);
 			Ui.rect(g, bx, barY, Math.round(bw * t), hoverBar ? 4 : 3, 1, 0xFF000000 | art.color());
-			g.drawString(font, Ui.visual(time(pos)), bx, barY + 7, Ui.DIM, false);
-			String total = length > 0 ? time(length) : "--:--";
+			String[] times = nowPlayingTimes(pos, length);
+			g.drawString(font, Ui.visual(times[0]), bx, barY + 7, Ui.DIM, false);
+			String total = times[1];
 			g.drawString(font, Ui.visual(total), bx + bw - font.width(total), barY + 7, Ui.DIM, false);
 		}
 
@@ -2723,11 +2737,6 @@ public final class SkyLyricsScreen extends Screen {
 				return true;
 			}
 			return false;
-		}
-
-		private static String time(long ms) {
-			long s = ms / 1000;
-			return s / 60 + ":" + String.format(Locale.ROOT, "%02d", s % 60);
 		}
 	}
 }

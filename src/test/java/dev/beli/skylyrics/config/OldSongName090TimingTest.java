@@ -206,4 +206,37 @@ class OldSongName090TimingTest {
 		assertEquals(700, c.songOffset(AsRead.windows("vlc.exe", "Nova Lane - Paper Moon.flac", "", "")));
 		assertEquals(700, c.songOffset(AsRead.mac("North Wave FM", "Nova Lane - Paper Moon")));
 	}
+
+	@Test
+	void anUntaggedFileWithATrackNumberAndABandFindsItsV090Timing() {
+		// v0.9.0 dropped the track number and took the rest as the song, with no band
+		Track linux = AsRead.linux("org.mpris.MediaPlayer2.vlc", "", "", "", "file:///music/01%20-%20Nova%20Lane%20-%20Paper%20Moon.mp3");
+		assertEquals("Nova Lane", linux.artist());
+		readerFindsIt(linux, "Nova Lane - Paper Moon", "");
+		Track windows = AsRead.windows("vlc.exe", "01 - Nova Lane - Paper Moon.mp3", "", "");
+		assertEquals("Paper Moon", windows.title());
+		readerFindsIt(windows, "Nova Lane - Paper Moon", "");
+	}
+
+	@Test
+	void anUntaggedFileWithADottedTrackNumberFindsItsV090Timing() {
+		// v0.9.0 split only at a dash, so "03. " stayed in the song's name
+		Track linux = AsRead.linux("org.mpris.MediaPlayer2.mpv", "", "", "", "file:///music/03.%20Paper%20Moon.mp3");
+		assertEquals("Paper Moon", linux.title());
+		readerFindsIt(linux, "03. Paper Moon", "");
+		Track windows = AsRead.windows("vlc.exe", "03 Paper Moon.mp3", "", "");
+		assertEquals("Paper Moon", windows.title());
+		readerFindsIt(windows, "03 Paper Moon", "");
+	}
+
+	@Test
+	void anUntaggedFileByAThreeDigitBandFindsItsV090Timing() {
+		// v0.9.0 took any one to three digits for a track number: the band was lost
+		Track linux = AsRead.linux("org.mpris.MediaPlayer2.vlc", "", "", "", "file:///music/412%20-%20Paper%20Moon.mp3");
+		assertEquals("412", linux.artist());
+		readerFindsIt(linux, "Paper Moon", "");
+		Track windows = AsRead.windows("vlc.exe", "412 - Paper Moon.mp3", "", "");
+		assertEquals("412", windows.artist());
+		readerFindsIt(windows, "Paper Moon", "");
+	}
 }

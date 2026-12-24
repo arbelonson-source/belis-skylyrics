@@ -700,4 +700,40 @@ class NeteaseClientTest {
 		lyric(1, "[00:01.00]A made-up line");
 		assertTrue(client.find(track("Paper Moon", "Nova Lane", 178_000)).found(), "the artist's other name still counts");
 	}
+
+	@Test
+	void aSingerWhoseNameOnlyStartsWithTheArtistsIsNotTheArtist() throws Exception {
+		// 王菲菲 is someone else: the real 王菲 copy, a little farther off in length, is asked first
+		songs(song(1, "A Made-Up Song", "王菲菲", 200_500), song(2, "A Made-Up Song", "王菲", 201_000));
+		lyric(1, "[00:01.00]A made-up cover line");
+		lyric(2, "[00:01.00]A made-up line");
+		client.find(track("A Made-Up Song", "王菲", 200_000));
+		assertEquals("2", firstAsked());
+	}
+
+	@Test
+	void aLatinNameHiddenInsideAnotherNameIsNotTheArtist() throws Exception {
+		songs(song(1, "A Made-Up Song", "Steve Nova", 200_000));
+		lyric(1, "[00:01.00]A made-up line");
+		assertFalse(client.find(track("A Made-Up Song", "Eve", 200_000)).found());
+		assertFalse(client.find(track("A Made-Up Song", "Eve", 0)).found());
+	}
+
+	@Test
+	void aBandWithACommaAndTheIsNotCutToItsFirstWord() throws Exception {
+		// "Rowan, The Maker" is one band; "Rowan Pike" is another, whose name only starts the same
+		songs(song(1, "A Made-Up Song", "Rowan Pike", 200_000));
+		lyric(1, "[00:01.00]A made-up line");
+		assertFalse(client.find(track("A Made-Up Song", "Rowan, The Maker", 200_000)).found());
+		songs(song(2, "A Made-Up Song", "Rowan, The Maker", 203_000));
+		lyric(2, "[00:01.00]A made-up line");
+		assertTrue(client.find(track("A Made-Up Song", "Rowan, The Maker", 200_000)).found());
+	}
+
+	@Test
+	void theArtistWithAGuestIsStillTheArtist() throws Exception {
+		songs(song(1, "A Made-Up Song", "Made Up Band feat. Guest Singer", 200_000));
+		lyric(1, "[00:01.00]A made-up line");
+		assertTrue(client.find(track("A Made-Up Song", "Made Up Band", 0)).found(), "no length: only the artist ties it");
+	}
 }
