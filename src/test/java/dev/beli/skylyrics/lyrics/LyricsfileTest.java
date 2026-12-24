@@ -85,9 +85,9 @@ class LyricsfileTest {
 	@Test
 	void theServersFile() {
 		assertEquals("""
-				[00:08.00]<00:08.004>Hold <00:11.000>the <00:11.200>lantern <00:11.400>high<00:11.900>
-				[00:12.00]<00:12.000>Over <00:12.200>the <00:12.400>quiet <00:12.800>hill
-				[00:16.00]
+				[00:08.004]<00:08.004>Hold <00:11.000>the <00:11.200>lantern <00:11.400>high<00:11.900>
+				[00:12.000]<00:12.000>Over <00:12.200>the <00:12.400>quiet <00:12.800>hill
+				[00:16.000]
 				""", Lyricsfile.toEnhancedLrc(SERVER_STYLE));
 		assertEquals(Lyricsfile.toEnhancedLrc(SERVER_STYLE), Lyricsfile.toEnhancedLrc("\uFEFF" + SERVER_STYLE.replace("\n", "\r\n")));
 	}
@@ -363,13 +363,81 @@ class LyricsfileTest {
 		assertNotNull(Lyricsfile.toEnhancedLrc(file(("- start_ms: 1000\n  words:\n" + word.repeat(100)).repeat(100))));
 	}
 
+	// Putting the word times into LRCLIB's synced lyrics
+
+	/** What the lyrics show with the file's word times: always the lines the synced lyrics show without them. */
+	private static Lyrics with(String synced, String yaml) {
+		Lyrics today = LrcParser.parseSynced(synced), now = LrcParser.parseSynced(Lyricsfile.withWordTimes(synced, yaml));
+		assertEquals(today.lines().stream().map(l -> l.timeMs() + " " + l.text()).toList(), now.lines().stream().map(l -> l.timeMs() + " " + l.text()).toList());
+		return now;
+	}
+
+	/**
+	 * Most songs with word times have their synced lyrics from another upload: the same words, starting a little earlier or
+	 * later, and with breaks the file knows nothing of. The lines and breaks stay, the words get their times.
+	 */
 	@Test
-	void sameLinesLooksPastPunctuationButNotPastWordsOrTimes() {
-		Lyrics lyrics = LrcParser.parseSynced("[00:01.00]Paper boat, home\n[00:05.00]\n[00:06.00]again");
-		assertTrue(Lyricsfile.sameLines(lyrics, LrcParser.parseSynced("[00:01.01]paper boat home!\n[00:05.00]\n[00:06.00]again")));
-		assertFalse(Lyricsfile.sameLines(lyrics, LrcParser.parseSynced("[00:01.00]Paperboat, home\n[00:05.00]\n[00:06.00]again")));
-		assertFalse(Lyricsfile.sameLines(lyrics, LrcParser.parseSynced("[00:01.00]Paper boat, home\n[00:05.00]\n[00:06.02]again")));
-		assertFalse(Lyricsfile.sameLines(lyrics, LrcParser.parseSynced("[00:01.00]Paper boat, home\n[00:06.00]again")));
-		assertFalse(Lyricsfile.sameLines(lyrics, LrcParser.parseSynced("[00:01.00]Paper boat, home\n[00:05.00]so\n[00:06.00]again")));
+	void theLinesStayAsTheSyncedLyricsHaveThem() {
+		Lyrics lyrics = with("[ti:Made up]\n[00:07.92]Hold the lantern high\r\n[00:11.95]\n[00:12.08] Over the quiet hill \n[00:15.10]\n[00:30.00]Not in the file", SERVER_STYLE);
+		assertEquals("0@8004 5@11000 9@11200 17@11400 end 11900", stamps(lyrics.get(0)));
+		assertTrue(lyrics.get(1).isBreak());
+		assertEquals("0@12000 5@12200 9@12400 15@12800 end -1", stamps(lyrics.get(2)));
+		assertTrue(lyrics.wordTimed(0) && lyrics.wordTimed(2));
+		assertEquals(0, lyrics.get(4).wordStamps());
+	}
+
+	@Test
+	void aLineInOtherWordsOrAtAnotherTimeKeepsNoWordTimes() {
+		Lyrics lyrics = with("[00:08.00]Hold the candle high\n[00:12.00]Over the quiet hill", SERVER_STYLE);
+		assertEquals(0, lyrics.get(0).wordStamps());
+		assertEquals(4, lyrics.get(1).wordStamps());
+		for (String other : new String[] {"[00:09.00]Hold the lantern high\n[00:13.00]Over the quiet hill", "[00:08.00]Holdthe lantern high", "Hold the lantern high", "[00:08.00]", "x"}) {
+			assertEquals(other, Lyricsfile.withWordTimes(other, SERVER_STYLE), "nothing to add");
+		}
+	}
+
+	@Test
+	void aChorusGetsTheTimesOfItsOwnTurn() {
+		String again = TWO_WORDS + TWO_WORDS.replace("1000", "61000").replace("2000", "62500");
+		Lyrics lyrics = with("[00:01.05]paper boat\n[01:00.90]paper boat\n[02:00.00]paper boat", file(again));
+		assertEquals("0@1000 6@2000 end -1", stamps(lyrics.get(0)));
+		assertEquals("0@61000 6@62500 end -1", stamps(lyrics.get(1)));
+		assertEquals(0, lyrics.get(2).wordStamps());
+		// Both turns on one row: its words can't have two sets of times, so it is left alone
+		String both = "[00:01.00][01:01.00]paper boat";
+		assertEquals(both, Lyricsfile.withWordTimes(both, file(again)));
+	}
+
+	@Test
+	void anOffsetATranslationAndAPartTag() {
+		Lyrics offset = with("[offset:+500]\n[00:01.00]paper boat", file(TWO_WORDS));
+		assertEquals(500, offset.get(0).timeMs());
+		assertEquals("0@500 6@1500 end -1", stamps(offset.get(0)), "the words move along with their line");
+		Lyrics translated = with("[00:01.00]paper boat\n[00:01.00]סירת נייר", file(TWO_WORDS));
+		assertEquals("paper boat / סירת נייר", translated.get(0).text());
+		assertEquals("0@1000 6@2000 end -1", stamps(translated.get(0)));
+		assertEquals("0@1000 6@2000 end -1", stamps(with("[00:01.00][Chorus] paper boat", file(TWO_WORDS)).get(0)));
+	}
+
+	@Test
+	void wordStampsTheSyncedLyricsHaveThemselvesStay() {
+		String own = "[00:01.00]<00:01.10>paper <00:01.70>boat";
+		assertEquals(own, Lyricsfile.withWordTimes(own, file(TWO_WORDS)));
+	}
+
+	@Test
+	void damagedFilesNeverChangeTheLines() {
+		String synced = "[00:08.00]Hold the lantern high\n[00:12.00]Over the quiet hill\n[00:16.00]";
+		Fuzz.cases(392, 2000, Duration.ofSeconds(10), (f, i) -> {
+			with(synced, f.mutate(SERVER_STYLE));
+			with(f.mutate(synced), SERVER_STYLE);
+		});
+	}
+
+	@Test
+	void hugeSyncedLyricsAreDoneWithQuickly() {
+		String yaml = file(TWO_WORDS.repeat(LrcParser.MAX_LINES));
+		String synced = "[00:01.00]paper boat\n".repeat(90_000);
+		assertTimeoutPreemptively(Duration.ofSeconds(10), () -> Lyricsfile.withWordTimes(synced, yaml));
 	}
 }

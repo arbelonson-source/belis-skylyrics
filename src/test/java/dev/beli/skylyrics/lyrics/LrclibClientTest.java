@@ -876,7 +876,7 @@ class LrclibClientTest {
 		return o.toString();
 	}
 
-	private static final String LANTERN = "[00:08.00]Hold the lantern high \n[00:12.00]Over the quiet hill\n[00:16.00]";
+	private static final String LANTERN = "[00:08.00]Hold the lantern high\n[00:12.00]Over the quiet hill\n[00:16.00]";
 
 	@Test
 	void wordTimesComeWithTheExactHit() throws Exception {
@@ -904,21 +904,9 @@ class LrclibClientTest {
 	void oddWordTimesLeaveTheSyncedLyricsAsTheyAre() throws Exception {
 		getCode = 200;
 		String good = LyricsfileTest.SERVER_STYLE;
-		String[][] odd = {
-				{LANTERN, good.replace("'1.0'", "'2.0'")},
-				{LANTERN, good.substring(0, 400)},
-				{LANTERN, "not a file"},
-				{LANTERN, ""},
-				{LANTERN, good.replace("text: 'lantern '", "text: 'candle '")},
-				{LANTERN, good.replace("text: 'lantern '", "text: 'lantern'")},
-				{LANTERN, good.replace("start_ms: 12000", "start_ms: 13000")},
-				{LANTERN + "\n[00:20.00]One line more", good},
-				{"[offset:+500]\n" + LANTERN, good},
-				{"Words with no stamps", good}};
-		for (String[] o : odd) {
-			getBody = wordTimed(o[0], o[1]);
-			searchBody = "[" + getBody + "]";
-			assertEquals(o[0], client.find(TRACK).synced(), o[1]);
+		for (String odd : new String[] {good.replace("'1.0'", "'2.0'"), good.substring(0, 200), "not a file", "", good.replace("start_ms: ", "start_ms: 1")}) {
+			getBody = wordTimed(LANTERN, odd);
+			assertEquals(LANTERN, client.find(TRACK).synced(), odd);
 		}
 		// Not said to have word times, or something else than text
 		getBody = wordTimed(LANTERN, good).replace("\"hasWordSync\":true", "\"hasWordSync\":false");
@@ -943,7 +931,7 @@ class LrclibClientTest {
 		String credits = "- start_ms: 0\n  words:\n  - text: '作词 '\n    start_ms: 0\n  - text: ': Somebody'\n    start_ms: 500\n";
 		getBody = wordTimed("[00:00.00]作词 : Somebody\n" + LANTERN, LyricsfileTest.SERVER_STYLE.replace("lines:\n", "lines:\n" + credits));
 		Lyrics lyrics = LyricsService.parse(client.find(TRACK), 200_000);
-		assertEquals("Hold the lantern high", lyrics.get(0).text());
+		assertEquals(List.of("Hold the lantern high", "Over the quiet hill", ""), lyrics.lines().stream().map(LyricLine::text).toList());
 		assertTrue(lyrics.wordTimed(0));
 	}
 

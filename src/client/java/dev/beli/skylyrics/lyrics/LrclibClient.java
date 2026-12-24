@@ -371,17 +371,10 @@ public final class LrclibClient implements LyricsSource {
 		return new Result(syncedText(o), lyricsText(o, "plainLyrics"), bool(o, "instrumental"));
 	}
 
-	/**
-	 * A copy's synced text, with the word times of its "lyricsfile" put in when it has some ("hasWordSync") and they are for
-	 * these very lines; whatever is odd about them leaves the synced text as it is.
-	 */
+	/** A copy's synced text, with a time for each word put in when the copy has them ("hasWordSync", see {@link Lyricsfile}). */
 	private static @Nullable String syncedText(JsonObject o) {
 		String synced = lyricsText(o, "syncedLyrics");
-		if (synced == null || !bool(o, "hasWordSync") || !hasText(o, "lyricsfile")) {
-			return synced;
-		}
-		String timed = withoutCredits(Lyricsfile.toEnhancedLrc(o.get("lyricsfile").getAsString()));
-		return timed != null && Lyricsfile.sameLines(LrcParser.parseSynced(timed), LrcParser.parseSynced(synced)) ? timed : synced;
+		return synced != null && bool(o, "hasWordSync") && hasText(o, "lyricsfile") ? Lyricsfile.withWordTimes(synced, o.get("lyricsfile").getAsString()) : synced;
 	}
 
 	/** A copy's synced or plain text, as {@link #withoutCredits} leaves it. */
