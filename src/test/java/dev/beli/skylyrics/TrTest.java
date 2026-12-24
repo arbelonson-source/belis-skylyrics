@@ -145,7 +145,8 @@ class TrTest {
 				+ "\t\tComponent.literal(\"Beli's SkyLyrics\");\n"
 				+ "\t\tComponent.literal(\"\u266a\");\n"
 				+ "\t\tButton.builder(\"Play\", b -> {});\n"
-				+ "\t\tg.drawString(font, \"Next song\", 0, 0, -1);\n"
+				// split, or the 26.4 build's own ".drawString(" -> ".text(" rewrite changes this sample too
+				+ "\t\tg." + "drawString(font, \"Next song\", 0, 0, -1);\n"
 				+ "\t}\n}\n";
 		assertEquals(List.of("A.java:5 \"Play\"", "A.java:6 \"Next song\""), drawnInEnglish("A.java", source, seen));
 		assertEquals(4, seen[0]);
