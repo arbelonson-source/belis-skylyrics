@@ -16,7 +16,10 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
+import org.freedesktop.dbus.types.UInt64;
+import org.freedesktop.dbus.types.Variant;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -51,6 +54,11 @@ class DiscFolderHangTest {
 
 	/** A look that hangs, like a share that stopped answering, until the test lets it answer: being interrupted doesn't end it. */
 	private boolean hang() {
+		return hang(answer);
+	}
+
+	/** {@link #hang()} until this latch is let go. */
+	private static boolean hang(CountDownLatch answer) {
 		boolean interrupted = false;
 		while (true) {
 			try {
@@ -270,5 +278,81 @@ class DiscFolderHangTest {
 			throw new java.nio.file.AccessDeniedException(folder.toString());
 		}, LIMIT_MS);
 		assertEquals("101 | Paper Moon", assertTimeoutPreemptively(READ_WITHIN, () -> read("/share/Album/101 - Paper Moon.mp3")));
+	}
+
+	/** What the Linux reader reads of a player on {@code busName} playing an untagged file at this path. */
+	private static MprisSource.Reading reading(String busName, String path) {
+		java.util.Map<String, Variant<?>> meta = java.util.Map.of(
+				"xesam:title", new Variant<>(""),
+				"xesam:artist", new Variant<>(new String[] {""}, "as"),
+				"mpris:length", new Variant<>(new UInt64(200_000_000L)),
+				"xesam:url", new Variant<>("file://" + path.replace(" ", "%20")));
+		java.util.Map<String, Variant<?>> all = java.util.Map.of("PlaybackStatus", new Variant<>("Playing"),
+				"Position", new Variant<>(10_000_000L), "Rate", new Variant<>(1.0), "Metadata", new Variant<>(meta, "a{sv}"));
+		return MprisSource.reading(busName, all, () -> 0L);
+	}
+
+	/** "artist | title" of the song the source follows, once one answers. */
+	private static String pollSong(MprisSource source) throws Exception {
+		long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+		Snapshot s = source.poll();
+		while (s.track().isNone() && System.nanoTime() < until) {
+			Thread.sleep(10);
+			s = source.poll();
+		}
+		return s.track().artist() + " | " + s.track().title();
+	}
+
+	/**
+	 * A song read as disc and track because its share's look hung, then its player goes away mid-song (it quit, or came back
+	 * under a new bus name, as a browser's instance does) with no "Stopped" reading in between: that play is over, so the
+	 * song played again is looked at again and gets its real name (by the band "311"), not the guess for the rest of the session.
+	 */
+	@Test
+	void aGuessEndsWhenItsPlayerGoesAway() throws Exception {
+		String vlc = "org.mpris.MediaPlayer2.vlc";
+		String firefoxOld = "org.mpris.MediaPlayer2.firefox.instance_1_10";
+		String firefoxNew = "org.mpris.MediaPlayer2.firefox.instance_1_99";
+		for (String[] players : new String[][] {{vlc, vlc}, {firefoxOld, firefoxNew}}) {
+			CountDownLatch share = new CountDownLatch(1);
+			AtomicInteger looks = new AtomicInteger();
+			DiscFolderCheck check = new DiscFolderCheck((folder, number) -> {
+				looks.incrementAndGet();
+				hang(share); // the share doesn't answer until the test lets it
+				return false; // the band 311's own folder
+			}, LIMIT_MS);
+			MprisSource.discCheck = check;
+			String path = "/share/311/311 - Amber.flac";
+			AtomicReference<List<String>> names = new AtomicReference<>(List.of(players[0]));
+			MprisSource source = new MprisSource(() -> "", new MprisSource.Reader() {
+				@Override
+				public List<String> names() {
+					return names.get();
+				}
+
+				@Override
+				public MprisSource.Reading read(String busName) {
+					return reading(busName, path);
+				}
+			});
+			try {
+				source.answerWaitMs = 1000;
+				String which = players[0] + " then " + players[1];
+				assertEquals(" | Amber", pollSong(source), "the look hung: disc and track, " + which);
+				assertEquals(" | Amber", pollSong(source), which);
+
+				names.set(List.of()); // the player goes away mid-song
+				assertTrue(source.poll().track().isNone(), which);
+				share.countDown();
+				waitUntilFree(check);
+
+				names.set(List.of(players[1])); // and plays the same song again
+				assertEquals("311 | Amber", pollSong(source), "looked at again, now that the share answers: " + which);
+				assertEquals(2, looks.get(), which);
+			} finally {
+				share.countDown();
+				source.close();
+			}
+		}
 	}
 }

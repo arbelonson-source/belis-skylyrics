@@ -1026,7 +1026,7 @@ class TitleCleanerTest {
 	void aDuetInABracketBeforeTitleMarksIsReadOnEitherSingersChannel() {
 		// "【A & B】《Song》MV" on A's or B's own channel: the channel names one of the bracket's singers, so the bracket is the
 		// credit, two-character Chinese names too
-		for (String bracket : new String[] {"张三 & 李四", "张三、李四", "张三，李四", "张三 × 李四", "张三 feat. 李四"}) {
+		for (String bracket : new String[] {"张三 & 李四", "张三、李四", "张三，李四", "张三 × 李四", "张三×李四", "张三 feat. 李四"}) {
 			for (String channel : new String[] {"张三", "李四", "张三 Zhang San", "Li Si 李四", "张三官方频道"}) {
 				String title = "【" + bracket + "】《夜灯》MV";
 				Track t = TitleCleaner.clean(track(title, channel, "firefox"));
@@ -1047,6 +1047,49 @@ class TitleCleanerTest {
 		for (String tags : new String[] {"粤语 & 现场", "粤语、现场"}) {
 			String title = "【" + tags + "】《夜灯》MV";
 			assertEquals("李明", TitleCleaner.clean(track(title, "李明", "firefox")).artist(), title);
+		}
+	}
+
+	@Test
+	void aBracketThatJoinsATagToASingerIsLeftUnread() {
+		// "【现场 & 李明】": one part is a tag (live, Cantonese, new song, a year), so the bracket isn't a credit, even on the
+		// singer's own channel; read, the tag would be the artist searched
+		String[][] cases = {
+				{"【现场 & 李明】《夜灯》MV", "李明"},
+				{"【李明 & 现场】《夜灯》MV", "李明"},
+				{"【粤语 × 李明】《夜灯》MV", "李明"},
+				{"【新歌×张三】《夜灯》MV", "张三"},
+				{"【2024 & 张三】《夜灯》MV", "张三"},
+				// a genre or site channel holds the tag's word
+				{"【粤语 & 张三】《夜灯》MV", "粤语音乐台"},
+				{"【粤语×现场】《夜灯》MV", "粤语音乐台"},
+				{"【抖音×热歌】《夜灯》MV", "抖音音乐"},
+				{"【抖音 x 热歌】《夜灯》MV", "抖音音乐"},
+				{"【经典 & 老歌】《夜灯》MV", "经典音乐台"},
+		};
+		for (String[] c : cases) {
+			Track t = TitleCleaner.clean(track(c[0], c[1], "firefox"));
+			assertEquals(c[1], t.artist(), c[0] + " on " + c[1]);
+			assertEquals(c[0], t.title(), c[0] + " on " + c[1]);
+		}
+	}
+
+	@Test
+	void aTwoCharacterSingerIsReadOnAChannelNamedForTheirCollection() {
+		// "<singer>的音乐世界" (music world), "<singer>精选" (picks), 歌曲 (songs), 合集 (collection), 专辑 (albums), 经典 (classics):
+		// what a channel adds after the name, in Simplified or Traditional
+		for (String channel : new String[] {"王菲的音乐世界", "王菲精选", "王菲歌曲", "王菲合集", "王菲专辑", "王菲经典", "王菲世界", "王菲精選",
+				"王菲專輯", "王菲經典歌曲合集"}) {
+			Track t = TitleCleaner.clean(track("【王菲】《红豆》MV", channel, "firefox"));
+			assertEquals("王菲", t.artist(), channel);
+			assertEquals("红豆", t.title(), channel);
+		}
+		// a longer name still isn't the singer's
+		for (String channel : new String[] {"李明月", "李明月精选", "李明月的音乐世界"}) {
+			String title = "【李明】《夜灯》MV";
+			Track t = TitleCleaner.clean(track(title, channel, "firefox"));
+			assertEquals(channel, t.artist(), channel);
+			assertEquals(title, t.title(), channel);
 		}
 	}
 
