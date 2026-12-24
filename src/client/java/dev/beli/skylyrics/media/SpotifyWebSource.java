@@ -739,12 +739,13 @@ public final class SpotifyWebSource implements MediaSource {
 		if (response.statusCode() == 429) {
 			holdOff(response); // the poller waits out what Spotify asked, like for the Web API
 		}
-		String error = json == null || response.statusCode() != 400 ? null : string(json, "error");
-		if ("invalid_grant".equals(error)) {
-			throw new Refused(string(json, "error_description"), false);
-		}
+		String error = lastingRefusal(response.statusCode(), json);
 		if ("invalid_client".equals(error) || "unauthorized_client".equals(error)) {
 			throw new Refused(string(json, "error_description"), true);
+		}
+		if (error != null) {
+			// invalid_grant, and invalid_request (what a damaged sign-in file gets): only signing in again helps
+			throw new Refused(string(json, "error_description"), false);
 		}
 		if (response.statusCode() != 200 || json == null || string(json, "access_token") == null) {
 			String why = json == null ? null : string(json, "error_description");
@@ -760,6 +761,20 @@ public final class SpotifyWebSource implements MediaSource {
 			throw new Unreadable("Spotify's token answer has an access token no request header can carry");
 		}
 		return json;
+	}
+
+	/**
+	 * Spotify's own reason for refusing a token call, when it is one that won't fix itself by asking again: a 4xx answer
+	 * carrying an OAuth {@code error}. A busy or failing Spotify (429, 408, 5xx, "server_error", "temporarily_unavailable")
+	 * and an answer that isn't Spotify's JSON (a captive portal's page) are temporary, so null.
+	 */
+	static @Nullable String lastingRefusal(int status, @Nullable JsonObject json) {
+		if (json == null || status < 400 || status >= 500 || status == 408 || status == 429) {
+			return null;
+		}
+		String error = string(json, "error");
+		return error == null || error.isBlank() || "server_error".equals(error) || "temporarily_unavailable".equals(error)
+				? null : error;
 	}
 
 	/**
@@ -1410,6 +1425,10 @@ public final class SpotifyWebSource implements MediaSource {
 		long position = Math.max(0, Math.min(number(json, "progress_ms"), length > 0 ? length : Long.MAX_VALUE));
 		boolean playing = saysPlaying(json);
 		Track track = TitleCleaner.clean(new Track(title, artist, album, length, bestImage(images), "Spotify", orEmpty(string(item, "uri"))));
+		if (track.isNone()) {
+			// A title with nothing visible (only "\u3164", say) is no song: the shared Track.NONE, as the other readers say
+			return Snapshot.NOTHING;
+		}
 		return new Snapshot(track, position, playing, readAtNanos);
 	}
 
