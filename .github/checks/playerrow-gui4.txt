@@ -2,6 +2,8 @@
 # Chinese at GUI scale 4 (Q-G388, J121). PlayerRowFitTest can't measure these four: their letters come from the Unicode font.
 # The window is made 1280x960, the smallest that gives a real scale 4 (320x240, the narrowest screen there is; a 1280x720
 # window caps the scale at 3), then 1920x1080 (480x270). Nothing may be cut with "…" or run under the button.
+# The scale is set a moment after the window grew: set in the same tick, the game still caps it for the old window (3), and the
+# header's song pill then shows in the 320 wide pictures, where a real 320 has no room for it.
 # Run: gh workflow run screenshots.yml --ref main -f version=1.21.11 -f mod_ref=<commit> -f script=.github/checks/playerrow-gui4.txt -f strict_log=true
 #
 # For each language <l>:
@@ -18,6 +20,7 @@ sleep 4
 lang he_il
 wait resources reloaded
 resize 1280x960
+sleep 1.5
 guiscale 4
 set preferredPlayer
 sleep 3
@@ -42,6 +45,7 @@ scroll -7
 sleep 1
 shot playerrow-he_il-media
 resize 1920x1080
+sleep 1.5
 guiscale 4
 sleep 2
 shot playerrow-he_il-wide
@@ -51,6 +55,7 @@ sleep 1
 lang ja_jp
 wait resources reloaded
 resize 1280x960
+sleep 1.5
 guiscale 4
 set preferredPlayer
 sleep 3
@@ -75,6 +80,7 @@ scroll -7
 sleep 1
 shot playerrow-ja_jp-media
 resize 1920x1080
+sleep 1.5
 guiscale 4
 sleep 2
 shot playerrow-ja_jp-wide
@@ -84,6 +90,7 @@ sleep 1
 lang ko_kr
 wait resources reloaded
 resize 1280x960
+sleep 1.5
 guiscale 4
 set preferredPlayer
 sleep 3
@@ -108,6 +115,7 @@ scroll -7
 sleep 1
 shot playerrow-ko_kr-media
 resize 1920x1080
+sleep 1.5
 guiscale 4
 sleep 2
 shot playerrow-ko_kr-wide
@@ -117,6 +125,7 @@ sleep 1
 lang zh_cn
 wait resources reloaded
 resize 1280x960
+sleep 1.5
 guiscale 4
 set preferredPlayer
 sleep 3
@@ -141,6 +150,7 @@ scroll -7
 sleep 1
 shot playerrow-zh_cn-media
 resize 1920x1080
+sleep 1.5
 guiscale 4
 sleep 2
 shot playerrow-zh_cn-wide
