@@ -6,23 +6,21 @@
 that is the owner's decision (D35).** Players get it as `belis-skylyrics-<version>+1.21.11-neoforge.jar`, with the two
 dbus-java libraries for Linux players inside.
 
-What works, seen in test games with the built jar in the `mods` folder of a real NeoForge 21.11.48 client:
-
-@@SEEN@@
-
-Seen on 2026-12-08 and 2026-12-11, before main's batches 262 to 286, and not played again since unless listed above:
+Seen in test games on 2026-12-24 (commit 60c9344d, the built jar in the `mods` folder of a real NeoForge 21.11.48 client, no
+SkyLyrics error or warning in any log):
 
 | What | Test game |
 |---|---|
-| Base game: Mods list, keys, all three layouts, settings, leaving and rejoining a world | 48037854271, 48473628246 |
-| Sodium 0.8.15 + Iris 1.10.8 with the Complementary shader pack: lyrics crisp at night, readable at noon | 48037877538 |
-| Jade, and WTHIT: the top bar sits below their block panel | 48037883909, 48037891246 |
-| A new player's first minute in Japanese: the tour, joining the world, the settings | 48473631885, 48707549385 |
-| Controlify 3.0.1: 20 of 20 steps, "Gave Controlify SkyLyrics' keys", settings opened from a controller button | 48746892676 |
+| Starts; Mods list with icon, version and a working Config button; J and N under "Beli's SkyLyrics" in Key Binds; Arc and Lines in the sky, the aurora, the top bar (below a boss bar too), the settings, the library, the title screen's lyrics, leaving and rejoining a world; the Linux music reader (dbus-java) loads | 51654927715 |
+| With Jade: World, Lines, the Record card and F3; the top bar sits below Jade's block panel | 51656457710 |
+| With Sodium 0.8.15, Iris 1.10.8 and the Complementary Unbound shader pack: Arc, Lines and World at night and at noon | 51656457702 |
+| With Controlify, on a made-up controller: a new player's tour, then the settings and the library opened and used by its buttons alone (all 20 expected answers came) | 51656457679 |
 
-Tests, tonight's merge:
+Seen before the merge of batches 262 to 286 and not played again since: WTHIT (48037891246, 2026-12-08) and a new player's first
+minute in Japanese (48473631885, 48707549385, 2026-12-10 and 11).
 
-@@TESTS@@
+Tests on 2026-12-24: 5,629 on the NeoForge node, 26 skipped, none failing. Every shared test class runs there except the updater's,
+the Fabric manifest's, the ones in `compat` and one that is for Minecraft 26.4 only.
 
 What the merge of batches 262 to 286 needed: four small text conflicts (the 26.4.1 node, the start-language lines, the test
 game's start command, comments). No NeoForge code had to change. Checked by hand against NeoForge's patched Minecraft:
@@ -32,7 +30,8 @@ game's start command, comments). No NeoForge code had to change. Checked by hand
   built-in English at that moment (`RegisterKeyMappingsEvent`), as on Fabric.
 - `DebugScreenOverlay.renderLines` and `LevelRenderer.renderLevel` have the arguments the mixins expect. The two new mixins do
   nothing on 1.21.11: `SubmitTextMixin` is empty there and the plugin leaves `DebugGroupContentsMixin` out.
-- A NeoForge test game now notes its private display like a Fabric one, so `xkey` works in its scripts.
+- A NeoForge test game now notes its private display like a Fabric one, which a script's `xkey` needs (no NeoForge script uses it
+  yet).
 
 ### Playing it in a test game
 
@@ -92,7 +91,7 @@ NeoForge has builds for all 9 versions (newest: 21.1.268, 21.4.161, 21.5.101, 21
 The estimate is from 2026-12-08; Minecraft 26.4 has come since and is not in it. The ongoing cost is separate: every change
 would then have to hold on two jars per Minecraft version instead of one.
 
-## Survey: every Fabric touch point (main at f8a07a38)
+## Survey: every Fabric touch point (2026-12-08, main at f8a07a38)
 
 Code: 176 Java files in src/client, 16 in the mixin folder. 12 of them import Fabric.
 Names are already Mojang's (`loomx.applyMojangMappings()`), so NeoForge sees the same class and method names: no
@@ -139,10 +138,10 @@ release.yml would not pick it up.
 
 `:1.21.11-neoforge:check` (or `:test`) runs two tasks:
 
-- `test`: the classes that call `Bootstrap.bootStrap()` (8 classes, 33 tests), with NeoForge's loader started by
+- `test`: the classes that call `Bootstrap.bootStrap()` (10 classes, 58 tests), with NeoForge's loader started by
   ModDevGradle's `unitTest`. NeoForge's own `SharedConstants` asks the loader a question as it loads, so they cannot run
   without it.
-- `plainTest`: everything else (4,547 tests, 25 skipped), in a plain JVM like Fabric's. Putting all tests inside the
+- `plainTest`: everything else (595 classes, 5,571 tests, 26 skipped), in a plain JVM like Fabric's. Putting all tests inside the
   loader broke 116 of them (its working folder, class loader and network settings are the game's).
 
 `test` runs `plainTest` after it, so `--tests` on `test` finds only loader tests (add `-x :1.21.11-neoforge:plainTest`),
