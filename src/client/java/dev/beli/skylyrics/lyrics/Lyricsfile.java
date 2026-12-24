@@ -202,7 +202,7 @@ final class Lyricsfile {
 		out.repeat('0', Math.max(0, width - digits.length())).append(digits);
 	}
 
-	// Reading the YAML: a cursor on the current row, moved on only by next()
+	// Reading the YAML: a cursor on the current row, moved on by nextRow()
 
 	private final String yaml;
 	/** The current row, without the spaces in front and without its line break. */
@@ -318,7 +318,7 @@ final class Lyricsfile {
 		boolean list = blankRow();
 		do {
 			nextRow();
-		} while (indent >= 0 && (indent > column || blankRow() || list && indent == column && yaml.charAt(from) == '-'));
+		} while (indent >= 0 && (indent > column || blankRow() || list && indent == column && (atDash() || row().equals("-"))));
 		if (indent >= 0 && yaml.charAt(from) == '#') {
 			next();
 		}
