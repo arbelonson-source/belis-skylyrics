@@ -111,7 +111,7 @@ Q-numbers refer to the night shift's work queue; folded in daily, last on 2026-1
 - [x] Q7 Test that the jars' declared Minecraft range never runs ahead of the verified version list (ModManifestTest); landed batch 187
 - [x] Q8 Tests for SongNames080, GlyphMode and SkyCut (mutation-checked): test/logic280, landed batch 188
 - [x] Q9 Aurora may look half as bright with a shader pack since batch 32: settled, test games showed the same aurora before and after batch 32 under a shader pack, so not ours; fix/shaders291 (batch 188) added a shaderpack test-game input
-- [ ] Q10 Owner list for first runs on Windows and Mac (above); the CI part (settings screens in German, Russian, Hebrew at GUI scale 4) is done: de/ru/he at GUI 4 looked fine in test games (one cut German colour label noted); the check script stays on branch check/firstrun283, not on main. The owner part stays open
+- [ ] Q10 Owner list for first runs on Windows and Mac (above); the CI part (settings screens in German, Russian, Hebrew at GUI scale 4) is done: de/ru/he at GUI 4 looked fine in test games (the German colour label that was cut then is fixed: 80ef43fd, SwatchLabelFitTest); the check script stays on branch check/firstrun283, not on main. The owner part stays open
 - [x] Q11 Wait ~400 ms on a new song before asking LRCLIB/NetEase (songs saved on disk show at once); landed batch 186, 030cfae5 (fix/lookupwait275)
 - [x] Q12 Record card and top bar follow Hide in menus and Hide when paused: fix/hide276, landed batch 188; test-game pictures checked, fine on both versions
 - [x] Q13 TitleCleaner SERIES_TAG only drops brackets starting with (SM )STATION, with 2 negative corpus rows; b192d98e (fix/match271) landed batch 186
@@ -128,7 +128,7 @@ Q-numbers refer to the night shift's work queue; folded in daily, last on 2026-1
 - [x] Q24 Second translation pass (es, pt, others) by OpenCode, reviewed by a Claude helper: de/es/pt no change, fr and he fixed (landed batch 188); French "Thème" vs "Apparence" and Hebrew key wording left for a native reader
 - [x] Q25 Fold the queue's Q-numbers into this checklist once a day (this section): first fold landed batch 188 (docs/qfold290); this tidy is the next one
 - [x] Q26 Pin Loom (loomx.loom_version) to the newest release that builds all 9 versions: 1.19.7, landed batch 189 (9d441527).
-- [ ] Newer Minecraft (the guide's second Q26): 26.4-pre-3 as a 10th version, not on main. Branch feat/mc264port (8af7b1e0, 2026-12-02) builds and passes all tests on 10 versions and has the F3 lines and own sky light done; it lands only on the owner's wish or at the 26.4 release. Sodium/Iris have no 26.4 build yet, so the test game runs without them; lyrics still draw only at COLLECT_SUBMITS (water/ice may cover them)
+- [x] Newer Minecraft (the guide's second Q26): done, 26.4 landed on main as the 10th version in batch 243 (PR #46) and 26.4.1 in PR #68. Was: 26.4-pre-3 as a 10th version, not on main. Branch feat/mc264port (8af7b1e0, 2026-12-02) builds and passes all tests on 10 versions and has the F3 lines and own sky light done; it lands only on the owner's wish or at the 26.4 release. Sodium/Iris have no 26.4 build yet, so the test game runs without them; lyrics still draw only at COLLECT_SUBMITS (water/ice may cover them)
 
 ## Mutation sweeps (Dec 2026)
 
