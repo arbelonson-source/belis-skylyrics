@@ -192,9 +192,9 @@ final class LocalLrc {
 				listed = otherCase(folder, stem);
 			}
 			List<String> others = new ArrayList<>();
-			for (String name : listed) {
-				if (name.equalsIgnoreCase(exact) && !names.contains(name)) {
-					others.add(name);
+			for (String other : listed) {
+				if (other.equalsIgnoreCase(exact) && !names.contains(other)) {
+					others.add(other);
 				}
 			}
 			others.sort(null); // the same one each time when there are several
@@ -222,7 +222,7 @@ final class LocalLrc {
 	}
 
 	/**
-	 * The names in {@code folder} that start with the song's name in any case and are no longer than it with an ending: on a
+	 * The names in {@code folder} that are the song's name in any case followed by four more letters (an ending): on a
 	 * disk that tells cases apart, "Song.Lrc" and "SONG.LRC" for "Song.flac". Empty when the folder can't be listed.
 	 */
 	private static List<String> otherCase(Path folder, String stem) {
