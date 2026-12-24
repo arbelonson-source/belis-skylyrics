@@ -9,6 +9,7 @@
 # - neo-key-j, neo-key-n: the J and N keys' own bindings open the settings and the library in the world.
 # - neo-arc, neo-lines, neo-world: lyrics in the sky in each layout (top bar included), by night and by day.
 # - neo-boss-bar: the top bar and card stay below a boss bar.
+# - neo-f3: F3 with the bar at the bottom of the screen, the two not on top of each other.
 # - neo-settings-*, neo-library: the settings tabs and the library.
 # - neo-about, neo-about-updates: the About tab; its Updates card is one plain line ("Your launcher or the mod page
 #   tells you about new versions.") with no Install / Tell me / Off choice.
@@ -67,6 +68,16 @@ cmd bossbar set skylyrics:test players @a
 sleep 4
 shot neo-boss-bar
 cmd bossbar remove skylyrics:test
+# F3 with the bar at the bottom. The mod measures F3's text as the game draws it, in a class NeoForge patches, and a hook
+# that no longer fits says nothing by itself: this stops the check when no F3 text was seen
+set barPosition BOTTOM
+debug on
+sleep 3
+debug where
+expect Test hook: debug where: left
+shot neo-f3
+debug off
+set barPosition TOP
 set layout WORLD
 look 0 8
 sleep 8
