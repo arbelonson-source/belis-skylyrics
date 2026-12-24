@@ -1,6 +1,7 @@
 package dev.beli.skylyrics.gui;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -107,22 +108,25 @@ class PlayerRowFitTest {
 	}
 
 	@Test
-	void aLongSavedPlayerNameMakesTheRowStackButCutsNoText() {
+	void aLongSavedPlayerNameStacksInTheSmallestWindowAndNeverCutsTheRowsName() {
 		// A hand-edited key from another system's settings file is shown as 23 letters and "…" (SettingsRowsTest): a
-		// button that wide (178 px in W's) can't sit beside the texts in the smallest window
+		// button that wide (178 px in W's) can't sit beside the texts in the smallest window, so it goes under them. In a
+		// wider window it may stay beside them and leave the description its least room (Row.MIN_DESC, 96 px): a longer
+		// one is then cut with "…" and shown whole in the tooltip, like any row's.
 		String saved = "W".repeat(60);
 		for (String lang : all.keySet()) {
 			if (!measurable(lang)) {
 				continue;
 			}
 			for (String system : KEYS.keySet()) {
+				Controls.Cycle smallest = row(lang, system, saved, 320);
+				assertTrue(smallest.stacked(), lang + " " + system + ": the button for a 24-letter name goes under the texts");
+				assertTrue(smallest.cutTexts(FONT).isEmpty(), lang + " " + system + " cuts " + smallest.cutTexts(FONT));
 				for (int screenW : SCREEN_WIDTHS) {
 					Controls.Cycle row = row(lang, system, saved, screenW);
-					String where = lang + " " + system + " " + screenW + " wide";
-					if (screenW == 320) {
-						assertTrue(row.stacked(), where + ": the button for a 24-letter name goes under the texts");
-					}
-					assertTrue(row.cutTexts(FONT).isEmpty(), where + " cuts " + row.cutTexts(FONT));
+					assertFalse(row.cutTexts(FONT).contains(text(lang, "player")), lang + " " + system + " " + screenW + " wide cuts the name");
+					assertTrue(row.textRoom(FONT) >= Math.min(Controls.Row.MIN_DESC, TranslationFitTest.width(text(lang, "which_app_to_follow"))),
+							lang + " " + system + " " + screenW + " wide: the description has at least its least room");
 				}
 			}
 		}
