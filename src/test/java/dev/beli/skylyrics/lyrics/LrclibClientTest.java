@@ -70,6 +70,8 @@ class LrclibClientTest {
 		if (retryAfter != null) {
 			ex.getResponseHeaders().add("Retry-After", retryAfter);
 		}
+		// A fresh connection for every request, so the counts of what was asked stay exact (see NeteaseClientTest)
+		ex.getResponseHeaders().set("Connection", "close");
 		ex.sendResponseHeaders(code, bytes.length);
 		try (OutputStream out = ex.getResponseBody()) {
 			out.write(bytes);

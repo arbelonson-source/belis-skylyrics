@@ -60,6 +60,9 @@ class NeteaseClientTest {
 			body = lyricAnswers.getOrDefault(id, "{\"uncollected\":true,\"lrc\":{\"lyric\":\"\"},\"code\":200}");
 		}
 		byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
+		// A fresh connection for every request: Java's HTTP client sends a GET again by itself when a kept connection to this
+		// server drops, and the counts of what was asked would then be off by one (seen on a busy CI runner)
+		ex.getResponseHeaders().set("Connection", "close");
 		ex.sendResponseHeaders(status, bytes.length);
 		try (OutputStream out = ex.getResponseBody()) {
 			out.write(bytes);
@@ -431,9 +434,7 @@ class NeteaseClientTest {
 		lyric(35, LYRIC);
 		asked.clear();
 		assertFalse(client.find(track("A Made-Up Song", "Made Up Band", 200_000)).found());
-		// one search, then three copies; counted once each, because Java's HTTP client may send a GET again by itself when the
-		// kept connection to the test server drops (seen on a busy CI runner: id=31 twice)
-		assertEquals(4, asked.stream().distinct().count(), asked.toString());
+		assertEquals(4, asked.size(), asked.toString()); // one search, then three copies
 		assertTrue(asked.stream().noneMatch(a -> a.contains("id=34") || a.contains("id=35")), asked.toString());
 	}
 
