@@ -479,6 +479,8 @@ public final class SkyLyricsClient implements ClientModInitializer {
 	private void upkeep() {
 		// Lyrics just turned back on (key, settings, or the file): the song that came while they were off is looked up now
 		lyrics.wake();
+		// A .lrc saved beside a local song while it plays (LRCGET, Picard) replaces the site's lyrics within a few seconds
+		lyrics.checkLocalFile();
 		art.wake();
 		art.upload();
 	}

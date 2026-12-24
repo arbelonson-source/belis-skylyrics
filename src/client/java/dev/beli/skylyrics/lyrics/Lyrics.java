@@ -54,7 +54,15 @@ public final class Lyrics {
 
 	/** The same lines at the same times, synced or not alike, the same instrumental mark and the same place: the same lyrics read again. */
 	public boolean sameAs(Lyrics other) {
-		return this == other || synced == other.synced && instrumental == other.instrumental && fromFile == other.fromFile && lines.equals(other.lines);
+		return this == other || fromFile == other.fromFile && sameWords(other);
+	}
+
+	/**
+	 * The same lines at the same times, synced or not alike, and the same instrumental mark, wherever they were read: what a
+	 * player sees is the same (the site's lyrics and the very same ones saved in the song's .lrc).
+	 */
+	public boolean sameWords(Lyrics other) {
+		return this == other || synced == other.synced && instrumental == other.instrumental && lines.equals(other.lines);
 	}
 
 	/** Index of the line being sung at {@code timeMs}, or -1 before the first line. */

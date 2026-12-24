@@ -755,6 +755,15 @@ public final class LyricsRenderer {
 		//?}
 	}
 
+	/**
+	 * Whether {@code next} takes over from the lyrics on show as new ones: the line on show starts over and the World words
+	 * are dropped. Not for the same lines only marked as from the song's .lrc now (LRCGET saving what the site gave): the
+	 * Music tab says where they came from, and the sky goes on as it was.
+	 */
+	public static boolean startsOver(Lyrics shown, Lyrics next) {
+		return next != shown && !(next.fromFile() && !shown.fromFile() && next.sameWords(shown));
+	}
+
 	/** {@code lyrics} as shown: none when they are not timed and the player prefers nothing then (they can't follow the song). */
 	public static Lyrics shownKind(Lyrics lyrics, SkyLyricsConfig cfg) {
 		return !cfg.showPlainLyrics && !lyrics.synced() && !lyrics.instrumental() ? Lyrics.NONE : lyrics;
@@ -774,18 +783,21 @@ public final class LyricsRenderer {
 		hasLyrics = !current.isEmpty() || current.instrumental();
 		if (hasLyrics) {
 			if (current != shown) {
-				shown = current;
-				clock.reset();
-				wrapCache.clear();
-				romajiRowCache.clear();
-				arcRomajiRowCache.clear();
-				romajiInfoCache.clear();
-				offsetCache.clear();
-				offsetCacheRtl.clear();
-				infoCache.clear();
-				arcCache.clear();
-				arcAnchors.clear();
-				worldWords.newLyrics();
+				boolean over = startsOver(shown, current);
+				shown = current; // the same lines from another place too, so they are compared only once
+				if (over) {
+					clock.reset();
+					wrapCache.clear();
+					romajiRowCache.clear();
+					arcRomajiRowCache.clear();
+					romajiInfoCache.clear();
+					offsetCache.clear();
+					offsetCacheRtl.clear();
+					infoCache.clear();
+					arcCache.clear();
+					arcAnchors.clear();
+					worldWords.newLyrics();
+				}
 			}
 			frozenTime = time;
 		} else {
