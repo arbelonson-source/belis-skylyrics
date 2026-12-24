@@ -110,7 +110,11 @@ class DiscFolderHangTest {
 		AtomicInteger looks = new AtomicInteger();
 		MprisSource.discCheck = new DiscFolderCheck((folder, number) -> {
 			looks.incrementAndGet();
-			Thread.sleep(20); // long enough that the other reading always comes while this look runs
+			try {
+				Thread.sleep(20); // long enough that the other reading always comes while this look runs
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
 			return true;
 		}, 2000); // a slow test machine never runs this look out of time
 		CyclicBarrier together = new CyclicBarrier(2);
