@@ -223,17 +223,20 @@ public final class SkyLyricsScreen extends Screen {
 	private static List<String> skyNames() {
 		return List.of(Tr.t("Off"), Tr.t("Aurora"), Tr.t("Nebula"), Tr.t("Synthwave"), Tr.t("Eclipse"), Tr.t("Aurora + nebula"), Tr.t("Moonlight"), Tr.t("Galaxy"), Tr.t("Comet"), Tr.t("Random"));
 	}
-	/** Part of the player name to look for, next to the name shown; the first one is Auto. */
-	private static final String[] PLAYER_KEYS = SkyLyricsClient.windows()
-			? new String[] {"", "spotify", "chrom", "edge", "firefox", "media player", SpotifyWebSource.KEY}
-			: SkyLyricsClient.mac()
-					? new String[] {"", "spotify", "music", SpotifyWebSource.KEY}
-					: new String[] {"", "spotify", "firefox", "chrom", "mpv", "vlc", SpotifyWebSource.KEY};
-	private static final List<String> PLAYER_NAMES = SkyLyricsClient.windows()
-			? List.of("Spotify", "Chrome", "Edge", "Firefox", "Media Player", "Spotify Web")
-			: SkyLyricsClient.mac()
-					? List.of("Spotify", "Music", "Spotify Web")
-					: List.of("Spotify", "Firefox", "Chrome", "mpv", "VLC", "Spotify Web");
+	/**
+	 * Each system's Player choices: part of the player name to look for (the first one is Auto), next to the name shown.
+	 * All three are here, not only this system's, so tests on any system can check that every list fits the row.
+	 */
+	static final String[] WINDOWS_PLAYER_KEYS = {"", "spotify", "chrom", "edge", "firefox", "media player", SpotifyWebSource.KEY};
+	static final List<String> WINDOWS_PLAYER_NAMES = List.of("Spotify", "Chrome", "Edge", "Firefox", "Media Player", "Spotify Web");
+	static final String[] MAC_PLAYER_KEYS = {"", "spotify", "music", SpotifyWebSource.KEY};
+	static final List<String> MAC_PLAYER_NAMES = List.of("Spotify", "Music", "Spotify Web");
+	static final String[] LINUX_PLAYER_KEYS = {"", "spotify", "firefox", "chrom", "mpv", "vlc", SpotifyWebSource.KEY};
+	static final List<String> LINUX_PLAYER_NAMES = List.of("Spotify", "Firefox", "Chrome", "mpv", "VLC", "Spotify Web");
+	private static final String[] PLAYER_KEYS = SkyLyricsClient.windows() ? WINDOWS_PLAYER_KEYS
+			: SkyLyricsClient.mac() ? MAC_PLAYER_KEYS : LINUX_PLAYER_KEYS;
+	private static final List<String> PLAYER_NAMES = SkyLyricsClient.windows() ? WINDOWS_PLAYER_NAMES
+			: SkyLyricsClient.mac() ? MAC_PLAYER_NAMES : LINUX_PLAYER_NAMES;
 
 	static final int SIDEBAR_W = 96;
 	/** Width of the Lyrics switch under the tabs: room for a 40px name (the French "Paroles" is 39) beside the switch. */
