@@ -1,5 +1,16 @@
 pluginManagement {
 	repositories {
+		// ModDevGradle, the NeoForge node's build plugin, comes only from NeoForge's own Maven, and the one library it needs only
+		// from the plugin portal. Every Gradle run asks for them, a Fabric version's too, and otherwise Gradle asks Maven Central
+		// first: a "too many requests" answer from there fails the build though the right repository has the file
+		exclusiveContent {
+			forRepository { maven("https://maven.neoforged.net/releases") { name = "NeoForged" } }
+			filter { includeGroupAndSubgroups("net.neoforged") }
+		}
+		exclusiveContent {
+			forRepository { gradlePluginPortal { name = "Plugin portal's own" } }
+			filter { includeGroupAndSubgroups("gradle.plugin") }
+		}
 		mavenCentral()
 		gradlePluginPortal()
 		maven("https://maven.fabricmc.net/") { name = "Fabric" }
@@ -22,6 +33,8 @@ stonecutter {
 		// The node keeps the name 26.4 (so :26.4:test, run-prod-26.4 and the CI shards stay) but builds, tests and plays
 		// Minecraft 26.4.1, the version players get; its jar is still +26.4 and claims ~26.4 (stonecutter.properties.toml)
 		version("26.4", "26.4.1")
+		// The NeoForge beta node: same Minecraft 1.21.11, its own build script (ModDevGradle instead of Loom)
+		version("1.21.11-neoforge", "1.21.11").buildscript("build.neoforge.gradle.kts")
 		vcsVersion = "1.21.11"
 	}
 }

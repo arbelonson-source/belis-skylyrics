@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import com.mojang.blaze3d.platform.NativeImage;
-import net.fabricmc.loader.api.FabricLoader;
+import dev.beli.skylyrics.util.Platform;
 import net.minecraft.client.CameraType;
 //? if >=1.21.2 {
 import net.minecraft.client.InactivityFpsLimit;
@@ -116,6 +116,12 @@ import dev.beli.skylyrics.media.DemoSource;
  * {@code look} takes) and {@code elevation} is degrees above the horizon, used as given (5 to 85). It logs
  * "Test hook: meteor started". A star lasts about a second, so follow it with {@code burst}.
  * <p>
+ * NeoForge only: {@code mods <mod id>} opens the Mods list with that mod selected, as a click on it does, and logs whether
+ * its Config button is on ({@code press Config} then presses it). {@code controls} opens Options > Controls > Key Binds
+ * ({@code controls skylyrics} scrolls it to this mod's keys). {@code dbus} connects to the Linux session bus the way the
+ * music reader does and logs "Test hook: Linux music reader (dbus) works: ..." or "Test hook: could not load the Linux music
+ * reader (dbus)" with the cause.
+ * <p>
  * {@code barprobe} logs, at INFO with "Test hook: barprobe" in each line, the numbers the top bar used for its next
  * frame that draws a lyric line: the line's layout, the box its text and highlight are cut to, each word's measured and
  * drawn width and glyph edges, the highlight box and the pose matrices (pose and glyph edges only where the game version offers them).
@@ -159,7 +165,7 @@ import dev.beli.skylyrics.media.DemoSource;
  * "Test hook: the music is already paused" (or playing).
  */
 public final class DevTestHook {
-	private final Path file = FabricLoader.getInstance().getGameDir().resolve("skylyrics-test.txt");
+	private final Path file = Platform.gameDir().resolve("skylyrics-test.txt");
 	private int countdown;
 	/** Whether the resource loading screen was up last tick, so the end of a reload is logged once. */
 	private boolean wasLoading;
@@ -989,6 +995,79 @@ public final class DevTestHook {
 		*///?}
 	}
 
+	//? if neoforge {
+	/*// "mods <id>": NeoForge's Mods list with that mod clicked, so its details and Config button show
+	private static void modsList(Minecraft client, String id) {
+		var screen = new net.neoforged.neoforge.client.gui.ModListScreen(client.screen);
+		client.setScreen(screen);
+		screen.tick(); // the list is filled by the screen's first tick, not when it opens
+		for (var child : screen.children()) {
+			if (!(child instanceof net.neoforged.neoforge.client.gui.widget.ModListWidget list)) {
+				continue;
+			}
+			for (var entry : list.children()) {
+				if (entry.getInfo().getModId().equals(id)) {
+					entry.mouseClicked(new net.minecraft.client.input.MouseButtonEvent(0, 0,
+							new net.minecraft.client.input.MouseButtonInfo(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT, 0)), false);
+					boolean config = screen.children().stream().anyMatch(c -> c instanceof net.minecraft.client.gui.components.AbstractButton b
+							&& b.active && b.getMessage().getString().contains("Config"));
+					SkyLyricsClient.LOG.info("Test hook: Mods list shows {} {} ({}), Config button {}", entry.getInfo().getDisplayName(),
+							entry.getInfo().getVersion(), id, config ? "on" : "off");
+					return;
+				}
+			}
+		}
+		SkyLyricsClient.LOG.warn("Test hook: mods {} ignored (the Mods list has no such mod)", id);
+	}
+
+	// "controls [name]": Key Binds; with a name, scrolled so the heading above the first key with that name is at the top
+	private static void keyBinds(Minecraft client, String name) {
+		var screen = new net.minecraft.client.gui.screens.options.controls.KeyBindsScreen(client.screen, client.options);
+		client.setScreen(screen);
+		if (name.isEmpty()) {
+			return;
+		}
+		// The list's rows are in the keys' sorted order, with a heading row wherever the category changes
+		var keys = client.options.keyMappings.clone();
+		java.util.Arrays.sort(keys);
+		int row = -1;
+		Object category = null;
+		for (var key : keys) {
+			if (key.getCategory() != category) {
+				category = key.getCategory();
+				row++;
+			}
+			row++;
+			if (!key.getName().contains(name)) {
+				continue;
+			}
+			int heading = row - 1; // the first match is the first of its category in our own names
+			for (var child : screen.children()) {
+				if (child instanceof net.minecraft.client.gui.screens.options.controls.KeyBindsList list && heading < list.children().size()) {
+					list.setScrollAmount(list.scrollAmount() + list.children().get(heading).getY() - list.getY());
+					SkyLyricsClient.LOG.info("Test hook: Key Binds scrolled to {} (row {})", key.getName(), row);
+					return;
+				}
+			}
+			break;
+		}
+		SkyLyricsClient.LOG.warn("Test hook: controls {} ignored (no such key in the list)", name);
+	}
+
+	// "dbus": the demo song never asks a music player, so this is the only thing in a test game that loads dbus-java
+	private static void checkMusicReader() {
+		Thread check = new Thread(() -> {
+			try {
+				SkyLyricsClient.LOG.info("Test hook: Linux music reader (dbus) works: {}", dev.beli.skylyrics.media.MprisSource.selfCheck());
+			} catch (Throwable e) { // a missing or unloadable library is an Error, not an Exception
+				SkyLyricsClient.LOG.warn("Test hook: could not load the Linux music reader (dbus)", e);
+			}
+		}, "skylyrics-dbus-check");
+		check.setDaemon(true);
+		check.start();
+	}
+
+	*///?}
 	private void run(Minecraft client, String line) {
 		String[] parts = line.split("\\s+", 2);
 		String arg = parts.length > 1 ? parts[1] : "";
@@ -1039,6 +1118,11 @@ public final class DevTestHook {
 						throw new IllegalStateException(e);
 					}
 				}
+				//? if neoforge {
+				/*case "mods" -> modsList(client, arg);
+				case "controls" -> keyBinds(client, arg);
+				case "dbus" -> checkMusicReader();
+				*///?}
 				case "title" -> {
 					// The title screen, which "screen" can't open in the production client (its class name is remapped there)
 					//? if >=26.2 {
