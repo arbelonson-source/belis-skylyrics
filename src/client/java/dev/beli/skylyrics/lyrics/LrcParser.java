@@ -189,17 +189,21 @@ public final class LrcParser {
 				long t = toMillis(first.group(2), first.group(3), first.group(4), first.group(5));
 				times.add(first.group(1) != null ? -t : t);
 			}
-			String text = tidy(TIME.matcher(WORD_TIME.matcher(raw.substring(end)).replaceAll("")).replaceAll(" "));
-			text = LEADING_TAG.matcher(text).replaceFirst("");
+			String rest = raw.substring(end);
+			String tidied = tidy(TIME.matcher(WORD_TIME.matcher(rest).replaceAll("")).replaceAll(" "));
+			String text = LEADING_TAG.matcher(tidied).replaceFirst("");
+			int tagCps = tidied.codePointCount(0, tidied.length()) - text.codePointCount(0, text.length());
 			if (isMarkerOnly(text)) {
 				text = "";
 			}
 			text = dev.beli.skylyrics.media.Track.cap(text, MAX_LINE);
+			LyricLine line = text.isEmpty() ? new LyricLine(times.getFirst(), text) : withWordStamps(times.getFirst(), text, rest, tidied, tagCps);
 			for (long t : times) {
 				if (lines.size() >= MAX_LINES) {
 					break;
 				}
-				lines.add(new LyricLine(t, text));
+				// A line stamped more than once has its word stamps written for its first stamp: they move along with it
+				lines.add(line.at(t));
 			}
 			if (lines.size() >= MAX_LINES) {
 				break;
@@ -212,7 +216,7 @@ public final class LrcParser {
 		long shift = -offset;
 		List<LyricLine> shifted = new ArrayList<>(lines.size());
 		for (LyricLine line : lines) {
-			shifted.add(new LyricLine(line.timeMs() + shift, line.text()));
+			shifted.add(line.at(line.timeMs() + shift));
 		}
 		shifted.sort(Comparator.comparingLong(LyricLine::timeMs));
 		// Lines pushed before the start of the song (by an offset, or stamped there) can't have a negative time (the rest of the mod reads time 0 as the start),
@@ -231,13 +235,99 @@ public final class LrcParser {
 				previous = shifted.get(i).timeMs();
 				clamped++;
 			}
-			shifted.set(i, new LyricLine(Math.min(clamped, cap), shifted.get(i).text()));
+			// Its word stamps stay where they are in the song: only the line's own start had to move
+			shifted.set(i, shifted.get(i).withTime(Math.min(clamped, cap)));
 		}
 		// Stamps with nothing but notes or blanks (some sites do this for songs without words) is an instrumental
 		if (shifted.stream().allMatch(LyricLine::isBreak)) {
 			return Lyrics.INSTRUMENTAL;
 		}
 		return new Lyrics(collapseBreaks(joinSameStamp(shifted)), true, false);
+	}
+
+	/** At most this many word stamps of a line are read (a sung line has a few dozen words at most); the rest go unused. */
+	static final int MAX_WORD_STAMPS = 200;
+
+	/** Stands in for a word stamp while the line is tidied, to see where each lands (a private-use char tidy keeps). */
+	private static final char STAMP_MARK = '\uE000';
+
+	/**
+	 * The line {@code text} at {@code timeMs} with the word stamps of {@code rest}: the raw line after its line stamps, which
+	 * tidied gave {@code tidied}, and {@code text} once {@code tagCps} code points of a leading part tag were taken off.
+	 * Each stamp times the word after it; one after the last word ends it. The stamps are put in as marks and tidied with the
+	 * line in one go (a hostile line full of stamps costs no more than tidying it); when the marks would change the text
+	 * (a stamp inside a colour code, say) the line has no word stamps.
+	 */
+	private static LyricLine withWordStamps(long timeMs, String text, String rest, String tidied, int tagCps) {
+		if (rest.indexOf('<') < 0 || rest.indexOf(STAMP_MARK) >= 0) {
+			return new LyricLine(timeMs, text);
+		}
+		List<Long> times = new ArrayList<>();
+		String marked = WORD_TIME.matcher(rest).replaceAll(r -> {
+			if (times.size() >= MAX_WORD_STAMPS) {
+				return "";
+			}
+			Matcher parts = FIRST_WORD_TIME.matcher(r.group());
+			if (!parts.matches()) {
+				return "";
+			}
+			long t = toMillis(parts.group(2), parts.group(3), parts.group(4), parts.group(5));
+			times.add(parts.group(1) != null ? -t : t);
+			return String.valueOf(STAMP_MARK);
+		});
+		if (times.isEmpty()) {
+			return new LyricLine(timeMs, text);
+		}
+		marked = tidy(TIME.matcher(marked).replaceAll(" "));
+		// The text without the marks, spaces next to them collapsed as tidy does; each mark's place is the letters before it
+		StringBuilder plain = new StringBuilder(marked.length());
+		int[] marks = new int[times.size()];
+		int n = 0, cps = 0;
+		for (int i = 0; i < marked.length(); ) {
+			int cp = marked.codePointAt(i);
+			i += Character.charCount(cp);
+			if (cp == STAMP_MARK) {
+				if (n < marks.length) {
+					marks[n++] = cps;
+				}
+			} else if (cp != ' ' || !plain.isEmpty() && plain.charAt(plain.length() - 1) != ' ') {
+				plain.appendCodePoint(cp);
+				cps++;
+			}
+		}
+		if (!plain.isEmpty() && plain.charAt(plain.length() - 1) == ' ') {
+			plain.setLength(plain.length() - 1);
+			cps--;
+		}
+		if (n != times.size() || !plain.toString().equals(tidied)) {
+			return new LyricLine(timeMs, text);
+		}
+		int textCps = text.codePointCount(0, text.length());
+		int[] starts = new int[n];
+		long[] at = new long[n];
+		int kept = 0;
+		long wordsEnd = -1;
+		for (int k = 0; k < n; k++) {
+			int start = Math.max(0, Math.min(marks[k], cps) - tagCps);
+			if (start >= textCps) {
+				// After the last word: it ends there (unless the line was cut short, and the stamp is past what is shown)
+				if (start == textCps && marks[k] <= cps && textCps + tagCps == cps) {
+					wordsEnd = times.get(k);
+				}
+				break;
+			}
+			if (kept > 0 && starts[kept - 1] == start) {
+				at[kept - 1] = times.get(k); // two stamps before one word: the one right before it is its own
+				continue;
+			}
+			starts[kept] = start;
+			at[kept] = times.get(k);
+			kept++;
+		}
+		if (kept == 0) {
+			return new LyricLine(timeMs, text);
+		}
+		return new LyricLine(timeMs, text, "", text.length(), java.util.Arrays.copyOf(starts, kept), java.util.Arrays.copyOf(at, kept), wordsEnd);
 	}
 
 	/** How far apart (ms) a romanised line's stamp and a lyric line's may be and still go together (an exact stamp wins first). */
@@ -300,7 +390,7 @@ public final class LrcParser {
 		List<LyricLine> out = new ArrayList<>(mine.size());
 		for (int i = 0; i < mine.size(); i++) {
 			LyricLine line = mine.get(i);
-			out.add(matched[i] == null ? line : new LyricLine(line.timeMs(), line.text(), matched[i], line.sungLength()));
+			out.add(matched[i] == null ? line : line.withRomaji(matched[i]));
 		}
 		return new Lyrics(out, main.synced(), main.instrumental());
 	}
@@ -469,17 +559,22 @@ public final class LrcParser {
 			int j = i;
 			List<String> texts = new ArrayList<>();
 			java.util.Set<String> seen = new java.util.HashSet<>();
+			LyricLine original = null;
 			for (; j < lines.size() && lines.get(j).timeMs() == t; j++) {
 				LyricLine line = lines.get(j);
 				if (!line.isBreak() && seen.add(line.text())) {
 					texts.add(line.text());
+					if (original == null) {
+						original = line;
+					}
 				}
 			}
 			if (texts.isEmpty()) {
 				out.add(lines.get(i));
 			} else if (texts.size() <= MAX_JOINED) {
-				// Only the first (the original) is sung: the word timing is spread over it, not over its translation
-				out.add(new LyricLine(t, String.join(" / ", texts), "", texts.getFirst().length()));
+				// Only the first (the original) is sung: the word timing is spread over it, not over its translation, and
+				// its word stamps are the line's
+				out.add(original.withText(String.join(" / ", texts), texts.getFirst().length()));
 			} else {
 				long next = j < lines.size() ? lines.get(j).timeMs() : t + texts.size() * SPREAD_MS;
 				long step = Math.max(1, (next - t) / texts.size());
