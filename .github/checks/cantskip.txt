@@ -4,6 +4,7 @@
 #
 # 1. cantskip-neither, -neither-hover, -neither-keys: both skips hollow and dim (◁◁ and ▷▷); the mouse on Next lights nothing;
 #    clicks on both and on the bar, and Left and Right with the keyboard on the card, reach the player as nothing at all
+#    (a click already puts the keyboard on the card; Tab and Shift+Tab only make its white ring show)
 # 2. cantskip-no-previous: only ◁◁ is hollow, ▶▶ is filled; a click on Next is sent (one Next)
 # 3. cantskip-no-next: only ▷▷ is hollow
 # 4. cantskip-both: both filled; Right on the card is sent (a second Next), and a click on the bar (one seek)
@@ -20,9 +21,8 @@ click 348 78
 click 280 97
 sleep 1
 key tab
-key tab
-key tab
-key tab
+sleep 0.3
+key tab shift
 sleep 0.5
 key right
 expect sent key right to SkyLyricsScreen
