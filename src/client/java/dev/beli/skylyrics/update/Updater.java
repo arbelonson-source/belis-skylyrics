@@ -1123,8 +1123,11 @@ public final class Updater {
 	/** Windows PowerShell 5.1 cannot open a path of 260 characters or more (long paths are off by default), so refuse well before. */
 	static final int MAX_SWAP_PATH = 250;
 
-	/** The staged name is the target's with .{@code <up to 19 digits>}.new added (see {@link #waitingFor}). */
-	private static final int STAGED_EXTRA = 1 + 19 + 4;
+	/**
+	 * The staged name is the target's with .{@code <up to 20 digits>}.new added (see {@link #waitingFor}): the download's temp
+	 * name carries a random unsigned long (Files.createTempFile), which has 20 digits about half the time.
+	 */
+	private static final int STAGED_EXTRA = 1 + 20 + 4;
 
 	/**
 	 * Whether the swap can handle these places (see {@link #pathSafe}, and none of the paths it touches too long: the old jar,
