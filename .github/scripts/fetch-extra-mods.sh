@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Downloads popular Fabric mods from Modrinth for a test game (screenshots.yml's extra_mods input).
+# Downloads popular Fabric or NeoForge mods from Modrinth for a test game (screenshots.yml's extra_mods input).
 # Usage: fetch-extra-mods.sh "<slug,slug,...>" <game version> <folder>
-# Per slug: the newest Fabric build for that game version, its primary file and its required dependencies (one level,
-# without fabric-api, sodium, iris and modmenu, which the test game has). A slug with no build is logged and skipped. What was fetched goes to the
+# LOADER=neoforge picks NeoForge builds, else Fabric ones.
+# Per slug: the newest build for that game version, its primary file and its required dependencies (one level; on Fabric
+# and Quilt without fabric-api, sodium, iris and modmenu, which the test game has). A slug with no build is logged and skipped. What was fetched goes to the
 # job summary.
 set -u
 SLUGS=$1 VER=$2 DEST=$3
@@ -14,6 +15,8 @@ import json, os, sys, urllib.parse, urllib.request
 
 dest, ver, summary = os.environ["DEST"], os.environ["VER"], os.environ["SUMMARY"]
 done = set()
+neoforge = os.environ.get("LOADER") == "neoforge"
+loader, loader_name = ("neoforge", "NeoForge") if neoforge else ("fabric", "Fabric")
 lines = []
 
 def get(url):
@@ -22,7 +25,7 @@ def get(url):
         return json.load(r)
 
 def newest(project):
-    q = urllib.parse.urlencode({"loaders": '["fabric"]', "game_versions": json.dumps([ver])})
+    q = urllib.parse.urlencode({"loaders": json.dumps([loader]), "game_versions": json.dumps([ver])})
     versions = get("https://api.modrinth.com/v2/project/%s/version?%s" % (urllib.parse.quote(project), q))
     return versions[0] if versions else None
 
@@ -37,8 +40,8 @@ def fetch(project, why):
         lines.append("- `%s`: lookup failed, skipped" % project)
         return None
     if v is None:
-        print("extra mod %s: no Fabric build for %s, skipped" % (project, ver))
-        lines.append("- `%s`: no Fabric build for %s, skipped" % (project, ver))
+        print("extra mod %s: no %s build for %s, skipped" % (project, loader_name, ver))
+        lines.append("- `%s`: no %s build for %s, skipped" % (project, loader_name, ver))
         return None
     files = [f for f in v["files"] if f.get("primary")] or v["files"][:1]
     name = os.path.basename(files[0]["filename"])
@@ -48,8 +51,10 @@ def fetch(project, why):
     return v
 
 for slug in [s.strip() for s in sys.argv[1].split(",") if s.strip()]:
-    # The test game already plays these (a second copy, of another version, stops the game at start)
-    done.update(("fabric-api", "sodium", "iris", "modmenu"))
+    # The Fabric test game already plays these (a second copy, of another version, stops the game at start). The NeoForge
+    # one plays only what is fetched here
+    if not neoforge:
+        done.update(("fabric-api", "sodium", "iris", "modmenu"))
     v = fetch(slug, "")
     if v is None:
         continue

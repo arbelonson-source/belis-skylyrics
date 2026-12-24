@@ -8,8 +8,10 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
+//? if fabric {
 import net.fabricmc.loader.api.Version;
 import net.fabricmc.loader.api.metadata.version.VersionPredicate;
+//?}
 
 /**
  * Whether a downloaded jar will load on this game: its fabric.mod.json "depends" for Minecraft, Fabric API,
@@ -87,6 +89,7 @@ final class Needs {
 		if (constraints.isEmpty() || have == null) {
 			return false;
 		}
+		//? if fabric {
 		Version version;
 		try {
 			version = Version.parse(have);
@@ -103,6 +106,9 @@ final class Needs {
 			}
 		}
 		return false;
+		//?} else {
+		/*return false; // NeoForge version ranges are not written yet (Platform.UPDATES is off there)
+		*///?}
 	}
 
 	/** Fabric's "~1.21.11" is 1.21.11 up to (not including) 1.22.0, never "1.21.11.x"; "~26.2" and "~1" are 26.2.x and 1.x. */

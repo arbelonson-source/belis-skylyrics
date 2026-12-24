@@ -1,0 +1,30 @@
+modLoader = "javafml"
+loaderVersion = "[1,)"
+license = "AGPL-3.0-only"
+issueTrackerURL = "https://github.com/arbelonson-source/belis-skylyrics/issues"
+
+[[mods]]
+modId = "skylyrics"
+version = "${version}"
+displayName = "Beli's SkyLyrics"
+authors = "Beli"
+description = "Synced lyrics for the song you're listening to, glowing in the Minecraft sky. Free and open source."
+displayURL = "https://github.com/arbelonson-source/belis-skylyrics"
+logoFile = "assets/skylyrics/icon.png"
+
+[[mixins]]
+config = "skylyrics.client.mixins.json"
+
+[[dependencies.skylyrics]]
+modId = "neoforge"
+type = "required"
+versionRange = "[${neoforge},)"
+ordering = "NONE"
+side = "CLIENT"
+
+[[dependencies.skylyrics]]
+modId = "minecraft"
+type = "required"
+versionRange = "[1.21.11,1.22)"
+ordering = "NONE"
+side = "CLIENT"

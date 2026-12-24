@@ -7,7 +7,10 @@
 #   OUT=out bash .github/scripts/game-check.sh 26.3 .github/checks/example.txt
 # OUT is where the pictures and logs go (default check-out), SIZE the window (default 1280x720), GRAPHICS the
 # graphics backend 26.x asks for (opengl, the default; vulkan; or default, the game's own pick), SHADERPACK a shader pack
-# for Iris (see below; empty = none), LOADER quilt to play on Quilt Loader instead of Fabric Loader (empty = Fabric).
+# for Iris (see below; empty = none), LOADER quilt to play on Quilt Loader instead of Fabric Loader (empty = Fabric), or
+# neoforge for the 1.21.11-neoforge node: a real NeoForge client (official installer, neoforge-client.py) with the built
+# jar in its mods folder, as a player has it; other mods only from EXTRA_MODS_DIR (fetch-extra-mods.sh), and a SHADERPACK
+# needs Iris among them. A session bus is started for the Linux music reader.
 # GRAPHICS=vulkan plays on Mesa's lavapipe (software Vulkan, the runner has no GPU) and fails the check unless the game's
 # log says it really drew with Vulkan: 26.4 falls back to OpenGL by itself when Vulkan does not start.
 #
@@ -44,9 +47,15 @@ OUT=$(realpath -m "${OUT:-check-out}")
 SIZE=${SIZE:-1280x720}
 GRAPHICS=${GRAPHICS:-opengl}
 SUMMARY=${GITHUB_STEP_SUMMARY:-/dev/null}
+HERE=$(realpath -m "$(dirname "$0")")
 WORK=$(realpath -m .check)
 # build.gradle.kts: runProductionClient plays 1.21.11 in run-prod and every other version in run-prod-<version>
 if [ "$VER" = 1.21.11 ]; then RUN=$(realpath -m run-prod); else RUN=$(realpath -m "run-prod-$VER"); fi
+# build.neoforge.gradle.kts: the NeoForge node has its own game folder
+PROJECT=$VER
+if [ "${LOADER:-}" = neoforge ]; then PROJECT=$VER-neoforge; RUN=$(realpath -m "run-prod-$PROJECT"); fi
+NEO=$WORK/neoforge
+BUS=""
 LOG=$RUN/logs/latest.log
 GAME=""
 RELEASE_JAR=${RELEASE_JAR:-}
@@ -170,6 +179,42 @@ for raw in "${LINES[@]}"; do
 		fail "bad sleep line in the script: \"$line\" (seconds, like sleep 2.5)"
 	fi
 done
+
+if [ "${LOADER:-}" = neoforge ]; then
+	[ "$VER" = 1.21.11 ] || fail "NeoForge is only set up for 1.21.11"
+	[ -z "$RELEASE_JAR" ] || fail "NeoForge plays no release jar"
+	# NeoForge's own loading window needs more of a graphics card than the virtual screen has
+	echo 'earlyWindowControl = false' > "$RUN/config/fml.toml"
+	# The built jar alone in the mods folder, as a player installs it
+	mapfile -t jars < <(find "versions/$PROJECT/build/libs" -maxdepth 1 -name 'belis-skylyrics-*-neoforge.jar' 2>/dev/null)
+	[ "${#jars[@]}" = 1 ] || fail "expected one NeoForge jar in versions/$PROJECT/build/libs, found: ${jars[*]:-none} (./gradlew :$PROJECT:assemble)"
+	mkdir -p "$RUN/mods"
+	find "$RUN/mods" -maxdepth 1 -name '*.jar' -delete
+	cp "${jars[0]}" "$RUN/mods/"
+	if [ -n "${EXTRA_MODS_DIR:-}" ]; then
+		find "$EXTRA_MODS_DIR" -maxdepth 1 -name '*.jar' -exec cp {} "$RUN/mods/" \;
+	fi
+	if [ -n "${SHADERPACK:-}" ] && [ -z "$(find "$RUN/mods" -maxdepth 1 -iname 'iris*.jar' -print -quit)" ]; then
+		fail "a shader pack on NeoForge needs Iris: add iris to extra_mods"
+	fi
+	JAR_NAME=$(basename "${jars[0]}")
+	NEO_VERSION=$(sed -n 's/^deps\.neoforge *= *"\(.*\)"/\1/p' stonecutter.properties.toml)
+	[ -n "$NEO_VERSION" ] || fail "stonecutter.properties.toml names no deps.neoforge"
+	# The Java a player's launcher starts this Minecraft with is 21; the runner has it beside the build's 25
+	export JAVA=${JAVA_HOME_21_X64:+$JAVA_HOME_21_X64/bin/java}
+	JAVA=${JAVA:-java}
+	echo "Installing NeoForge $NEO_VERSION"
+	python3 -I "$HERE/neoforge-client.py" install "$NEO" "$VER" "$NEO_VERSION" > "$OUT/neoforge-install.log" 2>&1 \
+		|| fail "NeoForge $NEO_VERSION could not be installed" "$OUT/neoforge-install.log"
+	# A session bus, so the bundled dbus-java has something to talk to (the test hook's "dbus" command)
+	if command -v dbus-daemon > /dev/null; then
+		rm -f "$WORK/bus"
+		dbus-daemon --session --nofork --address="unix:path=$WORK/bus" > "$OUT/dbus.log" 2>&1 &
+		BUS=$!
+		trap 'kill "$BUS" 2>/dev/null || true' EXIT
+		export DBUS_SESSION_BUS_ADDRESS="unix:path=$WORK/bus"
+	fi
+fi
 
 # A world to stand in, made by the same version's dedicated server (its worlds open fine in single player).
 # Peaceful, so nothing attacks the player at night; creative, like the SkyTest world of the local test games.
@@ -318,9 +363,18 @@ if [ "$GRAPHICS" != opengl ]; then
 	export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:+$JAVA_TOOL_OPTIONS }-Drenderpearl.vulkan.allowcpudevice=true"
 fi
 start_game() { # the game in the background, its console in $1
+	if [ "${LOADER:-}" = neoforge ]; then
+		LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 ${SCREEN_W}x${SCREEN_H}x24" \
+			python3 -I "$HERE/neoforge-client.py" run "$NEO" "$VER" "$NEO_VERSION" "$RUN" -Dskylyrics.testHook=true -- \
+			${QUICK_PLAY:+--quickPlaySingleplayer "$QUICK_PLAY"} --width "${SIZE%x*}" --height "${SIZE#*x}" \
+			> "$1" 2>&1 &
+		GAME=$!
+		CONSOLE=$1
+		return
+	fi
 	LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 ${SCREEN_W}x${SCREEN_H}x24" \
 		bash -c 'printf "%s\n" "$DISPLAY" "$XAUTHORITY" > "$1"; shift; exec "$@"' bash "$OUT/game-display" \
-		./gradlew --no-configuration-cache ":$VER:runProductionClient" ${QUICK_PLAY:+-PquickPlay="$QUICK_PLAY"} -PwindowSize="$SIZE" ${LOADER:+-Ploader="$LOADER"} ${EXTRA_MODS_DIR:+-Pextra_mods_dir="$EXTRA_MODS_DIR"} ${RELEASE_JAR:+-Pjar_from_mods=true} ${NO_RENDER_MODS:+-Pno_render_mods=true} \
+		./gradlew --no-configuration-cache ":$PROJECT:runProductionClient" ${QUICK_PLAY:+-PquickPlay="$QUICK_PLAY"} -PwindowSize="$SIZE" ${LOADER:+-Ploader="$LOADER"} ${EXTRA_MODS_DIR:+-Pextra_mods_dir="$EXTRA_MODS_DIR"} ${RELEASE_JAR:+-Pjar_from_mods=true} ${NO_RENDER_MODS:+-Pno_render_mods=true} \
 		> "$1" 2>&1 &
 	GAME=$!
 	CONSOLE=$1
@@ -569,6 +623,12 @@ demo_after=$(grep -o '"demoMode"[^,}]*' "$RUN/config/skylyrics.json" || true)
 		grep -o 'FRAMES label=.*' "$LOG" | sed 's/^/  - /' || true
 	fi
 	echo "- pictures: $pictures; settings file at the end: $demo_after"
+	if [ "${LOADER:-}" = neoforge ]; then
+		echo "- NeoForge $NEO_VERSION, real client, \`$JAR_NAME\` in mods ($(stat -c %s "$RUN/mods/$JAR_NAME") bytes)"
+		echo "- $(grep -m1 -o 'Linux music reader (dbus).*\|could not load the Linux music reader.*' "$LOG" || echo 'music reader: not checked (no dbus command in the script)')"
+		echo "- mods folder: $(find "$RUN/mods" -maxdepth 1 -name '*.jar' -printf '%f ' )"
+		echo "- lines about mixins failing: $(grep -c -i 'mixin.*\(error\|fail\|exception\)\|InvalidInjectionException\|MixinApplyError' "$LOG" || true)"
+	fi
 	if [ -s "$OUT/hook-warnings.txt" ]; then
 		echo "- hook warnings:"
 		sed 's/^/  - /' "$OUT/hook-warnings.txt"

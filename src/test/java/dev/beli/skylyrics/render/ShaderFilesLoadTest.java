@@ -61,6 +61,7 @@ class ShaderFilesLoadTest {
 	private static final String SHADERS = "assets/" + MOD + "/shaders/";
 	private static final Pattern IMPORT = Pattern.compile("#\\s*moj_import\\s*(?:\"([^\"]*)\"|<([^>]*)>)");
 	private static final List<FileSystem> OPENED = new ArrayList<>();
+	private static Path game;
 
 	@BeforeAll
 	static void bootstrap() {
@@ -73,6 +74,7 @@ class ShaderFilesLoadTest {
 		for (FileSystem fs : OPENED) {
 			fs.close();
 		}
+		game = null;
 	}
 
 	/**
@@ -279,15 +281,33 @@ class ShaderFilesLoadTest {
 		return files;
 	}
 
-	private static boolean exists(String file) {
-		return ShaderFilesLoadTest.class.getResource("/" + file) != null;
+	private static boolean exists(String file) throws IOException {
+		return ShaderFilesLoadTest.class.getResource("/" + file) != null || Files.isRegularFile(gameFile(file));
 	}
 
 	private static String read(String file) throws IOException {
 		try (InputStream in = ShaderFilesLoadTest.class.getResourceAsStream("/" + file)) {
-			assertNotNull(in, "no " + file);
-			return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+			if (in != null) {
+				return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+			}
 		}
+		assertTrue(Files.isRegularFile(gameFile(file)), "no " + file);
+		return Files.readString(gameFile(file));
+	}
+
+	/**
+	 * A file where the game's own resources lie. Only asked for what the test classpath doesn't show: inside NeoForge's
+	 * loader this test's class cannot see the game's files.
+	 */
+	private static Path gameFile(String file) throws IOException {
+		try {
+			if (game == null) {
+				game = vanillaRoot();
+			}
+		} catch (URISyntaxException e) {
+			throw new IOException(e);
+		}
+		return game.resolve(file);
 	}
 
 	/** The jar's resources, as this version's build made them. */
