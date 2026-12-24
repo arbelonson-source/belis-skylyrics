@@ -298,8 +298,11 @@ public final class TitleCleaner {
 				title = named[1];
 			} else if (parts.length == 2 && !parts[0].isBlank() && !parts[1].isBlank() && !topic
 					&& (channelFirst || !VERSION_TAG.matcher(parts[1].trim()).matches() && !versionEnd(parts[1].trim()))) {
-				// "Song | Artist" on the artist's own channel: the channel names the second part, so that is the artist
-				boolean songFirst = !channel.isEmpty() && key(parts[1]).equals(channel) && !key(parts[0]).equals(channel);
+				// "Song | Artist" on the artist's own channel: the channel names the second part, so that is the artist. A video's
+				// "《Song》 - Artist" on any channel: the marks say the first part is the song (when the second has none)
+				boolean markedFirst = track.album().isBlank() && !channelFirst && marksSong(parts[0].trim(), channel)
+						&& !marksSong(parts[1].trim(), channel);
+				boolean songFirst = markedFirst || !channel.isEmpty() && key(parts[1]).equals(channel) && !key(parts[0]).equals(channel);
 				artist = parts[songFirst ? 1 : 0].trim();
 				String song = unquoted(parts[songFirst ? 0 : 1].trim());
 				// a video's "Artist - 《Song》": the marks go as quotes do; a music site's release keeps the name it gives
@@ -606,6 +609,11 @@ public final class TitleCleaner {
 			}
 		}
 		return part;
+	}
+
+	/** Whether a part of a title is wholly a song in 《》 or 〈〉, with at most video words after the marks ({@link #unmarked}). */
+	private static boolean marksSong(String part, String channel) {
+		return !unmarked(part, channel).equals(part);
 	}
 
 	private static boolean kanaOrHangul(int c) {

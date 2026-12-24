@@ -918,6 +918,25 @@ class TitleCleanerTest {
 	}
 
 	@Test
+	void aSongInTitleMarksBeforeTheDashIsTheSongOnAnyChannel() {
+		// A re-upload channel's "《Song》 - Artist": the marks say which part is the song, so it isn't read backwards
+		for (String title : new String[] {"《夜灯》 - 李明", "《夜灯》 MV - 李明", "〈夜灯〉 - 李明", "《夜灯》官方MV - 李明"}) {
+			Track t = TitleCleaner.clean(track(title, "华语金曲台", "firefox"));
+			assertEquals("李明", t.artist(), title);
+			assertEquals("夜灯", t.title(), title);
+		}
+		// the song after the dash, or marks on both sides, stay as before
+		Track after = TitleCleaner.clean(track("李明 - 《夜灯》 MV", "华语金曲台", "firefox"));
+		assertEquals("李明", after.artist());
+		assertEquals("夜灯", after.title());
+		Track both = TitleCleaner.clean(track("《夜灯》 - 《晚风》", "华语金曲台", "firefox"));
+		assertEquals("《夜灯》", both.artist());
+		// a version in the marks names no song: as before
+		Track live = TitleCleaner.clean(track("《夜灯》 Live - 李明", "华语金曲台", "firefox"));
+		assertEquals("《夜灯》 Live", live.artist());
+	}
+
+	@Test
 	void titleMarksAfterADashThatNameNoSongStayAsTheyAre() {
 		// a version, a theme or a backing track after the marks or in them: the part after the dash stays as it was
 		for (String part : new String[] {"《夜灯》 Live", "《電影主題曲》 MV", "《夜灯》 (伴奏)", "《夜灯》 Part 2"}) {
