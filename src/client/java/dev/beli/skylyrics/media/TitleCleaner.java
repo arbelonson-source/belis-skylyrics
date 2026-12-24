@@ -485,9 +485,18 @@ public final class TitleCleaner {
 	private static final List<Pattern> TITLE_MARKED_SONG = List.of(
 			Pattern.compile("([^《》【】]+)《([^《》]+)》([^《》【】]*)"),
 			Pattern.compile("([^〈〉【】]+)〈([^〈〉]+)〉([^〈〉【】]*)"));
-	/** The rest after 】 when it is only about the video: "Official MV", "官方完整版", "動態歌詞". */
+	/**
+	 * "【Artist】《Song》rest" and "【Artist】〈Song〉rest": the singer in 【】 right before the song in its marks. The bracket may be a
+	 * tag instead ("【首播】《Song》MV"), which {@link #namesArtist} tells.
+	 */
+	private static final List<Pattern> FRONT_ARTIST_MARKED = List.of(
+			Pattern.compile("【([^【】]+)】\\s*《([^《》]+)》([^《》【】]*)"),
+			Pattern.compile("【([^【】]+)】\\s*〈([^〈〉]+)〉([^〈〉【】]*)"));
+	/** A year in a bracket ("【2024】", "【2024年】"): a tag, no singer. */
+	private static final Pattern YEAR_TAG = Pattern.compile("\\d{4}\\s*年?");
+	/** The rest after 】 when it is only about the video: "Official MV", "官方完整版", "動態歌詞", "Lyrics", "Lyric Video", "歌词 Lyrics". */
 	private static final Pattern VIDEO_REST = Pattern.compile(
-			"(?i)(?:\\s*(?:official|music|video|mv|m/v|hd|4k|官方版?|正式版?|首播|完整版|高清版?|超清版?|[動动][態态]歌[詞词]版?|歌[詞词]版?))+");
+			"(?i)(?:\\s*(?:official|music|video|lyrics?|mv|m/v|hd|4k|官方版?|正式版?|首播|完整版|高清版?|超清版?|[動动][態态]歌[詞词]版?|歌[詞词]版?))+");
 	/** A bracket that names what the song is from, a version or a cover, not the song itself. */
 	private static final Pattern NOT_SONG = Pattern.compile("(?i)主[題题]曲|片[尾頭头]曲|插曲|主題歌|\\bost\\b|版$|翻唱|翻自|\\bcover\\b");
 	/**
@@ -528,6 +537,9 @@ public final class TitleCleaner {
 				}
 			}
 			if (m == null) {
+				m = frontArtistMarked(title);
+			}
+			if (m == null) {
 				return markedSongFirst(title, channel);
 			}
 		}
@@ -543,6 +555,31 @@ public final class TitleCleaner {
 			return null;
 		}
 		return new String[] {artist, withoutEnglishName(song)};
+	}
+
+	/**
+	 * "【Artist】《Song》rest" ({@link #FRONT_ARTIST_MARKED}) when the bracket names a singer, not a tag, and the title has no kana or
+	 * Hangul (Japanese and Korean titles use 【】 for tags and series); else null.
+	 */
+	private static @Nullable Matcher frontArtistMarked(String title) {
+		for (Pattern marks : FRONT_ARTIST_MARKED) {
+			Matcher m = marks.matcher(title);
+			if (m.matches()) {
+				return namesArtist(m.group(1).strip()) && title.codePoints().noneMatch(TitleCleaner::kanaOrHangul) ? m : null;
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Whether a bracket in front of the song names its singer: not a tag the title patterns know, a video word
+	 * ({@link #NOISE}, {@link #VIDEO_REST}: "官方", "MV", "4K", "首播"), a year, a series, a cover, or what {@link #namesSong} turns
+	 * down for a song (a version, a theme, a backing track, a Vocaloid voice).
+	 */
+	private static boolean namesArtist(String words) {
+		String bracket = "【" + words + "】";
+		return namesSong(words, "") && !VIDEO_REST.matcher(words).matches() && !YEAR_TAG.matcher(words).matches()
+				&& !NOISE.matcher(bracket).matches() && !COVER_BRACKET.matcher(bracket).matches() && !SERIES_TAG.matcher(words).matches();
 	}
 
 	/**
@@ -1075,10 +1112,11 @@ public final class TitleCleaner {
 	/**
 	 * What joins two artists in a credit; a file's tags often join them with "; " or " / " too ("AB/CD" is one name). A comma
 	 * before "The" is part of a band's name ("Tyler, The Creator"), as in {@link #CREDIT_SPLIT}. Japanese and Chinese credits join
-	 * names with "、" or a full-width comma "，", Arabic ones with "،", and Japanese collaborations with "×" ("Ado × YOASOBI").
+	 * names with "、" or a full-width comma "，", Arabic ones with "،", and Japanese collaborations with "×" ("Ado × YOASOBI"). The "×"
+	 * only with a space on at least one side: with none ("Nova×Lane") it may be one stylised name's own letter.
 	 */
 	private static final Pattern CREDIT_JOIN = Pattern.compile(
-			"\\s*(,(?!(?i:\\s*the\\s))|&|;|\u3001|\uFF0C|\u060C|\u00D7|\\bfeat\\.?|\\bft\\.?|\\bx\\b)\\s*|\\s+/\\s+");
+			"\\s*(,(?!(?i:\\s*the\\s))|&|;|\u3001|\uFF0C|\u060C|(?<=\\s)\u00D7|\u00D7(?=\\s)|\\bfeat\\.?|\\bft\\.?|\\bx\\b)\\s*|\\s+/\\s+");
 
 	/**
 	 * First artist only: "A, B & C" -> "A", "A; B" -> "A". A name that starts with one of the joining signs ("&Nova") keeps it: cut there
