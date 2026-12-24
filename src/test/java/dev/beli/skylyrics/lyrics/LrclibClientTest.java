@@ -372,6 +372,25 @@ class LrclibClientTest {
 	}
 
 	@Test
+	void freeTextResultsByANameHidingTheArtistsAreNotTheArtists() throws Exception {
+		artistSearchBody = "[]";
+		Track eve = song("A Made-Up Song", "Eve", 200);
+		assertFalse(findWith(eve, hit("A Made-Up Song", "Steve Nova", 200, "[00:01.00]wrong")).found());
+		assertFalse(findWith(song("A Made-Up Song", "王菲", 200), hit("A Made-Up Song", "王菲菲", 200, "[00:01.00]wrong")).found());
+		assertEquals("[00:01.00]x", findWith(song("A Made-Up Song", BAND, 200),
+				hit("A Made-Up Song", "Made Up Band feat. Guest Singer", 200, "[00:01.00]x")).synced());
+	}
+
+	@Test
+	void aBandWithACommaAndTheIsNotAskedForByItsFirstWord() throws Exception {
+		// "Rowan, The Maker" is one band: asking for artist "Rowan" (with no artist check) would take "Rowan Pike"'s song
+		searchByQuery = q -> q.contains("artist_name=Rowan&") || q.endsWith("artist_name=Rowan")
+				? "[" + hit("A Made-Up Song", "Rowan Pike", 200, "[00:01.00]wrong") + "]" : "[]";
+		assertFalse(client.find(song("A Made-Up Song", "Rowan, The Maker", 200)).found());
+		assertTrue(queries.stream().noneMatch(q -> q.contains("artist_name=Rowan&") || q.endsWith("artist_name=Rowan")), queries.toString());
+	}
+
+	@Test
 	void aResultWithoutATitleIsRejected() throws Exception {
 		assertFalse(findWith(TRACK, "{\"artistName\":\"Made Up Band\",\"duration\":200,\"syncedLyrics\":\"[00:01.00]x\",\"instrumental\":false}").found());
 	}
