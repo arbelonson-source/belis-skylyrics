@@ -18,13 +18,17 @@ class ResourcePathsTest {
 	@Test
 	void everyAssetAndDataPathIsAValidIdentifier() throws IOException {
 		List<String> offenders = new ArrayList<>();
+		// The mod's own assets (lang, textures, sounds) must be found, or the check below reads nothing and passes
+		assertTrue(Files.isDirectory(RESOURCES.resolve("assets")), "no assets folder at " + RESOURCES.toAbsolutePath());
+		int read = 0;
 		for (String kind : new String[] {"assets", "data"}) {
 			Path root = RESOURCES.resolve(kind);
 			if (!Files.isDirectory(root)) {
-				continue;
+				continue; // the mod has no data folder today
 			}
 			try (Stream<Path> walk = Files.walk(root)) {
 				for (Path p : (Iterable<Path>) walk.filter(Files::isRegularFile)::iterator) {
+					read++;
 					Path rel = root.relativize(p);
 					String namespace = rel.getName(0).toString();
 					if (!namespace.matches("[a-z0-9_.-]+")) {
@@ -39,6 +43,7 @@ class ResourcePathsTest {
 				}
 			}
 		}
+		assertTrue(read >= 40, "read only " + read + " resource files under " + RESOURCES.toAbsolutePath());
 		assertTrue(offenders.isEmpty(), "Resource paths must be lowercase: " + offenders);
 	}
 }
