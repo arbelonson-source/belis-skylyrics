@@ -94,7 +94,13 @@ tasks.register<net.fabricmc.loom.task.prod.ClientProductionRunTask>("runProducti
 	if (project.hasProperty("modsDir")) {
 		mods.from(fileTree(project.property("modsDir").toString()) { include("*.jar") })
 	} else {
-		mods.from(productionMods)
+		// -Pno_render_mods=true (the screenshots workflow's vanilla input) leaves Sodium and Iris out: the game draws with
+		// vanilla's own renderer, as for a player without them
+		if (findProperty("no_render_mods") == "true") {
+			mods.from(productionMods.filter { !it.name.startsWith("sodium") && !it.name.startsWith("iris") })
+		} else {
+			mods.from(productionMods)
+		}
 		// -Pextra_mods_dir=/path adds the jars in that folder (the screenshots workflow's extra_mods input)
 		if (project.hasProperty("extra_mods_dir")) {
 			mods.from(fileTree(project.property("extra_mods_dir").toString()) { include("*.jar") })
