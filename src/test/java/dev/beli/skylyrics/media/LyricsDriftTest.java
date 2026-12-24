@@ -225,9 +225,9 @@ class LyricsDriftTest {
 				if (s.track().isNone()) {
 					continue;
 				}
-				// The tracker reads System.nanoTime: the reading is moved to the real clock by the pretend clock's distance
-				long position = tracker.positionMs(new Snapshot(s.track(), s.positionMs(), s.playing(),
-						System.nanoTime() - (START_NANOS + t * 1_000_000 - s.readAtNanos()), s.rate()));
+				// Asked on the pretend clock, not System.nanoTime: a pause of the test's own thread (a slow CI machine, a
+				// garbage collection) between two readings of the real clock moved one frame on and showed a flicker
+				long position = MediaTracker.positionAt(s, START_NANOS + t * 1_000_000);
 				int song = s.track().title().endsWith("1") ? 1 : 0;
 				int line = lyrics[song].indexAt(LyricsRenderer.songTime(position, cfg, s.track()));
 				if (!s.track().sameSong(shownTrack)) {
