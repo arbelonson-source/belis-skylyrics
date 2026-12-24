@@ -681,7 +681,7 @@ public final class MprisSource implements MediaSource {
 		if (fromFile) {
 			// No title tag: mpv and VLC name the song after its file ("Band - Song.mp3"), and some players send only the
 			// address. Shown so it had ".mp3" in it, and looked up so it never got lyrics; with no title it showed nothing
-			String[] song = TitleCleaner.fileSong(MEDIA_ENDING.matcher(file).replaceFirst(""), artist);
+			String[] song = TitleCleaner.fileSong(MEDIA_ENDING.matcher(file).replaceFirst(""), artist, discNumbered(filePath(url)));
 			artist = song[0];
 			title = song[1];
 		}
@@ -729,6 +729,12 @@ public final class MprisSource implements MediaSource {
 	 * mpv scripts send it), "" for anything else (a web stream's title is its own).
 	 */
 	static String fileName(String url) {
+		String path = filePath(url);
+		return path.substring(path.lastIndexOf('/') + 1).strip();
+	}
+
+	/** The path of the file at a "file://" or plain "/" address, or "" for none. */
+	private static String filePath(String url) {
 		String path;
 		if (url.startsWith("file://")) {
 			try {
@@ -741,7 +747,64 @@ public final class MprisSource implements MediaSource {
 		} else {
 			return "";
 		}
-		return path == null ? "" : path.substring(path.lastIndexOf('/') + 1).strip();
+		return path == null ? "" : path;
+	}
+
+	/** A disc's own folder: "CD1", "CD 2", "Disc 1", "Disk 02", "cd1 (Bonus)". */
+	private static final Pattern DISC_FOLDER = Pattern.compile("(?i)(?:cd|dis[ck])[\\s_-]*\\d{1,2}(?:[\\s_(\\[-].*)?");
+	/** The most of a folder's other files looked at for one numbered for the same disc: a folder may hold a whole library. */
+	private static final int SIBLINGS_LOOKED_AT = 2000;
+
+	/** The file last checked by {@link #discNumbered}, and what it gave: a player is read many times a second while one song plays. */
+	private record DiscCheck(String path, boolean numbered) { }
+
+	private static volatile DiscCheck lastDiscCheck = new DiscCheck("", false);
+
+	/**
+	 * Whether the song file at {@code path}, whose name starts with three digits ("101 - Song.mp3"), is on a multi-disc album
+	 * numbered disc first (disc 1, track 01) rather than by a band named "101" ("311 - Amber.mp3"): it is in a disc's own folder
+	 * ("CD1"), or its folder holds another song file numbered for the same disc with another track ("102 - ..."). A band's own
+	 * folder has its name in front of every file ("311 - Down.mp3"), and two bands' songs ("311", "112") are on no one disc.
+	 */
+	static boolean discNumbered(String path) {
+		int slash = path.lastIndexOf('/');
+		String number = TitleCleaner.discTrack(path.substring(slash + 1));
+		if (number == null || slash < 0) {
+			return false;
+		}
+		DiscCheck last = lastDiscCheck;
+		if (last.path().equals(path)) {
+			return last.numbered();
+		}
+		boolean numbered = discNumbered(path.substring(0, slash), number);
+		lastDiscCheck = new DiscCheck(path, numbered);
+		return numbered;
+	}
+
+	private static boolean discNumbered(String folder, String number) {
+		try {
+			java.nio.file.Path dir = java.nio.file.Path.of(folder.isEmpty() ? "/" : folder);
+			java.nio.file.Path dirName = dir.getFileName();
+			if (dirName != null && DISC_FOLDER.matcher(dirName.toString()).matches()) {
+				return true;
+			}
+			try (java.nio.file.DirectoryStream<java.nio.file.Path> files = java.nio.file.Files.newDirectoryStream(dir)) {
+				int seen = 0;
+				for (java.nio.file.Path file : files) {
+					if (++seen > SIBLINGS_LOOKED_AT) {
+						break;
+					}
+					String name = file.getFileName().toString();
+					String other = TitleCleaner.discTrack(name);
+					if (other != null && other.charAt(0) == number.charAt(0) && !other.equals(number) && MEDIA_ENDING.matcher(name).find()) {
+						return true;
+					}
+				}
+			}
+		} catch (java.io.IOException | RuntimeException e) {
+			// no folder to read (gone, not allowed, a path the system can't take): a band's name, as with no folder known
+		}
+		return false;
 	}
 
 	/** The language part of a Spotify share link ("intl-de" in "https://open.spotify.com/intl-de/track/ID", or "intl-pt-BR"). */

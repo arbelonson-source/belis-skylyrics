@@ -99,6 +99,21 @@ class NeteaseClientTest {
 	}
 
 	@Test
+	void aSingerNamedInTwoScriptsWithNoGapIsTheArtistAskedFor() throws Exception {
+		// a stranger's upload fits the length better: the singer's own copy still comes first
+		lyric(1, "[00:12.50]A stranger's line");
+		lyric(2, "[00:12.50]The singer's line");
+		// the found-rate list's 泡沫 by "G.E.M." (songs.csv): NetEase names her "G.E.M.邓紫棋"
+		songs(song(1, "泡沫", "某人", 258_000), song(2, "泡沫", "G.E.M.邓紫棋", 260_000));
+		assertEquals("[00:12.50]The singer's line", client.find(track("泡沫", "G.E.M.", 258_000)).synced());
+		assertEquals("[00:12.50]The singer's line", client.find(track("泡沫", "鄧紫棋", 258_000)).synced());
+		songs(song(1, "A Made-Up Song", "某人", 200_000), song(2, "A Made-Up Song", "MC张天赋", 202_000));
+		assertEquals("[00:12.50]The singer's line", client.find(track("A Made-Up Song", "張天賦", 200_000)).synced());
+		songs(song(1, "A Made-Up Song", "某人", 200_000), song(2, "A Made-Up Song", "G.E.M邓紫棋", 202_000));
+		assertEquals("[00:12.50]The singer's line", client.find(track("A Made-Up Song", "G.E.M.", 200_000)).synced());
+	}
+
+	@Test
 	void aCoverIsNotTakenForTheSongAskedFor() throws Exception {
 		lyric(1, "[00:12.50]A cover's line");
 		for (String name : new String[] {"A Made-Up Song (翻自 Someone)", "A Made-Up Song（翻唱版）", "A Made-Up Song (Covered by Someone)",
