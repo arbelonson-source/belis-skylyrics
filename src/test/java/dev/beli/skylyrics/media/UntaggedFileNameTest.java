@@ -93,6 +93,29 @@ class UntaggedFileNameTest {
 	}
 
 	/**
+	 * A long playlist numbered 001, 002, ... 100: its files with a 0 in front say "100 - Song" is track 100, not a song by a band
+	 * "100" (which found no lyrics). One lone "007 - Theme" among other files says nothing about a band's song beside it.
+	 */
+	@Test
+	@org.junit.jupiter.api.condition.DisabledOnOs(org.junit.jupiter.api.condition.OS.WINDOWS)
+	void theHundredthFileOfANumberedFolderIsNoBandOnLinux(@TempDir Path dir) throws IOException {
+		Path top = dir.resolve("Top 100");
+		file(top, "001 - First Song.mp3");
+		file(top, "002. Second Song.mp3");
+		file(top, "003 Third Song.ogg");
+		assertEquals(" | Last Song", linuxAt(file(top, "100 - Last Song.mp3")));
+		assertEquals("Nova Lane | Last Song", linuxAt(file(top, "200 - Nova Lane - Last Song.mp3")));
+		Path mixed = dir.resolve("Downloads");
+		file(mixed, "007 - Theme.mp3");
+		file(mixed, "001 - cover.jpg");
+		file(mixed, "01 - Two Digits.mp3");
+		file(mixed, "02 - Two Digits More.mp3");
+		file(mixed, "0123 Four Digits.mp3");
+		file(mixed, "0815 Four Digits More.mp3");
+		assertEquals("311 | Amber", linuxAt(file(mixed, "311 - Amber.mp3")));
+	}
+
+	/**
 	 * A disc's folder says the file is numbered disc first only when the file's first digit is that disc's: a band named with
 	 * three digits keeps its name on its deluxe edition's "CD1" (before, any disc folder made "311 - Song" disc 3, track 11, and
 	 * the song was looked up with no artist).
