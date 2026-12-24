@@ -23,6 +23,7 @@ import dev.beli.skylyrics.config.SkyLyricsConfig;
 import dev.beli.skylyrics.gui.SkyLyricsScreen;
 import dev.beli.skylyrics.lyrics.LrcParser;
 import dev.beli.skylyrics.lyrics.LyricsService;
+import dev.beli.skylyrics.lyrics.SitesDown;
 import dev.beli.skylyrics.media.DemoSource;
 
 /**
@@ -50,6 +51,9 @@ import dev.beli.skylyrics.media.DemoSource;
  * {@code madeup <n>} (made-up song n on at once),
  * {@code lookagain on|off} (the Music tab's Lyrics row offers "Look again" over the demo's or a made-up song's lyrics, as it
  * does over a player's, for a picture of it; no lyrics lookup is made, not even when the button is pressed),
+ * {@code sitesdown on|off} (every lyrics site lookup fails as if the site can't be reached, so the "can't reach the lyrics
+ * sites" row and its Retry can be checked; a saved answer and a .lrc beside the song still show; logs "Test hook: the lyrics
+ * sites are down ..." or "... are back"),
  * {@code type <text>} (typed characters on the open screen)
  * and {@code hover <x> <y>} (moves the mouse over the open screen, in scaled GUI pixels). These do nothing but log
  * when no screen is open.
@@ -1385,6 +1389,15 @@ public final class DevTestHook {
 					};
 					DemoSource.lookAgainForTest(on);
 					SkyLyricsClient.LOG.info("Test hook: Look again over the demo's lyrics is {}", on ? "on" : "off");
+				}
+				case "sitesdown" -> {
+					boolean on = switch (arg.strip()) {
+						case "on" -> true;
+						case "off" -> false;
+						default -> throw new IllegalArgumentException("sitesdown needs on or off: '" + arg + "'");
+					};
+					SitesDown.forTest(on);
+					SkyLyricsClient.LOG.info("Test hook: the lyrics sites are {}", on ? "down (every lookup fails as offline)" : "back");
 				}
 				case "fps" -> {
 					fpsSeen.clear();
