@@ -515,6 +515,7 @@ public final class MprisSource implements MediaSource {
 		});
 		lastGood.keySet().retainAll(names);
 		browserNames.keySet().retainAll(names);
+		discCheck.onlyThese(names); // a player that went away mid-song: a disc guess for its file ends with that play
 
 		// Ask every player at once; one that's stuck only costs ANSWER_WAIT_MS, and is not asked again until it answers
 		Set<String> fresh = new HashSet<>();
@@ -659,6 +660,7 @@ public final class MprisSource implements MediaSource {
 	 */
 	static @Nullable Reading reading(String busName, Map<String, Variant<?>> all, Callable<Object> getPosition) {
 		if (stopped(all)) {
+			discCheck.on(busName, "");
 			return new Reading(busName, Track.NONE, 0, false, "");
 		}
 		boolean playing = "Playing".equals(value(all.get("PlaybackStatus")));
@@ -675,6 +677,7 @@ public final class MprisSource implements MediaSource {
 		String art = string(meta.get("mpris:artUrl"));
 		String trackId = string(meta.get("mpris:trackid"));
 		String url = string(meta.get("xesam:url"));
+		discCheck.on(busName, filePath(url)); // before the file is checked: a song played again is a new play
 		String sentTitle = title, sentArtist = artist; // what 0.8.0 named the song by (SongNames080)
 		String file = fileName(url);
 		boolean fromFile = !file.isEmpty() && (title.isEmpty() || title.equals(file));
@@ -758,19 +761,25 @@ public final class MprisSource implements MediaSource {
 
 	/**
 	 * Whether the song file at {@code path}, whose name starts with three digits ("101 - Song.mp3"), is on a multi-disc album
-	 * numbered disc first (disc 1, track 01) rather than by a band named "101" ("311 - Amber.mp3"): it is in a disc's own folder
-	 * ("CD1"), or its folder holds another song file numbered for the same disc with another track ("102 - ..."). A band's own
-	 * folder has its name in front of every file ("311 - Down.mp3"), and two bands' songs ("311", "112") are on no one disc.
-	 * A folder that takes too long to look through (a network share that stopped answering) counts as a band's.
+	 * numbered disc first (disc 1, track 01) rather than by a band named "101" ("311 - Amber.mp3"): it is in that disc's own
+	 * folder ("CD1" for "1xx"), or its folder holds another song file numbered for the same disc with another track ("102 - ...").
+	 * So is the 100th file of a long folder numbered with three digits: "001 - ..." and "002 - ..." beside it say so.
+	 * A band's own folder has its name in front of every file ("311 - Down.mp3"), also on its deluxe edition's "CD1", and two
+	 * bands' songs ("311", "112") are on no one disc. A folder that takes too long to look through (a network share that stopped
+	 * answering) counts as a disc's, as on Windows (see {@link DiscFolderCheck}).
 	 */
 	static boolean discNumbered(String path) {
 		return discCheck.numbered(path);
 	}
 
-	/** Whether {@code dir} holds another song file numbered for the disc of {@code number} ("102" for "101"). */
+	/**
+	 * Whether {@code dir} holds another song file numbered for the disc of {@code number} ("102" for "101"), or two that are
+	 * numbered with three digits from 001 on (one alone, "007 - Theme.mp3", may be a name).
+	 */
 	private static boolean sameDiscFile(java.nio.file.Path dir, String number) throws java.io.IOException {
 		try (java.nio.file.DirectoryStream<java.nio.file.Path> files = java.nio.file.Files.newDirectoryStream(dir)) {
 			int seen = 0;
+			int padded = 0;
 			for (java.nio.file.Path file : files) {
 				if (++seen > SIBLINGS_LOOKED_AT) {
 					break;
@@ -778,6 +787,9 @@ public final class MprisSource implements MediaSource {
 				String name = file.getFileName().toString();
 				String other = TitleCleaner.discTrack(name);
 				if (other != null && other.charAt(0) == number.charAt(0) && !other.equals(number) && MEDIA_ENDING.matcher(name).find()) {
+					return true;
+				}
+				if (TitleCleaner.paddedTrack(name) && MEDIA_ENDING.matcher(name).find() && ++padded == 2) {
 					return true;
 				}
 			}

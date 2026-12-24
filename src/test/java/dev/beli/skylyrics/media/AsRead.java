@@ -15,6 +15,10 @@ public final class AsRead {
 
 	/** The Linux reader's song for a player on {@code busName} ("org.mpris.MediaPlayer2.firefox") that plays this. */
 	public static Track linux(String busName, String title, String artist, String album, String url) {
+		if (MprisSource.discCheck.timeoutMs == DiscFolderCheck.LOOK_TIMEOUT_MS) {
+			// The game's own check: a test's folders are on this machine's disk and always answer, however busy it is
+			MprisSource.discCheck.timeoutMs = 30_000;
+		}
 		Map<String, Variant<?>> meta = Map.of(
 				"xesam:title", new Variant<>(title),
 				"xesam:artist", new Variant<>(new String[] {artist}, "as"),

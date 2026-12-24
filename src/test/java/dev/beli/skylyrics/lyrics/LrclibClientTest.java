@@ -383,13 +383,82 @@ class LrclibClientTest {
 				hit("A Made-Up Song", "Made Up Band feat. Guest Singer", 200, "[00:01.00]x")).synced());
 	}
 
+	/** Whether a search asks for this artist and nobody else (the query's order isn't fixed). */
+	private static boolean asksFor(String artist, String q) {
+		return q.contains("artist_name=" + artist + "&") || q.endsWith("artist_name=" + artist);
+	}
+
 	@Test
-	void aBandWithACommaAndTheIsNotAskedForByItsFirstWord() throws Exception {
-		// "Rowan, The Maker" is one band: asking for artist "Rowan" (with no artist check) would take "Rowan Pike"'s song
-		searchByQuery = q -> q.contains("artist_name=Rowan&") || q.endsWith("artist_name=Rowan")
-				? "[" + hit("A Made-Up Song", "Rowan Pike", 200, "[00:01.00]wrong") + "]" : "[]";
+	void aBandWithACommaAndTheIsNeverAnotherSingerWithItsFirstWord() throws Exception {
+		// "Rowan, The Maker" is one band: LRCLIB's answers for artist "Rowan" hold "Rowan Pike"'s song of the same name too
+		searchByQuery = q -> asksFor("Rowan", q)
+				? "[" + hit("A Made-Up Song", "Rowan Pike", 200, "[00:01.00]wrong") + "," + hit("A Made-Up Song", "Old Rowan", 200, "[00:01.00]wrong")
+						+ "," + hit("A Made-Up Song", "Rowan Pike & Rowan", 200, "[00:01.00]wrong") + "]" : "[]";
 		assertFalse(client.find(song("A Made-Up Song", "Rowan, The Maker", 200)).found());
-		assertTrue(queries.stream().noneMatch(q -> q.contains("artist_name=Rowan&") || q.endsWith("artist_name=Rowan")), queries.toString());
+		// The band's own name is asked for first, and when it is there nothing else is
+		searchByQuery = q -> asksFor("Rowan, The Maker", q) ? "[" + hit("A Made-Up Song", "Rowan, The Maker", 200, "[00:01.00]right") + "]"
+				: asksFor("Rowan", q) ? "[" + hit("A Made-Up Song", "Rowan", 200, "[00:01.00]wrong") + "]" : "[]";
+		queries.clear();
+		assertEquals("[00:01.00]right", client.find(song("A Made-Up Song", "Rowan, The Maker", 200)).synced());
+		assertTrue(queries.stream().noneMatch(q -> asksFor("Rowan", q)), queries.toString());
+	}
+
+	@Test
+	void aBandsOwnUntimedWordsAreNeverSwappedForItsFirstWordsSinger() throws Exception {
+		// "Rowan, The Maker" is found, only without times; a "Rowan" has a timed song of that name. Asking for him could also fail
+		// (a busy site) and lose the words already found, so he isn't asked for at all
+		Track song = song("A Made-Up Song", "Rowan, The Maker", 200);
+		String rowan = "[" + hit("A Made-Up Song", "Rowan", 200, "[00:01.00]wrong") + "]";
+		searchByQuery = q -> asksFor("Rowan", q) ? rowan : "[]";
+		getCode = 200;
+		getBody = "{\"trackName\":\"A Made-Up Song\",\"artistName\":\"Rowan, The Maker\",\"duration\":200,\"plainLyrics\":\"the band's words\",\"instrumental\":false}";
+		assertEquals("the band's words", client.find(song).plain());
+		assertTrue(queries.stream().noneMatch(q -> asksFor("Rowan", q)), queries.toString());
+
+		// the band's words from another edit, 15 s off
+		getCode = 404;
+		queries.clear();
+		searchByQuery = q -> asksFor("Rowan", q) ? rowan : asksFor("Rowan, The Maker", q)
+				? "[{\"trackName\":\"A Made-Up Song\",\"artistName\":\"Rowan, The Maker\",\"duration\":215,\"plainLyrics\":\"the band's words\",\"instrumental\":false}]" : "[]";
+		assertEquals("the band's words", client.find(song).plain());
+		assertTrue(queries.stream().noneMatch(q -> asksFor("Rowan", q)), queries.toString());
+	}
+
+	@Test
+	void aSongListedUnderTheFirstOfTwoArtistsIsFoundWhenTheSecondStartsWithThe() throws Exception {
+		// "Ada Fable, The Lanterns": two artists, but it reads like one band's name ("Rowan, The Maker"). LRCLIB's search wants every
+		// word of the credit, so a copy listed under "Ada Fable" alone is found only by asking for her
+		searchByQuery = q -> asksFor("Ada Fable", q) ? "[" + hit("A Made-Up Song", "Ada Fable", 200, "[00:01.00]x") + "]" : "[]";
+		for (String credit : List.of("Ada Fable, The Lanterns", "Ada Fable, the Lanterns", "Ada Fable,The Lanterns",
+				"Ada Fable, The Lanterns, Third Name", "Ada Fable, The Lanterns & Third Name", "Ada Fable, The Lanterns, The Third")) {
+			assertEquals("[00:01.00]x", client.find(song("A Made-Up Song", credit, 200)).synced(), credit);
+		}
+		// A copy with a guest is still hers
+		searchByQuery = q -> asksFor("Ada Fable", q) ? "[" + hit("A Made-Up Song", "Ada Fable feat. Somebody", 200, "[00:01.00]x") + "]" : "[]";
+		assertEquals("[00:01.00]x", client.find(song("A Made-Up Song", "Ada Fable, The Lanterns", 200)).synced());
+		// Another length is another recording, as in every search
+		searchByQuery = q -> asksFor("Ada Fable", q) ? "[" + hit("A Made-Up Song", "Ada Fable", 260, "[00:01.00]wrong") + "]" : "[]";
+		assertFalse(client.find(song("A Made-Up Song", "Ada Fable, The Lanterns", 200)).found());
+	}
+
+	@Test
+	void aRemasterUnderTheFirstOfTwoArtistsIsFoundWithoutItsTag() throws Exception {
+		searchByQuery = q -> asksFor("Ada Fable", q) && !q.contains("Remaster")
+				? "[" + hit("A Made-Up Song", "Ada Fable", 200, "[00:01.00]x") + "]" : "[]";
+		assertEquals("[00:01.00]x", client.find(song("A Made-Up Song (2011 Remaster)", "Ada Fable, The Lanterns", 200)).synced());
+	}
+
+	@Test
+	void aCreditWithNoCommaBeforeTheAsksNothingMore() throws Exception {
+		// The whole credit, its first artist, the free text: as before
+		assertFalse(client.find(song("A Made-Up Song", "Ada Fable, Lanterns", 200)).found());
+		assertEquals(3, asked.stream().filter(p -> p.endsWith("/search")).count(), queries.toString());
+		for (String one : List.of("Ada and The Lanterns", "The Lanterns", "Ada + The Lanterns", ", The Lanterns")) {
+			asked.clear();
+			queries.clear();
+			assertFalse(client.find(song("A Made-Up Song", one, 200)).found());
+			assertEquals(2, asked.stream().filter(p -> p.endsWith("/search")).count(), queries.toString());
+		}
 	}
 
 	@Test

@@ -800,7 +800,8 @@ public final class MacMediaSource implements MediaSource {
 	 * A button press made while osascript couldn't be run (one still waits on macOS's "allow your launcher to control
 	 * Spotify" question, or the reader is waiting before it tries again), with the app and song it was meant for (null when
 	 * nothing was followed yet: the first Play, while macOS asks) and when ({@link #clock}). Sent once a read works again,
-	 * only if the same app still plays the same song: a Next meant for Spotify must not skip a song in Music. Dropped with
+	 * only if the same app is still followed (a Next meant for Spotify must not skip a song in Music) and, for Next and
+	 * Previous, still plays the same song; Play/Pause is about the app, so it goes even if the song moved on. Dropped with
 	 * only a debug line, the first Play seemed broken: it did nothing and nothing said why.
 	 */
 	private record Kept(String command, @Nullable App app, @Nullable Track track, long at) {
@@ -854,9 +855,14 @@ public final class MacMediaSource implements MediaSource {
 			LOG.debug("A button press waited too long for osascript and was dropped");
 			return;
 		}
-		if (kept.app() != null && (kept.app() != current || kept.track() == null || currentTrack == null
-				|| !kept.track().sameSong(currentTrack))) {
-			LOG.debug("A button press that waited for osascript was meant for another app or song and was dropped");
+		if (kept.app() != null && kept.app() != current) {
+			LOG.debug("A button press that waited for osascript was meant for another app and was dropped");
+			return;
+		}
+		// Play/Pause is about the app, not the song: a Pause still goes when the next song (or an ad) began meanwhile
+		if (kept.app() != null && !kept.command().equals(PLAY_PAUSE)
+				&& (kept.track() == null || currentTrack == null || !kept.track().sameSong(currentTrack))) {
+			LOG.debug("A button press that waited for osascript was meant for another song and was dropped");
 			return;
 		}
 		send(kept.command());

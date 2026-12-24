@@ -38,6 +38,9 @@ class BrowserPlayersTest {
 				"Zen.exe",
 				"floorp.exe",
 				"C:\\Program Files\\Mullvad Browser\\Browser\\mullvadbrowser.exe",
+				"Yandex.ABCDEFGHIJ",
+				"QQBrowser.exe",
+				"com.brave.Browser",
 				"CocCoc.ABCDEF")) {
 			assertBrowser(WindowsMediaSource.playerKey(id), "Windows app id " + id);
 		}
@@ -55,6 +58,8 @@ class BrowserPlayersTest {
 				"org.mpris.MediaPlayer2.google-chrome-beta.instance99",
 				"org.mpris.MediaPlayer2.microsoft-edge.instance5",
 				"org.mpris.MediaPlayer2.yandex_browser.instance12",
+				"org.mpris.MediaPlayer2.yandex-browser-stable.instance7",
+				"org.mpris.MediaPlayer2.qqbrowser",
 				"org.mpris.MediaPlayer2.thorium-browser.instance8",
 				"org.mpris.MediaPlayer2.net.mullvad.MullvadBrowser",
 				"org.mpris.MediaPlayer2.org.kde.falkon",
@@ -87,6 +92,8 @@ class BrowserPlayersTest {
 				WindowsMediaSource.playerKey("iTunes.exe"),
 				WindowsMediaSource.playerKey("PotPlayerMini64.exe"),
 				WindowsMediaSource.playerKey("Plexamp.exe"),
+				// Yandex's music app, not its browser
+				WindowsMediaSource.playerKey("ru.yandex.desktop.music"),
 				// Linux players
 				MprisSource.playerId("org.mpris.MediaPlayer2.spotify"),
 				MprisSource.playerId("org.mpris.MediaPlayer2.vlc"),
@@ -102,7 +109,10 @@ class BrowserPlayersTest {
 				MprisSource.playerId("org.mpris.MediaPlayer2.tauon"),
 				MprisSource.playerId("org.mpris.MediaPlayer2.audacious"),
 				MprisSource.playerId("org.mpris.MediaPlayer2.kdeconnect.mpris_000001"),
-				MprisSource.playerId("org.mpris.MediaPlayer2.Feishin"));
+				MprisSource.playerId("org.mpris.MediaPlayer2.Feishin"),
+				MprisSource.playerId("org.mpris.MediaPlayer2.yandex-music"),
+				// a music player for all its name
+				MprisSource.playerId("org.mpris.MediaPlayer2.gmusicbrowser"));
 		for (String player : players) {
 			Track t = cleaned(player);
 			assertEquals(VIDEO, t.title(), "\"" + player + "\" is a music app: its title is the song's");
