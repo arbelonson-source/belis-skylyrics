@@ -546,9 +546,10 @@ public final class TitleCleaner {
 	private static final String RANK = "\\d+|no\\.?\\s*\\d+|top\\s*\\d+|#\\s*\\d+|第\\s*\\d+\\s*名";
 	/**
 	 * A bracket of nothing but {@link #PLATFORM_WORDS}, {@link #LANGUAGE_VERSION_WORDS} and ranks ("抖音", "抖音热歌", "TikTok热门",
-	 * "2024新歌", "TOP10", "粤语", "粤语 现场"): never a singer, not even on a channel that holds its name.
+	 * "2024新歌", "TOP10", "粤语", "粤语 现场", "粤语×现场", "抖音 x 热歌"): never a singer, not even on a channel that holds its name.
+	 * An "x" joins two tags only as a word of its own, so "X1" stays a name.
 	 */
-	private static final Pattern PLATFORM_TAG = Pattern.compile("(?i)(?>\\s*[·•|/+&、,，]?\\s*(?:" + PLATFORM_WORDS + "|" + LANGUAGE_VERSION_WORDS
+	private static final Pattern PLATFORM_TAG = Pattern.compile("(?i)(?>\\s*(?:[·•|/+&、,，\u00D7]|\\bx\\b)?\\s*(?:" + PLATFORM_WORDS + "|" + LANGUAGE_VERSION_WORDS
 			+ "|" + RANK + "))+\\s*"); // atomic: a long run of digits is one rank, not split ways
 	/** The rest after 】 when it is only about the video: "Official MV", "官方完整版", "動態歌詞", "Lyrics", "Lyric Video", "歌词 Lyrics". */
 	private static final Pattern VIDEO_REST = Pattern.compile(
@@ -633,13 +634,27 @@ public final class TitleCleaner {
 	 * "官方", "MV", "4K", "首播"), a year, a series, a cover, what {@link #namesSong} turns down for a song (a version, a theme, a
 	 * backing track, a Vocaloid voice), or a site's, chart's, playlist's, language's or version's tag ({@link #PLATFORM_TAG}).
 	 * Many tags are in no list (a show, a drama's name, "粤语金曲"), so on any other channel the title is left unread: a title left
-	 * unread finds no lyrics, but a wrong artist finds the wrong ones.
+	 * unread finds no lyrics, but a wrong artist finds the wrong ones. A credit with a tag among its names ("现场 & 李明", "新歌×张三",
+	 * "2024 & 张三") is a tag bracket too: the channel may name its singer, but read, the tag would be the artist searched.
 	 */
 	private static boolean namesArtist(String words, String channel, String channelName) {
+		if (tag(words)) {
+			return false;
+		}
+		for (String name : CREDIT_JOIN.split(capped(words))) {
+			if (!name.isBlank() && tag(name.strip())) {
+				return false;
+			}
+		}
+		return channelNamesCredit(channel, channelName, words);
+	}
+
+	/** Whether words in a bracket in front of the song are one of the tags {@link #namesArtist} knows, not a singer. */
+	private static boolean tag(String words) {
 		String bracket = "【" + words + "】";
-		return namesSong(words, "") && !VIDEO_REST.matcher(words).matches() && !YEAR_TAG.matcher(words).matches()
-				&& !NOISE.matcher(bracket).matches() && !COVER_BRACKET.matcher(bracket).matches() && !SERIES_TAG.matcher(words).matches()
-				&& !PLATFORM_TAG.matcher(words).matches() && channelNamesCredit(channel, channelName, words);
+		return !namesSong(words, "") || VIDEO_REST.matcher(words).matches() || YEAR_TAG.matcher(words).matches()
+				|| NOISE.matcher(bracket).matches() || COVER_BRACKET.matcher(bracket).matches() || SERIES_TAG.matcher(words).matches()
+				|| PLATFORM_TAG.matcher(words).matches();
 	}
 
 	/**
@@ -700,9 +715,11 @@ public final class TitleCleaner {
 	private static final Pattern HAN_WORD = Pattern.compile("\\p{IsHan}+");
 	/**
 	 * What a channel adds after its singer's Chinese name, as {@link #key} gives it (Simplified): 官方 and 官网 (official), 工作室
-	 * (studio), 的 (my, the singer's), 音乐 (music), 频道 (channel), 台 (station), 唱片 (records), 账号 (account), 粉丝 (fans).
+	 * (studio), 的 (my, the singer's), 音乐 (music), 频道 (channel), 台 (station), 唱片 (records), 账号 (account), 粉丝 (fans), 世界
+	 * (world: "的音乐世界"), 精选 (picks), 歌曲 (songs), 合集 (collection), 专辑 (albums), 经典 (classics). Only words, never one
+	 * character a longer name may end with ("李明月" stays another singer than 李明).
 	 */
-	private static final Pattern CHANNEL_WORDS = Pattern.compile("(?:官方|官网|工作室|的|音乐|频道|台|唱片|[账帐]号|粉丝)+");
+	private static final Pattern CHANNEL_WORDS = Pattern.compile("(?:官方|官网|工作室|的|音乐|频道|台|唱片|[账帐]号|粉丝|世界|精选|歌曲|合集|专辑|经典)+");
 
 	/**
 	 * {@link #channelNames}, and a Chinese name of two characters or more that is a whole word of the channel's name: a run of
