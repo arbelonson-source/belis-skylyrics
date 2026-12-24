@@ -1,6 +1,6 @@
 # The NeoForge beta check: the built jar in a real NeoForge 1.21.11 client (1280x720). The workflow picks this script
 # by itself for loader neoforge:
-#   gh workflow run screenshots.yml --ref feat/neoforgeQG66 -f version=1.21.11 -f mod_ref=feat/neoforgeQG66 -f loader=neoforge
+#   gh workflow run screenshots.yml --ref feat/neoforgeG390 -f version=1.21.11 -f mod_ref=feat/neoforgeG390 -f loader=neoforge
 # Look at:
 # - neo-mods-list: the Mods list with Beli's SkyLyrics selected: icon, name, version 0.9.0+1.21.11-neoforge, authors,
 #   description, license, links; the Config button is on.

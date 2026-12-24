@@ -1,4 +1,4 @@
-// The 1.21.11-neoforge node (feasibility branch). Same sources as the Fabric 1.21.11 node, run through Stonecutter with
+// The 1.21.11-neoforge node (the NeoForge beta). Same sources as the Fabric 1.21.11 node, run through Stonecutter with
 // the "neoforge" constant, plus src/neoforge. The Fabric nodes use build.gradle.kts and don't see any of this.
 plugins {
 	id("net.neoforged.moddev") version "2.0.149"

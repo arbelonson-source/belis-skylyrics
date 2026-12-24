@@ -24,7 +24,7 @@ stonecutter {
 		// The node keeps the name 26.4 (so :26.4:test, run-prod-26.4 and the CI shards stay) but builds, tests and plays
 		// Minecraft 26.4.1, the version players get; its jar is still +26.4 and claims ~26.4 (stonecutter.properties.toml)
 		version("26.4", "26.4.1")
-		// The NeoForge feasibility node: same Minecraft 1.21.11, its own build script (ModDevGradle instead of Loom)
+		// The NeoForge beta node: same Minecraft 1.21.11, its own build script (ModDevGradle instead of Loom)
 		version("1.21.11-neoforge", "1.21.11").buildscript("build.neoforge.gradle.kts")
 		vcsVersion = "1.21.11"
 	}

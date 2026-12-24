@@ -362,9 +362,12 @@ export ALSOFT_DRIVERS=null
 if [ "$GRAPHICS" != opengl ]; then
 	export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:+$JAVA_TOOL_OPTIONS }-Drenderpearl.vulkan.allowcpudevice=true"
 fi
+# Runs the rest of its line, with the private display it got noted for the script's xkey
+note_display=(bash -c 'printf "%s\n" "$DISPLAY" "$XAUTHORITY" > "$1"; shift; exec "$@"' bash "$OUT/game-display")
 start_game() { # the game in the background, its console in $1
 	if [ "${LOADER:-}" = neoforge ]; then
 		LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 ${SCREEN_W}x${SCREEN_H}x24" \
+			"${note_display[@]}" \
 			python3 -I "$HERE/neoforge-client.py" run "$NEO" "$VER" "$NEO_VERSION" "$RUN" -Dskylyrics.testHook=true -- \
 			${QUICK_PLAY:+--quickPlaySingleplayer "$QUICK_PLAY"} --width "${SIZE%x*}" --height "${SIZE#*x}" \
 			> "$1" 2>&1 &
@@ -373,7 +376,7 @@ start_game() { # the game in the background, its console in $1
 		return
 	fi
 	LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 ${SCREEN_W}x${SCREEN_H}x24" \
-		bash -c 'printf "%s\n" "$DISPLAY" "$XAUTHORITY" > "$1"; shift; exec "$@"' bash "$OUT/game-display" \
+		"${note_display[@]}" \
 		./gradlew --no-configuration-cache ":$PROJECT:runProductionClient" ${QUICK_PLAY:+-PquickPlay="$QUICK_PLAY"} -PwindowSize="$SIZE" ${LOADER:+-Ploader="$LOADER"} ${EXTRA_MODS_DIR:+-Pextra_mods_dir="$EXTRA_MODS_DIR"} ${RELEASE_JAR:+-Pjar_from_mods=true} ${NO_RENDER_MODS:+-Pno_render_mods=true} \
 		> "$1" 2>&1 &
 	GAME=$!
