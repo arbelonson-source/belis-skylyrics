@@ -129,6 +129,36 @@ class TitleCleanerTest {
 	}
 
 	@Test
+	void aBandNamedWithACommaAndTheStaysWhole() {
+		assertEquals("Tyler, The Creator", TitleCleaner.mainArtist("Tyler, The Creator"));
+		assertEquals("Tyler, the Creator", TitleCleaner.mainArtist("Tyler, the Creator"));
+		assertEquals("Tyler, The Creator", TitleCleaner.mainArtist("Tyler, The Creator & Someone Else"));
+		assertEquals("Tyler, The Creator", TitleCleaner.mainArtist("Tyler, The Creator, Someone Else"));
+		assertEquals("A", TitleCleaner.mainArtist("A, Theodora"));
+		assertEquals("A", TitleCleaner.mainArtist("A, B & C"));
+	}
+
+	@Test
+	void anArtistMatchesByWholeNamesNotByLettersInsideAnotherName() {
+		assertTrue(TitleCleaner.artistMatches("Made Up Band", "made up band"));
+		assertTrue(TitleCleaner.artistMatches("Made Up Band", "Made Up Band & Friends"));
+		assertTrue(TitleCleaner.artistMatches("Made Up Band", "Made Up Band feat. Guest Singer"));
+		assertTrue(TitleCleaner.artistMatches("Made Up Band", "Made Up"), "a shorter credit of the same name");
+		assertTrue(TitleCleaner.artistMatches("AC/DC", "ACDC"));
+		assertTrue(TitleCleaner.artistMatches("Beyonc\u00e9", "Beyonce"));
+		assertTrue(TitleCleaner.artistMatches("Guns N' Roses", "Guns N Roses"));
+		assertTrue(TitleCleaner.artistMatches("王菲", "王菲 & 那英"));
+		assertTrue(TitleCleaner.artistMatches("王菲", "王菲/那英"));
+		assertTrue(TitleCleaner.artistMatches("陳奕迅", "陈奕迅"));
+		assertFalse(TitleCleaner.artistMatches("Eve", "Steve Nova"));
+		assertFalse(TitleCleaner.artistMatches("Eve", "Evermore"));
+		assertFalse(TitleCleaner.artistMatches("王菲", "王菲菲"));
+		assertFalse(TitleCleaner.artistMatches("Made Up Band", "Other Singer"));
+		assertFalse(TitleCleaner.artistMatches("Made Up Band", "!!!"));
+		assertFalse(TitleCleaner.artistMatches("", "Made Up Band"));
+	}
+
+	@Test
 	void anArtistWhoseNameStartsWithASeparatorKeepsIt() {
 		assertEquals("&Nova", TitleCleaner.mainArtist("&Nova"));
 		assertEquals("&Nova", TitleCleaner.mainArtist("&Nova, Someone Else"));

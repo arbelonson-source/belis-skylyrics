@@ -249,8 +249,8 @@ public final class LrclibClient implements LyricsSource {
 
 	/**
 	 * @param title the wanted title: a result must be the same song
-	 * @param mainArtist when not null/empty, the result's artist must contain it or the reverse (free-text tier,
-	 *                   where nothing else ties the result to the artist)
+	 * @param mainArtist when not null/empty, the result's artist must name it as whole words, or the reverse (free-text
+	 *                   tier, where nothing else ties the result to the artist; see {@link TitleCleaner#artistMatches})
 	 * @param titleOnly no artist is known: several artists sharing the title means no match, and a known length
 	 *                  must match closely
 	 * @param far       where a best hit of untimed words 10 to 20 s off goes when it is empty, instead of being returned: it
@@ -283,11 +283,8 @@ public final class LrclibClient implements LyricsSource {
 			if (!TitleCleaner.sameSong(title, string(o, "trackName"))) {
 				continue;
 			}
-			if (!wantArtist.isEmpty()) {
-				String name = TitleCleaner.key(string(o, "artistName"));
-				if (name.isEmpty() || !(name.contains(wantArtist) || wantArtist.contains(name))) {
-					continue;
-				}
+			if (!wantArtist.isEmpty() && !TitleCleaner.artistMatches(mainArtist, string(o, "artistName"))) {
+				continue;
 			}
 			int score = 0;
 			boolean lengthScored = false;
