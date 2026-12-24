@@ -153,7 +153,8 @@ public final class NowPlayingHud {
 	private final LyricsService service;
 	private final AlbumArt art;
 
-	private long shownAt;
+	// Written by flash() on the tracker's thread when the song changes, read by every frame on the game thread
+	private volatile long shownAt;
 	private long lastFrame;
 	private float alpha;
 	private boolean forced;

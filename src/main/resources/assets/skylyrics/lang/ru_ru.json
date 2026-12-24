@@ -381,6 +381,7 @@
   "skylyrics.ui.nothing_found_for_s": "По запросу «%s» ничего не найдено",
   "skylyrics.ui.open_music_tab": "Вкладка «Музыка»",
   "skylyrics.ui.pick_a_song_to_play_key_s": "Выберите песню (клавиша: %s)",
+  "skylyrics.ui.s_also_used_by_s": "%s, также занята: %s",
   "skylyrics.ui.playing_s": "Играет: %s",
   "skylyrics.ui.playlists": "Плейлисты",
   "skylyrics.ui.search": "Поиск",

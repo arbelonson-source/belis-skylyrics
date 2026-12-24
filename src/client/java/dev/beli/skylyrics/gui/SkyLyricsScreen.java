@@ -659,12 +659,14 @@ public final class SkyLyricsScreen extends Screen {
 		Row plain = new Toggle(Tr.t("Untimed lyrics"), Tr.t("If a song has no timing, spread the lines out"),
 				() -> cfg.showPlainLyrics, v -> cfg.showPlainLyrics = v);
 
-		Row library = new Buttons(Tr.t("Song library"), Tr.t("Pick a song to play (key: %s)", keyName(mod.libraryKey())),
+		Row library = new Buttons(Tr.t("Song library"), Tr.t("Pick a song to play (key: %s)", keyShown(mod.libraryKey())),
 				//? if >=26.2 {
 				/*new Button(Tr.t("Open"), () -> minecraft.gui.setScreen(new LibraryScreen(this))));
 				*///?} else {
 				new Button(Tr.t("Open"), () -> minecraft.setScreen(new LibraryScreen(this))));
 				//?}
+		// Read again as it is drawn: a key changed in Controls (More keys) and back here shows at once
+		library.describe(() -> Tr.t("Pick a song to play (key: %s)", keyShown(mod.libraryKey())));
 		Row recent = new Toggle(Tr.t("Recently heard"), Tr.t("Remember the songs you play, to pick from the song library. Kept on this computer only"),
 				() -> cfg.recentSongs, v -> cfg.recentSongs = v);
 		Row forget = new Buttons(Tr.t("Forget recently heard"), Tr.t("Empties the Recently heard list"),
@@ -850,7 +852,7 @@ public final class SkyLyricsScreen extends Screen {
 		Row title = new Toggle(Tr.t("Lyrics on the title screen"), Tr.t("Under the buttons of the main menu"),
 				() -> cfg.titleScreenLyrics, v -> cfg.titleScreenLyrics = v);
 
-		Row openKey = new Info(Tr.t("Open settings"), null, () -> keyName(mod.openSettingsKey()));
+		Row openKey = new Info(Tr.t("Open settings"), null, () -> keyShown(mod.openSettingsKey()));
 		Row controls = new Buttons(Tr.t("More keys"), Tr.t("Toggle lyrics, play/pause, skip songs"),
 				//? if >=26.2 {
 				/*new Button(Tr.t("Controls"), () -> minecraft.gui.setScreen(new KeyBindsScreen(this, minecraft.options))));
@@ -946,6 +948,16 @@ public final class SkyLyricsScreen extends Screen {
 			return Tr.t("not set");
 		}
 		return key.getTranslatedKeyMessage().getString();
+	}
+
+	/** {@link #keyName}, with the other controls on the same key when there are any ("J, also used by Inventory"). */
+	private static String keyShown(@Nullable KeyMapping key) {
+		if (key == null || key.isUnbound()) {
+			return keyName(key);
+		}
+		java.util.List<String> others = SharedKey.others(key, java.util.Arrays.asList(Minecraft.getInstance().options.keyMappings),
+				KeyMapping::same, k -> Component.translatable(k.getName()).getString());
+		return SharedKey.shown(keyName(key), others);
 	}
 
 	// ---- Layout -----------------------------------------------------------------------------------

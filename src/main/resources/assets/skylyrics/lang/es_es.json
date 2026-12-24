@@ -380,6 +380,7 @@
   "skylyrics.ui.nothing_found_for_s": "No se encontró nada para “%s”",
   "skylyrics.ui.open_music_tab": "Abrir Música",
   "skylyrics.ui.pick_a_song_to_play_key_s": "Elige una canción (tecla: %s)",
+  "skylyrics.ui.s_also_used_by_s": "%s, también la usa %s",
   "skylyrics.ui.playing_s": "Reproduciendo %s",
   "skylyrics.ui.playlists": "Listas",
   "skylyrics.ui.search": "Buscar",
