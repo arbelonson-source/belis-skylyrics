@@ -139,6 +139,15 @@ class TitleCleanerTest {
 		// with no space on either side × may be part of one name, as a stylised band name writes it: not cut
 		assertEquals("Ado×YOASOBI", TitleCleaner.mainArtist("Ado×YOASOBI"));
 		assertEquals("Nova×Lane", TitleCleaner.mainArtist("Nova×Lane"));
+		// between Chinese, Japanese or Korean names × splits with no space too: those names never hold one
+		assertEquals("周杰伦", TitleCleaner.mainArtist("周杰伦×方文山"));
+		assertEquals("米津玄師", TitleCleaner.mainArtist("米津玄師×菅田将暉"));
+		assertEquals("ヨルシカ", TitleCleaner.mainArtist("ヨルシカ×米津玄師"));
+		assertEquals("ハチー", TitleCleaner.mainArtist("ハチー×りぶ"));
+		assertEquals("아이유", TitleCleaner.mainArtist("아이유×태연"));
+		// a Latin name on one side may still be a stylised name: not cut
+		assertEquals("DAOKO×米津玄師", TitleCleaner.mainArtist("DAOKO×米津玄師"));
+		assertEquals("米津玄師×DAOKO", TitleCleaner.mainArtist("米津玄師×DAOKO"));
 		assertEquals("AC/DC", TitleCleaner.mainArtist("AC/DC"));
 		assertEquals("Tyler, The Creator", TitleCleaner.mainArtist("Tyler, The Creator"));
 	}
