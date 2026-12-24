@@ -198,11 +198,22 @@ public final class LrcParser {
 			}
 			text = dev.beli.skylyrics.media.Track.cap(text, MAX_LINE);
 			LyricLine line = text.isEmpty() ? new LyricLine(times.getFirst(), text) : withWordStamps(times.getFirst(), text, rest, tidied, tagCps);
+			if (times.size() > 1 && line.wordStamps() > 0) {
+				// A line stamped more than once has its word stamps written for one of its stamps, not always the first
+				// ("[00:30.00][00:10.00]<00:10.00>..."): the one nearest its first word stamp
+				long first = line.wordTime(0), anchor = times.getFirst();
+				for (long t : times) {
+					if (Math.abs(t - first) < Math.abs(anchor - first)) {
+						anchor = t;
+					}
+				}
+				line = line.withTime(anchor);
+			}
 			for (long t : times) {
 				if (lines.size() >= MAX_LINES) {
 					break;
 				}
-				// A line stamped more than once has its word stamps written for its first stamp: they move along with it
+				// The word stamps move along with the line to its other stamps
 				lines.add(line.at(t));
 			}
 			if (lines.size() >= MAX_LINES) {

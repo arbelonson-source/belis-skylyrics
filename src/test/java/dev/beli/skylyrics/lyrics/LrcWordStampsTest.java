@@ -66,6 +66,16 @@ class LrcWordStampsTest {
 		assertEquals("0@40000 6@41000 end -1", stamps(lyrics.get(2)));
 	}
 
+	/** The word stamps were written for the line's second stamp: they belong to that copy, and move along to the first. */
+	@Test
+	void aRepeatedLineKeepsItsStampsWhenTheyAreForALaterStamp() {
+		Lyrics lyrics = LrcParser.parseSynced("[00:30.00][00:10.00]<00:10.00>Again <00:10.80>and again\n[00:40.00]End\n");
+		assertEquals("0@10000 6@10800 end -1", stamps(lyrics.get(0)));
+		assertEquals("0@30000 6@30800 end -1", stamps(lyrics.get(1)));
+		assertTrue(lyrics.wordTimed(0), "the copy the stamps were written for is timed by them");
+		assertTrue(lyrics.wordTimed(1), "the other copy too");
+	}
+
 	@Test
 	void aJoinedLineKeepsTheOriginalsStamps() {
 		Lyrics lyrics = LrcParser.parseSynced("[00:10.00]<00:10.00>Hello <00:13.00>world\n[00:10.00]Kyzzy jux\n[00:15.00]Next\n");
