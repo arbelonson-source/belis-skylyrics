@@ -7,7 +7,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.UncheckedIOException;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -85,11 +91,104 @@ class DiscFolderHangTest {
 		// a disc's own folder needs no look at all
 		assertEquals(" | Third Song", assertTimeoutPreemptively(READ_WITHIN, () -> read("/share/CD2/201 - Third Song.mp3")));
 
-		// the share answers: the next track's folder is looked at again, and what it finds counts
+		// the share answers: the track read while it hung keeps its name (it may be playing), and the next track's folder
+		// is looked at again, and what it finds counts
 		answer.countDown();
 		waitUntilFree(check);
-		assertEquals(" | Other Song", assertTimeoutPreemptively(READ_WITHIN, () -> read("/share/Album/102 - Other Song.mp3")));
+		assertEquals("102 | Other Song", assertTimeoutPreemptively(READ_WITHIN, () -> read("/share/Album/102 - Other Song.mp3")));
+		assertEquals(" | Fourth Song", assertTimeoutPreemptively(READ_WITHIN, () -> read("/share/Album/103 - Fourth Song.mp3")));
 		assertEquals(2, looks.get());
+	}
+
+	/**
+	 * Two Linux players are read at the same moment, each on an untagged disc-numbered file in its own folder: the second
+	 * reading waits for the first one's look (a local disk answers in ms) rather than reading its file as a band's, so a song
+	 * that didn't change never flickers to a band and back (each flip would be a new song: the lyrics would start over).
+	 */
+	@Test
+	void twoPlayersReadAtOnceBothGetDiscAndTrack() throws Exception {
+		AtomicInteger looks = new AtomicInteger();
+		MprisSource.discCheck = new DiscFolderCheck((folder, number) -> {
+			looks.incrementAndGet();
+			Thread.sleep(20); // long enough that the other reading always comes while this look runs
+			return true;
+		}, LIMIT_MS);
+		CyclicBarrier together = new CyclicBarrier(2);
+		ExecutorService players = Executors.newFixedThreadPool(2);
+		try {
+			int polls = 12;
+			for (int poll = 0; poll < polls; poll++) {
+				// player A plays one song throughout; player B changes song every other poll, each in its own folder
+				String bSong = "Song " + (char) ('A' + poll / 2);
+				String bPath = "/music/B" + (poll / 2) + "/20" + (1 + poll / 2) + " - " + bSong + ".mp3";
+				Future<String> a = players.submit(() -> {
+					together.await();
+					return read("/music/A/101 - Paper Moon.mp3");
+				});
+				Future<String> b = players.submit(() -> {
+					together.await();
+					return read(bPath);
+				});
+				assertEquals(" | Paper Moon", a.get(5, TimeUnit.SECONDS), "player A on poll " + poll);
+				assertEquals(" | " + bSong, b.get(5, TimeUnit.SECONDS), "player B on poll " + poll);
+			}
+			// each file is looked at once, not on every poll: A's one song and B's six
+			assertEquals(1 + polls / 2, looks.get());
+		} finally {
+			players.shutdownNow();
+		}
+	}
+
+	/**
+	 * A song on a share that stopped answering, then a song on the local disk while that look still hangs: the local song is
+	 * read at once, and its name stays the same on every reading, also after the share answers (it may be playing).
+	 */
+	@Test
+	void aLocalSongReadWhileAShareHangsKeepsItsName() throws InterruptedException {
+		AtomicInteger looks = new AtomicInteger();
+		DiscFolderCheck check = new DiscFolderCheck((folder, number) -> {
+			looks.incrementAndGet();
+			return folder.startsWith("/share") ? hang() : true;
+		}, LIMIT_MS);
+		MprisSource.discCheck = check;
+
+		assertEquals("101 | Paper Moon", assertTimeoutPreemptively(READ_WITHIN, () -> read("/share/Album/101 - Paper Moon.mp3")));
+		assertTrue(check.stuck(), "the look still hangs");
+
+		String local = "/home/me/Music/Album/105 - Local Song.mp3";
+		String first = assertTimeoutPreemptively(READ_WITHIN, () -> read(local));
+		List<String> readings = new ArrayList<>();
+		for (int i = 0; i < 5; i++) {
+			readings.add(assertTimeoutPreemptively(READ_WITHIN, () -> read(local)));
+		}
+		answer.countDown();
+		waitUntilFree(check);
+		for (int i = 0; i < 5; i++) {
+			readings.add(assertTimeoutPreemptively(READ_WITHIN, () -> read(local)));
+		}
+		for (String r : readings) {
+			assertEquals(first, r, "the local song's name never changes while it plays: " + readings);
+		}
+		assertEquals(1, looks.get(), "no second look piled up behind the hung one");
+	}
+
+	/** While one reading's look hangs, another player's reading still comes back within the limit. */
+	@Test
+	void aReadingThatComesWhileALookHangsStillComesBack() throws Exception {
+		DiscFolderCheck check = new DiscFolderCheck((folder, number) -> hang(), LIMIT_MS);
+		MprisSource.discCheck = check;
+		ExecutorService other = Executors.newSingleThreadExecutor();
+		try {
+			Future<String> first = other.submit(() -> read("/share/Album/101 - Paper Moon.mp3"));
+			long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+			while (!check.stuck() && System.nanoTime() < until) {
+				Thread.sleep(1);
+			}
+			assertEquals("301 | Elsewhere", assertTimeoutPreemptively(READ_WITHIN, () -> read("/share/Other/301 - Elsewhere.mp3")));
+			assertEquals("101 | Paper Moon", first.get(5, TimeUnit.SECONDS));
+		} finally {
+			other.shutdownNow();
+		}
 	}
 
 	@Test
