@@ -97,28 +97,58 @@ class TrTest {
 			+ "|new (?:Card|Info|Toggle|Cycle|Slider|Segmented|Buttons|Button|Paragraph)\\(|Button\\.builder\\("
 			+ "|draw(?:Centered|Word)?String\\(\\s*[\\w.]+\\s*,|Tooltip\\.create\\()\\s*\"((?:[^\"\\\\]|\\\\.)*)\"");
 
+	/**
+	 * Texts in {@code source} drawn in English without Tr, one "file:line \"text\"" each. {@code seen} counts the literals
+	 * the pattern matched [0] and the words it looked at [1], so a pattern that stops matching shows.
+	 */
+	private static List<String> drawnInEnglish(String file, String source, int[] seen) {
+		List<String> english = new ArrayList<>();
+		Matcher m = DRAWN.matcher(source);
+		while (m.find()) {
+			seen[0]++;
+			Matcher word = Pattern.compile("[A-Za-z][A-Za-z']+").matcher(m.group(1));
+			while (word.find()) {
+				seen[1]++;
+				if (!NAMES.contains(word.group())) {
+					english.add(file + ":" + source.substring(0, m.start()).lines().count() + " \"" + m.group(1) + "\"");
+					break;
+				}
+			}
+		}
+		return english;
+	}
+
 	@Test
 	void noWordIsDrawnWithoutTr() throws IOException {
 		List<String> english = new ArrayList<>();
+		int[] seen = new int[2];
 		try (Stream<Path> files = Files.walk(Path.of("src/client/java"))) {
 			for (Path p : (Iterable<Path>) files.filter(f -> f.toString().endsWith(".java"))::iterator) {
 				if (p.toString().replace('\\', '/').contains("/skylyrics/dev/")) {
 					continue; // the test hook's own screens
 				}
-				String source = Files.readString(p, StandardCharsets.UTF_8);
-				Matcher m = DRAWN.matcher(source);
-				while (m.find()) {
-					Matcher word = Pattern.compile("[A-Za-z][A-Za-z']+").matcher(m.group(1));
-					while (word.find()) {
-						if (!NAMES.contains(word.group())) {
-							english.add(p.getFileName() + ":" + source.substring(0, m.start()).lines().count() + " \"" + m.group(1) + "\"");
-							break;
-						}
-					}
-				}
+				english.addAll(drawnInEnglish(p.getFileName().toString(), Files.readString(p, StandardCharsets.UTF_8), seen));
 			}
 		}
+		// Today every match is a name or a symbol ("Beli's SkyLyrics", "♪", "×"...), so an empty list alone proves nothing:
+		// the scan must still find those, and read the names in them as words
+		assertTrue(seen[0] >= 5, "the scan matched only " + seen[0] + " drawn texts; has DRAWN stopped matching?");
+		assertTrue(seen[1] >= 3, "the scan read only " + seen[1] + " words in drawn texts");
 		assertEquals(List.of(), english, "drawn in English in every language; put it through Tr.t");
+	}
+
+	/** The scan above reports an English word drawn straight, and lets names and symbols through. */
+	@Test
+	void theDrawnScanCatchesAnEnglishWord() {
+		int[] seen = new int[2];
+		String source = "class A {\n\tvoid f() {\n"
+				+ "\t\tComponent.literal(\"Beli's SkyLyrics\");\n"
+				+ "\t\tComponent.literal(\"\u266a\");\n"
+				+ "\t\tButton.builder(\"Play\", b -> {});\n"
+				+ "\t\tg.drawString(font, \"Next song\", 0, 0, -1);\n"
+				+ "\t}\n}\n";
+		assertEquals(List.of("A.java:5 \"Play\"", "A.java:6 \"Next song\""), drawnInEnglish("A.java", source, seen));
+		assertEquals(4, seen[0]);
 	}
 
 	@Test
