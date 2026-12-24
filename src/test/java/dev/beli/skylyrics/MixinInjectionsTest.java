@@ -37,7 +37,7 @@ class MixinInjectionsTest {
 			"@(Inject|WrapOperation|WrapMethod|WrapWithCondition|ModifyExpressionValue|ModifyReturnValue|ModifyVariable|ModifyArg|ModifyArgs|ModifyConstant|Redirect)\\(");
 
 	/** Mixins of features that work without them: each hook needs {@code require = 0}. */
-	private static final List<String> OPTIONAL = List.of("DebugGroupContentsMixin", "DebugScreenOverlayMixin", "GuiMixin", "LevelRendererMixin", "MinecraftFrameMixin", "NowPlayingToastMixin");
+	private static final List<String> OPTIONAL = List.of("DebugGroupContentsMixin", "DebugScreenOverlayMixin", "GuiMixin", "LevelRendererMixin", "MinecraftFrameMixin", "NowPlayingToastMixin", "SubmitTextMixin");
 	/**
 	 * The smooth-font hooks, which only make sense all together (a page of one size with letters placed for another would
 	 * come out garbled), so a missed one must stop the start with a clear message instead of half applying.
@@ -47,7 +47,9 @@ class MixinInjectionsTest {
 	private static final List<String> ACCESSORS = List.of("BossHealthOverlayAccessor", "ChatComponentAccessor", "GuiOverlayAccessor",
 			"SubtitleOverlayAccessor", "SubtitleTextAccessor", "ToastsAccessor", "SkyLyricsMixinPlugin");
 	/** The one hook that has to skip the game's method: a page that doesn't take the letter says "no room" (null) at once. */
-	private static final Map<String, Integer> CANCELLABLE = Map.of("FontTextureMixin", 1);
+	// SubmitTextMixin: on 26.4 the lyrics' own text (only theirs, only while they submit) is handed to the phase after water,
+	// ice and stained glass instead of vanilla's, so vanilla must not submit it a second time
+	private static final Map<String, Integer> CANCELLABLE = Map.of("FontTextureMixin", 1, "SubmitTextMixin", 1);
 
 	private static Map<String, String> sources() throws IOException {
 		Map<String, String> out = new TreeMap<>();

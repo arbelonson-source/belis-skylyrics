@@ -2,12 +2,14 @@ package dev.beli.skylyrics.render;
 
 import static dev.beli.skylyrics.render.PaintedSkyCloudsTest.leavesDepth;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-//? if >=26.3 && <26.4 {
+//? if >=26.3 {
 /*import static org.junit.jupiter.api.Assertions.assertNotNull;
+*///?}
+//? if >=26.4 {
+/*import static org.junit.jupiter.api.Assertions.assertEquals;
 *///?}
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import net.minecraft.SharedConstants;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
@@ -43,9 +45,6 @@ class AddedLightDepthTest {
 
 	@Test
 	void theLyricsBehindTheAuroraAreNotHiddenByIt() throws Exception {
-		//? if >=26.4 {
-		/*assumeTrue(false, "26.4's added light is vanilla's own dragon rays type, which marks depth: a type of our own is not ported yet");
-		*///?}
 		boolean behind = false;
 		for (int rd : RENDER_DISTANCES) {
 			for (float setting : new float[] {64, 160}) {
@@ -66,9 +65,6 @@ class AddedLightDepthTest {
 
 	@Test
 	void theAddedLightLeavesNoDepthForTheCloudsToHideBehind() throws Exception {
-		//? if >=26.4 {
-		/*assumeTrue(false, "26.4's added light is vanilla's own dragon rays type, which marks depth: a type of our own is not ported yet");
-		*///?}
 		// The clouds are drawn after the sky and lie behind it: 128 blocks above you, the aurora at most 110 away
 		assertFalse(leavesDepth(SkyEffects.lightType(false)), "the added light marks its depth, hiding every cloud behind it");
 	}
@@ -79,8 +75,44 @@ class AddedLightDepthTest {
 		assertSame(RenderTypes.dragonRays(), SkyEffects.lightType(true));
 	}
 
-	// (26.4 has no pipelines of our own for it to check)
-	//? if >=26.3 && <26.4 {
+	//? if >=26.4 {
+	/*@Test
+	void improvedTransparencyHasPipelinesForIt() throws Exception {
+		// With Improved Transparency on, 26.4 asks a type for a pipeline per order independent stage: the added light's
+		// are vanilla's dragon rays ones (which leave no depth), and only outside them does it draw with its own
+		@SuppressWarnings("unchecked")
+		var pipelines = (java.util.function.Function<net.minecraft.client.renderer.oit.OitStage, com.mojang.blaze3d.pipeline.RenderPipeline>)
+				PaintedSkyCloudsTest.field(PaintedSkyCloudsTest.field(SkyEffects.lightType(false), "state"), "pipelineProvider");
+		for (var stage : net.minecraft.client.renderer.oit.OitStage.values()) {
+			var vanilla = net.minecraft.client.renderer.pipeline.RenderPipelines.additiveVisualEffect(
+					new net.minecraft.client.renderer.pipeline.RenderPipelines.AdditiveVisualEffectParameters(
+							com.mojang.renderpearl.api.pipeline.PrimitiveTopology.TRIANGLES, stage));
+			assertNotNull(pipelines.apply(stage), "no pipeline for " + stage);
+			assertSame(vanilla, pipelines.apply(stage), "the " + stage + " pipeline isn't vanilla's dragon rays one");
+		}
+		assertSame(AddedLightType.PIPELINE, pipelines.apply(null));
+	}
+
+	@Test
+	void itDrawsLikeTheDragonRaysButForTheDepth() throws Exception {
+		// 26.4 keeps the snippet its dragon rays pipeline is built from to itself, so the added light's pipeline is built
+		// from the same parts by hand: everything but the depth write must match
+		var ours = AddedLightType.PIPELINE;
+		var vanilla = (com.mojang.blaze3d.pipeline.RenderPipeline) PaintedSkyCloudsTest.field(RenderTypes.dragonRays(), "nonOitPipeline");
+		assertEquals(vanilla.getShaders(), ours.getShaders());
+		assertEquals(vanilla.getShaderDefines(), ours.getShaderDefines());
+		assertEquals(vanilla.getBindGroupLayouts(), ours.getBindGroupLayouts());
+		// (as plain lists: 26.4 hands some of them over as fastutil reference lists, which compare their items by identity)
+		assertEquals(new java.util.ArrayList<>(vanilla.getVertexFormatBindings()), new java.util.ArrayList<>(ours.getVertexFormatBindings()));
+		assertEquals(vanilla.getPrimitiveTopology(), ours.getPrimitiveTopology());
+		assertEquals(new java.util.ArrayList<>(vanilla.getColorTargetStates()), new java.util.ArrayList<>(ours.getColorTargetStates()));
+		assertEquals(vanilla.getPolygonMode(), ours.getPolygonMode());
+		assertEquals(vanilla.isCull(), ours.isCull());
+		assertEquals(vanilla.getDepthStencilState().depthTest(), ours.getDepthStencilState().depthTest());
+		assertTrue(vanilla.getDepthStencilState().writeDepth(), "vanilla's dragon rays leave no depth on this version: is a type of our own still needed?");
+		assertFalse(ours.getDepthStencilState().writeDepth());
+	}
+	*///?} else if >=26.3 {
 	/*@Test
 	void improvedTransparencyHasPipelinesForIt() throws Exception {
 		// With Improved Transparency on, 26.3 draws every blended type through its order independent pipelines, and
