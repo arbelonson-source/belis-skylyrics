@@ -326,6 +326,10 @@ public final class SkyLyricsScreen extends Screen {
 	private final @Nullable Row[] tabFocus = new Row[TAB_COUNT + 1];
 	/** What the Narrator says instead of the focused row, after a tab changes. */
 	private @Nullable String announcement;
+	/** Why the last key did nothing ("This player can't go to the next song"), said once beside the focused row; "" for none. */
+	private String refused = "";
+	/** Says {@link #refused} again on the next press that is refused, though its words are the same. */
+	private final MessageNarration refusal = new MessageNarration();
 	/** Whether the mouse has moved since the screen opened (or since the last tab switch by keyboard). */
 	private boolean mouseMovedYet;
 	private double mouseFromX = Double.NaN, mouseFromY;
@@ -1438,6 +1442,13 @@ public final class SkyLyricsScreen extends Screen {
 		if (!now.isEmpty()) {
 			output.nest().add(NarratedElementType.TITLE, Component.literal(now));
 		}
+		refusal.add(output, refused);
+	}
+
+	/** Has the Narrator say why a key did nothing, even when it said the same a press ago. */
+	private void refuse(String why) {
+		refused = why;
+		refusal.shown();
 	}
 
 	/**
@@ -1970,6 +1981,7 @@ public final class SkyLyricsScreen extends Screen {
 
 	private boolean onClick(MouseButtonEvent event, boolean doubleClick) {
 		announcement = null;
+		refused = "";
 		picks.scrolledAway();
 		if (!rescue.pressed(event.button())) {
 			return true;
@@ -2244,6 +2256,7 @@ public final class SkyLyricsScreen extends Screen {
 
 	private boolean onKey(KeyEvent event) {
 		announcement = null; // a tab switch (set again below) is said once; after that the focused row speaks
+		refused = "";
 		picks.keyPicked();
 		heldKey.shownAt(shownAtNs);
 		if (heldKey.isRepeat(event.key())) {
@@ -2579,13 +2592,23 @@ public final class SkyLyricsScreen extends Screen {
 		return String.join(" · ", cut);
 	}
 
-	/** What the Narrator says for the Now playing card: the song, or with nothing playing, the card's {@code idleHint} on where to play one. */
-	static String nowPlayingNarration(Track track, boolean playing, String idleHint) {
+	/**
+	 * What the Narrator says for the Now playing card: the song, and which way the player can't skip ({@code canPrevious},
+	 * {@code canNext}), or with nothing playing, the card's {@code idleHint} on where to play one.
+	 */
+	static String nowPlayingNarration(Track track, boolean playing, String idleHint, boolean canPrevious, boolean canNext) {
 		if (track == Track.NONE) {
 			// The line under it too, as it shows: without it a Narrator user heard there was no song but not how to start one
 			return Narration.join(Tr.t("Now playing"), Tr.t("Nothing playing"), idleHint);
 		}
-		return Narration.join(Tr.t("Now playing"), track.title(), track.artist(), playing ? Tr.t("Playing") : Tr.t("Paused"), Tr.t("button"));
+		// The buttons it can't do are only dimmer, so a Narrator user heard nothing of it and then Left or Right did nothing
+		String cant = canPrevious && canNext ? "" : !canPrevious && !canNext ? Tr.t("This player can't skip songs") : cantSkipSaid(canPrevious);
+		return Narration.join(Tr.t("Now playing"), track.title(), track.artist(), playing ? Tr.t("Playing") : Tr.t("Paused"), Tr.t("button"), cant);
+	}
+
+	/** What the Narrator says for a skip the player can't do: to the next song ({@code next}), or to the previous one. */
+	static String cantSkipSaid(boolean next) {
+		return next ? Tr.t("This player can't go to the next song") : Tr.t("This player can't go to the previous song");
 	}
 
 	/**
@@ -2598,6 +2621,14 @@ public final class SkyLyricsScreen extends Screen {
 
 	/** A Now playing button the player can't do: half faded into the card, so it reads as off. */
 	static final int DEAD_BUTTON = Ui.lerp(0.5f, Ui.DIM, Ui.CARD);
+
+	/**
+	 * The Now playing card's three buttons: previous, play or pause, next. A skip the player can't do is drawn hollow as well
+	 * as dim ({@link #DEAD_BUTTON}), so it doesn't read as off by its colour alone.
+	 */
+	static String[] nowPlayingGlyphs(boolean playing, boolean canPrevious, boolean canNext) {
+		return new String[] {canPrevious ? "◀◀" : "◁◁", playing ? "❚❚" : "▶", canNext ? "▶▶" : "▷▷"};
+	}
 
 	private final class NowPlayingRow extends Row {
 		private static final int COVER = NOW_PLAYING_COVER;
@@ -2686,7 +2717,7 @@ public final class SkyLyricsScreen extends Screen {
 			String sub = under(track);
 			g.drawString(font, Ui.visual(Ui.clip(font, sub, textW)), tx, y + 19, Ui.MUTED, false);
 
-			String[] glyphs = {"◀◀", reading.playing() ? "❚❚" : "▶", "▶▶"};
+			String[] glyphs = nowPlayingGlyphs(reading.playing(), canPress(tracker, 0), canPress(tracker, 2));
 			for (int i = 0; i < 3; i++) {
 				int bx = buttonX(i);
 				// A skip the player can't do stays dim and doesn't light up under the mouse, like the bar of a song with no length
@@ -2746,7 +2777,7 @@ public final class SkyLyricsScreen extends Screen {
 		@Override
 		String narration() {
 			MediaTracker tracker = mod.tracker();
-			return nowPlayingNarration(tracker.track(), tracker.playing(), idleHint());
+			return nowPlayingNarration(tracker.track(), tracker.playing(), idleHint(), tracker.canGoPrevious(), tracker.canGoNext());
 		}
 
 		/** Its arrows are Previous and Next, pressed once like Play: held, they skipped a song with every repeat. */
@@ -2764,7 +2795,9 @@ public final class SkyLyricsScreen extends Screen {
 			if (mod.tracker().track() != Track.NONE && (event.isLeft() || event.isRight())) {
 				int button = event.isLeft() ? 0 : 2;
 				if (!canPress(mod.tracker(), button)) {
-					return true; // the arrow is still the card's, but the player can't skip that way
+					// the arrow is still the card's, but the player can't skip that way: said, as silence sounded like a skip
+					refuse(cantSkipSaid(event.isRight()));
+					return true;
 				}
 				if (event.isLeft()) {
 					mod.tracker().previous();
