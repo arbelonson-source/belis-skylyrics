@@ -1,0 +1,149 @@
+# The Music tab's Player row ("Player", "Which app to follow", the choice button) in Hebrew, Japanese, Korean and Simplified
+# Chinese at GUI scale 4 (Q-G388, J121). PlayerRowFitTest can't measure these four: their letters come from the Unicode font.
+# The window is made 1280x960, the smallest that gives a real scale 4 (320x240, the narrowest screen there is; a 1280x720
+# window caps the scale at 3), then 1920x1080 (480x270). Nothing may be cut with "…" or run under the button.
+# Run: gh workflow run screenshots.yml --ref main -f version=1.21.11 -f mod_ref=<commit> -f script=.github/checks/playerrow-gui4.txt -f strict_log=true
+#
+# For each language <l>:
+#   playerrow-<l>-tab     320 wide, the Music tab scrolled to the row, Auto
+#   playerrow-<l>-row     320 wide, the row found by its English name in the search, with the keyboard on it
+#   playerrow-<l>-media   320 wide, a saved player "Media Player": it isn't in Linux's list, so it is shown as it is and the
+#                         button is as wide as Windows' (Media Player is the widest name on any system)
+#   playerrow-<l>-wide    480 wide, the same
+cmd time set noon
+cmd weather clear
+look 0 -20
+sleep 4
+
+lang he_il
+wait resources reloaded
+resize 1280x960
+guiscale 4
+set preferredPlayer
+sleep 3
+gui 2
+sleep 2
+scroll -4
+sleep 1
+shot playerrow-he_il-tab
+key f ctrl
+sleep 0.5
+type which app to follow
+sleep 1
+key enter
+expect sent key enter to SkyLyricsScreen
+sleep 1
+shot playerrow-he_il-row
+close
+set preferredPlayer Media Player
+gui 2
+sleep 2
+scroll -4
+sleep 1
+shot playerrow-he_il-media
+resize 1920x1080
+guiscale 4
+sleep 2
+shot playerrow-he_il-wide
+close
+sleep 1
+
+lang ja_jp
+wait resources reloaded
+resize 1280x960
+guiscale 4
+set preferredPlayer
+sleep 3
+gui 2
+sleep 2
+scroll -4
+sleep 1
+shot playerrow-ja_jp-tab
+key f ctrl
+sleep 0.5
+type which app to follow
+sleep 1
+key enter
+expect sent key enter to SkyLyricsScreen
+sleep 1
+shot playerrow-ja_jp-row
+close
+set preferredPlayer Media Player
+gui 2
+sleep 2
+scroll -4
+sleep 1
+shot playerrow-ja_jp-media
+resize 1920x1080
+guiscale 4
+sleep 2
+shot playerrow-ja_jp-wide
+close
+sleep 1
+
+lang ko_kr
+wait resources reloaded
+resize 1280x960
+guiscale 4
+set preferredPlayer
+sleep 3
+gui 2
+sleep 2
+scroll -4
+sleep 1
+shot playerrow-ko_kr-tab
+key f ctrl
+sleep 0.5
+type which app to follow
+sleep 1
+key enter
+expect sent key enter to SkyLyricsScreen
+sleep 1
+shot playerrow-ko_kr-row
+close
+set preferredPlayer Media Player
+gui 2
+sleep 2
+scroll -4
+sleep 1
+shot playerrow-ko_kr-media
+resize 1920x1080
+guiscale 4
+sleep 2
+shot playerrow-ko_kr-wide
+close
+sleep 1
+
+lang zh_cn
+wait resources reloaded
+resize 1280x960
+guiscale 4
+set preferredPlayer
+sleep 3
+gui 2
+sleep 2
+scroll -4
+sleep 1
+shot playerrow-zh_cn-tab
+key f ctrl
+sleep 0.5
+type which app to follow
+sleep 1
+key enter
+expect sent key enter to SkyLyricsScreen
+sleep 1
+shot playerrow-zh_cn-row
+close
+set preferredPlayer Media Player
+gui 2
+sleep 2
+scroll -4
+sleep 1
+shot playerrow-zh_cn-media
+resize 1920x1080
+guiscale 4
+sleep 2
+shot playerrow-zh_cn-wide
+close
+sleep 1
+
