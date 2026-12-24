@@ -90,9 +90,11 @@ class ArcTranslationShownTest {
 			// The line starts to leave when the song time with the lead reaches the next stamp
 			assertTrue(at + fullyInAfter() <= lyrics.lineEnd(i),
 					"line " + i + ": translation due at " + at + ", fully in at " + (at + fullyInAfter()) + " but the line leaves at " + lyrics.lineEnd(i));
-			// The original's words are timed as before
-			assertEquals(LyricsRenderer.arcWordAt(sung - 1, sung, line.timeMs(), lyrics.sungEnd(i)),
-					LyricsRenderer.arcWordAt(sung - 1, sung, line.timeMs(), lyrics.sungEnd(i), lyrics.lineEnd(i)));
+			// The original's first words are timed as before; its last ones, sung in the line's last moments, come in by the
+			// same time as the translation, so they too are fully in before the line leaves
+			assertEquals(LyricsRenderer.arcWordAt(6, sung, line.timeMs(), lyrics.sungEnd(i)),
+					LyricsRenderer.arcWordAt(6, sung, line.timeMs(), lyrics.sungEnd(i), lyrics.lineEnd(i)));
+			assertEquals(at, LyricsRenderer.arcWordAt(sung - 1, sung, line.timeMs(), lyrics.sungEnd(i), lyrics.lineEnd(i)));
 		}
 		// The line with time to spare brings it in once its original is sung, as before
 		LyricLine slow = lyrics.get(2);

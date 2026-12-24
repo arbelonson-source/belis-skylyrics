@@ -358,8 +358,7 @@ public final class LyricsRenderer {
 	 * {@link #arcWordAt(int, int, long, long)} for a line that is over at {@code lineEnd}, capped by {@link #arcWordCap}.
 	 */
 	static long arcWordAt(int firstChar, int sung, long start, long end, long lineEnd) {
-		long at = arcWordAt(firstChar, sung, start, end);
-		return firstChar < sung ? at : arcWordCap(at, start, lineEnd);
+		return arcWordCap(arcWordAt(firstChar, sung, start, end), start, lineEnd);
 	}
 
 	/**
@@ -2492,8 +2491,7 @@ public final class LyricsRenderer {
 		 * {@link Lyrics#sungAt}), but no later than lets it be fully in when the line starts to leave ({@link #arcWordCap}).
 		 */
 		private static long wordAt(ArcText arc, int w, Lyrics lyrics, int index, long start, long lineEnd) {
-			long at = lyrics.sungAt(index, arc.firstChar()[w], arc.total());
-			return arc.firstChar()[w] < arc.total() ? at : arcWordCap(at, start, lineEnd);
+			return arcWordCap(lyrics.sungAt(index, arc.firstChar()[w], arc.total()), start, lineEnd);
 		}
 
 		private FormattedCharSequence colored(Display d, int rgb) {
