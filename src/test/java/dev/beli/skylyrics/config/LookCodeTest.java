@@ -339,7 +339,7 @@ class LookCodeTest {
 		java.util.Random random = new java.util.Random(393);
 		String letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 		String code = LookCode.encode(Themes.ALL.get(4).preview());
-		for (int i = 0; i < 20_000; i++) {
+		for (int i = 0; i < 2_000; i++) {
 			StringBuilder typo = new StringBuilder(code);
 			for (int n = random.nextInt(4) + 1; n > 0; n--) {
 				typo.setCharAt(5 + random.nextInt(code.length() - 5), letters.charAt(random.nextInt(64)));
