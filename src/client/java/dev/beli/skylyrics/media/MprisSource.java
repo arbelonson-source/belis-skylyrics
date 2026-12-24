@@ -666,14 +666,9 @@ public final class MprisSource implements MediaSource {
 		if (fromFile) {
 			// No title tag: mpv and VLC name the song after its file ("Band - Song.mp3"), and some players send only the
 			// address. Shown so it had ".mp3" in it, and looked up so it never got lyrics; with no title it showed nothing
-			title = MEDIA_ENDING.matcher(file).replaceFirst("").strip();
-			String[] parts = FILE_DASH.split(title, 2);
-			if (artist.isEmpty() && parts.length == 2 && !parts[0].isBlank() && !parts[1].isBlank()) {
-				title = parts[1].strip();
-				if (!TRACK_NUMBER.matcher(parts[0].strip()).matches()) {
-					artist = parts[0].strip();
-				}
-			}
+			String[] song = TitleCleaner.fileSong(MEDIA_ENDING.matcher(file).replaceFirst(""), artist);
+			artist = song[0];
+			title = song[1];
 		}
 
 		String player = playerId(busName);
@@ -702,10 +697,6 @@ public final class MprisSource implements MediaSource {
 	/** The ending of a sound or video file's name ("Song.flac"). */
 	private static final Pattern MEDIA_ENDING = Pattern.compile("(?i)\\.(mp3|flac|ogg|oga|opus|m4a|m4b|aac|alac|wav|wave|wma|ape|wv|mpc|spx|tta"
 			+ "|aif|aiff|aifc|dsf|dff|ac3|dts|mka|mkv|mp4|m4v|webm|mov|avi|wmv|flv|mpg|mpeg|ts|3gp)$");
-	/** "Band - Song" in a file name: every dash the title cleaner splits a title at (hyphen U+2010, minus sign…). */
-	private static final Pattern FILE_DASH = TitleCleaner.SPACED_DASH;
-	/** "07" in "07 - Song.mp3": a track number, not a band. */
-	private static final Pattern TRACK_NUMBER = Pattern.compile("\\d{1,3}");
 
 	/**
 	 * The file name in a local file's address ("file:///a/Band%20-%20Song.mp3", or a bare path "/a/Band - Song.mp3" as some
