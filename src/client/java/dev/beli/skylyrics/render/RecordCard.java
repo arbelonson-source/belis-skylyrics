@@ -908,7 +908,7 @@ public final class RecordCard {
 	 * rounded to the nearest second, so together they always make its length, and the time played
 	 * stops at the end instead of running past it.
 	 */
-	static String[] times(long playedMs, long lengthMs) {
+	public static String[] times(long playedMs, long lengthMs) {
 		long length = Math.round(Math.max(0, lengthMs) / 1000.0);
 		long played = Math.min(Math.max(0, playedMs) / 1000, length);
 		long left = length - played;
@@ -916,7 +916,7 @@ public final class RecordCard {
 	}
 
 	/** "3:07" for minutes and seconds, "1:02:05" past an hour; never below zero. */
-	static String clock(long ms) {
+	public static String clock(long ms) {
 		long sec = Math.max(0, ms) / 1000;
 		long h = sec / 3600, m = sec / 60 % 60, s = sec % 60;
 		return h > 0 ? String.format(Locale.ROOT, "%d:%02d:%02d", h, m, s) : String.format(Locale.ROOT, "%d:%02d", m, s);
