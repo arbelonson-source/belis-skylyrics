@@ -228,6 +228,15 @@ inactivityFpsLimit:"minimized"
 preferredGraphicsBackend:"$GRAPHICS"
 lang:$GAME_LANG
 EOF
+# IMPROVED_TRANSPARENCY=true turns Video Settings > Improved Transparency on (26.x; the preset becomes Custom so the game
+# keeps it); NO_RENDER_MODS=true plays without Sodium and Iris (vanilla's renderer)
+if [ "${IMPROVED_TRANSPARENCY:-}" = true ]; then
+	printf '%s\n' 'graphicsPreset:"custom"' 'improvedTransparency:true' >> "$RUN/options.txt"
+	echo "- Improved Transparency: on" >> "$SUMMARY"
+fi
+NO_RENDER_MODS=${NO_RENDER_MODS:-}
+[ "$NO_RENDER_MODS" = true ] || NO_RENDER_MODS=""
+[ -z "$NO_RENDER_MODS" ] || echo "- vanilla renderer: no Sodium, no Iris" >> "$SUMMARY"
 
 # A shader pack (SHADERPACK: a Modrinth project name like complementary-reimagined, or a https link to a pack's .zip) goes
 # into the game's shaderpacks folder and Iris is told to use it. Without SHADERPACK the folder is left as it is.
@@ -301,7 +310,7 @@ export ALSOFT_DRIVERS=null
 start_game() { # the game in the background, its console in $1
 	LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 ${SCREEN_W}x${SCREEN_H}x24" \
 		bash -c 'printf "%s\n" "$DISPLAY" "$XAUTHORITY" > "$1"; shift; exec "$@"' bash "$OUT/game-display" \
-		./gradlew --no-configuration-cache ":$VER:runProductionClient" ${QUICK_PLAY:+-PquickPlay="$QUICK_PLAY"} -PwindowSize="$SIZE" ${LOADER:+-Ploader="$LOADER"} ${EXTRA_MODS_DIR:+-Pextra_mods_dir="$EXTRA_MODS_DIR"} ${RELEASE_JAR:+-Pjar_from_mods=true} \
+		./gradlew --no-configuration-cache ":$VER:runProductionClient" ${QUICK_PLAY:+-PquickPlay="$QUICK_PLAY"} -PwindowSize="$SIZE" ${LOADER:+-Ploader="$LOADER"} ${EXTRA_MODS_DIR:+-Pextra_mods_dir="$EXTRA_MODS_DIR"} ${RELEASE_JAR:+-Pjar_from_mods=true} ${NO_RENDER_MODS:+-Pno_render_mods=true} \
 		> "$1" 2>&1 &
 	GAME=$!
 	CONSOLE=$1

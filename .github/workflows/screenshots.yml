@@ -65,6 +65,12 @@ on:
       new_player:
         type: boolean
         default: false
+      improved_transparency:
+        type: boolean
+        default: false
+      vanilla:
+        type: boolean
+        default: false
   workflow_dispatch:
     inputs:
       version:
@@ -105,6 +111,14 @@ on:
         description: 'A brand-new player: the tour has not been seen, the game waits at the title screen (the script joins the world)'
         type: boolean
         default: false
+      improved_transparency:
+        description: 'Video Settings > Improved Transparency on (26.x)'
+        type: boolean
+        default: false
+      vanilla:
+        description: 'Without Sodium and Iris (the game draws with its own renderer)'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -125,6 +139,8 @@ jobs:
       UPDATE_TO: ${{ inputs.update_to }}
       GAME_LANG: ${{ inputs.lang || 'en_us' }}
       NEW_PLAYER: ${{ inputs.new_player && 'true' || '' }}
+      IMPROVED_TRANSPARENCY: ${{ inputs.improved_transparency && 'true' || '' }}
+      NO_RENDER_MODS: ${{ inputs.vanilla && 'true' || '' }}
     steps:
       - name: checkout the check tools
         uses: actions/checkout@v6
