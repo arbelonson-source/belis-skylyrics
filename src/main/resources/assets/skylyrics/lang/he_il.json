@@ -381,6 +381,7 @@
   "skylyrics.ui.nothing_found_for_s": "לא נמצא דבר עבור „%s”",
   "skylyrics.ui.open_music_tab": "פתיחת מוזיקה",
   "skylyrics.ui.pick_a_song_to_play_key_s": "בחירת שיר לניגון (מקש: %s)",
+  "skylyrics.ui.s_also_used_by_s": "%s, בשימוש גם על ידי %s",
   "skylyrics.ui.playing_s": "מנגן את %s",
   "skylyrics.ui.playlists": "פלייליסטים",
   "skylyrics.ui.search": "חיפוש",

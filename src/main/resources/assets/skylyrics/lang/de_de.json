@@ -381,6 +381,7 @@
   "skylyrics.ui.nothing_found_for_s": "Nichts gefunden für „%s“",
   "skylyrics.ui.open_music_tab": "Reiter Musik öffnen",
   "skylyrics.ui.pick_a_song_to_play_key_s": "Wähle einen Song zum Abspielen (Taste: %s)",
+  "skylyrics.ui.s_also_used_by_s": "%s, auch von %s belegt",
   "skylyrics.ui.playing_s": "%s läuft",
   "skylyrics.ui.playlists": "Playlists",
   "skylyrics.ui.search": "Suche",

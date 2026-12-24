@@ -381,6 +381,7 @@
   "skylyrics.ui.nothing_found_for_s": "没有找到“%s”的结果",
   "skylyrics.ui.open_music_tab": "打开“音乐”标签页",
   "skylyrics.ui.pick_a_song_to_play_key_s": "选一首歌来播放（按键：%s）",
+  "skylyrics.ui.s_also_used_by_s": "%s，也用于%s",
   "skylyrics.ui.playing_s": "正在播放 %s",
   "skylyrics.ui.playlists": "播放列表",
   "skylyrics.ui.search": "搜索",
