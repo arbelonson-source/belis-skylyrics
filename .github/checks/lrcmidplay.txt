@@ -2,7 +2,7 @@
 # .github/scripts/player-check.sh lrcmidplay, which gives the first two songs a saved answer of a lyrics site (made-up words),
 # saves the .lrc files after the pictures named below, and takes them away again before the next song.
 #
-# 1. "VLC Fixture Song": the site's lyrics are on show (lrcmid-1-site); VLC.lrc with the very same lines is saved after
+# 1. "First Fixture Song": the site's lyrics are on show (lrcmid-1-site); VLC.lrc with the very same lines is saved after
 #    lrcmid-1-row: the line goes on as it was (lrcmid-1-file) and the Lyrics row now says it is from the file (-1-filerow)
 # 2. "Second Fixture Song": the site's lyrics (lrcmid-2-site); "VLC.Lrc" (that spelling) with other words is saved after
 #    lrcmid-2-row: the file's words take over by themselves within a few seconds (lrcmid-2-file, -2-filerow)

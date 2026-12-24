@@ -87,9 +87,10 @@ if [ "$CHECK" = cantskip ]; then
 	) &
 	watcher=$!
 else
-	saved_answer "VLC Fixture Song" "Harbour lamp"
+	# Names of their own: a saved answer for "VLC Fixture Song" would stay in the game folder and take sitesdown-check.sh its Retry
+	saved_answer "First Fixture Song" "Harbour lamp"
 	saved_answer "Second Fixture Song" "Second site"
-	state "" clock
+	state "First Fixture Song" clock
 	(
 		after lrcmid-1-row
 		save VLC.lrc "Harbour lamp"
