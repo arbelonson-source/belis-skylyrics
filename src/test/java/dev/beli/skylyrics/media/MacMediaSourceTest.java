@@ -1060,6 +1060,72 @@ class MacMediaSourceTest {
 		assertEquals(2, runner.starts, "a Next meant for another song was sent");
 	}
 
+	/**
+	 * Q-G387: Play/Pause is about the app, not the song. Pause pressed while macOS asked was dropped when the song had
+	 * moved on by the time the answer came (the next song began, or a radio stream's song line changed), so the music
+	 * kept playing after the player pressed Pause. A Next kept the same way is still dropped.
+	 */
+	@Test
+	void aPlayPauseKeptForOneSongStillGoesWhenTheSongMovedOn() throws Exception {
+		FakeRunner runner = new FakeRunner();
+		MacMediaSource source = new MacMediaSource(() -> "", runner, 0);
+		runner.answer(SPOTIFY_PLAYING);
+		source.poll();
+		String otherSong = SPOTIFY_PLAYING.replace("Song One", "Song Three");
+		runner.plans.add(new FakeRun(new MacMediaSource.Result(0, otherSong, ""), 1));
+		assertThrows(IOException.class, source::poll, "waiting");
+		source.playPause();
+		runner.answer("Spotify\tdone\n");
+		assertEquals("Song Three", source.poll().track().title());
+		assertEquals(3, runner.starts, "a Pause kept while the song moved on in the same app was dropped");
+		assertEquals(List.of("Spotify", SPOTIFY_STILL_OPEN + "tell application \"Spotify\" to playpause\nreturn {\"done\"}"), args(runner.commands.getLast()));
+		// the same with Next: it would skip a song nobody skipped
+		runner.plans.add(new FakeRun(new MacMediaSource.Result(0, SPOTIFY_PLAYING, ""), 1));
+		assertThrows(IOException.class, source::poll, "waiting");
+		source.next();
+		assertEquals("Song One", source.poll().track().title());
+		assertEquals(4, runner.starts, "a Next meant for another song was sent");
+	}
+
+	/** Q-G387: a Pause kept through a song turning into an ad, or an ad into a song, still reaches the same app. */
+	@Test
+	void aPlayPauseKeptThroughAnAdStillGoes() throws Exception {
+		FakeRunner runner = new FakeRunner();
+		MacMediaSource source = new MacMediaSource(() -> "", runner, 0);
+		runner.answer(SPOTIFY_PLAYING);
+		source.poll();
+		runner.plans.add(new FakeRun(new MacMediaSource.Result(0, SPOTIFY_AD, ""), 1));
+		assertThrows(IOException.class, source::poll, "waiting");
+		source.playPause();
+		runner.answer("Spotify\tdone\n");
+		assertSame(Snapshot.NOTHING, source.poll(), "the ad");
+		assertEquals(3, runner.starts, "a Pause kept from the song into the ad was dropped");
+		assertTrue(args(runner.commands.getLast()).get(1).contains("to playpause"));
+		// and from the ad into the next song
+		runner.plans.add(new FakeRun(new MacMediaSource.Result(0, SPOTIFY_PLAYING, ""), 1));
+		assertThrows(IOException.class, source::poll, "waiting");
+		source.playPause();
+		runner.answer("Spotify\tdone\n");
+		assertEquals("Song One", source.poll().track().title());
+		assertEquals(5, runner.starts, "a Pause kept from the ad into the song was dropped");
+		assertTrue(args(runner.commands.getLast()).get(1).contains("to playpause"));
+	}
+
+	/** Q-G387: Play/Pause still isn't sent to another app than the one it was pressed for. */
+	@Test
+	void aPlayPauseKeptForSpotifyIsNotSentToMusic() throws Exception {
+		FakeRunner runner = new FakeRunner();
+		MacMediaSource source = new MacMediaSource(() -> "", runner, 0);
+		runner.answer(SPOTIFY_PLAYING);
+		source.poll();
+		runner.plans.add(new FakeRun(new MacMediaSource.Result(0, MUSIC_PLAYING, ""), 1));
+		assertThrows(IOException.class, source::poll, "waiting");
+		source.playPause();
+		assertEquals("Song Two", source.poll().track().title());
+		assertEquals("Apple Music", source.displayName());
+		assertEquals(2, runner.starts, "a Pause meant for Spotify was sent to Music");
+	}
+
 	/** Q-G379: Play/Pause pressed twice while osascript waits cancel out; only the second one was sent. */
 	@Test
 	void playPauseTwiceWhileWaitingSendsNothing() throws Exception {
