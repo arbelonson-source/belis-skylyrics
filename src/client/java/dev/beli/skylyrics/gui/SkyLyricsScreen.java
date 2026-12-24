@@ -1853,7 +1853,7 @@ public final class SkyLyricsScreen extends Screen {
 		if (track == Track.NONE) {
 			return Narration.join(Tr.t("Now playing"), Tr.t("Nothing playing"), Tr.t("button"));
 		}
-		return nowPlayingNarration(track, playing, "");
+		return nowPlayingNarration(track, playing, "", true, true); // the pill opens the Music tab: what the player can skip is said on its card there
 	}
 
 	/** The mark before the song's name in the header pill: two bars ({@code bars}) or a dot, in {@code color}. */
