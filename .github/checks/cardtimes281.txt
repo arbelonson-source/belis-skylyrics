@@ -1,0 +1,42 @@
+# Now playing card times, fix/cardTimesB281 (J93, Q-G357), 1280x720, the demo song. Compare the branch with main:
+#   gh workflow run screenshots.yml --ref main -f version=1.21.11 -f mod_ref=fix/cardTimesB281 -f script=.github/checks/cardtimes281.txt
+#   gh workflow run screenshots.yml --ref main -f version=1.21.11 -f mod_ref=main -f script=.github/checks/cardtimes281.txt
+# The demo song is given a made-up length with "songlength" (its lyrics still loop at the demo's own length, so the
+# time played stays under a minute).
+# 1. cardtimes281-long-world: a 4503 s (75-minute) song, the world with the Record card: its time left reads "-1:14:5x"
+#    (hours). The same on both.
+# 2. cardtimes281-long-music: the Music tab's Now playing card, length on the right of its bar. Branch: "1:15:03".
+#    Main: "75:03".
+# 3. cardtimes281-round-world: a 187.6 s song: the Record card's played and left times add up to 3:08. Same on both.
+# 4. cardtimes281-round-music: the Now playing card's length. Branch: "3:08" (rounded, like the Record card).
+#    Main: "3:07".
+# The library's cover letters (same branch, Q-G358) can't be shown here: the checks always play the demo song, and the
+# library is then the demo's made-up one, whose titles all start with a letter. Unit tests only (CoverLetterTest).
+# The game log must have no error from SkyLyrics.
+
+cmd weather clear
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+set recordCard true
+look 0 -20
+sleep 6
+
+songlength 4503
+sleep 3
+shot cardtimes281-long-world
+gui 2
+sleep 3
+shot cardtimes281-long-music
+close
+sleep 2
+
+songlength 187.6
+sleep 3
+shot cardtimes281-round-world
+gui 2
+sleep 3
+shot cardtimes281-round-music
+close
+sleep 1
+song
