@@ -328,7 +328,7 @@ public final class SkyLyricsScreen extends Screen {
 	private final @Nullable Row[] tabFocus = new Row[TAB_COUNT + 1];
 	/** What the Narrator says instead of the focused row, after a tab changes. */
 	private @Nullable String announcement;
-	/** Why the last key did nothing ("This player can't go to the next song"), said once beside the focused row; "" for none. */
+	/** Why the last key did nothing ("This player can't go to the next song"), or what a press did ("Look pasted"), said once beside the focused row; "" for none. */
 	private String refused = "";
 	/** Says {@link #refused} again on the next press that is refused, though its words are the same. */
 	private final MessageNarration refusal = new MessageNarration();
@@ -597,8 +597,10 @@ public final class SkyLyricsScreen extends Screen {
 		Row crosshairPulse = new Toggle(Tr.t("Flash with the lyrics"), Tr.t("Brightens as each new line starts"),
 				() -> cfg.crosshairPulse, v -> cfg.crosshairPulse = v).when(() -> cfg.crosshair != Crosshair.NORMAL);
 
+		Row[] share = new LookShare(cfg, () -> minecraft.keyboardHandler.getClipboard(),
+				code -> minecraft.keyboardHandler.setClipboard(code), this::tell).rows();
 		return List.of(
-				new Card(Tr.t("Themes"), new ThemePicker(cfg)),
+				new Card(Tr.t("Themes"), new ThemePicker(cfg), share[0], share[1]),
 				new Card(Tr.t("Colour"), mode, swatches, albumColor, twoTone, toneSwatches),
 				new Card(Tr.t("Style"), font, depth, glow, glowMode, glowSwatches, shadow, opacity, seeThrough, layer),
 				new Card(Tr.t("Sky"), night, constellations, shootingStars, twinkle, skyColors, skySpeed, skyStrength, skyPulse),
@@ -1487,7 +1489,12 @@ public final class SkyLyricsScreen extends Screen {
 
 	/** Has the Narrator say why a key did nothing, even when it said the same a press ago. */
 	private void refuse(String why) {
-		refused = why;
+		tell(why);
+	}
+
+	/** Has the Narrator say what a press did, beside the words of the focused row, even when it said the same a press ago. */
+	private void tell(String what) {
+		refused = what;
 		refusal.shown();
 	}
 
