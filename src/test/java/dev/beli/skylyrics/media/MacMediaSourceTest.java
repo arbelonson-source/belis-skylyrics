@@ -295,7 +295,7 @@ class MacMediaSourceTest {
 			assertEquals("", t.artist(), line);
 			assertEquals(line, t.title(), line);
 		}
-		t = radio("North Wave FM 101.5", "North Wave - Only Good Songs");
+		t = radio("North Wave FM 101.5", "North Wave FM - Only Good Songs");
 		assertEquals("", t.artist());
 		// a band whose name is not the station's still splits, and a short name in the station's is still a band ("Wave")
 		t = radio("North Wave FM", "Wave \u2013 Only Good Songs");
@@ -322,15 +322,33 @@ class MacMediaSourceTest {
 		assertEquals("Silver Docks", t.title());
 		// the station's own name, or it with a radio word or a frequency, is still the station's own line
 		for (String[] own : List.of(new String[] {"North Wave FM", "North Wave FM – Only Good Songs"},
-				new String[] {"North Wave Radio", "North Wave - Only Good Songs"},
-				new String[] {"Radio North Wave", "North Wave - Only Good Songs"},
-				new String[] {"North Wave 98.7FM", "North Wave - Only Good Songs"},
-				new String[] {"North Wave Stream", "North Wave - Only Good Songs"},
+				new String[] {"North Wave", "North Wave Radio - Only Good Songs"},
+				new String[] {"Radio North Wave", "North Wave FM - Only Good Songs"},
+				new String[] {"North Wave 98.7FM", "North Wave 98.7 - Only Good Songs"},
+				new String[] {"North Wave FM 101.5", "North Wave FM - Only Good Songs"},
+				new String[] {"Nova Lane Radio", "Nova Lane Radio - Non-stop Nova Lane"},
+				new String[] {"Wave FM", "Wave FM - The Beat"},
 				new String[] {"Radio 7", "Radio 7 - Only Good Songs"})) {
 			t = radio(own[0], own[1]);
 			assertEquals("", t.artist(), own[0] + " / " + own[1]);
 			assertEquals(own[1], t.title(), own[0] + " / " + own[1]);
 		}
+	}
+
+	@Test
+	void aStationNamedAfterABandWithARadioWordStillSplitsTheBandsSongs() {
+		// "Nova Lane Radio" plays Nova Lane: only a first part with a radio word of its own is the station's name. A number may be
+		// the band's ("Sum 41"), so it is no radio word there, a frequency is
+		for (String[] song : List.of(new String[] {"Nova Lane Radio", "Nova Lane"}, new String[] {"NOVA LANE FM", "Nova Lane"},
+				new String[] {"Radio Nova Lane 88.8", "Nova Lane"}, new String[] {"Nova Lane 101.9 FM", "Nova Lane"},
+				new String[] {"Nova Lane 2", "Nova Lane"}, new String[] {"Nova 41 Radio", "Nova 41"},
+				new String[] {"Nova-182 FM", "Nova-182"}, new String[] {"Nova Lane Stream", "Nova Lane"})) {
+			Track t = radio(song[0], song[1] + " - Silver Docks");
+			assertEquals(song[1], t.artist(), song[0]);
+			assertEquals("Silver Docks", t.title(), song[0]);
+		}
+		// a station with the band's very name can't be told from it, and keeps its line whole
+		assertEquals("", radio("Nova Lane", "Nova Lane - Silver Docks").artist());
 	}
 
 	@Test
