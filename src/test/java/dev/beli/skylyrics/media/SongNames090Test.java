@@ -74,9 +74,10 @@ class SongNames090Test {
 
 	@Test
 	void aLyricVideoInTitleMarksAndASingerInABracketKeepTheirOldNames() {
-		// v0.9.0 kept "Lyrics" and the marks in the song's name, and read "【Artist】《Song》MV" as a song of that whole name
+		// v0.9.0 kept "Lyrics" and the marks in the song's name, and read "【Artist】《Song》MV" on the artist's own channel as a
+		// song of that whole name
 		Track lyrics = read("Nova Lane - 《Paper Moon》 Lyrics", "Some Uploads", "firefox");
-		Track bracket = read("【Nova Lane】《Paper Moon》MV", "Some Uploads", "firefox");
+		Track bracket = read("【Nova Lane】《Paper Moon》MV", "Nova Lane", "firefox");
 		for (Track read : new Track[] {lyrics, bracket}) {
 			Track today = TitleCleaner.clean(read);
 			assertEquals("Paper Moon / Nova Lane", today.title() + " / " + today.artist(), read.title());
@@ -84,7 +85,11 @@ class SongNames090Test {
 			assertNotNull(SongNames090.named090(today), read.title());
 		}
 		assertEquals("《Paper Moon》 Lyrics / Nova Lane", then(lyrics));
-		assertEquals("【Nova Lane】《Paper Moon》MV / Some Uploads", then(bracket));
+		assertEquals("【Nova Lane】《Paper Moon》MV / Nova Lane", then(bracket));
+		// on another channel the bracket is read as v0.9.0 read it, so there is no old name to keep
+		Track elsewhere = read("【Nova Lane】《Paper Moon》MV", "Some Uploads", "firefox");
+		Track today = TitleCleaner.clean(elsewhere);
+		assertEquals(then(elsewhere), today.title() + " / " + today.artist());
 	}
 
 	@Test

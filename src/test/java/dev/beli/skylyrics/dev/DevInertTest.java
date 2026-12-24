@@ -104,6 +104,20 @@ class DevInertTest {
 	}
 
 	@Test
+	void noLyricsSiteIsDownForATestUnlessTheHookAsks() throws IOException {
+		assertTrue(!dev.beli.skylyrics.lyrics.SitesDown.forTest(), "in a player's game every lyrics site is reachable");
+		// only the hook's sitesdown turns it on: no file outside the hook's folder calls the setter
+		for (Path f : javaOutsideDev()) {
+			if (!f.getFileName().toString().equals("SitesDown.java")) {
+				assertTrue(!java.util.regex.Pattern.compile("SitesDown\\.forTest\\(\\s*[^)\\s]").matcher(Files.readString(f)).find(),
+						f + " sets the test-only site outage");
+			}
+		}
+		String hook = Files.readString(root().resolve("dev/beli/skylyrics/dev/DevTestHook.java"));
+		assertTrue(hook.contains("SitesDown.forTest(on)"), "the hook's sitesdown command is what turns it on");
+	}
+
+	@Test
 	void theSwitchReadsTheDocumentedPropertyAndNoOtherInput() throws IOException {
 		String src = Files.readString(root().resolve("dev/beli/skylyrics/dev/TestHookSwitch.java"));
 		assertTrue(src.contains("isDevelopmentEnvironment() || Boolean.getBoolean(\"skylyrics.testHook\")"));

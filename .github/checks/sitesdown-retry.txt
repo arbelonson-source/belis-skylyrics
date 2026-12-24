@@ -1,0 +1,117 @@
+# Retry while the lyrics sites are down, and after they come back, with a song timing kept throughout (Q-G383, old Q-G335).
+# Needs a music player, so it can't play on the demo song (the demo has nothing to look up): run it with
+# .github/scripts/sitesdown-check.sh, which starts the isolated VLC fixture (its own D-Bus session) with no .lrc beside the
+# song, adds the .lrc after sitesdown-error.png is saved and takes it away again after sitesdown-local.png, and at the end
+# checks that the song's timing was saved as +3000 ms. All words here and in the fixture are made up.
+#
+# 1. sitesdown on, a +3000 ms timing for the song (30 presses of "Lyrics are late"), Retry: "Couldn't reach the lyrics sites"
+# 2. still down, the .lrc appears: its lines show by themselves (a .lrc beats the sites), the timing still +3000 (the fixture
+#    stands at 5 s, so line 1 at 7 s shows only with the 3 s added)
+# 3. sitesdown off, the .lrc gone, Look again: the sites are asked; a made-up song has nothing there, so the row says
+#    "Nothing newer found. Keeping these lyrics." (still down, or no internet, it would say "Couldn't reach the lyrics
+#    sites. Keeping these lyrics.": look at sitesdown-back.png) and the lines stay at +3000
+set barLyrics true
+set nowPlayingHud true
+set hudOnlyOnChange false
+sitesdown on
+expect Test hook: the lyrics sites are down
+bind skylyrics.lyrics_late period
+expect lyrics_late is on
+hold skylyrics.lyrics_late 60
+sleep 0.25
+hold skylyrics.lyrics_late 60
+sleep 0.25
+hold skylyrics.lyrics_late 60
+sleep 0.25
+hold skylyrics.lyrics_late 60
+sleep 0.25
+hold skylyrics.lyrics_late 60
+sleep 0.25
+hold skylyrics.lyrics_late 60
+sleep 0.25
+hold skylyrics.lyrics_late 60
+sleep 0.25
+hold skylyrics.lyrics_late 60
+sleep 0.25
+hold skylyrics.lyrics_late 60
+sleep 0.25
+hold skylyrics.lyrics_late 60
+sleep 0.25
+hold skylyrics.lyrics_late 60
+sleep 0.25
+hold skylyrics.lyrics_late 60
+sleep 0.25
+hold skylyrics.lyrics_late 60
+sleep 0.25
+hold skylyrics.lyrics_late 60
+sleep 0.25
+hold skylyrics.lyrics_late 60
+sleep 0.25
+hold skylyrics.lyrics_late 60
+sleep 0.25
+hold skylyrics.lyrics_late 60
+sleep 0.25
+hold skylyrics.lyrics_late 60
+sleep 0.25
+hold skylyrics.lyrics_late 60
+sleep 0.25
+hold skylyrics.lyrics_late 60
+sleep 0.25
+hold skylyrics.lyrics_late 60
+sleep 0.25
+hold skylyrics.lyrics_late 60
+sleep 0.25
+hold skylyrics.lyrics_late 60
+sleep 0.25
+hold skylyrics.lyrics_late 60
+sleep 0.25
+hold skylyrics.lyrics_late 60
+sleep 0.25
+hold skylyrics.lyrics_late 60
+sleep 0.25
+hold skylyrics.lyrics_late 60
+sleep 0.25
+hold skylyrics.lyrics_late 60
+sleep 0.25
+hold skylyrics.lyrics_late 60
+sleep 0.25
+hold skylyrics.lyrics_late 60
+sleep 0.25
+gui 2
+sleep 2
+key f ctrl
+sleep 0.5
+type retry
+sleep 0.5
+key enter
+sleep 1
+key space
+expect sent key space to SkyLyricsScreen
+expect can't be reached (test switch: sitesdown on)
+sleep 2
+shot sitesdown-error
+key escape
+expect sent key escape to SkyLyricsScreen
+sleep 8
+where
+expect line 1 'Offset kept local words'
+shot sitesdown-local
+sitesdown off
+expect Test hook: the lyrics sites are back
+sleep 6
+key f ctrl
+sleep 0.5
+type lrc file
+sleep 0.5
+key enter
+sleep 1
+key space
+expect sent key space to SkyLyricsScreen
+sleep 8
+where
+expect line 1 'Offset kept local words'
+shot sitesdown-back
+key escape
+expect sent key escape to SkyLyricsScreen
+key escape
+expect sent key escape to SkyLyricsScreen
