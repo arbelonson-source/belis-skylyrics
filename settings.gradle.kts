@@ -1,12 +1,21 @@
 pluginManagement {
 	repositories {
+		// ModDevGradle, the NeoForge node's build plugin, comes only from NeoForge's own Maven, and the one library it needs only
+		// from the plugin portal. Every Gradle run asks for them, a Fabric version's too, and otherwise Gradle asks Maven Central
+		// first: a "too many requests" answer from there fails the build though the right repository has the file
+		exclusiveContent {
+			forRepository { maven("https://maven.neoforged.net/releases") { name = "NeoForged" } }
+			filter { includeGroupAndSubgroups("net.neoforged") }
+		}
+		exclusiveContent {
+			forRepository { gradlePluginPortal { name = "Plugin portal's own" } }
+			filter { includeGroupAndSubgroups("gradle.plugin") }
+		}
 		mavenCentral()
 		gradlePluginPortal()
 		maven("https://maven.fabricmc.net/") { name = "Fabric" }
 		maven("https://maven.kikugie.dev/releases") { name = "KikuGie Releases" }
 		maven("https://maven.kikugie.dev/snapshots") { name = "KikuGie Snapshots" }
-		// ModDevGradle for the NeoForge node: also on the plugin portal, but this keeps a portal hiccup from failing the build
-		maven("https://maven.neoforged.net/releases") { name = "NeoForged" }
 	}
 }
 
