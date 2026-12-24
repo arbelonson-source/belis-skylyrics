@@ -404,6 +404,27 @@ class LrclibClientTest {
 	}
 
 	@Test
+	void aBandsOwnUntimedWordsAreNeverSwappedForItsFirstWordsSinger() throws Exception {
+		// "Rowan, The Maker" is found, only without times; a "Rowan" has a timed song of that name. Asking for him could also fail
+		// (a busy site) and lose the words already found, so he isn't asked for at all
+		Track song = song("A Made-Up Song", "Rowan, The Maker", 200);
+		String rowan = "[" + hit("A Made-Up Song", "Rowan", 200, "[00:01.00]wrong") + "]";
+		searchByQuery = q -> asksFor("Rowan", q) ? rowan : "[]";
+		getCode = 200;
+		getBody = "{\"trackName\":\"A Made-Up Song\",\"artistName\":\"Rowan, The Maker\",\"duration\":200,\"plainLyrics\":\"the band's words\",\"instrumental\":false}";
+		assertEquals("the band's words", client.find(song).plain());
+		assertTrue(queries.stream().noneMatch(q -> asksFor("Rowan", q)), queries.toString());
+
+		// the band's words from another edit, 15 s off
+		getCode = 404;
+		queries.clear();
+		searchByQuery = q -> asksFor("Rowan", q) ? rowan : asksFor("Rowan, The Maker", q)
+				? "[{\"trackName\":\"A Made-Up Song\",\"artistName\":\"Rowan, The Maker\",\"duration\":215,\"plainLyrics\":\"the band's words\",\"instrumental\":false}]" : "[]";
+		assertEquals("the band's words", client.find(song).plain());
+		assertTrue(queries.stream().noneMatch(q -> asksFor("Rowan", q)), queries.toString());
+	}
+
+	@Test
 	void aSongListedUnderTheFirstOfTwoArtistsIsFoundWhenTheSecondStartsWithThe() throws Exception {
 		// "Ada Fable, The Lanterns": two artists, but it reads like one band's name ("Rowan, The Maker"). LRCLIB's search wants every
 		// word of the credit, so a copy listed under "Ada Fable" alone is found only by asking for her

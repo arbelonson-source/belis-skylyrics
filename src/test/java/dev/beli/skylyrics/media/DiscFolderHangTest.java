@@ -125,7 +125,7 @@ class DiscFolderHangTest {
 	 * that didn't change never flickers to a band and back (each flip would be a new song: the lyrics would start over).
 	 */
 	@Test
-	void twoPlayersReadAtOnceBothGetDiscAndTrack() throws Exception {
+	void twoPlayersReadAtOnceBothGetTheirFoldersAnswer() throws Exception {
 		AtomicInteger looks = new AtomicInteger();
 		MprisSource.discCheck = new DiscFolderCheck((folder, number) -> {
 			looks.incrementAndGet();
@@ -134,8 +134,8 @@ class DiscFolderHangTest {
 			} catch (InterruptedException e) {
 				Thread.currentThread().interrupt();
 			}
-			return true;
-		}, 2000); // a slow test machine never runs this look out of time
+			return false; // bands' own folders: a reading that didn't wait for the other's look would guess disc and track
+		}, ANSWERS_MS);
 		CyclicBarrier together = new CyclicBarrier(2);
 		ExecutorService players = Executors.newFixedThreadPool(2);
 		try {
@@ -152,8 +152,8 @@ class DiscFolderHangTest {
 					together.await();
 					return read(bPath);
 				});
-				assertEquals(" | Paper Moon", a.get(20, TimeUnit.SECONDS), "player A on poll " + poll);
-				assertEquals(" | " + bSong, b.get(20, TimeUnit.SECONDS), "player B on poll " + poll);
+				assertEquals("101 | Paper Moon", a.get(20, TimeUnit.SECONDS), "player A on poll " + poll);
+				assertEquals("20" + (1 + poll / 2) + " | " + bSong, b.get(20, TimeUnit.SECONDS), "player B on poll " + poll);
 			}
 			// each file is looked at once, not on every poll: A's one song and B's six
 			assertEquals(1 + polls / 2, looks.get());
