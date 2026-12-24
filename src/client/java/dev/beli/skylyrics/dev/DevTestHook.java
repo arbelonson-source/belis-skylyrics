@@ -576,7 +576,7 @@ public final class DevTestHook {
 		int next = 0;
 		for (dev.beli.skylyrics.lyrics.LyricLine line : shown.lines()) {
 			String romaji = parts.length == 0 || line.isBreak() ? "" : parts[next++ % parts.length];
-			lines.add(new dev.beli.skylyrics.lyrics.LyricLine(line.timeMs(), line.text(), romaji));
+			lines.add(new dev.beli.skylyrics.lyrics.LyricLine(line.timeMs(), line.text(), romaji, line.sungLength()));
 		}
 		swapLyrics(new dev.beli.skylyrics.lyrics.Lyrics(lines, shown.synced(), shown.instrumental()));
 	}

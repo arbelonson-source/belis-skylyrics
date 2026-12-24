@@ -342,7 +342,17 @@ public final class LyricsRenderer {
 	private record ArcSlot(int index, ArcText arc) {}
 
 	/** A line cut into words and placed for the arc layout. */
+	/** {@code total}: how many of the line's code points are sung, its words' timing is spread over (see {@link #arcWordAt}). */
 	private record ArcText(String[] words, float[] widths, int[] firstChar, int[] phraseEnd, int total, List<ArcLayout.Group> groups, boolean rtl, float space) {}
+
+	/**
+	 * When an Arc word starting at code point {@code firstChar} is sung, in a line sung from {@code start} to {@code end}
+	 * whose first {@code sung} code points are sung: spread by letters, and a word past them (a joined line's translation)
+	 * at the end, so it comes in once the original has been sung instead of being sung itself.
+	 */
+	static long arcWordAt(int firstChar, int sung, long start, long end) {
+		return start + (end - start) * Math.min(firstChar, sung) / Math.max(1, sung);
+	}
 
 	public LyricsRenderer(MediaTracker tracker, LyricsService service, AlbumArt art) {
 		this.tracker = tracker;
@@ -964,12 +974,7 @@ public final class LyricsRenderer {
 		float sungChars = 0;
 		boolean over = false;
 		if (sungLine(index)) {
-			LyricLine line = shown.get(index);
-			//? if >=26.1 {
-			/*text = line.drawString();
-			*///?} else {
-			text = line.text();
-			//?}
+			text = worldText(shown.get(index));
 			int total = text.codePointCount(0, text.length());
 			sungChars = sungChars(shown, index, time, total);
 			over = lineOver(shown, index, time);
@@ -1093,6 +1098,14 @@ public final class LyricsRenderer {
 	}
 
 	/**
+	 * The words the World layout throws into the world for a line: those sung, so of a joined "original / translation" line
+	 * the original alone (the translation has no moment of its own to come out at).
+	 */
+	static String worldText(LyricLine line) {
+		return line.sungText();
+	}
+
+	/**
 	 * How many of a line's {@code total} letters have been sung at {@code time}: spread over the line's time slot. Plain
 	 * (unsynced) lyrics have estimated slots too, so their words come out one by one the same way instead of all at once.
 	 */
@@ -1104,6 +1117,21 @@ public final class LyricsRenderer {
 		// A short line is on show for little longer than it takes to sing, so its words start as it comes in
 		long first = start - (long) (LEAD_MS * Mth.clamp(1 - (end - start) / (float) FAST_LINE_MS, 0, 1));
 		return progress(time - LEAD_MS, first, Math.max(last, first + MIN_REVEAL_MS)) * total;
+	}
+
+	/**
+	 * How far the singing is through line {@code index} at song time {@code time}, for the Lines layout and its Type
+	 * animation ({@link #progress}): the song time is {@link #LEAD_MS} ahead, which only shows the line early, so it comes
+	 * off first, as in World and Arc; every layout lights the same word at the same moment.
+	 */
+	static float linesSung(Lyrics lyrics, int index, long time) {
+		return progress(time - LEAD_MS, lyrics.get(index).timeMs(), lyrics.sungEnd(index));
+	}
+
+	/** How many code points of a line are sung (see {@link LyricLine#sungText}). */
+	static int sungCodePoints(LyricLine line) {
+		String sung = line.sungText();
+		return sung.codePointCount(0, sung.length());
 	}
 
 	/**
@@ -1575,8 +1603,9 @@ public final class LyricsRenderer {
 			return;
 		}
 		// through: how far the singing is through the line, 0 to 1, for a line too tall for the view to scroll by
+		// sungCps: how many of the text's code points the karaoke fill may light (-1: all of them)
 		record Item(String text, float r, float scale, float alpha, float highlight, float sung, float through, int maxChars, float wordsT,
-				float flareT, String romaji) {
+				float flareT, String romaji, int sungCps) {
 		}
 		List<Item> items = new ArrayList<>();
 		for (int i = center - 2; i <= center + 2; i++) {
@@ -1592,6 +1621,7 @@ public final class LyricsRenderer {
 			String romaji = "";
 			float sung;
 			float through = i < center ? 1 : 0;
+			int sungCps = -1;
 			if (i < 0) {
 				// Before the first line: little notes that fill up until the singing starts. A wait too short for them
 				// keeps its place all the same, so the first line waits below it and rises from there
@@ -1619,13 +1649,17 @@ public final class LyricsRenderer {
 					if (i < center || i == center && (!cfg.karaoke || !shown.synced())) {
 						sung = i == center || i < center ? 1 : 0;
 					} else if (i == center) {
-						sung = progress(time, line.timeMs(), shown.sungEnd(i));
+						sung = linesSung(shown, i, time);
 					} else {
 						sung = 0;
 					}
 					if (i == center) {
 						// The singing's place even without the karaoke fill, which lights the whole line at once
-						through = Mth.clamp(progress(time, line.timeMs(), shown.sungEnd(i)), 0, 1);
+						through = Mth.clamp(linesSung(shown, i, time), 0, 1);
+					}
+					if (cfg.karaoke && shown.synced()) {
+						// The fill lights only what is sung: a joined line's translation stays unlit
+						sungCps = sungCodePoints(line);
 					}
 				}
 			}
@@ -1634,9 +1668,10 @@ public final class LyricsRenderer {
 			int maxChars = -1;
 			if (cfg.animation == Animation.TYPEWRITER && i == center && clock.last() == center) {
 				// How far the singing has got through the line (synced words only; breaks and the wait before the first line have none)
+				int letters = text.codePointCount(0, text.length());
 				float singing = i >= 0 && !shown.get(i).isBreak() && shown.synced()
-						? progress(time, shown.get(i).timeMs(), shown.sungEnd(i)) : 0;
-				maxChars = typedChars(now - clock.changedAt(), singing, text.codePointCount(0, text.length()));
+						? linesSung(shown, i, time) * Math.min(letters, sungCodePoints(shown.get(i))) / Math.max(1, letters) : 0;
+				maxChars = typedChars(now - clock.changedAt(), singing, letters);
 			}
 			float wordsT = Float.NaN, flareT = Float.NaN;
 			if (i == center && clock.last() == center && clock.previous() != Integer.MIN_VALUE) {
@@ -1659,7 +1694,7 @@ public final class LyricsRenderer {
 				}
 			}
 			float stale = slotFade(shown, center, i, time);
-			items.add(new Item(text, r, scale, a * alpha * stale, highlight, sung, through, maxChars, wordsT, flareT, highlight > 0.02f ? romaji : ""));
+			items.add(new Item(text, r, scale, a * alpha * stale, highlight, sung, through, maxChars, wordsT, flareT, highlight > 0.02f ? romaji : "", sungCps));
 		}
 		if (items.isEmpty()) {
 			return;
@@ -1697,7 +1732,7 @@ public final class LyricsRenderer {
 		float[] ys = stack(rs, heights, leans);
 		for (int k = 0; k < items.size(); k++) {
 			Item it = items.get(k);
-			draw.line(it.text, ys[k] - extras[k] / 2, it.scale, it.alpha, it.highlight, it.sung, it.maxChars, it.wordsT, it.flareT);
+			draw.line(it.text, null, ys[k] - extras[k] / 2, it.scale, it.alpha, it.highlight, it.sung, it.maxChars, it.wordsT, it.flareT, it.sungCps);
 			if (extras[k] > 0 && romajiRows != null) {
 				// Smaller and dimmer than the line, in the line's colour, filling as the line is sung
 				List<String> rr = romajiRows.get(k);
@@ -2172,8 +2207,11 @@ public final class LyricsRenderer {
 			return info;
 		}
 
-		/** How much bigger each character is drawn (1 = normal): the word being sung swells, then settles. */
-		float @Nullable [] growth(String row, Display d, int charIndex, float sungChars, float highlight) {
+		/**
+		 * How much bigger each character is drawn (1 = normal): the word being sung swells, then settles. A word that starts at
+		 * or past {@code sungLimit} (a joined line's translation) is never sung, so never swells.
+		 */
+		float @Nullable [] growth(String row, Display d, int charIndex, float sungChars, float highlight, int sungLimit) {
 			int n = d.cps.length;
 			int[] rank = wordRanks(row);
 			int[][] bounds = wordBounds(row);
@@ -2186,7 +2224,7 @@ public final class LyricsRenderer {
 			boolean any = false;
 			for (int w = 0; w < words; w++) {
 				float start = charIndex + first[w], end = charIndex + last[w] + 1;
-				byWord[w] = wordGrowth(sungChars, start, end, highlight);
+				byWord[w] = start >= sungLimit ? 1 : wordGrowth(sungChars, start, end, highlight);
 				any |= byWord[w] > 1.001f;
 			}
 			if (!any) {
@@ -2205,8 +2243,8 @@ public final class LyricsRenderer {
 			return new String(cps, 0, cps.length);
 		}
 
-		/** Cuts a line into words and places them for the arc layout. */
-		ArcText arcText(int index, String text) {
+		/** Cuts a line into words and places them for the arc layout; its first {@code sungCps} code points are sung. */
+		ArcText arcText(int index, String text, int sungCps) {
 			ArcWords split = arcWords(text);
 			List<String> words = split.words();
 			int[] cps = text.codePoints().toArray();
@@ -2228,7 +2266,7 @@ public final class LyricsRenderer {
 			// Cut into more rows when the usual ones would run off the sides of the view
 			List<ArcLayout.Group> groups = ArcLayout.fit(widths, pause, split.tight(), space, ArcLayout.seed(index, text),
 					TopBarWords.visualRanks(pieces), arcFitRoom);
-			return new ArcText(words.toArray(String[]::new), widths, firstChar, phraseEnds(split.tight(), pause), Math.max(1, cps.length), groups, rtl, space);
+			return new ArcText(words.toArray(String[]::new), widths, firstChar, phraseEnds(split.tight(), pause), Math.max(1, Math.min(sungCps, cps.length)), groups, rtl, space);
 		}
 
 		/**
@@ -2253,7 +2291,7 @@ public final class LyricsRenderer {
 				}
 			}
 			if (arc == null) {
-				arc = arcText(index, text);
+				arc = arcText(index, text, sungCodePoints(line));
 				slots.add(new ArcSlot(index, arc));
 			}
 			boolean leaving = shot.leave() >= 0;
@@ -2414,7 +2452,7 @@ public final class LyricsRenderer {
 
 		/** When a word of the line starts being sung, spreading the line's time over its letters. */
 		private static long wordAt(ArcText arc, int w, long start, long end) {
-			return start + (end - start) * arc.firstChar()[w] / arc.total();
+			return arcWordAt(arc.firstChar()[w], arc.total(), start, end);
 		}
 
 		private FormattedCharSequence colored(Display d, int rgb) {
@@ -2444,6 +2482,16 @@ public final class LyricsRenderer {
 		/** {@link #line(String, float, float, float, float, float, int, float, float)} with the rows given ({@code null}: wrapped as usual). */
 		void line(String text, @Nullable List<String> given, float y, float scale, float alpha, float highlight, float sung, int maxChars,
 				float wordsT, float flareT) {
+			line(text, given, y, scale, alpha, highlight, sung, maxChars, wordsT, flareT, -1);
+		}
+
+		/**
+		 * {@link #line(String, List, float, float, float, float, float, int, float, float)} with the karaoke fill spread over the
+		 * first {@code sungCps} code points only (-1: the whole text): the rest, a joined line's translation, is never lit and
+		 * never swells.
+		 */
+		void line(String text, @Nullable List<String> given, float y, float scale, float alpha, float highlight, float sung, int maxChars,
+				float wordsT, float flareT, int sungCps) {
 			alpha *= cfg.opacity;
 			if (alpha <= 0.01f) {
 				return;
@@ -2455,7 +2503,10 @@ public final class LyricsRenderer {
 			LineInfo info = given != null ? romajiInfo(text, rows) : info(text, rows);
 			int[] starts = info.starts;
 			int total = info.total, words = info.words;
-			float sungChars = sung * total;
+			int sungLimit = sungCps < 0 ? total : Math.min(sungCps, total);
+			float sungChars = sung * sungLimit;
+			// What the fill reads: past the sung part nothing more is lit (for a whole line this changes nothing)
+			float filled = Math.min(sungChars, sungLimit);
 			float stagger = wordStagger(words);
 
 			float day = daylight;
@@ -2510,7 +2561,7 @@ public final class LyricsRenderer {
 					flare[v] = Float.isNaN(flareT) ? 0 : pulse(flareT - wordStart - (byWord ? WORD_FADE * 0.6f : 0)) * highlight;
 				}
 				float[] at = offsets(row, d, rtl);
-				float[] grow = growing ? growth(row, d, charIndex, sungChars, highlight) : null;
+				float[] grow = growing ? growth(row, d, charIndex, sungChars, highlight, sungLimit) : null;
 				if (grow != null) {
 					// A bigger word pushes its neighbours aside instead of covering them
 					if (scratchSpread.length < n + 1) {
@@ -2528,9 +2579,9 @@ public final class LyricsRenderer {
 				// Draw runs of characters that share the same visibility and size; normally that's the whole row
 				for (int from = 0; from < n; ) {
 					int to = from + 1;
-					boolean sungRun = bare && fillOf(sungChars, charIndex, d.group[from]) >= 0.5f;
+					boolean sungRun = bare && fillOf(filled, charIndex, d.group[from]) >= 0.5f;
 					while (to < n && (reveal[to] == reveal[from] && flare[to] == flare[from] && (grow == null || grow[to] == grow[from])
-							&& (!bare || fillOf(sungChars, charIndex, d.group[to]) >= 0.5f == sungRun)
+							&& (!bare || fillOf(filled, charIndex, d.group[to]) >= 0.5f == sungRun)
 							|| d.cps[to] == ' ')) {
 						to++;
 					}
@@ -2554,7 +2605,7 @@ public final class LyricsRenderer {
 						LastStyle last = new LastStyle();
 						FormattedCharSequence seq = sink -> {
 							for (int v = a0; v < a1; v++) {
-								float fill = fillOf(sungChars, start, d.group[v]);
+								float fill = fillOf(filled, start, d.group[v]);
 								Style st;
 								if (tone < 0 && last.style != null && fill == last.fill) {
 									// Without a second tone the colour depends on the fill alone
