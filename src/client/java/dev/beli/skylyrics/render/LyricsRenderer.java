@@ -727,6 +727,14 @@ public final class LyricsRenderer {
 		//?}
 	}
 
+	/**
+	 * Whether {@code next} takes over from the lyrics on show as new ones: the line on show starts over and the World words
+	 * are dropped.
+	 */
+	public static boolean startsOver(Lyrics shown, Lyrics next) {
+		return next != shown;
+	}
+
 	/** {@code lyrics} as shown: none when they are not timed and the player prefers nothing then (they can't follow the song). */
 	public static Lyrics shownKind(Lyrics lyrics, SkyLyricsConfig cfg) {
 		return !cfg.showPlainLyrics && !lyrics.synced() && !lyrics.instrumental() ? Lyrics.NONE : lyrics;
@@ -745,7 +753,7 @@ public final class LyricsRenderer {
 		long time = songTime(tracker.positionMs(now), cfg, playing);
 		hasLyrics = !current.isEmpty() || current.instrumental();
 		if (hasLyrics) {
-			if (current != shown) {
+			if (startsOver(shown, current)) {
 				shown = current;
 				clock.reset();
 				wrapCache.clear();

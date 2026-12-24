@@ -2,6 +2,7 @@ package dev.beli.skylyrics.lyrics;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -11,6 +12,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
@@ -22,6 +24,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import dev.beli.skylyrics.media.Track;
+import dev.beli.skylyrics.render.LyricsRenderer;
 
 /**
  * A player with its own music library (mpv, Strawberry) plays "Song.flac"; while it plays, LRCGET or Picard saves "Song.lrc"
@@ -252,5 +255,92 @@ class LocalLrcMidPlayTest {
 		Path second = write("Other Song.mp3", "");
 		write("Other Song.TXT", "Notes to myself\nbuy milk");
 		assertEquals(null, LocalLrc.read(second.toUri().toASCIIString()));
+	}
+
+	/**
+	 * LRCGET fetches from LRCLIB, so the .lrc it saves mid-song mostly has the very lines the site gave. Swapping in the file's
+	 * copy must not start the line on show over (or drop the World words): only the Music tab's "from the file" changes.
+	 */
+	@Test
+	void theSameLinesFromTheFileDoNotStartTheLineOver() throws Exception {
+		Path audio = write(NAME + ".flac", "");
+		service().localCheckMs = 50;
+		service.load(song(audio));
+		waitFor(() -> settledOn(LyricsService.State.READY), "the site's lyrics");
+		Lyrics before = service.lyrics();
+		assertFalse(before.fromFile());
+		write(NAME + ".lrc", SITE_LINES);
+		assertTrue(tickUntil(() -> service.lyrics().fromFile(), 5_000), "the file's copy was not picked up");
+		Lyrics after = service.lyrics();
+		assertEquals(before.lines(), after.lines());
+		assertEquals(LyricsService.State.READY, service.state());
+		assertFalse(LyricsRenderer.startsOver(before, after), "the same lines from the file started the line on show over");
+
+		Lyrics other = LrcParser.parseSynced(FILE_LINES).asFromFile();
+		assertTrue(LyricsRenderer.startsOver(after, other), "other lines must still start over");
+		assertTrue(LyricsRenderer.startsOver(Lyrics.NONE, after));
+	}
+
+	/** The song's own name with every letter's case turned round: "Song.flac" -> "sONG.FLAC". */
+	private static String flipped(String name) {
+		StringBuilder out = new StringBuilder();
+		name.codePoints().forEach(c -> out.appendCodePoint(Character.isUpperCase(c) ? Character.toLowerCase(c)
+				: Character.isLowerCase(c) ? Character.toUpperCase(c) : c));
+		return out.toString();
+	}
+
+	/**
+	 * A folder that finds the song's file under its name in another case (Windows, macOS, a case-insensitive share) can't
+	 * hold a "Song.Lrc" the exact name missed: it is never listed. On a case-sensitive disk the song's file in the other
+	 * case stands in for that answer.
+	 */
+	@Test
+	void aCaseInsensitiveFolderIsNeverListed() throws Exception {
+		Path audio = write(NAME + ".flac", "");
+		Path other = music.resolve(flipped(NAME + ".flac"));
+		if (!Files.exists(other)) {
+			Files.writeString(other, "");
+		}
+		AtomicInteger lists = new AtomicInteger();
+		LocalLrc.Timed timed = new LocalLrc.Timed((folder, stem) -> {
+			lists.incrementAndGet();
+			return List.of();
+		}, LocalLrc.READ_TIMEOUT_MS, LocalLrc.READ_TIMEOUT_MS);
+		assertNull(timed.read(audio.toUri().toASCIIString()));
+		assertNull(timed.read(audio.toUri().toASCIIString()));
+		assertEquals(0, lists.get(), "a folder that answers in any case was listed");
+	}
+
+	/**
+	 * On a slow share one big flat folder can take longer to list than a read may take. A listing that hangs (as a share that
+	 * stopped answering does, deaf to interrupts) must not keep the next song's own .lrc from being read.
+	 */
+	@Test
+	void aListingThatHangsDoesNotTurnAwayTheNextSongsRead() throws Exception {
+		Path audio = write(NAME + ".flac", "");
+		Path second = write("Other Band - Other Song.flac", "");
+		write("Other Band - Other Song.lrc", FILE_LINES);
+		CountDownLatch release = new CountDownLatch(1);
+		AtomicInteger lists = new AtomicInteger();
+		LocalLrc.Timed timed = new LocalLrc.Timed((folder, stem) -> {
+			lists.incrementAndGet();
+			long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
+			while (System.nanoTime() - until < 0) {
+				try {
+					if (release.await(50, TimeUnit.MILLISECONDS)) {
+						break;
+					}
+				} catch (InterruptedException ignored) {
+					// a share that hangs doesn't hear it
+				}
+			}
+			return List.of();
+		}, 1500, 300);
+		try {
+			assertNull(timed.read(audio.toUri().toASCIIString()));
+			assertEquals(FILE_LINES, timed.read(second.toUri().toASCIIString()), "the next song's .lrc was turned away");
+		} finally {
+			release.countDown();
+		}
 	}
 }

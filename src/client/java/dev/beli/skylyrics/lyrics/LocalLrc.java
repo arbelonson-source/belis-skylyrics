@@ -57,6 +57,12 @@ final class LocalLrc {
 	private LocalLrc() {
 	}
 
+	/** Gives the names in a song's folder that are the song's in another case (see {@link #otherCase}); a test may give a slow one. */
+	@FunctionalInterface
+	interface Lister {
+		List<String> list(Path folder, String stem);
+	}
+
 	/**
 	 * Reads {@link LocalLrc#read} on a thread of its own and gives up after a time: a song on a network share that has
 	 * stopped answering (or a pipe put where the file was) blocks the read for good, and the worker that asked must go on to
@@ -78,6 +84,11 @@ final class LocalLrc {
 			this.reader = reader;
 			this.stamper = LocalLrc::folderStamp;
 			this.timeoutMs = timeoutMs;
+		}
+
+		/** Reads the real files, with {@code lister} looking through the song's folder for its name in another case. */
+		Timed(Lister lister, long timeoutMs, long listTimeoutMs) {
+			this(uri -> LocalLrc.read(uri, lister), timeoutMs);
 		}
 
 		/** Whether an earlier read is still waiting on the disk. */
@@ -164,6 +175,10 @@ final class LocalLrc {
 	 * @param uri the address the player reported for the song
 	 */
 	static @Nullable String read(@Nullable String uri) {
+		return read(uri, LocalLrc::otherCase);
+	}
+
+	static @Nullable String read(@Nullable String uri, Lister lister) {
 		Path song = songFile(uri);
 		if (song == null) {
 			return null;
@@ -189,7 +204,7 @@ final class LocalLrc {
 				return text;
 			}
 			if (listed == null) {
-				listed = otherCase(folder, stem);
+				listed = lister.list(folder, stem);
 			}
 			List<String> others = new ArrayList<>();
 			for (String other : listed) {
