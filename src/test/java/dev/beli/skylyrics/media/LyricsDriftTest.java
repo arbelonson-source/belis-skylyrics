@@ -21,7 +21,9 @@ import org.junit.jupiter.api.Test;
 /**
  * Whether the lyrics stay in time with the song over five minutes: a made-up player (drifting clock, late and bunched
  * answers, seeks, a pause, a song change, an old position now and then) is read twice a second as the game does, and
- * every 16 ms the line the mod would show is held against the line the player is really at. All on a pretend clock.
+ * every 16 ms the line the mod would show is held against the line the player is really at. All on a pretend clock:
+ * nothing here may read System.nanoTime for a frame, or a slow CI machine pausing the test between two readings shows up
+ * as a line gone for one frame (once on Windows CI, 2026-12-24).
  */
 class LyricsDriftTest {
 	private static final long FRAME_MS = 16;
