@@ -60,6 +60,9 @@ class NeteaseClientTest {
 			body = lyricAnswers.getOrDefault(id, "{\"uncollected\":true,\"lrc\":{\"lyric\":\"\"},\"code\":200}");
 		}
 		byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
+		// A fresh connection for every request: Java's HTTP client sends a GET again by itself when a kept connection to this
+		// server drops, and the counts of what was asked would then be off by one (seen on a busy CI runner)
+		ex.getResponseHeaders().set("Connection", "close");
 		ex.sendResponseHeaders(status, bytes.length);
 		try (OutputStream out = ex.getResponseBody()) {
 			out.write(bytes);
@@ -93,6 +96,21 @@ class NeteaseClientTest {
 		lyric(7, "[00:12.50]A made-up first line");
 
 		assertTrue(client.find(track("浮誇", "陳奕迅", 286_000)).hasTimedLines());
+	}
+
+	@Test
+	void aSingerNamedInTwoScriptsWithNoGapIsTheArtistAskedFor() throws Exception {
+		// a stranger's upload fits the length better: the singer's own copy still comes first
+		lyric(1, "[00:12.50]A stranger's line");
+		lyric(2, "[00:12.50]The singer's line");
+		// the found-rate list's 泡沫 by "G.E.M." (songs.csv): NetEase names her "G.E.M.邓紫棋"
+		songs(song(1, "泡沫", "某人", 258_000), song(2, "泡沫", "G.E.M.邓紫棋", 260_000));
+		assertEquals("[00:12.50]The singer's line", client.find(track("泡沫", "G.E.M.", 258_000)).synced());
+		assertEquals("[00:12.50]The singer's line", client.find(track("泡沫", "鄧紫棋", 258_000)).synced());
+		songs(song(1, "A Made-Up Song", "某人", 200_000), song(2, "A Made-Up Song", "MC张天赋", 202_000));
+		assertEquals("[00:12.50]The singer's line", client.find(track("A Made-Up Song", "張天賦", 200_000)).synced());
+		songs(song(1, "A Made-Up Song", "某人", 200_000), song(2, "A Made-Up Song", "G.E.M邓紫棋", 202_000));
+		assertEquals("[00:12.50]The singer's line", client.find(track("A Made-Up Song", "G.E.M.", 200_000)).synced());
 	}
 
 	@Test
@@ -432,6 +450,7 @@ class NeteaseClientTest {
 		asked.clear();
 		assertFalse(client.find(track("A Made-Up Song", "Made Up Band", 200_000)).found());
 		assertEquals(4, asked.size(), asked.toString()); // one search, then three copies
+		assertTrue(asked.stream().noneMatch(a -> a.contains("id=34") || a.contains("id=35")), asked.toString());
 	}
 
 	@Test
@@ -699,5 +718,41 @@ class NeteaseClientTest {
 		songs("{\"id\":1,\"name\":\"Paper Moon\",\"duration\":180000,\"artists\":[{\"name\":\"ノヴァ\",\"alias\":[{\"x\":1},null,\"Nova Lane\"]}]}");
 		lyric(1, "[00:01.00]A made-up line");
 		assertTrue(client.find(track("Paper Moon", "Nova Lane", 178_000)).found(), "the artist's other name still counts");
+	}
+
+	@Test
+	void aSingerWhoseNameOnlyStartsWithTheArtistsIsNotTheArtist() throws Exception {
+		// 王菲菲 is someone else: the real 王菲 copy, a little farther off in length, is asked first
+		songs(song(1, "A Made-Up Song", "王菲菲", 200_500), song(2, "A Made-Up Song", "王菲", 201_000));
+		lyric(1, "[00:01.00]A made-up cover line");
+		lyric(2, "[00:01.00]A made-up line");
+		client.find(track("A Made-Up Song", "王菲", 200_000));
+		assertEquals("2", firstAsked());
+	}
+
+	@Test
+	void aLatinNameHiddenInsideAnotherNameIsNotTheArtist() throws Exception {
+		songs(song(1, "A Made-Up Song", "Steve Nova", 200_000));
+		lyric(1, "[00:01.00]A made-up line");
+		assertFalse(client.find(track("A Made-Up Song", "Eve", 200_000)).found());
+		assertFalse(client.find(track("A Made-Up Song", "Eve", 0)).found());
+	}
+
+	@Test
+	void aBandWithACommaAndTheIsNotCutToItsFirstWord() throws Exception {
+		// "Rowan, The Maker" is one band; "Rowan Pike" is another, whose name only starts the same
+		songs(song(1, "A Made-Up Song", "Rowan Pike", 200_000));
+		lyric(1, "[00:01.00]A made-up line");
+		assertFalse(client.find(track("A Made-Up Song", "Rowan, The Maker", 200_000)).found());
+		songs(song(2, "A Made-Up Song", "Rowan, The Maker", 203_000));
+		lyric(2, "[00:01.00]A made-up line");
+		assertTrue(client.find(track("A Made-Up Song", "Rowan, The Maker", 200_000)).found());
+	}
+
+	@Test
+	void theArtistWithAGuestIsStillTheArtist() throws Exception {
+		songs(song(1, "A Made-Up Song", "Made Up Band feat. Guest Singer", 200_000));
+		lyric(1, "[00:01.00]A made-up line");
+		assertTrue(client.find(track("A Made-Up Song", "Made Up Band", 0)).found(), "no length: only the artist ties it");
 	}
 }

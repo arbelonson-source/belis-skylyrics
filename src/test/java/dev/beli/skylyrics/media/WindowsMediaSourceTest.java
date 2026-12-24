@@ -28,10 +28,12 @@ import org.junit.jupiter.api.io.TempDir;
 class WindowsMediaSourceTest {
 	private static final boolean WINDOWS = System.getProperty("os.name", "").toLowerCase(Locale.ROOT).startsWith("windows");
 	/**
-	 * Test machines can be slow to start PowerShell (antivirus scans, cold caches), and the build tests every
-	 * Minecraft version at once, so four start together; the game uses 20 s and 4 s.
+	 * Test machines can be slow to start PowerShell (antivirus scans, cold caches), and the build tests several
+	 * Minecraft versions at once, so several start together; the game uses 20 s and 4 s. A cold PowerShell can be slow
+	 * to answer its first question too (GitHub's Windows machine took over 15 s). A test that wants an answer waits for
+	 * the answer itself, so both are only there to end a test whose helper hangs.
 	 */
-	private static final long START_MS = 150_000, REPLY_MS = 15_000;
+	private static final long START_MS = 150_000, REPLY_MS = 120_000;
 	/**
 	 * The wait for a question a stand-in helper never answers. However long it is, it ends the same way, without an
 	 * answer, so the tests that count missed answers keep it short.
@@ -628,33 +630,51 @@ class WindowsMediaSourceTest {
 	}
 
 	/**
-	 * Covers that never open or never finish copying must not make a poll late: the game gives up on a helper
-	 * after three polls that take over 4 s. The limits here are looser than the game's (10 s to answer, 6 s per poll)
-	 * because GitHub's Windows machine runs this test for all nine versions at once and a poll there once took 3.8 s;
-	 * a cover without its time limit would still hold a poll for ever and fail.
+	 * Covers that never open or never finish copying must not make a poll late: the game gives up on a helper after
+	 * three polls that take over 4 s, so the helper gives cover work a small budget per poll, timed by its own clock,
+	 * and gives up on a song's cover after three tries. Without those limits a hung cover holds the poll for ever, and
+	 * the poll never answers (the reply limit here only ends that). Every poll must answer with the song while all
+	 * three covers are tried three times each, and given up on, and none is opened again after that.
+	 *
+	 * <p>Counted in polls and tries, not seconds: GitHub's Windows machine runs this for three versions at once, and a
+	 * poll there has taken 3.8 s and over 10 s with the limits in place (batch 19, batch 276).
 	 */
 	@Test
-	@Timeout(300)
+	@Timeout(600)
 	void coversThatHangNeverMakeAPollLate() throws Exception {
 		String shell = powershell();
 		assumeTrue(shell != null, "PowerShell isn't installed");
-		WindowsMediaSource source = fakeSource(shell, "slowcovers", dir.resolve("none"), 10_000);
+		WindowsMediaSource source = fakeSource(shell, "slowcovers", dir.resolve("none"), REPLY_MS);
+		Map<String, Long> givenUp = Map.of("A", 3L, "B", 3L, "C", 3L);
 		try {
-			startingPoll(source); // the helper starts here
-			long end = System.currentTimeMillis() + 9_000; // long enough for every cover to be tried and given up on
+			assertEquals("Slow Song A", startingPoll(source).track().title()); // the helper starts here
+			// The helper reads a cover once the song has been there 1.5 s, and only as many as fit in one poll's budget
 			int polls = 0;
-			while (System.currentTimeMillis() < end || polls < 3) {
-				long before = System.currentTimeMillis();
-				Snapshot s = source.poll();
-				long took = System.currentTimeMillis() - before;
-				assertEquals("Slow Song A", s.track().title());
-				assertTrue(took < 30_000, "a poll took " + took + " ms");
-				polls++;
+			while (!coverOpens().equals(givenUp)) {
+				assertTrue(polls < 200, "covers opened after " + polls + " polls: " + coverOpens());
 				Thread.sleep(300);
+				assertEquals("Slow Song A", source.poll().track().title());
+				polls++;
 			}
+			for (int i = 0; i < 3; i++) {
+				Snapshot s = source.poll();
+				assertEquals("Slow Song A", s.track().title());
+				assertEquals("", s.track().artUrl(), "no cover arrived");
+			}
+			assertEquals(givenUp, coverOpens(), "a cover given up on is not opened again");
 		} finally {
 			source.close();
 		}
+	}
+
+	/** How many times the made-up manager's slow covers were opened, by player ("A", "B", "C"). */
+	private Map<String, Long> coverOpens() throws IOException {
+		Path log = dir.toAbsolutePath().resolve("cover-opens.log");
+		if (!Files.exists(log)) {
+			return Map.of();
+		}
+		return Files.readAllLines(log).stream().filter(line -> !line.isBlank())
+				.collect(java.util.stream.Collectors.groupingBy(String::trim, java.util.stream.Collectors.counting()));
 	}
 
 	/** A player that is slow to answer once keeps showing its last reading for that one poll, and no longer. */
@@ -832,13 +852,7 @@ class WindowsMediaSourceTest {
 		assumeTrue(shell != null, "PowerShell isn't installed");
 		WindowsMediaSource source = fakeSource(shell, "newcover", dir.resolve("none"), REPLY_MS, deepReaderDir(dir, LONG_SCRIPT_PATH));
 		try {
-			String art = startingPoll(source).track().artUrl();
-			long end = System.currentTimeMillis() + 60_000; // the helper reads a cover once the song has played 1.5 s
-			while (System.currentTimeMillis() < end && art.isEmpty()) {
-				Thread.sleep(400);
-				art = source.poll().track().artUrl();
-			}
-			assertFalse(art.isEmpty(), "no cover was saved");
+			String art = savedCover(source);
 			String cover = Files.readString(Path.of(java.net.URI.create(art)));
 			assertTrue(cover.equals("old cover") || cover.equals("new cover"), cover);
 		} finally {
@@ -872,19 +886,27 @@ class WindowsMediaSourceTest {
 		assumeTrue(shell != null, "PowerShell isn't installed");
 		WindowsMediaSource source = fakeSource(shell, "newcover", dir.resolve("none"), REPLY_MS, nonEnglishReaderDir(dir));
 		try {
-			String art = startingPoll(source).track().artUrl();
-			long end = System.currentTimeMillis() + 60_000; // the helper reads a cover once the song has played 1.5 s
-			while (System.currentTimeMillis() < end && art.isEmpty()) {
-				Thread.sleep(400);
-				art = source.poll().track().artUrl();
-			}
-			assertFalse(art.isEmpty(), "no cover was saved");
+			String art = savedCover(source);
 			// A name mangled on its way through PowerShell's output would point at a file that isn't there
 			String text = Files.readString(Path.of(java.net.URI.create(art)));
 			assertTrue(text.equals("old cover") || text.equals("new cover"), text);
 		} finally {
 			source.close();
 		}
+	}
+
+	/**
+	 * Starts the helper and polls until it gives the song's cover, which it reads once the song has played 1.5 s. A
+	 * number of polls and not a time limit, so that a slow machine, whose polls take longer, still gets as many.
+	 */
+	private String savedCover(WindowsMediaSource source) throws Exception {
+		String art = startingPoll(source).track().artUrl();
+		for (int polls = 0; polls < 150 && art.isEmpty(); polls++) {
+			Thread.sleep(400);
+			art = source.poll().track().artUrl();
+		}
+		assertFalse(art.isEmpty(), "no cover was saved");
+		return art;
 	}
 
 	/** The reader's folder in a game folder under a Russian and Hebrew user name, in an instance with an emoji in its name. */

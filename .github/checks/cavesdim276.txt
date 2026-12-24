@@ -1,0 +1,98 @@
+# Hide in caves across a dimension change, fix/cavesDimB276. Run it on main's mod and on the branch's (the same version
+# both times) and compare the pictures (the script comes from --ref, as main doesn't have it):
+#   gh workflow run screenshots.yml --ref fix/cavesDimB276 -f version=1.21.11 -f mod_ref=main -f script=.github/checks/cavesdim276.txt
+#   gh workflow run screenshots.yml --ref fix/cavesDimB276 -f version=1.21.11 -f mod_ref=fix/cavesDimB276 -f script=.github/checks/cavesdim276.txt
+# Worth a run with -f version=26.4 too.
+#
+# Hide in caves on, the Record card on, at night. Everything is built at fixed places high over 0,0 so the way back
+# from the Nether can name them: a stone floor at y 200 and a 13 x 13 stone roof at y 204 over its middle (standing in
+# the middle, the head is 7 blocks in from the roof's edge: sky light 8, between the 6 that hides and the 9 that shows
+# again), and a sealed stone room at x 30 (sky light 0). Look at the top bar and the Record card: Hide in caves hides
+# them with the lyrics, and they show whatever the roof covers of the sky. No hook command logs whether the lyrics are
+# hidden, so the pictures are the proof.
+#
+# A (what J73 suspected): under the roof, to the Nether, back under the roof.
+#   cd-a-roof: lyrics, top bar and Record card show (both: sky light 8 from open sky is not a cave).
+#   cd-a-nether: they show in the Nether (both; Hide in caves never hides where there is no sky light).
+#   cd-a-back: they show again (both): with Hide in caves on the Nether never asks the cave question, so it can't
+#   leave a "cave" answer behind. Not a bug on its own.
+# B (the real one): from the sealed room, to the Nether, back under the roof.
+#   cd-b-room: nothing shows (both).
+#   cd-b-nether: they show in the Nether (both).
+#   cd-b-back: branch: lyrics, top bar and Record card show (the same spot as cd-a-roof); main: still nothing, the
+#   cave you left the Overworld from is kept until sky light 9 (the same happens coming back from the End to a bed
+#   under a tree, or out of another portal).
+# C (the cave mouth rule, kept): from the sealed room straight to the roof spot, no dimension change.
+#   cd-c-same: nothing shows (both): within one world sky light 8 still counts as the way out of a cave.
+#   cd-c-open: 2 blocks out from under the roof's edge (open sky): everything shows (both).
+
+cmd weather clear
+cmd time set midnight
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+set recordCard true
+set cardLyrics true
+set hideInCaves true
+cmd tp @p 0.5 201 0.5
+sleep 6
+cmd fill -9 200 -9 9 200 9 minecraft:stone
+cmd fill -6 204 -6 6 204 6 minecraft:stone
+cmd fill 27 200 -3 33 205 3 minecraft:stone hollow
+sleep 3
+
+# A: under the roof, the Nether, back under the roof
+cmd tp @p 0.5 201 0.5
+look 0 -20
+sleep 3
+seek 21
+sleep 2
+shot cd-a-roof
+cmd execute as @p in minecraft:the_nether run tp @s 0.5 140 0.5
+sleep 8
+look 0 -20
+seek 21
+sleep 2
+shot cd-a-nether
+cmd execute as @p in minecraft:overworld run tp @s 0.5 201 0.5
+sleep 6
+look 0 -20
+seek 21
+sleep 2
+shot cd-a-back
+
+# B: the sealed room, the Nether, back under the roof
+cmd tp @p 30.5 201 0.5
+sleep 3
+look 0 -20
+seek 21
+sleep 2
+shot cd-b-room
+cmd execute as @p in minecraft:the_nether run tp @s 0.5 140 0.5
+sleep 8
+look 0 -20
+seek 21
+sleep 2
+shot cd-b-nether
+cmd execute as @p in minecraft:overworld run tp @s 0.5 201 0.5
+sleep 6
+look 0 -20
+seek 21
+sleep 2
+shot cd-b-back
+
+# C: the sealed room straight to the roof spot (one world), then out into the open
+cmd tp @p 30.5 201 0.5
+sleep 3
+cmd tp @p 0.5 201 0.5
+sleep 3
+look 0 -20
+seek 21
+sleep 2
+shot cd-c-same
+cmd tp @p 0.5 201 8.5
+sleep 3
+look 0 -20
+seek 21
+sleep 2
+shot cd-c-open
+set hideInCaves false

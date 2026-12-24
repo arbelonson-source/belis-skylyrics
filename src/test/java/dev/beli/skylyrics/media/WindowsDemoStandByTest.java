@@ -37,9 +37,10 @@ class WindowsDemoStandByTest {
 		// Writes down every question it is asked, and answers each with one playing song
 		String body = "echo $$ > '" + pidFile + "'; printf '{\"ready\":true}\\n'; while read n cmd rest; do echo \"$cmd\" >> '" + asked
 				+ "'; printf '{\"seq\":%s,\"ok\":true,\"sessions\":[{\"index\":0,\"id\":\"Spotify.exe\",\"title\":\"Song\",\"status\":\"Playing\","
-				+ "\"positionMs\":1000,\"startMs\":0,\"endMs\":200000,\"updatedMs\":0}]}\\n' \"$n\"; done";
+				+ "\"positionMs\":1000,\"startMs\":0,\"endMs\":200000,\"updatedMs\":0},"
+				+ "{\"index\":1,\"id\":\"MSEdge\",\"title\":\"Other song\",\"status\":\"Playing\"}]}\\n' \"$n\"; done";
 		AtomicInteger starts = new AtomicInteger();
-		WindowsMediaSource windows = new WindowsMediaSource(() -> "", dir.resolve("windows"), (script, covers) -> {
+		WindowsMediaSource windows = new WindowsMediaSource(() -> "spotify", dir.resolve("windows"), (script, covers) -> {
 			starts.incrementAndGet();
 			return List.of("/bin/sh", "-c", body);
 		}, 20_000, 5_000);
@@ -77,6 +78,7 @@ class WindowsDemoStandByTest {
 			runPolls(tracker, polls, 2);
 			awaitTitle(tracker, "Song");
 			assertEquals("Song", tracker.track().title(), "the player is read again once the demo is off");
+			assertEquals("Spotify", tracker.sourceName(), "Music Status follows the selected player again");
 			assertEquals(2, starts.get(), "by a fresh helper");
 		} finally {
 			tracker.shutdown();

@@ -1,0 +1,255 @@
+# Frame time with and without SkyLyrics' drawing, look by look (J25, batch 269). The baseline is the test hook's
+# `skipdraw on`: the mod stays on (Lyrics on, song read, ticks run) but every drawing entry point is skipped (sky, world
+# words, HUD words, bar, Record card, hat, crosshair, F3 bookkeeping...; the list is dev/SkipDraw.java). That is closer to
+# "no SkyLyrics" than frames289's "Lyrics off", which still runs much of the mod.
+# Each look is measured in three pairs, in the order base/mod, mod/base, base/mod, so a runner that slowly speeds up or
+# slows down adds about as much to the baselines as to the mod's runs; read the median of the three (mod - base)
+# differences per look, not one pair. The lines are
+#   FRAMES label=<look>-<base|mod>-<n> frames=<n> avg_ms=<x> p95_ms=<y> max_ms=<z> p50_ms=<m> p99_ms=<w>
+# in latest.log of the check-<version> artifact, and listed under "frame times" on the run page. p50 is the steady cost;
+# p99 and max show spikes (World layout's block lookups, long words). The virtual screen draws in software (llvmpipe), so
+# these are a CPU's numbers: compare them only within one run.
+# Pictures: frametime-ab-<look> after each look's measurements (the look, drawn), and frametime-ab-skipped once with
+# skipdraw on (the sky and words gone, the game's own crosshair).
+# Run it (the hook commands are in this branch; main without them only logs "unknown command skipdraw"):
+#   gh workflow run screenshots.yml -R arbelonson-source/belis-skylyrics --ref dev/frameAbB269 -f version=1.21.11 -f script=.github/checks/frametime-ab.txt
+# and the same with -f version=26.4.
+
+cmd weather clear
+cmd time set midnight
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+uncap
+guiscale 2
+skipdraw off
+set enabled true
+set layout WORLD
+set placement SKY
+set sky AURORA
+set glow 0
+set twoTone false
+set worldLeave SHRINK
+set effects AUTO
+set recordCard false
+look 0 0
+# Warm up in the default look
+sleep 10
+
+# The baseline, seen once: nothing of SkyLyrics drawn
+skipdraw on
+seek 5
+sleep 3
+shot frametime-ab-skipped
+skipdraw off
+
+
+# World layout, the default look (Aurora sky, no glow, no Record card)
+set twoTone false
+set glow 0
+set worldLeave SHRINK
+set layout WORLD
+skipdraw on
+seek 5
+sleep 3
+frames world-base-1 15
+wait FRAMES label=world-base-1
+skipdraw off
+seek 5
+sleep 3
+frames world-mod-1 15
+wait FRAMES label=world-mod-1
+skipdraw off
+seek 5
+sleep 3
+frames world-mod-2 15
+wait FRAMES label=world-mod-2
+skipdraw on
+seek 5
+sleep 3
+frames world-base-2 15
+wait FRAMES label=world-base-2
+skipdraw on
+seek 5
+sleep 3
+frames world-base-3 15
+wait FRAMES label=world-base-3
+skipdraw off
+seek 5
+sleep 3
+frames world-mod-3 15
+wait FRAMES label=world-mod-3
+skipdraw off
+seek 5
+sleep 3
+shot frametime-ab-world
+
+# Lines layout
+set twoTone false
+set glow 0
+set worldLeave SHRINK
+set layout LINES
+skipdraw on
+seek 5
+sleep 3
+frames lines-base-1 15
+wait FRAMES label=lines-base-1
+skipdraw off
+seek 5
+sleep 3
+frames lines-mod-1 15
+wait FRAMES label=lines-mod-1
+skipdraw off
+seek 5
+sleep 3
+frames lines-mod-2 15
+wait FRAMES label=lines-mod-2
+skipdraw on
+seek 5
+sleep 3
+frames lines-base-2 15
+wait FRAMES label=lines-base-2
+skipdraw on
+seek 5
+sleep 3
+frames lines-base-3 15
+wait FRAMES label=lines-base-3
+skipdraw off
+seek 5
+sleep 3
+frames lines-mod-3 15
+wait FRAMES label=lines-mod-3
+skipdraw off
+seek 5
+sleep 3
+shot frametime-ab-lines
+
+# Arc layout
+set twoTone false
+set glow 0
+set worldLeave SHRINK
+set layout ARC
+skipdraw on
+seek 5
+sleep 3
+frames arc-base-1 15
+wait FRAMES label=arc-base-1
+skipdraw off
+seek 5
+sleep 3
+frames arc-mod-1 15
+wait FRAMES label=arc-mod-1
+skipdraw off
+seek 5
+sleep 3
+frames arc-mod-2 15
+wait FRAMES label=arc-mod-2
+skipdraw on
+seek 5
+sleep 3
+frames arc-base-2 15
+wait FRAMES label=arc-base-2
+skipdraw on
+seek 5
+sleep 3
+frames arc-base-3 15
+wait FRAMES label=arc-base-3
+skipdraw off
+seek 5
+sleep 3
+frames arc-mod-3 15
+wait FRAMES label=arc-mod-3
+skipdraw off
+seek 5
+sleep 3
+shot frametime-ab-arc
+
+# Lines with Two-tone and Glow 1 (two-tone misses the style cache; glow draws whole extra copies)
+set twoTone false
+set glow 0
+set worldLeave SHRINK
+set layout LINES
+set twoTone true
+set glow 1
+skipdraw on
+seek 5
+sleep 3
+frames twotone-glow-base-1 15
+wait FRAMES label=twotone-glow-base-1
+skipdraw off
+seek 5
+sleep 3
+frames twotone-glow-mod-1 15
+wait FRAMES label=twotone-glow-mod-1
+skipdraw off
+seek 5
+sleep 3
+frames twotone-glow-mod-2 15
+wait FRAMES label=twotone-glow-mod-2
+skipdraw on
+seek 5
+sleep 3
+frames twotone-glow-base-2 15
+wait FRAMES label=twotone-glow-base-2
+skipdraw on
+seek 5
+sleep 3
+frames twotone-glow-base-3 15
+wait FRAMES label=twotone-glow-base-3
+skipdraw off
+seek 5
+sleep 3
+frames twotone-glow-mod-3 15
+wait FRAMES label=twotone-glow-mod-3
+skipdraw off
+seek 5
+sleep 3
+shot frametime-ab-twotone-glow
+
+# World layout with the Dissolve leave (one draw per letter while a word goes)
+set twoTone false
+set glow 0
+set worldLeave SHRINK
+set layout WORLD
+set worldLeave DISSOLVE
+skipdraw on
+seek 5
+sleep 3
+frames dissolve-base-1 15
+wait FRAMES label=dissolve-base-1
+skipdraw off
+seek 5
+sleep 3
+frames dissolve-mod-1 15
+wait FRAMES label=dissolve-mod-1
+skipdraw off
+seek 5
+sleep 3
+frames dissolve-mod-2 15
+wait FRAMES label=dissolve-mod-2
+skipdraw on
+seek 5
+sleep 3
+frames dissolve-base-2 15
+wait FRAMES label=dissolve-base-2
+skipdraw on
+seek 5
+sleep 3
+frames dissolve-base-3 15
+wait FRAMES label=dissolve-base-3
+skipdraw off
+seek 5
+sleep 3
+frames dissolve-mod-3 15
+wait FRAMES label=dissolve-mod-3
+skipdraw off
+seek 5
+sleep 3
+shot frametime-ab-dissolve
+
+# Back to the default look
+skipdraw off
+set layout WORLD
+set twoTone false
+set glow 0
+set worldLeave SHRINK
+guiscale 0

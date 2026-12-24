@@ -101,6 +101,11 @@ final class WorldWords {
 	private static final float CUT_OWN = 0.1f;
 	/** After a jump in the song, at most this many of the skipped pieces are spawned (the latest ones). */
 	static final int CATCH_UP = 2;
+	/**
+	 * As the words show again after hiding, at most this many of those owed are placed a frame (each placing looks up
+	 * blocks), so a long line kept whole comes up over a few frames instead of in one long one.
+	 */
+	static final int RETURN_STEP = 3;
 	/** Once its words are over, a card fades out over this many seconds by default (the setting). */
 	static final float FADE = 1.2f;
 	/** ...and in the first of these seconds it pales towards a soft white, by this much, so it fades into the sky like a ghost
@@ -228,12 +233,17 @@ final class WorldWords {
 		/** When separation found no free way for it (boxed in on both sides), and where it and the eye were then; -1 if not. */
 		long blockedAt = -1;
 		Vec3 blockedPos = Vec3.ZERO, blockedEye = Vec3.ZERO;
+		/** The 50 ms step in which separation last looked for blocks in its way, so it looks at most once a step. */
+		long lookedStep = Long.MIN_VALUE;
+		/** Its patch of sky for separation, filled again each frame (see {@link #footprint(float[], double, double, double, float, float, float)}). */
+		final float[] print = new float[4];
 		final float nod, lean, size;
 		/** The way the card faces, turned along with you while you travel. */
 		float face;
 		/** How many degrees of tilt were clipped at {@link #SWING_PITCH}, given back when you tilt the other way. */
 		float clip;
-		final long born;
+		/** When it went up; a card that waited undrawn ({@link #waiting}) goes up when it is first drawn. */
+		long born;
 		long goneAt = -1;
 		/** The colour it had when it started fading, kept so the next line's colour never washes over it, or -1. */
 		int goneRgb = -1;
@@ -251,6 +261,8 @@ final class WorldWords {
 		float lift = 1;
 		/** Part of a right-to-left line (Hebrew, Arabic), so it slides in from the right. */
 		boolean rtl;
+		/** Placed while catching up after the lyrics were hidden: not drawn until every word owed is placed (see {@link #update}). */
+		boolean waiting;
 		/** Where it's been nudged to, out of another word's way, and how far along it has glided there so far. */
 		Vec3 slide = Vec3.ZERO, slid = Vec3.ZERO;
 		/** When you last hit it, which way it was knocked, and how far and which way it spins. */
@@ -268,6 +280,10 @@ final class WorldWords {
 		private int faceRgb, haloRgb;
 		/** Its whole word in the style of each kind of copy ({@link #SHADOW}, {@link #HALO}, {@link #FACE}), as last drawn. */
 		private final @Nullable Run[] runs = new Run[3];
+		/** While its word is split up (dissolving or typing in): the part starting at each letter, for each kind of copy, as last drawn. */
+		private final @Nullable Run[][] parts = new Run[3][];
+		/** How much of each of its letters shows this frame while it dissolves or types in (see {@link #letterFades}), or null. */
+		private float @Nullable [] fades;
 
 		Style faceStyle(Style base, int rgb) {
 			if (faceStyle == null || base != faceBase || rgb != faceRgb) {
@@ -290,7 +306,16 @@ final class WorldWords {
 		/** Letters {@code from} to {@code to} in {@code style}: the kept run when that is the whole word, else a new one. */
 		Run run(int kind, int from, int to, Style style) {
 			if (from != 0 || to != display.cps().length) {
-				return new Run(display, from, to, style); // dissolving or typing in: the word is split up
+				// Dissolving or typing in: the word is split up, the same way for many frames in a row
+				Run[] split = parts[kind];
+				if (split == null) {
+					parts[kind] = split = new Run[display.cps().length];
+				}
+				Run part = split[from];
+				if (part == null || part.to() != to || part.style() != style) {
+					split[from] = part = new Run(display, from, to, style);
+				}
+				return part;
 			}
 			Run kept = runs[kind];
 			if (kept == null || kept.style() != style) {
@@ -345,6 +370,14 @@ final class WorldWords {
 	private final int[] recent = {-1, -1};
 	private int line = Integer.MIN_VALUE;
 	private int spawned;
+	/** Whether the words are drawn this frame (see {@link #visible}). */
+	private boolean visible = true;
+	/** Whether pieces of the line are due but unplaced since a hidden frame, still to come up as the words show again. */
+	private boolean unplaced;
+	/** Whether the words being placed now are owed since the lyrics were hidden, so they wait undrawn ({@link Card#waiting}). */
+	private boolean catching;
+	/** Whether some card is still waiting to be drawn. */
+	private boolean waiting;
 	/** Pieces read left to right in rows (the Flowing line setting) instead of scattering. */
 	private boolean flow;
 	private boolean hold = true;
@@ -392,6 +425,8 @@ final class WorldWords {
 	private float rise = 1;
 	/** The line as given, to notice when it changes, and in capitals as shown. */
 	private @Nullable String lineRaw, lineText;
+	/** {@link #lineText}'s code points, taken once per line: every piece is cut out of them. */
+	private int[] lineCps = new int[0];
 	/** Whether new lines are written in capitals; a change shows from the next line on. */
 	private boolean capitals;
 	private List<int[]> lineChunks = List.of();
@@ -490,10 +525,12 @@ final class WorldWords {
 		spawned = 0;
 		lineRaw = null;
 		lineText = null;
+		lineCps = new int[0];
 		sentence = null;
 		last = null;
 		earlier.clear();
 		recent[0] = recent[1] = -1;
+		unplaced = false;
 	}
 
 	/** A piece's place in a stretch of the line that reads against its direction: none, first, in the middle, last. */
@@ -547,9 +584,9 @@ final class WorldWords {
 	}
 
 	/** Half the width, in text units times size, a piece will have: what a reversed stretch is measured with. */
-	private float nominalHalf(String text, List<int[]> chunks, int k, Font font, Style style) {
+	private float nominalHalf(List<int[]> chunks, int k, Font font, Style style) {
 		int[] c = chunks.get(k);
-		Display d = Display.of(new String(text.codePoints().toArray(), c[0], c[1] - c[0]), lineRtl);
+		Display d = Display.of(new String(lineCps, c[0], c[1] - c[0]), lineRtl);
 		float[] at = widths(d, font, style);
 		// spawn needs the same widths for this piece: keep them
 		lineDisplay[k] = d;
@@ -560,7 +597,7 @@ final class WorldWords {
 				letters++;
 			}
 		}
-		float size = SIZE * sizeFor(letters, 0.5f) * (big && bigPiece == k ? BIG : 1);
+		float size = SIZE * sizeFor(letters, 0.5f) * boost(big, bigPiece, k);
 		return at[at.length - 1] * size / 2;
 	}
 
@@ -815,7 +852,11 @@ final class WorldWords {
 
 	/**
 	 * Which piece of a line is drawn big, so each line has one word that stands out like a sung highlight: any piece
-	 * but the first with a few letters, picked by {@code roll} (0 to 1). Lines of fewer than three pieces have none.
+	 * but the first with a longer word in it (more than {@link #SHORT_WORD} letters; two little words travelling together,
+	 * like "in the", never count; a word's vowel signs count as letters), or for Chinese, Japanese and Korean a few
+	 * characters, picked by {@code roll} (0 to 1). Hebrew and Arabic write no short vowels, so there a word of
+	 * {@link #SHORT_WORD} letters standing alone as its piece counts too ("ירח", "قمر"), but never in a pair ("אל ההר").
+	 * Lines of fewer than three pieces have none.
 	 */
 	static int bigPiece(String text, List<int[]> chunks, float roll) {
 		if (chunks.size() < 3) {
@@ -824,17 +865,66 @@ final class WorldWords {
 		int[] cps = text.codePoints().toArray();
 		List<Integer> fits = new ArrayList<>();
 		for (int i = 1; i < chunks.size(); i++) {
-			int letters = 0;
+			int letters = 0, word = 0, longest = 0;
+			boolean cjk = false, abjad = false, pair = false;
 			for (int c = chunks.get(i)[0]; c < chunks.get(i)[1]; c++) {
-				if (Character.isLetterOrDigit(cps[c])) {
+				// A Hangul block is a whole syllable, so Korean counts like Chinese and Japanese
+				cjk |= cjk(cps[c]) || Character.UnicodeScript.of(cps[c]) == Character.UnicodeScript.HANGUL;
+				abjad |= abjad(cps[c]);
+				if (cps[c] == ' ') {
+					word = 0;
+					pair = true;
+				} else if (Character.isLetterOrDigit(cps[c])) {
 					letters++;
+					longest = Math.max(longest, ++word);
+				} else if (sign(cps[c])) {
+					longest = Math.max(longest, ++word);
 				}
 			}
-			if (letters >= SHORT_LETTERS && letters <= BIG_MAX_LETTERS) {
+			boolean longer = cjk ? letters >= SHORT_LETTERS : longest > SHORT_WORD || abjad && !pair && longest >= SHORT_WORD;
+			if (longer && letters <= BIG_MAX_LETTERS) {
 				fits.add(i);
 			}
 		}
 		return fits.isEmpty() ? -1 : fits.get(Math.min((int) (roll * fits.size()), fits.size() - 1));
+	}
+
+	/** A letter of a script written without its short vowels (Hebrew, Arabic, Syriac), whose three-letter words are whole words. */
+	private static boolean abjad(int cp) {
+		return switch (Character.UnicodeScript.of(cp)) {
+			case HEBREW, ARABIC, SYRIAC -> Character.isLetter(cp);
+			default -> false;
+		};
+	}
+
+	/**
+	 * A vowel sign, virama or other mark of a script's own (Hindi "ि", "्", "ं"): part of how long a word is, as a letter
+	 * is. A mark that takes room of its own counts in any script; one drawn on a letter only in the Indic scripts, where
+	 * it is part of the syllable. Marks shared by every script (a Latin accent typed apart from its letter) and Hebrew,
+	 * Arabic or Thai points above and below a letter ("שֶׁל" is still a little word) don't count.
+	 */
+	private static boolean sign(int cp) {
+		int type = Character.getType(cp);
+		Character.UnicodeScript script = Character.UnicodeScript.of(cp);
+		if (script == Character.UnicodeScript.INHERITED || script == Character.UnicodeScript.COMMON) {
+			return false;
+		}
+		return type == Character.COMBINING_SPACING_MARK || type == Character.NON_SPACING_MARK && indic(script);
+	}
+
+	private static boolean indic(Character.UnicodeScript script) {
+		return switch (script) {
+			case DEVANAGARI, BENGALI, GURMUKHI, GUJARATI, ORIYA, TAMIL, TELUGU, KANNADA, MALAYALAM, SINHALA -> true;
+			default -> false;
+		};
+	}
+
+	/**
+	 * How many times its usual size piece {@code slot} of a line is drawn: {@link #BIG} for the line's big piece while
+	 * One big word is {@code on}, otherwise 1, so with the setting off no word gets bigger than its letters make it.
+	 */
+	static float boost(boolean on, int bigPiece, int slot) {
+		return on && bigPiece >= 0 && slot == bigPiece ? BIG : 1;
 	}
 
 	/** Glows in {@code rgb}, or in the words' own colour when it's -1. */
@@ -1007,6 +1097,7 @@ final class WorldWords {
 	/** A new card goes up, with the white flash if one may begin now ({@link #flashStarts}). */
 	void land(Card card, long now) {
 		card.flashes = flashStarts(now);
+		card.waiting = catching;
 		cards.add(card);
 	}
 
@@ -1099,7 +1190,7 @@ final class WorldWords {
 		lineAt = new float[lineChunks.size()][];
 		for (int k = 0; k < lineHalf.length; k++) {
 			if (lineRuns[k] != RUN_NONE) {
-				lineHalf[k] = nominalHalf(lineText, lineChunks, k, font, style);
+				lineHalf[k] = nominalHalf(lineChunks, k, font, style);
 			}
 		}
 	}
@@ -1114,6 +1205,7 @@ final class WorldWords {
 			line = index;
 			lineRaw = text;
 			lineText = text == null || !capitals ? text : capitals(text);
+			lineCps = lineText == null ? new int[0] : lineText.codePoints().toArray();
 			lineChunks = lineText == null ? List.of() : chunks(lineText);
 			bigPiece = lineText == null ? -1 : bigPiece(lineText, lineChunks, next());
 			lineWidth = Float.NaN;
@@ -1122,6 +1214,7 @@ final class WorldWords {
 			measureLine(font, style);
 			measuredAt = epoch;
 			spawned = 0;
+			unplaced = false;
 			startsOver(() -> "other: a new lyric line");
 			last = sentence;
 			sentence = null;
@@ -1140,17 +1233,76 @@ final class WorldWords {
 		while (due < lineChunks.size() && lineChunks.get(due)[0] <= sungChars) {
 			due++;
 		}
-		spawned = skipTo(spawned, due, fresh, over);
-		for (; spawned < due; spawned++) {
+		if (!visible) {
+			// Nothing is drawn (F1, Hide in caves, a screen open...): no word is placed, as placing one costs block lookups.
+			// The line goes on being followed, so the earlier words still leave as they would, and showing the words again
+			// places those still up in a run that never hid (see resumeFrom). A line that turns up half sung skips ahead
+			// as a shown one would, so it still catches up by CATCH_UP: the lyrics fade in from nothing, and whether their
+			// first frames count as hidden (a fast machine, a low opacity) must not change how many words pop up
+			if (fresh) {
+				spawned = skipTo(spawned, due, true, over);
+			}
+			if (due > spawned) {
+				unplaced = true;
+				if (!hold) {
+					letGo(now);
+				}
+				trim(Math.min(due - spawned, maxCards), now);
+			}
+			if (lineText == null || over) {
+				letGo(now);
+			}
+			expire(camera.position(), now);
+			return;
+		}
+		spawned = unplaced ? resumeFrom(spawned, due, over, !hold ? 1 : flow ? Integer.MAX_VALUE : maxCards)
+				: skipTo(spawned, due, fresh, over);
+		// Words owed since the lyrics were hidden are placed RETURN_STEP a frame, in order, so a long line kept whole doesn't
+		// place them all in one long frame. Each frame they are owed resumeFrom runs again, so a line that ends or moves on
+		// meanwhile drops them as it would have on the frame the lyrics showed again. They wait undrawn and come up together
+		// once all are placed: a flowing line that starts over on a new row meanwhile never shows the row it left
+		int until = unplaced ? Math.min(due, spawned + RETURN_STEP) : due;
+		catching = unplaced;
+		unplaced = until < due;
+		for (; spawned < until; spawned++) {
 			if (!hold) {
 				letGo(now);
 			}
 			spawn(lineChunks.get(spawned), centre(fixedYaw, fixedPitch, camera.yRot(), camera.xRot(), gliding), camera, level, font, style, now);
 		}
+		waiting |= catching;
+		catching = false;
 		if (lineText == null || over) {
 			letGo(now);
 		}
+		if (waiting && !unplaced) {
+			waiting = false;
+			boolean flash = false;
+			for (Card c : cards) {
+				flash |= c.waiting && c.flashes;
+			}
+			// Owed words the line let go of before they came up (it moved on, ended or jumped back, or a flowing line started
+			// over) are dropped unseen: drawn now they would only fade in to fade straight out, a stale line flashing up
+			cards.removeIf(WorldWords::leftUnseen);
+			for (Card c : cards) {
+				if (c.waiting) {
+					// Its arrival (the fade in, pop, slide or drop) starts now that it is drawn, and all of them arrive
+					// together, with one flash if the first placed got one
+					c.waiting = false;
+					c.born = now;
+					c.flashes = flash;
+				}
+			}
+			if (flash) {
+				flashAt = now;
+			}
+		}
 		expire(camera.position(), now);
+	}
+
+	/** Whether a card still waiting to be drawn ({@link Card#waiting}) was let go or cut meanwhile, so it is never drawn. */
+	private static boolean leftUnseen(Card c) {
+		return c.waiting && (c.goneAt >= 0 || c.cutAt >= 0);
 	}
 
 	/** Minecraft's Notification Display Time, which a song's title in the World stays up for {@link #TITLE_HOLD} times. */
@@ -1188,6 +1340,24 @@ final class WorldWords {
 			return Math.max(spawned, due);
 		}
 		return due - spawned > CATCH_UP ? due - CATCH_UP : spawned;
+	}
+
+	/**
+	 * Which piece to spawn from as the words show again after hiding: none if the line is already over (its words would
+	 * only flash), otherwise the last {@code keep} of those due that a run that never hid would still have up (one when
+	 * each word lets the last go, all of a flowing line kept whole, else the card limit).
+	 */
+	static int resumeFrom(int spawned, int due, boolean over, int keep) {
+		return over ? Math.max(spawned, due) : Math.max(spawned, due - keep);
+	}
+
+	/**
+	 * Whether the words are drawn this frame. While they aren't, {@link #update} places no new word (it only keeps up
+	 * with the line), and once they are again the words still due are placed, {@link #RETURN_STEP} a frame, and drawn
+	 * together once all are placed. Call before {@link #update}.
+	 */
+	void visible(boolean on) {
+		visible = on;
 	}
 
 	/** Whether Elytra mode carried the words with you last frame (see {@link #glide}). */
@@ -1451,6 +1621,36 @@ final class WorldWords {
 	/** For tests, which have no level: says whether a card at this spot is inside something solid. */
 	static java.util.function.@Nullable Predicate<Vec3> buriedHook;
 
+	/** A block's say on whether it is solid, by its block coordinates. */
+	interface Solid {
+		boolean at(int x, int y, int z);
+	}
+
+	/**
+	 * For tests, which have no level: says which blocks are solid in place of the level, a block at a time, so a test can
+	 * count the blocks a check looks at ({@link #buriedHook} answers for a whole card instead and wins over this).
+	 */
+	static @Nullable Solid solidHook;
+
+	/**
+	 * For tests: checks every spot the way it was before blocks were asked once (every half block, and a spot clearReach
+	 * found clear checked again), so a test can place the same words both ways, on the version it runs on, and compare.
+	 */
+	static boolean recheckHook;
+
+	/**
+	 * For tests: when set, counts how each word found buried on the way in was placed: [0] lifted clear, [1] lifted clear
+	 * after passing a place only crowded, [2] on a crowded place, [3] below the view. Places nothing differently.
+	 */
+	static int @Nullable [] liftHook;
+
+	private static void countLift(int what) {
+		int[] counts = liftHook;
+		if (counts != null) {
+			counts[what]++;
+		}
+	}
+
 	private static java.util.function.ToDoubleFunction<String> measurer(Font font, Style style) {
 		java.util.function.ToDoubleFunction<String> hook = measureHook;
 		return hook != null ? hook : text -> LyricsFont.width(font, style, text);
@@ -1485,8 +1685,12 @@ final class WorldWords {
 		return at;
 	}
 
-	/** Lines up to this many letters measure every prefix whole, exactly as the game would; longer ones add up letters. */
-	private static final int WHOLE_PREFIXES = 400;
+	/**
+	 * Pieces up to this many letters measure every prefix whole, exactly as the game would; longer ones add up letters,
+	 * which is the same sum the game makes unless a formatting code ('§') sits in them. Kept small: measuring every
+	 * prefix costs the square of the length, and a 300-letter word with no spaces made the game stutter.
+	 */
+	private static final int WHOLE_PREFIXES = 32;
 
 	/**
 	 * Yaw and pitch new words gather round: where you look, or with a fixed direction that way, a little above the
@@ -1505,7 +1709,7 @@ final class WorldWords {
 
 	private void spawn(int[] chunk, float[] centre, Camera camera, @Nullable ClientLevel level, Font font, Style style,
 			long now) {
-		String piece = new String(lineText.codePoints().toArray(), chunk[0], chunk[1] - chunk[0]);
+		String piece = new String(lineCps, chunk[0], chunk[1] - chunk[0]);
 		int slot = lineChunks.indexOf(chunk);
 		Display d;
 		float[] at;
@@ -1531,7 +1735,7 @@ final class WorldWords {
 			// stretch's words fill that room and its last one doesn't stick out of it
 			roll = 0.5f;
 		}
-		float size = SIZE * sizeFor(letters, roll) * (big && bigPiece >= 0 && slot == bigPiece ? BIG : 1);
+		float size = SIZE * sizeFor(letters, roll) * boost(big, bigPiece, slot);
 		Vec3 eye = camera.position();
 		// Where the other cards are, as seen from here: yaw, pitch and half width/height, in degrees
 		List<float[]> taken = new ArrayList<>(cards.size());
@@ -1599,7 +1803,11 @@ final class WorldWords {
 			pos = eye.add(dir.scale(distance));
 			halfW = w;
 			halfH = h;
-			if (buried(level, pos, dir, w * shrink, h * shrink)) {
+			// A spot clearReach brought the card in to was found clear there already, at the same size unless rounding says
+			// otherwise; only the spot it could not leave (blocked straight away) is still to be checked
+			boolean stuck = !recheckHook && distance > CLOSEST && w * distance / meant == w * shrink && h * distance / meant == h * shrink ? false
+					: buried(level, pos, dir, w * shrink, h * shrink);
+			if (stuck) {
 				if (sentence != null && (sentence != before || sentence.pieces <= 1)) {
 					// The line began with no clear place (a tunnel, a wall): it keeps lifting, it never starts over
 					sentence.startedBuried = true;
@@ -1653,19 +1861,25 @@ final class WorldWords {
 					if (crowding(yawOf(to), pitchOf(to), halfAngle(w, Math.sqrt(to.x * to.x + to.z * to.z)), halfAngle(h, to.length()), words) == 0) {
 						pos = lifted;
 						shrink = 1;
+						// Checked clear just above
+						stuck = false;
+						countLift(roomy == null ? 0 : 1);
 						break;
 					}
 					if (roomy == null) {
 						roomy = lifted;
 					}
 				}
-				if (roomy != null && buried(level, pos, dir, w * shrink, h * shrink)) {
+				// Still where it was brought in to and found buried there, unless it was lifted clear
+				if (roomy != null && (recheckHook ? buried(level, pos, dir, w * shrink, h * shrink) : stuck)) {
 					// Only crowded places are in sight: better on top of another word (which makes way) than inside the roof
 					pos = roomy;
 					shrink = 1;
-				} else if (offView != null && pos.y > eye.y && buried(level, pos, dir, w * shrink, h * shrink)) {
+					countLift(2);
+				} else if (offView != null && pos.y > eye.y && (recheckHook ? buried(level, pos, dir, w * shrink, h * shrink) : stuck)) {
 					pos = offView;
 					shrink = 1;
+					countLift(3);
 				}
 			}
 			break;
@@ -1692,7 +1906,12 @@ final class WorldWords {
 		int nth = lineChunks.indexOf(chunk);
 		card.along = nth < 0 || lineChunks.size() < 2 ? 0 : nth / (float) (lineChunks.size() - 1);
 		land(card, now);
-		int kept = 0;
+		trim(0, now);
+	}
+
+	/** Lets go of the cards past the card limit, with room left for {@code coming} newer ones still to be placed. */
+	private void trim(int coming, long now) {
+		int kept = coming;
 		for (int k = cards.size() - 1; k >= 0; k--) {
 			Card c = cards.get(k);
 			// A flowing line kept whole stays whole, however long, and goes all together when the next one starts
@@ -2135,19 +2354,39 @@ final class WorldWords {
 		if (hook != null) {
 			return hook.test(pos);
 		}
-		if (level == null) {
+		Solid solid = solidHook;
+		if (level == null && solid == null) {
 			return false;
 		}
 		double flat = Math.sqrt(dir.x * dir.x + dir.z * dir.z);
-		Vec3 right = flat < 1e-4 ? new Vec3(1, 0, 0) : new Vec3(-dir.z / flat, 0, dir.x / flat);
+		double rightX = flat < 1e-4 ? 1 : -dir.z / flat, rightZ = flat < 1e-4 ? 0 : dir.x / flat;
 		// A tilted word dips a corner, so keep a little room under and over it
 		halfH += BURY_STEP / 2;
-		// Check every half block across the face, so a step or a fence post between the corners still counts
-		int across = Math.max(1, Mth.ceil(halfW / BURY_STEP)), down = Math.max(1, Mth.ceil(halfH / BURY_STEP));
+		// Check every half block across the face, so a step or a fence post between the corners still counts. A card with
+		// no width (the line of sight) is one column, not three on the same spot.
+		boolean once = !recheckHook;
+		int across = halfW == 0 && once ? 0 : Math.max(1, Mth.ceil(halfW / BURY_STEP)), down = Math.max(1, Mth.ceil(halfH / BURY_STEP));
+		// Half a block apart, neighbouring spots often fall in the same block: each block is asked once. Across the face the
+		// blocks only ever step one way, and each row is at the same height in every column, so a column in the same block
+		// column as the one before asks nothing new, nor a spot in the same block as the one under it.
+		BlockPos.MutableBlockPos at = level != null && solid == null ? new BlockPos.MutableBlockPos() : null;
+		int lastX = 0, lastZ = 0;
 		for (int i = -across; i <= across; i++) {
+			double side = across == 0 ? 0 : i * halfW / across;
+			int x = Mth.floor(pos.x + rightX * side), z = Mth.floor(pos.z + rightZ * side);
+			if (once && i > -across && x == lastX && z == lastZ) {
+				continue;
+			}
+			lastX = x;
+			lastZ = z;
+			int lastY = 0;
 			for (int j = -down; j <= down; j++) {
-				BlockPos at = BlockPos.containing(pos.add(right.scale(i * halfW / across)).add(0, j * halfH / down, 0));
-				if (!level.getBlockState(at).getCollisionShape(level, at).isEmpty()) {
+				int y = Mth.floor(pos.y + j * halfH / down);
+				if (once && j > -down && y == lastY) {
+					continue;
+				}
+				lastY = y;
+				if (solid != null ? solid.at(x, y, z) : !level.getBlockState(at.set(x, y, z)).getCollisionShape(level, at).isEmpty()) {
 					return true;
 				}
 			}
@@ -2622,15 +2861,29 @@ final class WorldWords {
 	 * The width is in yaw, which a card high up in the sky spans more of than one on the horizon.
 	 */
 	static float[] footprint(Vec3 to, float risen, float halfWidth, float halfHeight) {
-		Vec3 now = to.add(0, risen, 0);
-		float from = pitchOf(to), at = pitchOf(now);
-		double far = to.length();
-		double flat = Math.sqrt(to.x * to.x + to.z * to.z);
-		return new float[] {yawOf(to), (from + at) / 2, halfAngle(halfWidth, flat), halfAngle(halfHeight, far) + Math.abs(from - at) / 2};
+		return footprint(new float[4], to.x, to.y, to.z, risen, halfWidth, halfHeight);
 	}
 
-	/** Scratch lists for {@link #separate}: filled and read inside one call, never kept (render thread only). */
-	private final List<float[]> nudgeSeen = new ArrayList<>();
+	/** {@link #footprint(Vec3, float, float, float)} for a card at (x, y, z) from the eye, written into {@code out}: nothing new per frame. */
+	static float[] footprint(float[] out, double x, double y, double z, float risen, float halfWidth, float halfHeight) {
+		double far = Math.sqrt(x * x + y * y + z * z), up = y + risen;
+		float from = (float) -Math.toDegrees(Math.asin(Mth.clamp(y / far, -1, 1)));
+		float at = (float) -Math.toDegrees(Math.asin(Mth.clamp(up / Math.sqrt(x * x + up * up + z * z), -1, 1)));
+		out[0] = (float) Math.toDegrees(Math.atan2(-x, z));
+		out[1] = (from + at) / 2;
+		out[2] = halfAngle(halfWidth, Math.sqrt(x * x + z * z));
+		out[3] = halfAngle(halfHeight, far) + Math.abs(from - at) / 2;
+		return out;
+	}
+
+	/** For tests, which have no level: the other players' boxes as {@link #players(ClientLevel, Vec3)} gives them, seen from the eye. */
+	static java.util.function.@Nullable Function<Vec3, List<float[]>> playersHook;
+
+	/**
+	 * Scratch lists for {@link #separate}: filled and read inside one call, never kept (render thread only). The first
+	 * holds what each word keeps clear of: the other players, then (with Slide apart) each word already placed.
+	 */
+	private final List<float[]> nudgeAvoid = new ArrayList<>();
 	private final List<Card> nudgeOrder = new ArrayList<>();
 
 	/**
@@ -2643,9 +2896,16 @@ final class WorldWords {
 		// Players come first and never move, so a word in front of someone glides off them, even as they walk about
 		Minecraft mc = Minecraft.getInstance();
 		ClientLevel level = mc == null ? null : mc.level; // no game in the tests
-		List<float[]> people = avoidPlayers ? players(level, eye) : List.of();
-		List<float[]> seen = nudgeSeen;
-		seen.clear();
+		java.util.function.Function<Vec3, List<float[]>> spots = playersHook;
+		List<float[]> avoid = nudgeAvoid;
+		avoid.clear();
+		if (avoidPlayers) {
+			avoid.addAll(spots != null ? spots.apply(eye) : players(level, eye));
+		}
+		// A word looks for blocks in its way at most once a game tick's worth of time (50 ms), as players() looks for
+		// who is in sight: someone walking through the words would otherwise cost 65 to 175 lookups a word, every frame.
+		// A word pushed again later in the same step waits for the next one, at most a tick later.
+		long step = Math.floorDiv(now, LOOK_STEP_NS);
 		// Words still being sung go first, so a fading word glides out of a new one's way instead of shoving it up the sky
 		List<Card> order = nudgeOrder;
 		order.clear();
@@ -2665,24 +2925,33 @@ final class WorldWords {
 			if (c.fellAt >= 0 || c.cutAt >= 0 || c.goneAt >= 0 && goneAlpha((now - c.goneAt) / 1e9f, fade) < 0.1f) {
 				continue;
 			}
-			Vec3 to = c.pos.add(c.slide).subtract(eye);
-			if (to.length() < 1e-3) {
+			double tx = c.pos.x + c.slide.x - eye.x, ty = c.pos.y + c.slide.y - eye.y, tz = c.pos.z + c.slide.z - eye.z;
+			double far = Math.sqrt(tx * tx + ty * ty + tz * tz);
+			if (far < 1e-3) {
 				continue;
 			}
 			float halfW = c.display.cps().length == 0 ? 0 : c.at[c.at.length - 1] * c.size * wordScale / 2;
-			float[] mine = footprint(to, riseAfter((now - c.born) / 1e9f, rise) * c.lift + leftUp(c, now, 0), halfW, 5 * c.size * wordScale);
-			for (float[] o : join(people, nudge ? seen : List.of())) {
-				float[] move = push(o, mine);
+			float[] mine = footprint(c.print, tx, ty, tz, riseAfter((now - c.born) / 1e9f, rise) * c.lift + leftUp(c, now, 0), halfW, 5 * c.size * wordScale);
+			boolean looked = false;
+			for (int k = 0, n = avoid.size(); k < n; k++) {
+				float[] move = push(avoid.get(k), mine);
 				if (move[0] != 0 || move[1] != 0) {
-					double far = to.length(), flat = Math.sqrt(to.x * to.x + to.z * to.z);
-					// Sideways is across the line of sight, up is straight up; both as far as the angles ask at that distance
-					Vec3 side = sideStep(to, move[0]);
-					Vec3 up = new Vec3(0, far * Math.tan(-move[1] * DEG), 0);
-					Vec3 dir = to.normalize();
 					Vec3 here = c.pos.add(c.slide);
 					if (stillBlocked(c.blockedAt, c.blockedPos, c.blockedEye, now, here, eye)) {
 						continue; // boxed in a moment ago and nothing moved: skip the block lookups
 					}
+					if (c.lookedStep == step && !looked) {
+						continue; // looked earlier in this step: it moves in the next one
+					}
+					looked = true;
+					c.lookedStep = step;
+					// Seen from where the word stood at the start of the frame, as every push in it is: worked out again from where
+					// an earlier push put it, two opposite sideways pushes no longer cancel and a squeezed word drifts away for good
+					Vec3 to = new Vec3(tx, ty, tz);
+					// Sideways is across the line of sight, up is straight up; both as far as the angles ask at that distance
+					Vec3 side = sideStep(to, move[0]);
+					Vec3 up = new Vec3(0, far * Math.tan(-move[1] * DEG), 0);
+					Vec3 dir = to.normalize();
 					float halfBlocks = c.at[c.at.length - 1] * c.size * wordScale / 2, tall = 5 * c.size * wordScale;
 					if (buried(level, c.pos.add(c.slide).add(side).add(up), dir, halfBlocks, tall)) {
 						// That way is into the ground or a wall: go over the top instead, or stay put
@@ -2702,7 +2971,9 @@ final class WorldWords {
 					mine[1] += move[1];
 				}
 			}
-			seen.add(mine);
+			if (nudge) {
+				avoid.add(mine);
+			}
 		}
 		float ease = glideEase(dt, Calm.motion());
 		for (Card c : cards) {
@@ -2722,6 +2993,9 @@ final class WorldWords {
 	}
 
 	private static final long BLOCKED_NS = 500_000_000L;
+
+	/** How long a game tick takes: a word separation moves looks for blocks in its way at most once in each. */
+	static final long LOOK_STEP_NS = 50_000_000L;
 
 	/** Knocks the nearest word under the crosshair away from you; it spins, squashes and springs back. */
 	private void knockAt(Vec3 eye, Vec3 look, long now) {
@@ -2770,15 +3044,6 @@ final class WorldWords {
 			return 0;
 		}
 		return (float) (Math.exp(-KNOCK_DAMP * seconds) * Math.sin(KNOCK_RATE * seconds));
-	}
-
-	private static List<float[]> join(List<float[]> a, List<float[]> b) {
-		if (a.isEmpty()) {
-			return b;
-		}
-		List<float[]> both = new ArrayList<>(a);
-		both.addAll(b);
-		return both;
 	}
 
 	/**
@@ -2847,19 +3112,21 @@ final class WorldWords {
 	 * @param rgb   the lyrics colour
 	 * @param alpha overall opacity
 	 * @param glow  glow strength from the settings, 0 for none
-	 * @param day   how much it's daytime, 0 to 1; by day the shadow and glow go darker to stand out from the sky
+	 * @param day   how much it's daytime, 0 to 1; by day the shadow and the dark edge go darker to stand out from the sky
+	 * @param glowDay how far toward black the glow goes, 0 to 1: the daylight, but only as far as the words are over the
+	 *              open sky, so under a roof at noon the glow stays light on the dark ceiling, as at night
 	 * @param scale the size setting
 	 * @param light fewer glow copies, of the same total strength, to save frames
 	 */
 	void render(PoseStack pose, SubmitNodeCollector collector, Camera camera, Font.DisplayMode mode, Style style, int rgb, float alpha,
-			float glow, float day, float scale, boolean light, long now) {
+			float glow, float day, float glowDay, float scale, boolean light, long now) {
 		render(pose, (p, x, y, seq, argb, m) -> {
 			//? if >=26.1 {
 			/*collector.submitText(p, x, y, seq, false, m, LightCoordsUtil.FULL_BRIGHT, argb, 0, 0);
 			*///?} else {
 			collector.submitText(p, x, y, seq, false, m, LightTexture.FULL_BRIGHT, argb, 0, 0);
 			//?}
-		}, camera, mode, style, rgb, alpha, glow, day, scale, light, now);
+		}, camera, mode, style, rgb, alpha, glow, day, glowDay, scale, light, now);
 	}
 
 	/** Where the words' letters go: into the world pass, or (under a shader pack) into a {@link ScreenWords} to draw on the HUD. */
@@ -2868,9 +3135,9 @@ final class WorldWords {
 		void text(PoseStack pose, float x, float y, FormattedCharSequence seq, int argb, Font.DisplayMode mode);
 	}
 
-	/** {@link #render(PoseStack, SubmitNodeCollector, Camera, Font.DisplayMode, Style, int, float, float, float, float, boolean, long)} into any {@link Out}. */
+	/** {@link #render(PoseStack, SubmitNodeCollector, Camera, Font.DisplayMode, Style, int, float, float, float, float, float, boolean, long)} into any {@link Out}. */
 	void render(PoseStack pose, Out out, Camera camera, Font.DisplayMode mode, Style style, int rgb, float alpha,
-			float glow, float day, float scale, boolean light, long now) {
+			float glow, float day, float glowDay, float scale, boolean light, long now) {
 		int copies = light ? GLOW_LIGHT : GLOW_COPIES;
 		if (shadowStyle == null || style != shadowBase) {
 			shadowBase = style;
@@ -2891,12 +3158,15 @@ final class WorldWords {
 		boolean noFlash = Calm.hideFlashes();
 		Card sung = null;
 		for (Card c : cards) {
-			if (c.goneAt < 0 && c.cutAt < 0 && !c.title) {
+			if (c.goneAt < 0 && c.cutAt < 0 && !c.title && !c.waiting) {
 				sung = c;
 			}
 		}
 		for (int i = 0; i < cards.size(); i++) {
 			Card c = cards.get(i);
+			if (c.waiting) {
+				continue;
+			}
 			float age = (now - c.born) / 1e9f;
 			float gone = c.goneAt < 0 ? 0 : (now - c.goneAt) / 1e9f;
 			boolean popping = arrival == WorldArrival.POP;
@@ -2953,6 +3223,7 @@ final class WorldWords {
 			float face = seenFromBehind(x, z, c.face) ? c.face + 180 : c.face;
 			int shown = shownLetters(c.display.logical(), flow || !popping, age);
 			float typed = arrival == WorldArrival.TYPE ? age : -1;
+			float[] fades = letterFades(c, melt, typed);
 			int own = c.title ? rgb : toned(rgb, toneRgb, c.along);
 			int colour = c.goneAt < 0 ? mix(own, 0xFFFFFF, landingFlash(c.flashes, age) * flashing)
 					: paled(keptColour(c, own), gone);
@@ -2970,23 +3241,23 @@ final class WorldWords {
 			if (!soft) {
 				// A fading card loses its shadow sooner, so it melts into the sky instead of leaving a dark smudge
 				float shade = a * shadowOpacity(day) * wane;
-				draw(pose, out, c, shown, melt, typed, SHADOW, shadowStyle, shade, x0 + SHADOW_X, y0 + SHADOW_Y, SHADOW_Z, mode);
+				draw(pose, out, c, shown, fades, SHADOW, shadowStyle, shade, x0 + SHADOW_X, y0 + SHADOW_Y, SHADOW_Z, mode);
 				float edge = a * edgeOpacity(day) * wane;
 				for (int k = 0, n4 = outlineCopies(light, edge); k < n4; k++) {
-					draw(pose, out, c, shown, melt, typed, SHADOW, shadowStyle, edge, x0 + (k < 2 ? -OUTLINE : OUTLINE),
+					draw(pose, out, c, shown, fades, SHADOW, shadowStyle, edge, x0 + (k < 2 ? -OUTLINE : OUTLINE),
 							y0 + (k % 2 == 0 ? -OUTLINE : OUTLINE), SHADOW_Z, mode);
 				}
 			}
 			// The glow comes up just behind the letters, so a new word lights up as it lands
 			float ring = a * Mth.clamp(age / fadeIn, 0, 1) * GLOW_ALPHA * glow * glowFor(c == sung || c.title, c.goneAt < 0 ? -1 : gone, replaced, light) / 2 * GLOW_COPIES / copies;
-			int halo = mix(glowRgb < 0 ? neon(colour) : glowRgb, 0x000000, HALO_DAY * day);
+			int halo = mix(glowRgb < 0 ? neon(colour) : glowRgb, 0x000000, HALO_DAY * glowDay);
 			Style haloStyle = copies > 0 && ring * 255 >= 4 ? c.haloStyle(style, halo) : null;
 			for (int k = 0; k < copies && ring * 255 >= 4; k++) {
 				float turn = k * Mth.TWO_PI / copies + 0.5f;
-				draw(pose, out, c, shown, melt, typed, HALO, haloStyle, ring, x0 + Mth.cos(turn) * GLOW_RADIUS, y0 + Mth.sin(turn) * GLOW_RADIUS,
+				draw(pose, out, c, shown, fades, HALO, haloStyle, ring, x0 + Mth.cos(turn) * GLOW_RADIUS, y0 + Mth.sin(turn) * GLOW_RADIUS,
 						GLOW_Z, mode);
 			}
-			draw(pose, out, c, shown, melt, typed, FACE, c.faceStyle(style, colour), a, x0, y0, FACE_Z, mode);
+			draw(pose, out, c, shown, fades, FACE, c.faceStyle(style, colour), a, x0, y0, FACE_Z, mode);
 			pose.popPose();
 		}
 	}
@@ -3090,10 +3361,9 @@ final class WorldWords {
 	}
 
 	/**
-	 * Draws the first {@code shown} letters of card {@code c}; {@code melt} is how far it has dissolved and {@code typed} how long
-	 * ago it began typing in (below 0: neither).
+	 * Draws the first {@code shown} letters of card {@code c}, each as much as {@code fades} says (null: all of them whole).
 	 */
-	private static void draw(PoseStack pose, Out out, Card c, int shown, float melt, float typed, int kind, Style coloured,
+	private static void draw(PoseStack pose, Out out, Card c, int shown, float @Nullable [] fades, int kind, Style coloured,
 			float alpha, float x0, float y0, float z, Font.DisplayMode mode) {
 		int alphaByte = Math.round(alpha * 255);
 		if (alphaByte < 4) { // text this faint would be drawn fully opaque
@@ -3104,14 +3374,14 @@ final class WorldWords {
 		pose.pushPose();
 		pose.translate(0, 0, z);
 		for (int from = 0; from < n; ) {
-			int each = letterByte(c, from, melt, typed, alpha, alphaByte);
+			int each = letterByte(fades, from, alpha, alphaByte);
 			if (d.group()[from] >= shown || each < 4) {
 				from++;
 				continue;
 			}
 			// Letters just as faint go in one draw, so a dissolving card only splits up round the letters on their way out
 			int to = from + 1;
-			while (to < n && d.group()[to] < shown && letterByte(c, to, melt, typed, alpha, alphaByte) == each) {
+			while (to < n && d.group()[to] < shown && (fades == null || fades[to] == fades[from])) {
 				to++;
 			}
 			FormattedCharSequence seq = c.run(kind, from, to, coloured);
@@ -3122,18 +3392,45 @@ final class WorldWords {
 	}
 
 	/**
-	 * How opaque glyph {@code v} of card {@code c} is drawn, 0-255: {@code alphaByte}, less on a dissolving card as its letter goes
-	 * and on a typing card until its letter is in.
+	 * How much of each glyph of card {@code c} shows, 0-1, while it dissolves ({@code melt} of the way) or types in (began
+	 * {@code typed} seconds ago), or null when neither (every glyph whole). Worked out once a frame for all of the card's
+	 * copies, in {@link #FADE_STEPS} steps, so neighbouring letters about as far gone go to the game in one draw.
 	 */
-	private static int letterByte(Card c, int v, float melt, float typed, float alpha, int alphaByte) {
+	private static float @Nullable [] letterFades(Card c, float melt, float typed) {
 		if (melt < 0 && typed < 0) {
-			return alphaByte;
+			return null;
 		}
-		// By character: a vowel or tone mark dissolves and types in together with its letter
-		int letter = c.display.group()[v];
-		float left = melt < 0 ? 1 : letterLeft(c.born, letter, melt);
-		float in = typed < 0 ? 1 : typedIn(letter, typed);
-		return Math.round(alpha * left * in * 255);
+		int[] group = c.display.group();
+		float[] fades = c.fades;
+		if (fades == null) {
+			c.fades = fades = new float[group.length];
+		}
+		for (int v = 0; v < group.length; v++) {
+			// By character: a vowel or tone mark dissolves and types in together with its letter
+			int letter = group[v];
+			if (v > 0 && letter == group[v - 1]) {
+				fades[v] = fades[v - 1];
+				continue;
+			}
+			float left = melt < 0 ? 1 : letterLeft(c.born, letter, melt);
+			float in = typed < 0 ? 1 : typedIn(letter, typed);
+			fades[v] = exactFades ? left * in : Math.round(left * in * FADE_STEPS) / (float) FADE_STEPS;
+		}
+		return fades;
+	}
+
+	/**
+	 * Steps a fading letter goes through: 16 over a letter's quarter-second fade is about one a frame, too fine to see.
+	 * Neighbours on the same step merge into one draw, and a card keeps being split up the same way for a few frames, so
+	 * the runs it hands the game are kept ({@link Card#run}) instead of built again every frame.
+	 */
+	static final int FADE_STEPS = 16;
+	/** Tests only: each letter's fade as worked out, not in steps, to compare against. */
+	static boolean exactFades;
+
+	/** How opaque glyph {@code v} is drawn, 0-255: {@code alphaByte}, or less by its {@link #letterFades} share. */
+	private static int letterByte(float @Nullable [] fades, int v, float alpha, int alphaByte) {
+		return fades == null ? alphaByte : Math.round(alpha * fades[v] * 255);
 	}
 
 	/**

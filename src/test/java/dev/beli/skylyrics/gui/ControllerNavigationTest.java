@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.function.IntPredicate;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.ComponentPath;
 import net.minecraft.client.gui.components.tabs.TabManager;
 import net.minecraft.client.gui.components.tabs.TabNavigationBar;
 import net.minecraft.client.gui.navigation.FocusNavigationEvent;
@@ -156,6 +157,19 @@ class ControllerNavigationTest {
 	}
 
 	@Test
+	void theDpadUpFromTheFooterGoesBackToTheRows() throws Exception {
+		Switch lazy = new Switch("Lazy follow");
+		try (SettingsScreenHarness s = settings(lazy.row)) {
+			pad(s.screen, ScreenDirection.DOWN);
+			pad(s.screen, ScreenDirection.DOWN);
+			assertEquals("RESET", s.focus());
+			pad(s.screen, ScreenDirection.UP);
+			assertSame(lazy.row, s.focus());
+			assertEquals(List.of(), s.errors());
+		}
+	}
+
+	@Test
 	void theBumpersTurnTheSettingsTabs() throws Exception {
 		try (SettingsScreenHarness s = settings(new Switch("Lazy follow").row)) {
 			int first = s.get("tab");
@@ -185,7 +199,7 @@ class ControllerNavigationTest {
 	}
 
 	/** The song library on its playlists, with the made-up songs. */
-	private static final class Shelves implements AutoCloseable {
+	static final class Shelves implements AutoCloseable {
 		final LibraryScreen screen = SettingsScreenHarness.make(LibraryScreen.class);
 		private final LogCapture log = new LogCapture();
 
@@ -639,6 +653,69 @@ class ControllerNavigationTest {
 			assertTrue((boolean) lib.get("keyboardLast"));
 			assertFalse((boolean) lib.get("sayResults"));
 			assertTrue(narrationTime().getLong(lib.screen) > 0, "the step back is read out");
+		} finally {
+			settingsBack(before);
+		}
+	}
+
+	/**
+	 * Controlify (3.x, for 1.21.x) counts a D-pad press as a move, and waits its repeat delay before the next one of a held
+	 * D-pad, only when the screen hands back a path, which it then applies. With none, a held D-pad ran over the rows,
+	 * covers and slider steps once every game tick, three times as fast as on Minecraft's own screens.
+	 */
+	private static ComponentPath moved(Screen screen, FocusNavigationEvent event) {
+		ComponentPath path = screen.nextFocusPath(event);
+		assertNotNull(path, "no path handed back: a held D-pad moves every game tick");
+		path.applyFocus(true); // as the controller mod changes the focus to it
+		assertNull(screen.getFocused(), "the path took the focus");
+		return path;
+	}
+
+	@Test
+	void aDpadPressInTheSettingsHandsBackAPathThatMovesNothingMore() throws Exception {
+		Switch lazy = new Switch("Lazy follow");
+		Switch lock = new Switch("View lock");
+		double[] glow = {0.5};
+		Controls.Slider light = new Controls.Slider("Glow", "Soft light", 0, 1, 0.05, () -> glow[0], v -> glow[0] = v,
+				v -> Math.round(v * 100) + "%");
+		try (SettingsScreenHarness s = settings(lazy.row, lock.row, light)) {
+			int tab = s.get("tab");
+			moved(s.screen, new FocusNavigationEvent.ArrowNavigation(ScreenDirection.DOWN));
+			assertSame(lazy.row, s.focus());
+			moved(s.screen, new FocusNavigationEvent.ArrowNavigation(ScreenDirection.DOWN));
+			assertSame(lock.row, s.focus());
+			moved(s.screen, new FocusNavigationEvent.TabNavigation(true));
+			assertSame(light, s.focus());
+			moved(s.screen, new FocusNavigationEvent.ArrowNavigation(ScreenDirection.RIGHT));
+			assertEquals(0.55, glow[0], 1e-9, "one step for one press");
+			assertSame(light, s.focus());
+			moved(s.screen, new FocusNavigationEvent.ArrowNavigation(ScreenDirection.DOWN));
+			moved(s.screen, new FocusNavigationEvent.ArrowNavigation(ScreenDirection.RIGHT));
+			assertEquals("DONE", s.focus());
+			assertEquals(tab, (int) s.get("tab"), "the path turned the tab");
+			assertFalse(lazy.on);
+			assertFalse(lock.on);
+			assertFalse(s.closed());
+			assertEquals(List.of(), s.errors());
+		}
+	}
+
+	@Test
+	void aDpadPressInTheLibraryHandsBackAPathThatMovesNothingMore() throws Exception {
+		Object before = settingsInstead();
+		try (Shelves lib = new Shelves()) {
+			moved(lib.screen, new FocusNavigationEvent.ArrowNavigation(ScreenDirection.RIGHT));
+			int first = lib.get("selected");
+			assertTrue(first >= 0, "the D-pad chose no cover");
+			lib.set("clock", 20f);
+			moved(lib.screen, new FocusNavigationEvent.ArrowNavigation(ScreenDirection.RIGHT));
+			assertEquals(first + 1, (int) lib.get("selected"));
+			moved(lib.screen, new FocusNavigationEvent.ArrowNavigation(ScreenDirection.DOWN));
+			assertEquals(first + 4, (int) lib.get("selected"));
+			assertEquals(LibraryScreen.Section.PLAYLISTS, lib.get("section"), "the path turned the section");
+			assertNull(lib.get("opened"));
+			assertFalse((boolean) lib.get("closed"));
+			assertEquals(List.of(), lib.errors());
 		} finally {
 			settingsBack(before);
 		}

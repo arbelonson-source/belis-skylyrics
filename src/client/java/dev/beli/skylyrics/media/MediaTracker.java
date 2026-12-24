@@ -480,7 +480,8 @@ public final class MediaTracker {
 		return zeroPolls;
 	}
 
-	private static long positionAt(Snapshot s, long nanos) {
+	/** Where a reading puts the song at {@code nanos} (System.nanoTime): package-private so tests can ask on a pretend clock. */
+	static long positionAt(Snapshot s, long nanos) {
 		if (!s.playing()) {
 			return s.positionMs();
 		}
@@ -556,6 +557,21 @@ public final class MediaTracker {
 
 	public void previous() {
 		executor.execute(() -> safely(source()::previous));
+	}
+
+	/** Whether the player followed now can seek, so the Now playing card's bar may take a click (see {@link MediaSource#canSeek}). */
+	public boolean canSeek() {
+		return source().canSeek();
+	}
+
+	/** Whether the player followed now can go to the next song. */
+	public boolean canGoNext() {
+		return source().canGoNext();
+	}
+
+	/** Whether the player followed now can go back a song. */
+	public boolean canGoPrevious() {
+		return source().canGoPrevious();
 	}
 
 	/** When the last seek was asked for (System.nanoTime, never 0), or 0 if none: a drop in the position soon after it is that seek. */

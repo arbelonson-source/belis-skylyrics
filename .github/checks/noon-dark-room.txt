@@ -1,0 +1,47 @@
+# Review of fix/noonBehindB271 (J57, F1): Minimal at noon inside a big closed dark room, 41 wide, 25 tall and 64 long
+# (a big cave, an ancient city, a long storage hall), the player at one end looking along it. The ray toward the words
+# (Height 22) meets nothing solid within its 32 blocks. Play on 1.21.11:
+#   gh workflow run screenshots.yml --ref fix/noonBehindB271 -f version=1.21.11 -f script=.github/checks/noon-dark-room.txt
+# What to look for: dark-1-open-sky (under the open sky: dark sung word, as before), dark-2-long-room (inside the long dark
+# room: the sung word keeps Minimal's own pale colour and reads on the dark screen; before J58 it went near black) and
+# dark-3-short-room (a wall put 20 blocks ahead: still pale, the same as dark-2).
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+cmd weather clear
+look 0 0
+sleep 4
+# Minimal (as minimal-noon-roof.txt)
+set layout LINES
+set colorMode FIXED
+set color 16777215
+set smoothFont false
+set scriptFont false
+set boldFont false
+set roundFont false
+set depth false
+set glow 0
+set glowPick false
+set glowColor 16748504
+set pulse false
+set opacity 0.85
+set sky OFF
+set skyStrength 0.7
+set size 0.75
+set animation FADE
+set uppercase false
+set worldFlow false
+sleep 3
+shot dark-1-open-sky
+# /fill takes at most 32768 blocks at once: the room's stone in three slabs, then its air in three
+cmd execute as @p at @s run fill ~-21 ~-1 ~-5 ~21 ~25 ~22 minecraft:stone
+cmd execute as @p at @s run fill ~-21 ~-1 ~23 ~21 ~25 ~50 minecraft:stone
+cmd execute as @p at @s run fill ~-21 ~-1 ~51 ~21 ~25 ~65 minecraft:stone
+cmd execute as @p at @s run fill ~-20 ~ ~-4 ~20 ~24 ~26 minecraft:air
+cmd execute as @p at @s run fill ~-20 ~ ~27 ~20 ~24 ~57 minecraft:air
+cmd execute as @p at @s run fill ~-20 ~ ~58 ~20 ~24 ~64 minecraft:air
+sleep 6
+shot dark-2-long-room
+cmd execute as @p at @s run fill ~-20 ~ ~20 ~20 ~24 ~20 minecraft:stone
+sleep 4
+shot dark-3-short-room

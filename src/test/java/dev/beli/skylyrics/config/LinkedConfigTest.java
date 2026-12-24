@@ -48,6 +48,31 @@ class LinkedConfigTest {
 	}
 
 	@Test
+	void profilesShareChangesOnlyAfterTheyLinkToTheSameSettingsFile() throws Exception {
+		Path first = dir.resolve("first/config/skylyrics.json");
+		Path second = dir.resolve("second/config/skylyrics.json");
+		Files.createDirectories(first.getParent());
+		Files.createDirectories(second.getParent());
+		SkyLyricsConfig firstConfig = new SkyLyricsConfig();
+		firstConfig.syncOffsetMs = 400;
+		firstConfig.save(first);
+		new SkyLyricsConfig().save(second);
+		assertEquals(0, SkyLyricsConfig.load(second, SafeFile::readText).syncOffsetMs);
+
+		Path shared = Files.move(first, dir.resolve("skylyrics.json"));
+		Files.move(second, second.resolveSibling("skylyrics.original.json"));
+		link(first, shared);
+		link(second, shared);
+		assertEquals(400, SkyLyricsConfig.load(second, SafeFile::readText).syncOffsetMs);
+
+		SkyLyricsConfig updated = SkyLyricsConfig.load(second, SafeFile::readText);
+		updated.syncOffsetMs = 250;
+		updated.save(second);
+		assertTrue(Files.isSymbolicLink(first) && Files.isSymbolicLink(second));
+		assertEquals(250, SkyLyricsConfig.load(first, SafeFile::readText).syncOffsetMs);
+	}
+
+	@Test
 	void aLinkGivenAsARelativePathStillReachesTheSharedFile() throws Exception {
 		Path shared = dir.resolve("shared").resolve("skylyrics.json");
 		Files.createDirectories(shared.getParent());

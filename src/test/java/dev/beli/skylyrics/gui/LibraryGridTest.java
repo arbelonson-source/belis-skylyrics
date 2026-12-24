@@ -74,6 +74,19 @@ class LibraryGridTest {
 	}
 
 	@Test
+	void aSongOfTheSameNameByAnArtistWhoseNameHoldsThePlayingOnesIsNotMarked() {
+		// "Intro" or "Home" by Ana playing: the "Intro" of Dianara, or of Banana Club, isn't the song playing; the moving
+		// bars went on every card of that name whose artist had "ana" anywhere in it
+		assertFalse(LibraryGrid.isPlaying(song("Glass Over", "Dianara"), playing("Glass Over", "Ana")));
+		assertFalse(LibraryGrid.isPlaying(song("Glass Over", "Banana Club, Bo"), playing("Glass Over", "Ana")));
+		assertFalse(LibraryGrid.isPlaying(song("Glass Over", "Mo"), playing("Glass Over", "M")));
+		// the whole name is still found among several, however they are joined
+		assertTrue(LibraryGrid.isPlaying(song("Glass Over", "Bo x Ana"), playing("Glass Over", "Ana")));
+		assertTrue(LibraryGrid.isPlaying(song("Glass Over", "The Quiet Birds feat. Ana"), playing("Glass Over", "ana")));
+		assertTrue(LibraryGrid.isPlaying(song("Glass Over", "Ana (Live Band)"), playing("Glass Over", "Ana")));
+	}
+
+	@Test
 	void thePlayingBarsStayInsideTheirBadge() {
 		for (int i = 0; i < 3; i++) {
 			for (float clock = 0; clock < 5; clock += 0.05f) {

@@ -106,7 +106,7 @@ class WorldFrameGarbageTest {
 	private static final long NOW = 7_000_000_000L;
 
 	private static void frame(WorldWords words, SubmitNodeCollector out, Style style, int rgb, float day, long now) {
-		words.render(new PoseStack(), out, CAMERA, Font.DisplayMode.NORMAL, style, rgb, 1f, 0f, day, 1f, false, now);
+		words.render(new PoseStack(), out, CAMERA, Font.DisplayMode.NORMAL, style, rgb, 1f, 0f, day, day, 1f, false, now);
 	}
 
 	private static final Camera CAMERA = new Camera();
@@ -120,7 +120,7 @@ class WorldFrameGarbageTest {
 	private static List<Object> handed(WorldWords words, SubmitNodeCollector out, PoseStack pose, float day, long now) {
 		HANDED.clear();
 		collect = true;
-		words.render(pose, out, CAMERA, Font.DisplayMode.NORMAL, Style.EMPTY, 0xFF88CC, 1f, 0f, day, 1f, false, now);
+		words.render(pose, out, CAMERA, Font.DisplayMode.NORMAL, Style.EMPTY, 0xFF88CC, 1f, 0f, day, day, 1f, false, now);
 		collect = false;
 		return new ArrayList<>(HANDED);
 	}
@@ -130,7 +130,7 @@ class WorldFrameGarbageTest {
 		SubmitNodeCollector out = collector();
 		PoseStack pose = new PoseStack();
 		for (int i = 0; i < 3; i++) {
-			words.render(pose, out, CAMERA, Font.DisplayMode.NORMAL, Style.EMPTY, 0xFF88CC, 1f, 0f, day, 1f, false, NOW + i * 1000L);
+			words.render(pose, out, CAMERA, Font.DisplayMode.NORMAL, Style.EMPTY, 0xFF88CC, 1f, 0f, day, day, 1f, false, NOW + i * 1000L);
 		}
 		List<Object> before = handed(words, out, pose, day, NOW + 3000L);
 		List<Object> after = handed(words, out, pose, day, NOW + 4000L);

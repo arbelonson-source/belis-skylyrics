@@ -241,6 +241,99 @@ class WorldWordsTest {
 		assertEquals(-1, WorldWords.bigPiece("a b c d e", WorldWords.chunks("a b c d e"), 0.5f), "only words with a few letters");
 	}
 
+	/**
+	 * The big word is one longer word, as the setting promises, never two little words travelling together ("in the"):
+	 * a test game (26.1.2) showed "in the" as the big word of "Every word is written in the stars".
+	 */
+	@Test
+	void theBigWordIsALongerWordNotTwoLittleOnes() {
+		String line = "Every word is written in the stars";
+		List<int[]> pieces = WorldWords.chunks(line);
+		int[] cps = line.codePoints().toArray();
+		for (float roll = 0; roll < 1; roll += 0.05f) {
+			int big = WorldWords.bigPiece(line, pieces, roll);
+			assertTrue(big >= 1, "the line has longer words, so one of them is big");
+			String piece = new String(cps, pieces.get(big)[0], pieces.get(big)[1] - pieces.get(big)[0]);
+			int longest = 0;
+			for (String word : piece.split(" ")) {
+				longest = Math.max(longest, word.length());
+			}
+			assertTrue(longest > WorldWords.SHORT_WORD, "roll " + roll + " made \"" + piece + "\" the big word");
+		}
+		assertEquals(-1, WorldWords.bigPiece("in the sea of red", WorldWords.chunks("in the sea of red"), 0.5f),
+				"only little words: none is big");
+	}
+
+	/**
+	 * Korean and Hindi lines keep their big word too: a Hangul block is a whole syllable, so a 2 or 3 block word is no
+	 * little word, and a Hindi word's vowel signs are part of how long it is ("छोटी" is long on screen though it has only
+	 * two letters). Hindi's little words ("के", "है") still never get it, nor Hebrew ones written with vowel points
+	 * ("שֶׁל"), whose points take no room. (Made-up lines.)
+	 */
+	@Test
+	void koreanAndHindiLinesStillGetABigWord() {
+		for (String line : new String[] {"바람 속에 작은 배를 띄워 보내", "नदी के किनारे छोटी नाव चली"}) {
+			List<int[]> pieces = WorldWords.chunks(line);
+			for (float roll = 0; roll < 1; roll += 0.1f) {
+				assertTrue(WorldWords.bigPiece(line, pieces, roll) >= 1, "roll " + roll + ": no big word in " + line);
+			}
+		}
+		String little = "तू है ना यह सब";
+		assertEquals(-1, WorldWords.bigPiece(little, WorldWords.chunks(little), 0.5f), "only little Hindi words: none is big");
+		// Hebrew vowel points sit above and below the letters and add no width: pointed little words stay little
+		String plain = "של הים אל ההר עד כל";
+		String pointed = "שֶׁל הַיָּם אֶל הָהָר עַד כָּל";
+		assertEquals(3, WorldWords.chunks(pointed).size(), "three pieces, so a big word could be picked");
+		assertEquals(-1, WorldWords.bigPiece(plain, WorldWords.chunks(plain), 0.5f), "only little Hebrew words: none is big");
+		for (float roll = 0; roll < 1; roll += 0.1f) {
+			assertEquals(-1, WorldWords.bigPiece(pointed, WorldWords.chunks(pointed), roll),
+					"roll " + roll + ": pointed little Hebrew words count their points as letters");
+		}
+	}
+
+	/**
+	 * Hebrew and Arabic write no short vowels, so a word of three letters ("ירח", "قمر") is a whole word there, not a
+	 * little one: standing alone it may be the big word, as in 0.9.0. Two words travelling together never are unless one
+	 * has four letters or more (so "אל ההר" stays out, like "in the"), nor is a lone word of two letters, nor a lone
+	 * three-letter Latin word ("red"). (Made-up lines.)
+	 */
+	@Test
+	void aHebrewOrArabicWordOfThreeLettersCanBeTheBigWord() {
+		for (String line : new String[] {"שיר של ירח על הים", "نور من قمر في ليل", "שִׁיר שֶׁל יָרֵחַ עַל הַיָּם"}) {
+			List<int[]> pieces = WorldWords.chunks(line);
+			assertEquals(3, pieces.size(), "two pairs and a lone last word: " + line);
+			for (float roll = 0; roll < 1; roll += 0.1f) {
+				assertEquals(2, WorldWords.bigPiece(line, pieces, roll), "roll " + roll + ": the lone word, never a pair, in " + line);
+			}
+		}
+		for (String line : new String[] {"שיר של ירח הים על", "نور من قمر ليل في"}) {
+			assertEquals(-1, WorldWords.bigPiece(line, WorldWords.chunks(line), 0.5f), "a lone two-letter word stays little: " + line);
+		}
+	}
+
+	/**
+	 * One big word off really is off: no piece of the line gets the boost, whichever piece was picked, so each card is
+	 * the size its letters give it. On, only the picked piece is {@link WorldWords#BIG} times its size. (Off, words still
+	 * differ: longer ones are bigger, and scattered cards land 6.5 to 15 blocks away, which alone makes the same card
+	 * look up to 2.3 times bigger near than far, more than the boost itself.)
+	 */
+	@Test
+	void oneBigWordOffMakesNoWordBigger() {
+		String line = "Every word is written in the stars";
+		List<int[]> pieces = WorldWords.chunks(line);
+		for (float roll = 0; roll < 1; roll += 0.1f) {
+			int big = WorldWords.bigPiece(line, pieces, roll);
+			for (int k = 0; k < pieces.size(); k++) {
+				assertEquals(1f, WorldWords.boost(false, big, k), "off: piece " + k);
+				assertEquals(k == big ? WorldWords.BIG : 1f, WorldWords.boost(true, big, k), "on: piece " + k);
+			}
+		}
+		for (int k = 0; k < pieces.size(); k++) {
+			assertEquals(1f, WorldWords.boost(true, -1, k), "a line with no big word stays even");
+		}
+		assertTrue(WorldWords.BIG >= 1.3f, "on, the big word is clearly bigger than its letters make it");
+	}
+
 	@Test
 	void cardsCutShortVanishQuickly() {
 		assertEquals(1, WorldWords.cutAlpha(0));
@@ -1422,6 +1515,39 @@ class WorldWordsTest {
 		assertEquals(1 + 2 + 3 + 4 + 5, calls[0]);
 	}
 
+	/**
+	 * Lyrics are untrusted text: a 300-letter word with no spaces (a link, "aaaa...") used to have every one of its
+	 * prefixes measured whole, about 45,000 letters in one frame. Placing it in the world now measures a few hundred.
+	 */
+	@Test
+	void aLongWordWithNoSpacesIsMeasuredInLinearTime() throws Exception {
+		long[] measured = {0};
+		WorldWords.measureHook = t -> {
+			measured[0] += t.length();
+			return t.length() * 4.0;
+		};
+		try {
+			for (boolean flow : new boolean[] {false, true}) {
+				measured[0] = 0;
+				WorldWords words = new WorldWords();
+				words.seed(12345);
+				words.tune(30, 6, 1, 1, 1, flow, true, false, 1);
+				words.players(false, false);
+				net.minecraft.client.Camera camera = new net.minecraft.client.Camera();
+				String line = "go " + "wxyz".repeat(75) + " now";
+				long ns = 1_000_000_000L;
+				for (int step = 0; step <= 4; step++) {
+					words.update(0, line, step * 100, false, Float.NaN, Float.NaN, camera, null, null,
+							net.minecraft.network.chat.Style.EMPTY, ns + step * 1000L);
+				}
+				assertTrue(standingWords(words) >= 2, "the long word is up (flow " + flow + ")");
+				assertTrue(measured[0] < 10_000, "measured " + measured[0] + " letters (flow " + flow + ")");
+			}
+		} finally {
+			WorldWords.measureHook = null;
+		}
+	}
+
 	@Test
 	void wholeWidthIsTheLastPrefixWidthFromOneMeasure() {
 		java.util.function.ToDoubleFunction<String> advance = t -> t.codePoints().mapToDouble(c -> 3.1 + c % 7 * 0.37).sum();
@@ -1431,13 +1557,19 @@ class WorldWordsTest {
 			float[] at = WorldWords.prefixWidths(cps, advance);
 			assertEquals(at[at.length - 1], WorldWords.wholeWidth(cps, advance), 0f, line.length() + " letters");
 		}
-		int[] cps = rap.codePoints().toArray();
+		int[] cps = "Hello, wide world of words".codePoints().toArray();
 		int[] calls = {0};
 		WorldWords.wholeWidth(cps, t -> {
 			calls[0]++;
 			return 1;
 		});
-		assertEquals(1, calls[0], "one measure for a whole line, not one per prefix");
+		assertEquals(1, calls[0], "one measure for a whole short line, not one per prefix");
+		calls[0] = 0;
+		WorldWords.wholeWidth(rap.codePoints().toArray(), t -> {
+			calls[0]++;
+			return 1;
+		});
+		assertEquals(rap.length(), calls[0], "a long line adds up its letters, one measure each");
 	}
 
 	@Test

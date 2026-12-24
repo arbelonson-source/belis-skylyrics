@@ -1,6 +1,7 @@
 package dev.beli.skylyrics.render;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.lang.reflect.Field;
 import java.util.function.BiConsumer;
@@ -48,6 +49,35 @@ class KeptSteadyFrameTest {
 	@Test
 	void theCometPlacesItsQuadsOnce() throws Exception {
 		check("comet", CometSky::new, (s, t) -> s.draw(new SkyRecorder(), RADIUS, BASE_YAW, 1, t), "dust", "ion", "head");
+	}
+
+	/**
+	 * While the field of view moves (sprinting, a spyglass, Speed) the size of a screen pixel changes a little every frame.
+	 * The painted skies placed all their stars again each of those frames; now a star's size goes in steps of under 2 %,
+	 * so 60 frames of a slow zoom place them a handful of times.
+	 */
+	@Test
+	void thePaintedSkiesKeepTheirStarsThroughASlowZoom() throws Exception {
+		for (String what : new String[] {"moonlight", "synthwave"}) {
+			Object sky = what.equals("moonlight") ? new MoonlitSky() : new SynthwaveSky();
+			double time = 3;
+			for (int f = 0; f < 60; f++) {
+				float pixel = PIXEL * (1 + 0.001f * f);
+				if (sky instanceof MoonlitSky m) {
+					m.draw(new SkyRecorder(), RADIUS, BASE_YAW, 1, time, pixel);
+				} else {
+					((SynthwaveSky) sky).draw(new SkyRecorder(), RADIUS, BASE_YAW, 1, time, pixel);
+				}
+				time += 1 / 60.0;
+			}
+			int layouts = kept(sky, "starQuads").layouts;
+			assertTrue(layouts <= 8, what + ": stars placed " + layouts + " times in 60 frames of a 6 % zoom");
+		}
+		for (float v = 1e-4f; v < 0.05f; v *= 1.0037f) {
+			float step = KeptQuads.coarse(v);
+			assertTrue(Math.abs(step / v - 1) < 0.01f, v + " stepped to " + step);
+			assertEquals(step, KeptQuads.coarse(step), "a step is its own step");
+		}
 	}
 
 	@Test

@@ -508,8 +508,9 @@ public final class WindowsMediaSource implements MediaSource {
 			String album = string(o, "album");
 			String player = playerKey(id);
 			Track sent = new Track(title, artist, album, shownLength, coverUrl(string(o, "cover")), player);
+			Track read = fromFileName(sent);
 			Track track = spotifyAd(player, title, artist, album) ? new Track("", "", "", 0, "", player)
-					: SongNames080.note(sent, TitleCleaner.clean(fromFileName(sent)));
+					: SongNames080.note(sent, SongNames090.note(Readers090.windowsFile(sent), TitleCleaner.clean(read)));
 			out.add(new Session((int) number(o, "index"), id, track, position, playing, rate, between));
 		}
 		return out;
@@ -534,16 +535,13 @@ public final class WindowsMediaSource implements MediaSource {
 	/** The ending of a sound or video file's name ("Song.flac"). */
 	private static final Pattern MEDIA_ENDING = Pattern.compile("(?i)\\.(mp3|flac|ogg|oga|opus|m4a|m4b|aac|alac|wav|wave|wma|ape|wv|mpc|spx|tta"
 			+ "|aif|aiff|aifc|dsf|dff|ac3|dts|mka|mkv|mp4|m4v|webm|mov|avi|wmv|flv|mpg|mpeg|ts|3gp)$");
-	/** "Band - Song" in a file name. */
-	private static final Pattern FILE_DASH = Pattern.compile("\\s+[-\u2013\u2014]\\s+");
-	/** "07" in "07 - Song.mp3": a track number, not a band. */
-	private static final Pattern TRACK_NUMBER = Pattern.compile("\\d{1,3}");
 
 	/**
 	 * A song named after its file. A file with no title tag gets its file name as the title ("Band - Song.mp3": VLC's media
 	 * controls plugin sends VLC's title, which is then the file name), and with no artist tag no artist. Shown so it had
 	 * ".mp3" in it, and looked up so it never got lyrics; now the ending goes, and with no artist "Band - Song" is "Song" by
-	 * "Band", as the Linux reader does for mpv and VLC. Only a title that ends like a file is taken for one.
+	 * "Band", as the Linux reader does for mpv and VLC. Only a title that ends like a file is taken for one. Three digits in front
+	 * are a multi-disc album's disc and track ("101 - Song"), where Linux can look at the file's folder.
 	 */
 	static Track fromFileName(Track track) {
 		var ending = MEDIA_ENDING.matcher(track.title());
@@ -554,15 +552,11 @@ public final class WindowsMediaSource implements MediaSource {
 		if (title.isEmpty()) {
 			return track;
 		}
-		String artist = track.artist();
-		String[] parts = FILE_DASH.split(title, 2);
-		if (artist.isEmpty() && parts.length == 2 && !parts[0].isBlank() && !parts[1].isBlank()) {
-			title = parts[1].strip();
-			if (!TRACK_NUMBER.matcher(parts[0].strip()).matches()) {
-				artist = parts[0].strip();
-			}
-		}
-		return new Track(title, artist, track.album(), track.lengthMs(), track.artUrl(), track.player(), track.uri());
+		// Only the name is known, not the folder that tells a multi-disc album's "101 - Song" from a band's "311 - Song": read as by a
+		// band "101", a disc's song finds no lyrics (the sites check the artist), while a band's song with no artist is still looked
+		// up by its title and length. 0.9.0 read three digits so too.
+		String[] song = TitleCleaner.fileSong(title, track.artist(), true);
+		return new Track(song[1], song[0], track.album(), track.lengthMs(), track.artUrl(), track.player(), track.uri());
 	}
 
 	/**

@@ -1,7 +1,7 @@
 # Beli's SkyLyrics
 
 Synced lyrics for the song you're listening to, glowing in the Minecraft sky.
-A free, open-source mod for Fabric and Quilt, for Minecraft 1.21.1, 1.21.4, 1.21.5, 1.21.6 to 1.21.8, 1.21.10, 1.21.11, 26.1, 26.2, 26.3 and 26.4.
+A free, open-source mod for Fabric and Quilt, for Minecraft 1.21.1, 1.21.4, 1.21.5, 1.21.6 to 1.21.8, 1.21.10, 1.21.11, 26.1, 26.2, 26.3, 26.4 and 26.4.1.
 
 ![Lyrics fading in word by word over a sunset](docs/demo.webp)
 
@@ -63,7 +63,7 @@ Download it from the [Releases page](https://github.com/arbelonson-source/belis-
 
 ## Install
 
-Each release has nine jars, one per Minecraft version from 1.21.1 to 26.3. Pick the one whose name ends in your version: `+1.21.1.jar`, `+1.21.4.jar`, `+1.21.5.jar`, `+1.21.8.jar` (for 1.21.6, 1.21.7 and 1.21.8), `+1.21.10.jar`, `+1.21.11.jar`, `+26.1.jar` (for 26.1, 26.1.1 and 26.1.2), `+26.2.jar` or `+26.3.jar`.
+Each release has ten jars, one per Minecraft version from 1.21.1 to 26.4. Pick the one whose name ends in your version: `+1.21.1.jar`, `+1.21.4.jar`, `+1.21.5.jar`, `+1.21.8.jar` (for 1.21.6, 1.21.7 and 1.21.8), `+1.21.10.jar`, `+1.21.11.jar`, `+26.1.jar` (for 26.1, 26.1.1 and 26.1.2), `+26.2.jar`, `+26.3.jar` or `+26.4.jar` (for 26.4 and 26.4.1).
 
 You need Fabric Loader 0.17.0 or newer (Quilt Loader works too, together with Fabric API: it was tested with Quilt Loader 0.30.2 on Minecraft 1.21.11 and 26.3), and Java 21 for the 1.21.x jars or Java 25 for the 26.x jars (the Minecraft launcher already brings the right Java).
 
@@ -71,7 +71,7 @@ Works on **Linux**, **Windows 10 or 11** and **macOS**. On Linux the mod finds y
 
 ### With Prism Launcher (easiest)
 
-1. Click **Add Instance**, pick Minecraft **1.21.1**, **1.21.4**, **1.21.5**, **1.21.8**, **1.21.10**, **1.21.11**, **26.1.2**, **26.2** or **26.3**, and choose **Fabric** as the mod loader.
+1. Click **Add Instance**, pick Minecraft **1.21.1**, **1.21.4**, **1.21.5**, **1.21.8**, **1.21.10**, **1.21.11**, **26.1.2**, **26.2**, **26.3** or **26.4.1**, and choose **Fabric** as the mod loader.
 2. Select the instance, click **Edit**, then open **Mods**.
 3. Click **Download mods** and add **Fabric API**, a recent one: if Minecraft says to update it, do. You can also add **Sodium**, **Iris** and **Mod Menu** if you like.
 4. Click **Add file** and pick the SkyLyrics `.jar` for your Minecraft version from the [Releases page](https://github.com/arbelonson-source/belis-skylyrics/releases).
@@ -79,7 +79,7 @@ Works on **Linux**, **Windows 10 or 11** and **macOS**. On Linux the mod finds y
 
 ### With the official launcher
 
-1. Run the [Fabric installer](https://fabricmc.net/use/installer/) and install Fabric for **1.21.1**, **1.21.4**, **1.21.5**, **1.21.8**, **1.21.10**, **1.21.11**, **26.1.2**, **26.2** or **26.3**.
+1. Run the [Fabric installer](https://fabricmc.net/use/installer/) and install Fabric for **1.21.1**, **1.21.4**, **1.21.5**, **1.21.8**, **1.21.10**, **1.21.11**, **26.1.2**, **26.2**, **26.3** or **26.4.1**.
 2. Download a recent [Fabric API](https://modrinth.com/mod/fabric-api) (if Minecraft says to update it, do) and the SkyLyrics `.jar` for your Minecraft version.
 3. Put both files in your `mods` folder. Create it if it doesn't exist.
    - Linux: `~/.minecraft/mods`
@@ -90,7 +90,7 @@ Works on **Linux**, **Windows 10 or 11** and **macOS**. On Linux the mod finds y
 ### Using it
 
 - **J** opens the settings and **N** opens the song library (**Esc** closes it). Change the keys under *Options → Controls → Key Binds → Beli's SkyLyrics*.
-- The same place has optional keys for "Show or hide lyrics", "Show now-playing card", play/pause, next and previous song, "lyrics are early / late" for the song playing now, and "Lock lyrics here" for View lock.
+- The same place has optional keys for "Show or hide lyrics", "Show now-playing card", play/pause, next and previous song, "lyrics are early / late" for the song playing now, "Lock lyrics here" for View lock, and "Read out the current line" for the Narrator.
 - No lyrics showing? Open the settings and look at the **Music** tab. It tells you which player it's following and whether lyrics were found. Some songs simply have no lyrics on LRCLIB or NetEase. More help in [Troubleshooting](docs/TROUBLESHOOTING.md).
 
 ## Building it yourself

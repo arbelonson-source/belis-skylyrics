@@ -27,4 +27,11 @@ class WrapLinesCjkTest {
 		assertEquals(List.of("夜", "空"), Ui.wrapLines(SPLITTER, "夜空", 11));
 		assertEquals(List.of("夜空"), Ui.wrapLines(SPLITTER, "夜空", 12));
 	}
+
+	@Test
+	void aMarkThatMayNotStartARowTakesTheLetterBeforeItAlong() {
+		for (String mark : new String[] {"。", "、", "，", "．", "」", "』", "）", "】", "！", "？"}) {
+			assertEquals(List.of("夜", "空" + mark), Ui.wrapLines(SPLITTER, "夜空" + mark, 12), mark);
+		}
+	}
 }

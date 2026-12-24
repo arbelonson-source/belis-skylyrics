@@ -217,6 +217,43 @@ class LyricsOffTest {
 		assertFalse(service.lyrics().isEmpty());
 	}
 
+	@Test
+	void aLateSuccessfulLookupDoesNotPublishLyricsWhileTheyAreOff() throws Exception {
+		on.set(true);
+		CountDownLatch started = new CountDownLatch(1);
+		CountDownLatch release = new CountDownLatch(1);
+		service = new LyricsService(track -> {
+			asked.add(track.key());
+			if (asked.size() == 1) {
+				started.countDown();
+				answerComesAnyway(release);
+				return new LrclibClient.Result("[00:01.00]A late result", null, false);
+			}
+			return new LrclibClient.Result(SYNCED, null, false);
+		}, cache, attempt -> 30, on::get);
+
+		try {
+			service.load(SONG);
+			assertTrue(started.await(10, TimeUnit.SECONDS));
+			on.set(false);
+			service.wake();
+		} finally {
+			release.countDown();
+		}
+		assertTrue(service.awaitIdle(10, TimeUnit.SECONDS));
+		assertEquals(LyricsService.State.IDLE, service.state());
+		assertTrue(service.lyrics().isEmpty());
+		assertEquals(List.of(SONG.key()), asked);
+
+		on.set(true);
+		service.wake();
+		assertTrue(service.awaitIdle(10, TimeUnit.SECONDS));
+		assertEquals(SONG, service.track());
+		assertEquals(LyricsService.State.READY, service.state());
+		assertEquals("A made-up line", service.lyrics().lines().get(0).text());
+		assertEquals(List.of(SONG.key(), SONG.key()), asked);
+	}
+
 	/**
 	 * Waits for {@code go} the way a site whose answer is already in finishes reading it: being stopped (an interrupt) can't
 	 * cut it short, and the stop is still set when the answer comes back, for whatever is asked next to see.

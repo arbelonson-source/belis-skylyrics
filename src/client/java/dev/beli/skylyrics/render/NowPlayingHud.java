@@ -139,8 +139,12 @@ public final class NowPlayingHud {
 	private static final float SIGNAL_W = BARS * BAR_W + (BARS - 1) * BAR_GAP;
 	/** A unit, written the same in every language like the debug screen's. */
 	private static final String FPS = " fps";
-	/** Room kept for the frame rate, so the bar doesn't twitch as the digits change. */
-	private static final String FPS_SAMPLE = "000" + FPS;
+	/**
+	 * Room kept for the frame rate, so the bar doesn't twitch as the digits change: three digits, or as many as the frame
+	 * rate has had since the game started ({@link #noteFps}), so "1200 fps" isn't drawn past the bar's room.
+	 */
+	private String fpsSample = "000" + FPS;
+	private int fpsDigits = 3;
 
 	/** How long the last line counts as being sung, for keeping the bar up. */
 	private static final long LAST_LINE_MS = 8_000;
@@ -149,7 +153,8 @@ public final class NowPlayingHud {
 	private final LyricsService service;
 	private final AlbumArt art;
 
-	private long shownAt;
+	// Written by flash() on the tracker's thread when the song changes, read by every frame on the game thread
+	private volatile long shownAt;
 	private long lastFrame;
 	private float alpha;
 	private boolean forced;
@@ -193,9 +198,11 @@ public final class NowPlayingHud {
 	private @Nullable SongSource songSource;
 	private @Nullable Content songContent;
 
-	/** What the bar says: a lyric line, or the song's title and artist. */
-	/** {@code through} is how far the song is through the line's time, 0 to 1, karaoke or not. */
-	private record Content(String key, boolean lyric, String text, String sub, float sung, float through) {}
+	/**
+	 * What the bar says: a lyric line, or the song's title and artist. {@code sung} is the share of the line's letters
+	 * sung (1 without karaoke); a line's content is only made again when it would colour another word (see {@link #lineAt}).
+	 */
+	private record Content(String key, boolean lyric, String text, String sub, float sung) {}
 
 	/** A laid-out line with what each word is drawn from, built once per {@link LineKey}. */
 	private record Laid(LineLayout layout, FormattedCharSequence[] seqs) {}
@@ -203,7 +210,8 @@ public final class NowPlayingHud {
 	/** What a lyric line's bar text is worked out from, and the content key and text it gives. */
 	private record LineSource(int index, LyricLine line, boolean uppercase) {}
 
-	private record LineText(LineSource source, String key, String text) {}
+	/** {@code letters} is how many letters (not spaces) the text has, as {@link LineLayout} counts them. */
+	private record LineText(LineSource source, String key, String text, int letters) {}
 
 	/** What the song info is worked out from. */
 	private record SongSource(String title, String artist, String source, LyricsService.State state, Object language, boolean demo) {}
@@ -235,7 +243,8 @@ public final class NowPlayingHud {
 	private static final VisualKey VISUAL_PROBE = new VisualKey("", Style.EMPTY, null);
 
 	/** The game's visual order of short texts (the clock, the frame rate, a title), kept while they stay the same. */
-	private static final SmallCache<VisualKey, FormattedCharSequence> VISUAL = new SmallCache<>(12);
+	static final int VISUAL_SLOTS = 24; // the bar and a three-line card draw up to 13 at once during a crossfade
+	private static final SmallCache<VisualKey, FormattedCharSequence> VISUAL = new SmallCache<>(VISUAL_SLOTS);
 
 	/** The note in the round space for a missing cover. */
 	private static final String NOTE = "♪";
@@ -346,6 +355,26 @@ public final class NowPlayingHud {
 		flash();
 	}
 
+	/**
+	 * Whether the bar is switched off (Lyrics or the bar itself) and has faded out: then a frame only keeps the frame time
+	 * and the loading screen in step, so turning it on again fades in from nothing as it always did.
+	 */
+	static boolean off(SkyLyricsConfig cfg, float alpha) {
+		return !(cfg.enabled && cfg.nowPlayingHud) && alpha <= 0.01f;
+	}
+
+	/** The bar has faded out: it starts afresh when it shows again. */
+	private void gone() {
+		bottomBox = null;
+		topBox = null;
+		content = null;
+		old = null;
+		shownReading = null;
+		width = -1;
+		widthSpeed = 0;
+		top = -1;
+	}
+
 	public void render(GuiGraphics g, DeltaTracker delta) {
 		Guard.run("now-playing bar", () -> draw(g, delta));
 	}
@@ -360,11 +389,18 @@ public final class NowPlayingHud {
 			LyricsFont.fontsReloaded(); // also moves LyricsFont.reloadCount(), which keys every laid-out line
 		}
 		wasLoading = loading;
+		// Even with the bar off: the World words' widths are measured again only once this notices a font switch
 		LyricsFont.checkFonts(mc.font);
-		guiScale = mc.getWindow().getGuiScale();
 		long gap = lastFrame == 0 ? 0 : now - lastFrame;
 		float dt = TopBarLayout.frameStep(gap);
 		lastFrame = now;
+		if (off(cfg, alpha)) {
+			// Switched off and faded out: nothing to work out until it is switched on again, which fades in from nothing
+			alpha = 0;
+			gone();
+			return;
+		}
+		guiScale = mc.getWindow().getGuiScale();
 
 		Track track = tracker.track();
 		LyricsService.Snapshot snap = service.snapshot().forSong(track);
@@ -394,14 +430,7 @@ public final class NowPlayingHud {
 				//?}
 		alpha = TopBarLayout.fade(alpha, want, gap, gameFrameNs(delta));
 		if (alpha <= 0.01f) {
-			bottomBox = null;
-			topBox = null;
-			content = null;
-			old = null;
-			shownReading = null;
-			width = -1;
-			widthSpeed = 0;
-			top = -1;
+			gone();
 			return;
 		}
 
@@ -489,7 +518,26 @@ public final class NowPlayingHud {
 			TopBarLayout.Fit fit) {}
 
 	private Sizes sizes(Minecraft mc, SkyLyricsConfig cfg, int guiWidth) {
+		if (cfg.barStats) {
+			noteFps(mc.getFps());
+		}
 		return sizes(mc.font, cfg, guiWidth);
+	}
+
+	/**
+	 * Notes the frame rate the stats will show: once it has had more digits than the room kept for it, the room grows to
+	 * that many and stays, so a fast game showing 1000 fps or more has its whole text inside the bar's box (clear of the
+	 * screen's edge and the effect icons) and the bar doesn't twitch each time it dips under 1000 again.
+	 */
+	void noteFps(int fps) {
+		int digits = 1; // counted, not written out: this runs every frame
+		for (int v = Math.max(0, fps); v >= 10; v /= 10) {
+			digits++;
+		}
+		if (digits > fpsDigits) {
+			fpsDigits = digits;
+			fpsSample = "0".repeat(digits) + FPS;
+		}
 	}
 
 	/** The clock's bold style per letter kind, made once instead of every frame. */
@@ -500,7 +548,7 @@ public final class NowPlayingHud {
 	private @Nullable Object sizedFont, sizedLanguage;
 	private @Nullable String sizedClock;
 	private boolean sizedSmooth, sizedPing, sizedStats;
-	private int sizedGuiWidth;
+	private int sizedGuiWidth, sizedFpsDigits;
 	private float sizedBarSize;
 	private long sizedReloads;
 
@@ -511,7 +559,7 @@ public final class NowPlayingHud {
 		Sizes kept = sized;
 		if (kept != null && font == sizedFont && language == sizedLanguage && reloads == sizedReloads && clock.equals(sizedClock)
 				&& cfg.smoothFont == sizedSmooth && cfg.barPing == sizedPing && cfg.barStats == sizedStats && guiWidth == sizedGuiWidth
-				&& Float.compare(cfg.barSize, sizedBarSize) == 0) {
+				&& Float.compare(cfg.barSize, sizedBarSize) == 0 && fpsDigits == sizedFpsDigits) {
 			return kept;
 		}
 		Style style = LyricsFont.base(cfg);
@@ -530,6 +578,7 @@ public final class NowPlayingHud {
 		sizedPing = cfg.barPing;
 		sizedStats = cfg.barStats;
 		sizedGuiWidth = guiWidth;
+		sizedFpsDigits = fpsDigits;
 		sizedBarSize = cfg.barSize;
 		return made;
 	}
@@ -728,9 +777,28 @@ public final class NowPlayingHud {
 		//?}
 	}
 
+	/** The subtitles' box as last measured: their texts are measured again only when one comes or goes. */
+	private static final SubtitleReach SUBTITLES = new SubtitleReach(new SubtitleReach.Read() {
+		@Override
+		public Object text(Object entry) {
+			return ((SubtitleTextAccessor) entry).skylyrics$getText();
+		}
+
+		@Override
+		public int width(Object font, Object text) {
+			return ((Font) font).width((Component) text);
+		}
+
+		@Override
+		public int margin(Object font) {
+			Font f = (Font) font;
+			return f.width("<") + f.width(" ") + f.width(">") + f.width(" ");
+		}
+	});
+
 	/**
 	 * The box the game's subtitles cover (left, top, right, bottom), from the entries it showed last frame (it drops expired
-	 * ones as it draws): null when none show. If they can't be read, one narrow box is assumed.
+	 * ones as it draws): null when none show. If they can't be read, one narrow box is assumed. Don't change the array it gives.
 	 */
 	static float[] subtitleBox(Minecraft mc, int guiW, int guiH) {
 		try {
@@ -740,17 +808,7 @@ public final class NowPlayingHud {
 			SubtitleOverlay overlay = ((GuiOverlayAccessor) mc.gui).skylyrics$getSubtitleOverlay();
 			//?}
 			List<?> shown = ((SubtitleOverlayAccessor) overlay).skylyrics$getAudibleSubtitles();
-			int count = shown.size();
-			if (count == 0) {
-				return null;
-			}
-			int widest = 0;
-			for (int i = 0; i < count; i++) {
-				Component text = ((SubtitleTextAccessor) shown.get(i)).skylyrics$getText();
-				widest = Math.max(widest, mc.font.width(text));
-			}
-			int margin = mc.font.width("<") + mc.font.width(" ") + mc.font.width(">") + mc.font.width(" ");
-			return TopBarLayout.subtitleBox(guiW, guiH, count, widest, margin);
+			return SUBTITLES.box(shown, mc.font, Language.getInstance(), LyricsFont.reloadCount(), guiW, guiH);
 		} catch (RuntimeException | LinkageError e) {
 			return TopBarLayout.subtitleBoxGuess(guiW, guiH);
 		}
@@ -801,15 +859,47 @@ public final class NowPlayingHud {
 	/** The measured sidebar box, kept while nothing that sizes it has changed (the vanilla scoreboard has no change counter). */
 	static final class SidebarCache {
 		private static final long MAX_AGE_NANOS = 1_000_000_000L;
+		/** How often the scoreboard is walked for its signature: about once a game tick, not once a frame. */
+		private static final long CHECK_NANOS = 50_000_000L;
 		private long signature;
 		private long storedAt;
 		private float[] box;
 		private long pending;
+		// identities only, so a left world's scoreboard isn't kept alive by this
+		private int checkedBoard;
+		private int checkedObjective;
+		private int checkedFont;
+		private int checkedW;
+		private int checkedH;
+		private long checkedAt = Long.MIN_VALUE; // nothing checked yet
+		private long checkedSig;
 		int measures;
+		int walks;
 
-		/** The kept box when the scoreboard looks the same as when it was measured, else null (call {@link #store} next). */
+		/**
+		 * The kept box when the scoreboard looks the same as when it was measured, else null (call {@link #store} next).
+		 * The scoreboard itself is walked at most once a tick (it can hold thousands of entries); a different board,
+		 * objective, font or GUI size checks again at once.
+		 */
 		float[] lookup(Scoreboard scoreboard, Objective objective, Object font, int guiW, int guiH, long now) {
-			long sig = signature(scoreboard, objective, font, guiW, guiH);
+			long sig;
+			int board = System.identityHashCode(scoreboard);
+			int shown = System.identityHashCode(objective);
+			int fontId = System.identityHashCode(font);
+			if (board == checkedBoard && shown == checkedObjective && fontId == checkedFont && guiW == checkedW
+					&& guiH == checkedH && now - checkedAt >= 0 && now - checkedAt < CHECK_NANOS) {
+				sig = checkedSig;
+			} else {
+				sig = signature(scoreboard, objective, font, guiW, guiH);
+				walks++;
+				checkedBoard = board;
+				checkedObjective = shown;
+				checkedFont = fontId;
+				checkedW = guiW;
+				checkedH = guiH;
+				checkedAt = now;
+				checkedSig = sig;
+			}
 			pending = sig;
 			return box != null && sig == signature && now - storedAt < MAX_AGE_NANOS ? box : null;
 		}
@@ -967,10 +1057,30 @@ public final class NowPlayingHud {
 		}
 	}
 
-	/** The time is checked first, so no string is built for the text while no message is showing. */
+	/**
+	 * The time is checked first, so no string is built for the text while no message is showing; while one shows, its
+	 * text is read once a tick, not every frame (the bar and the card ask up to four times a frame, and servers keep one
+	 * up). Once a tick, as the time left moves on, so a message a mod changes in place is seen within a tick too.
+	 */
 	static boolean actionBarShowing(int ticksLeft, Component text) {
-		return ticksLeft > 0 && text != null && actionBarShowing(ticksLeft, text.getString());
+		if (ticksLeft <= 0 || text == null) {
+			return false;
+		}
+		Object language = Language.getInstance();
+		if (text != actionBarText || language != actionBarLanguage || ticksLeft != actionBarTicks) {
+			actionBarSays = actionBarShowing(ticksLeft, text.getString());
+			actionBarText = text;
+			actionBarLanguage = language;
+			actionBarTicks = ticksLeft;
+		}
+		return actionBarSays;
 	}
+
+	/** The last action bar message read, the language and time left it was read at, and whether it says something. Render thread only. */
+	private static @Nullable Component actionBarText;
+	private static @Nullable Object actionBarLanguage;
+	private static int actionBarTicks;
+	private static boolean actionBarSays;
 
 	/** An action bar message shows while it has time left and says something: servers send an empty one to clear it. */
 	static boolean actionBarShowing(int ticksLeft, String text) {
@@ -1173,7 +1283,7 @@ public final class NowPlayingHud {
 	private float statsWidth(SkyLyricsConfig cfg, Font font, Style style, float textScale) {
 		float w = cfg.barPing ? SIGNAL_W : 0;
 		if (cfg.barStats) {
-			w += (cfg.barPing ? SIGNAL_TEXT_GAP : 0) + LyricsFont.cachedWidth(font, style, FPS_SAMPLE) * textScale;
+			w += (cfg.barPing ? SIGNAL_TEXT_GAP : 0) + LyricsFont.cachedWidth(font, style, fpsSample) * textScale;
 		}
 		return w;
 	}
@@ -1633,7 +1743,7 @@ public final class NowPlayingHud {
 	/** How far the song is through the line being sung, 0 to 1 (0 between lines). */
 	float singingThrough(SkyLyricsConfig cfg) {
 		Content line = currentLine(cfg, lyricsNow());
-		return line == null ? 0 : line.through();
+		return line == null ? 0 : lineThrough;
 	}
 
 	/**
@@ -1733,6 +1843,11 @@ public final class NowPlayingHud {
 	private long lineTime;
 	private boolean lineKaraoke, lineUpper;
 	private @Nullable Content lineMade;
+	/** How far the song is through the line {@link #lineMade} shows, 0 to 1, karaoke or not: it moves every millisecond. */
+	private float lineThrough;
+	/** The last lyric line's content and the letters sung in it ({@link #sungLetters}): kept while the same words are sung. */
+	private @Nullable Content lineContent;
+	private int lineSung;
 
 	private @Nullable Content lineAt(SkyLyricsConfig cfg, Lyrics lyrics, long time) {
 		int i = lyrics.sungIndexAt(time);
@@ -1747,9 +1862,7 @@ public final class NowPlayingHud {
 		//?}
 			return null;
 		}
-		long end = lyrics.sungEnd(i);
-		float through = Mth.clamp((time - line.timeMs()) / (float) Math.max(1, end - line.timeMs()), 0, 1);
-		float sung = cfg.karaoke ? through : 1;
+		float through = barThrough(lyrics, i, time);
 		LineText shown = lineText;
 		if (shown == null || shown.source().index() != i || !shown.source().line().equals(line) || shown.source().uppercase() != cfg.uppercase) {
 			//? if >=26.1 {
@@ -1757,10 +1870,54 @@ public final class NowPlayingHud {
 			*///?} else {
 			String text = cfg.uppercase ? WorldWords.capitals(line.text()) : line.text();
 			//?}
-			shown = new LineText(new LineSource(i, line, cfg.uppercase), "L" + i + text, text.strip());
+			String stripped = text.strip();
+			shown = new LineText(new LineSource(i, line, cfg.uppercase), "L" + i + text, stripped, LineLayout.letters(stripped));
 			lineText = shown;
 		}
-		return new Content(shown.key(), true, shown.text(), "", sung, through);
+		lineThrough = through;
+		float sung = cfg.karaoke ? barSung(line, shown.letters(), through) : 1;
+		// The song moves on every millisecond, but what the bar shows only when another word is sung
+		int sungNow = sungLetters(sung, shown.letters());
+		Content kept = lineContent;
+		if (kept != null && kept.key() == shown.key() && sungNow == lineSung) {
+			return kept;
+		}
+		Content made = new Content(shown.key(), true, shown.text(), "", sung);
+		lineContent = made;
+		lineSung = sungNow;
+		return made;
+	}
+
+	/**
+	 * How far the singing is through line {@code i} at song time {@code time}, 0 to 1 (by letter count, or by the line's word
+	 * stamps: {@link dev.beli.skylyrics.lyrics.Lyrics#sungShare}). The song time is
+	 * {@link LyricsRenderer#LEAD_MS} ahead, which only shows the line early, so it comes off first, as in every layout.
+	 */
+	static float barThrough(Lyrics lyrics, int i, long time) {
+		return Mth.clamp(lyrics.sungShare(i, time - LyricsRenderer.LEAD_MS), 0, 1);
+	}
+
+	/**
+	 * The share of the bar's {@code letters} (its shown line's, {@link LineLayout#letters}) the karaoke colours when the
+	 * singing is {@code through} the line: all of it at the end, but of a joined "original / translation" line the original's
+	 * letters only, over the whole time, so the translation is never coloured as if sung.
+	 */
+	static float barSung(LyricLine line, int letters, float through) {
+		if (line.sungLength() == line.text().length()) {
+			return through;
+		}
+		int sung = Math.min(letters, LineLayout.letters(line.sungText()));
+		// A word is coloured once the letters before it are; the word right after the original (the " / ") never is
+		return Math.min(through * sung, sung - 0.5f) / Math.max(1, letters);
+	}
+
+	/**
+	 * Which words a share of a line's letters colours, as a number: a word counts as sung when the letters before it are
+	 * at most {@code sung * letters} ({@link LineLayout#sung}), and they are a whole number, so only the whole part
+	 * matters. -1 for the whole line.
+	 */
+	static int sungLetters(float sung, int letters) {
+		return sung >= 1 ? -1 : (int) (sung * letters);
 	}
 
 	private Content songInfo(Track track, LyricsService.State state) {
@@ -1803,7 +1960,7 @@ public final class NowPlayingHud {
 		};
 		sub = subText(sub, status, demo ? Tr.t("Demo") : "");
 		String title = track.title().isEmpty() ? Tr.t("Unknown song") : track.title();
-		return new Content("S" + title + "\n" + sub, false, title, sub, 1, 1);
+		return new Content("S" + title + "\n" + sub, false, title, sub, 1);
 	}
 
 	/** The text's width on screen, in GUI units. */

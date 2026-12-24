@@ -77,4 +77,27 @@ class ScreenFaultTest {
 			assertTrue(errors.get(0).contains("while it closed") && errors.get(0).contains("test: saving broke"), errors.get(0));
 		}
 	}
+
+	@Test
+	void noErrorLineGivesAwayTheHomeFolderOrATokenFromTheErrorsText() {
+		// A screen's error can carry a file path ("can't open /home/<name>/...") or a request's text: players paste latest.log in public
+		ScreenFault fault = new ScreenFault("the settings", () -> {
+			throw new IllegalStateException("test: going back broke at /home/zedsecret/.minecraft token=abcdefgh12345");
+		});
+		try (LogCapture log = new LogCapture()) {
+			fault.failed("drawing", new IllegalStateException("test: can't open /home/zedsecret/Music token=abcdefgh12345",
+					new java.io.IOException("test: cause at /home/zedsecret/x")));
+			fault.failed("a key", new IllegalStateException("test: again at /home/zedsecret/y token=abcdefgh12345"));
+			fault.failedClosing(new IllegalStateException("test: closing at /home/zedsecret/z"));
+			new ScreenFault("the tour", () -> { }).failedClosing(new IllegalStateException("test: closing at /home/zedsecret/z"));
+			List<String> lines = log.lines();
+			assertEquals(5, lines.size(), lines.toString());
+			for (String line : lines) {
+				assertFalse(line.contains("zedsecret") || line.contains("abcdefgh12345"), line);
+			}
+			assertTrue(lines.get(0).contains("test: can't open ~/Music") && lines.get(0).contains("test: cause at ~/x"),
+					"the error still says what broke, cause included: " + lines.get(0));
+			assertTrue(lines.get(0).contains("ScreenFaultTest"), "and where: " + lines.get(0));
+		}
+	}
 }

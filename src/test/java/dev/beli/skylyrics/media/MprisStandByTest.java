@@ -181,6 +181,48 @@ class MprisStandByTest {
 		assertTrue(done.await(30, TimeUnit.SECONDS), "timed out");
 	}
 
+	@Test
+	void leavingTheDemoRestoresThePreferredPlayer() throws Exception {
+		String other = "org.mpris.MediaPlayer2.spotify";
+		AtomicBoolean demo = new AtomicBoolean();
+		AtomicReference<String> preferredTitle = new AtomicReference<>("Before the demo");
+		Wrapped source = new Wrapped(new MprisSource(() -> "vlc", new MprisSource.Reader() {
+			@Override
+			public List<String> names() {
+				return List.of(other, BUS);
+			}
+
+			@Override
+			public MprisSource.Reading read(String busName) {
+				String title = BUS.equals(busName) ? preferredTitle.get() : "Another playing song";
+				return MprisSource.reading(busName, properties("Playing", title), () -> {
+					throw new IllegalStateException("Position is in GetAll");
+				});
+			}
+		}));
+		MediaTracker tracker = new MediaTracker(source, demo::get);
+		try {
+			polls(tracker, source, 2);
+			assertEquals("Before the demo", tracker.track().title());
+
+			demo.set(true);
+			long giveUp = System.nanoTime() + 20_000_000_000L;
+			while (!DemoSource.PLAYER.equals(tracker.track().player()) && System.nanoTime() < giveUp) {
+				tracker.refresh();
+				Thread.sleep(20);
+			}
+			assertEquals(DemoSource.PLAYER, tracker.track().player());
+			preferredTitle.set("After the demo");
+
+			demo.set(false);
+			polls(tracker, source, 2);
+			assertEquals("After the demo", tracker.track().title());
+			assertEquals("VLC", tracker.sourceName());
+		} finally {
+			tracker.shutdown();
+		}
+	}
+
 	/** What the player sees: the demo song turned off brings back a song that isn't playing any more. */
 	@Test
 	void turningTheDemoSongOffDoesNotAnnounceTheSongFromBeforeAgain() throws Exception {

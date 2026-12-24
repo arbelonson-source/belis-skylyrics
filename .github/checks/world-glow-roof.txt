@@ -1,0 +1,38 @@
+# The World layout's glow under a roof at noon (fix/worldGlowB272, review b270b G1). The World words' glow by day went
+# three quarters toward black by the daylight alone, so under a roof at noon it was a dark halo on a dark ceiling, while
+# the Lines and Arc glow already followed what is behind the words. Play on 1.21.11 (and 26.4 for the 26.x line):
+#   gh workflow run screenshots.yml -R arbelonson-source/belis-skylyrics --ref fix/worldGlowB272 -f version=1.21.11 -f script=.github/checks/world-glow-roof.txt
+#   gh workflow run screenshots.yml -R arbelonson-source/belis-skylyrics --ref fix/worldGlowB272 -f version=1.21.11 -f mod_ref=main -f script=.github/checks/world-glow-roof.txt
+# What to look for:
+#   wglow-1-open-sky (World layout, glow on, noon, open sky): the dark daytime glow round the words, the same as main.
+#   wglow-2-under-roof (same moment in a closed stone room): a light glow round the words, as at night, not a dark one
+#     (main: a dark, barely visible halo). The drop shadow and the thin dark edge round the letters stay as by day.
+#   wglow-3-roof-gone (the roof taken away again): back to the dark daytime glow, the same as wglow-1.
+# The game log must have no error from SkyLyrics.
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+cmd weather clear
+look 0 -20
+sleep 4
+set layout WORLD
+set colorMode FIXED
+set color 16777215
+set glow 1
+set glowPick false
+set opacity 0.85
+set sky OFF
+set size 0.75
+set seeThroughBlocks true
+sleep 4
+shot wglow-1-open-sky
+cmd execute as @p at @s run fill ~-8 ~3 ~-8 ~8 ~3 ~8 minecraft:stone
+cmd execute as @p at @s run fill ~-8 ~ ~-8 ~8 ~2 ~-8 minecraft:stone
+cmd execute as @p at @s run fill ~-8 ~ ~8 ~8 ~2 ~8 minecraft:stone
+cmd execute as @p at @s run fill ~-8 ~ ~-8 ~-8 ~2 ~8 minecraft:stone
+cmd execute as @p at @s run fill ~8 ~ ~-8 ~8 ~2 ~8 minecraft:stone
+sleep 4
+shot wglow-2-under-roof
+cmd execute as @p at @s run fill ~-8 ~3 ~-8 ~8 ~3 ~8 minecraft:air
+sleep 4
+shot wglow-3-roof-gone

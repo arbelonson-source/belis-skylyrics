@@ -1,0 +1,23 @@
+# Start the isolated MPRIS fixture with a timed Song.lrc beside the audio file.
+# Replace the sidecar after local-lyrics-before.png is saved.
+set barLyrics true
+set nowPlayingHud true
+set hudOnlyOnChange false
+gui 2
+sleep 2
+key f ctrl
+sleep 0.5
+type found lrc
+sleep 0.5
+key enter
+sleep 1
+shot local-lyrics-before
+sleep 5
+key space
+expect sent key space to SkyLyricsScreen
+sleep 3
+shot local-lyrics-after
+key escape
+expect sent key escape to SkyLyricsScreen
+key escape
+expect sent key escape to SkyLyricsScreen

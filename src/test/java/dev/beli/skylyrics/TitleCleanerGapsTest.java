@@ -2,6 +2,7 @@ package dev.beli.skylyrics;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
@@ -36,6 +37,15 @@ class TitleCleanerGapsTest {
 		}
 		asItWas("Mira Vale【Paper Lanterns】MV", "Paper Lanterns");
 		asItWas("Mira Vale【Paper Lanterns】", "x");
+	}
+
+	@Test
+	void anEmptyBracketNeverBecomesAnEmptySongName() {
+		for (String inside : new String[] {"", " ", "   ", "\u3000"}) {
+			// Spaces may be tidied, but the title stays
+			String title = clean("Mira Vale【" + inside + "】MV", "x").title();
+			assertTrue(title.startsWith("Mira Vale【"), "'" + inside + "' gave '" + title + "'");
+		}
 	}
 
 	@Test

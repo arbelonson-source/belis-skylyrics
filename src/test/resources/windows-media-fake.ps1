@@ -84,21 +84,25 @@ function global:Thumb([scriptblock]$open) {
 }
 
 if ($Scenario -eq 'slowcovers') {
-	# Three players whose covers never arrive: one never opens, two open but never finish copying
+	# Three players whose covers never arrive: one never opens, two open but never finish copying. Each try to open one
+	# writes the player's letter to cover-opens.log next to the start log, so the test can count the tries.
+	$opens = Join-Path (Split-Path -Parent $StartLog) 'cover-opens.log'
 	$never = {
+		[IO.File]::AppendAllText($this.Log, $this.Name + "`n")
 		$source = New-Object 'System.Threading.Tasks.TaskCompletionSource[object]'
 		$source.Task
 	}
 	$hangs = {
+		[IO.File]::AppendAllText($this.Log, $this.Name + "`n")
 		# Reading from a pipe nobody writes to waits forever
 		Done (New-Object System.IO.Pipes.AnonymousPipeServerStream ([System.IO.Pipes.PipeDirection]::In))
 	}
 	$a = FakeSession 'Slow.A' 'Slow Song A' 'Made Up Band' 'Playing' 1000 200000
-	$a.State.Thumbnail = Thumb $never
+	$a.State.Thumbnail = Thumb $never | Add-Member NoteProperty Name 'A' -PassThru | Add-Member NoteProperty Log $opens -PassThru
 	$b = FakeSession 'Slow.B' 'Slow Song B' 'Made Up Band' 'Paused' 1000 200000
-	$b.State.Thumbnail = Thumb $hangs
+	$b.State.Thumbnail = Thumb $hangs | Add-Member NoteProperty Name 'B' -PassThru | Add-Member NoteProperty Log $opens -PassThru
 	$c = FakeSession 'Slow.C' 'Slow Song C' 'Made Up Band' 'Paused' 1000 200000
-	$c.State.Thumbnail = Thumb $hangs
+	$c.State.Thumbnail = Thumb $hangs | Add-Member NoteProperty Name 'C' -PassThru | Add-Member NoteProperty Log $opens -PassThru
 	$sessions = @($a, $b, $c)
 } elseif ($Scenario -eq 'slowprops') {
 	# Answers the first poll, then takes too long

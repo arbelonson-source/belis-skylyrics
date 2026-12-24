@@ -504,7 +504,7 @@ public final class Updater {
 						try (var toml = Files.newDirectoryStream(index2, "*.pw.toml")) {
 							for (Path t : toml) {
 								String text = readSmall(t);
-								if (text != null && text.lines().anyMatch(l -> l.strip().matches("filename\\s*=\\s*\"" + java.util.regex.Pattern.quote(name) + "\""))) {
+								if (text != null && text.lines().anyMatch(l -> name.equals(pwTomlFilename(l)))) {
 									return true;
 								}
 							}
@@ -516,6 +516,91 @@ public final class Updater {
 			}
 		}
 		return false;
+	}
+
+	/**
+	 * The file name a {@code filename = ...} line of a packwiz-style mods/.index/*.pw.toml gives, or null for any other line.
+	 * Prism writes these with toml++, whose default is a TOML literal string ({@code filename = 'a.jar'}, no escapes) unless
+	 * the name holds a single quote; packwiz writes a basic string ({@code filename = "a.jar"}, backslash escapes). Both are
+	 * read, with any spaces around the '=' and an optional trailing comment.
+	 */
+	static String pwTomlFilename(String line) {
+		String s = line.strip();
+		if (!s.startsWith("filename")) {
+			return null;
+		}
+		s = s.substring("filename".length()).stripLeading();
+		if (!s.startsWith("=")) {
+			return null;
+		}
+		s = s.substring(1).stripLeading();
+		if (s.isEmpty()) {
+			return null;
+		}
+		StringBuilder out = new StringBuilder();
+		int i;
+		if (s.charAt(0) == '\'') {
+			int end = s.indexOf('\'', 1);
+			if (end < 0) {
+				return null;
+			}
+			out.append(s, 1, end);
+			i = end + 1;
+		} else if (s.charAt(0) == '"') {
+			i = 1;
+			while (true) {
+				if (i >= s.length()) {
+					return null;
+				}
+				char c = s.charAt(i++);
+				if (c == '"') {
+					break;
+				}
+				if (c != '\\') {
+					out.append(c);
+					continue;
+				}
+				if (i >= s.length()) {
+					return null;
+				}
+				char e = s.charAt(i++);
+				switch (e) {
+					case 'b' -> out.append('\b');
+					case 't' -> out.append('\t');
+					case 'n' -> out.append('\n');
+					case 'f' -> out.append('\f');
+					case 'r' -> out.append('\r');
+					case '"' -> out.append('"');
+					case '\\' -> out.append('\\');
+					case 'u', 'U' -> {
+						int digits = e == 'u' ? 4 : 8;
+						if (i + digits > s.length()) {
+							return null;
+						}
+						int cp = 0;
+						for (int k = 0; k < digits; k++) {
+							int d = Character.digit(s.charAt(i + k), 16);
+							if (d < 0 || cp > 0x10FFFF) {
+								return null;
+							}
+							cp = cp * 16 + d;
+						}
+						if (!Character.isValidCodePoint(cp)) {
+							return null;
+						}
+						out.appendCodePoint(cp);
+						i += digits;
+					}
+					default -> {
+						return null;
+					}
+				}
+			}
+		} else {
+			return null;
+		}
+		String rest = s.substring(i).strip();
+		return rest.isEmpty() || rest.startsWith("#") ? out.toString() : null;
 	}
 
 	/** True when the listed place (forward or back slashes) is this file in the mods folder (or below it). */
@@ -1038,8 +1123,11 @@ public final class Updater {
 	/** Windows PowerShell 5.1 cannot open a path of 260 characters or more (long paths are off by default), so refuse well before. */
 	static final int MAX_SWAP_PATH = 250;
 
-	/** The staged name is the target's with .{@code <up to 19 digits>}.new added (see {@link #waitingFor}). */
-	private static final int STAGED_EXTRA = 1 + 19 + 4;
+	/**
+	 * The staged name is the target's with .{@code <up to 20 digits>}.new added (see {@link #waitingFor}): the download's temp
+	 * name carries a random unsigned long (Files.createTempFile), which has 20 digits about half the time.
+	 */
+	private static final int STAGED_EXTRA = 1 + 20 + 4;
 
 	/**
 	 * Whether the swap can handle these places (see {@link #pathSafe}, and none of the paths it touches too long: the old jar,

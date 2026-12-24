@@ -1,6 +1,7 @@
 package dev.beli.skylyrics.lyrics;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 
 import org.junit.jupiter.api.Test;
 
@@ -55,5 +56,29 @@ class LatinLineTest {
 		Lyrics l = merged("[00:12.50]あおいそらをみあげて\n[00:16.00]ひかりのなかへ", "[00:12.50]aoi sora o miagete");
 		assertEquals("aoi sora o miagete", l.get(0).latin());
 		assertEquals("", l.get(1).latin());
+	}
+
+	/** The worked-out romaji is made once and kept with the line: the renderer asks for it several times every frame. */
+	@Test
+	void theWorkedOutRomajiIsKept() {
+		LyricLine line = new LyricLine(1000, "사랑해");
+		String first = line.latin();
+		assertEquals("saranghae", first);
+		assertSame(first, line.latin());
+		LyricLine site = new LyricLine(1000, "사랑해", "sa rang hae");
+		assertSame(site.latin(), site.latin());
+		assertEquals("sa rang hae", site.latin());
+	}
+
+	/** Keeping the romaji changes nothing about which lines count as the same. */
+	@Test
+	void linesStillCompareByWhatTheySay() {
+		LyricLine a = new LyricLine(1000, "사랑해"), b = new LyricLine(1000, "사랑해");
+		a.latin();
+		assertEquals(a, b);
+		assertEquals(a.hashCode(), b.hashCode());
+		assertEquals(new LyricLine(1000, "사랑해", ""), b);
+		org.junit.jupiter.api.Assertions.assertNotEquals(new LyricLine(1000, "사랑해", "sa rang hae"), b);
+		org.junit.jupiter.api.Assertions.assertNotEquals(new LyricLine(1001, "사랑해"), b);
 	}
 }

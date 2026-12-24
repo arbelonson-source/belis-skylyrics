@@ -137,7 +137,8 @@ final class LibraryGrid {
 
 	/**
 	 * True if this is the song playing now. Players list several artists differently
-	 * ("A, B", "A & B" or just "A"), so one artist in common is enough.
+	 * ("A, B", "A & B" or just "A"), so one artist in common is enough: a whole name, not part of another one ("Ana" is
+	 * not in "Dianara").
 	 */
 	static boolean isPlaying(LibraryItem item, Track track) {
 		if (track.isNone() || !item.title().strip().equalsIgnoreCase(track.title().strip())) {
@@ -148,7 +149,19 @@ final class LibraryGrid {
 		}
 		String artists = item.artists().toLowerCase(Locale.ROOT);
 		for (String name : track.artist().toLowerCase(Locale.ROOT).split(",|&|\\bfeat\\.")) {
-			if (!name.isBlank() && artists.contains(name.strip())) {
+			if (!name.isBlank() && hasName(artists, name.strip())) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** Whether {@code name} is in {@code artists} with no letter or digit right before or after it. */
+	private static boolean hasName(String artists, String name) {
+		for (int at = artists.indexOf(name); at >= 0; at = artists.indexOf(name, at + 1)) {
+			int end = at + name.length();
+			if ((at == 0 || !Character.isLetterOrDigit(artists.codePointBefore(at)))
+					&& (end == artists.length() || !Character.isLetterOrDigit(artists.codePointAt(end)))) {
 				return true;
 			}
 		}

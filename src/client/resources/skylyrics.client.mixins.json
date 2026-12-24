@@ -6,6 +6,7 @@
 	"client": [
 		"BossHealthOverlayAccessor",
 		"ChatComponentAccessor",
+		"DebugGroupContentsMixin",
 		"DebugScreenOverlayMixin",
 		"FontPageMixin",
 		"FontTextureMixin",
@@ -15,6 +16,7 @@
 		"LevelRendererMixin",
 		"MinecraftFrameMixin",
 		"NowPlayingToastMixin",
+		"SubmitTextMixin",
 		"SubtitleOverlayAccessor",
 		"SubtitleTextAccessor",
 		"ToastsAccessor",

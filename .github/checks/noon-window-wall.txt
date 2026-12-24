@@ -1,0 +1,109 @@
+# Review of fix/noonBehindB271 (J57, F3): Minimal at noon inside a long low house (7 wide inside, roof 4 up) whose south
+# wall, 2.5 blocks in front of you, has a 1-wide opening floor to roof every 4 blocks, then every 2. The player is moved
+# along the wall in half-block steps, facing it, the words (Height 22) over the wall and its openings. Play on 1.21.11:
+#   gh workflow run screenshots.yml --ref fix/noonBehindB271 -f version=1.21.11 -f script=.github/checks/noon-window-wall.txt
+# What to look for: wall4-0 to wall4-7 (one 4-block stretch) and wall2-0 to wall2-3 (one 2-block stretch): the sung
+# word's darkness should change only a little from shot to shot (the tests give a swing of a third of the darkening,
+# down from all of it with one ray); before J58 it went from pale to near black and back within each stretch. Shots are
+# 2 s apart, so the 0.5 s easing has settled in each.
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+cmd weather clear
+look 0 0
+sleep 4
+# Minimal (as minimal-noon-roof.txt)
+set layout LINES
+set colorMode FIXED
+set color 16777215
+set smoothFont false
+set scriptFont false
+set boldFont false
+set roundFont false
+set depth false
+set glow 0
+set glowPick false
+set glowColor 16748504
+set pulse false
+set opacity 0.85
+set sky OFF
+set skyStrength 0.7
+set size 0.75
+set animation FADE
+set uppercase false
+set worldFlow false
+sleep 3
+cmd execute as @p at @s run fill ~-20 ~4 ~-3 ~20 ~4 ~3 minecraft:stone
+cmd execute as @p at @s run fill ~-20 ~ ~-3 ~20 ~3 ~-3 minecraft:stone
+cmd execute as @p at @s run fill ~-20 ~ ~3 ~20 ~3 ~3 minecraft:stone
+cmd execute as @p at @s run fill ~-20 ~ ~-3 ~-20 ~3 ~3 minecraft:stone
+cmd execute as @p at @s run fill ~20 ~ ~-3 ~20 ~3 ~3 minecraft:stone
+# An opening every 4 blocks
+cmd execute as @p at @s run fill ~-20 ~ ~3 ~-20 ~3 ~3 minecraft:air
+cmd execute as @p at @s run fill ~-16 ~ ~3 ~-16 ~3 ~3 minecraft:air
+cmd execute as @p at @s run fill ~-12 ~ ~3 ~-12 ~3 ~3 minecraft:air
+cmd execute as @p at @s run fill ~-8 ~ ~3 ~-8 ~3 ~3 minecraft:air
+cmd execute as @p at @s run fill ~-4 ~ ~3 ~-4 ~3 ~3 minecraft:air
+cmd execute as @p at @s run fill ~0 ~ ~3 ~0 ~3 ~3 minecraft:air
+cmd execute as @p at @s run fill ~4 ~ ~3 ~4 ~3 ~3 minecraft:air
+cmd execute as @p at @s run fill ~8 ~ ~3 ~8 ~3 ~3 minecraft:air
+cmd execute as @p at @s run fill ~12 ~ ~3 ~12 ~3 ~3 minecraft:air
+cmd execute as @p at @s run fill ~16 ~ ~3 ~16 ~3 ~3 minecraft:air
+cmd execute as @p at @s run fill ~20 ~ ~3 ~20 ~3 ~3 minecraft:air
+sleep 5
+shot wall4-0
+cmd execute as @p at @s run tp @s ~0.5 ~ ~
+look 0 0
+sleep 2
+shot wall4-1
+cmd execute as @p at @s run tp @s ~0.5 ~ ~
+look 0 0
+sleep 2
+shot wall4-2
+cmd execute as @p at @s run tp @s ~0.5 ~ ~
+look 0 0
+sleep 2
+shot wall4-3
+cmd execute as @p at @s run tp @s ~0.5 ~ ~
+look 0 0
+sleep 2
+shot wall4-4
+cmd execute as @p at @s run tp @s ~0.5 ~ ~
+look 0 0
+sleep 2
+shot wall4-5
+cmd execute as @p at @s run tp @s ~0.5 ~ ~
+look 0 0
+sleep 2
+shot wall4-6
+cmd execute as @p at @s run tp @s ~0.5 ~ ~
+look 0 0
+sleep 2
+shot wall4-7
+# Back to the start (3.5 blocks back), then an opening every 2 blocks
+cmd execute as @p at @s run tp @s ~-3.5 ~ ~
+cmd execute as @p at @s run fill ~-18 ~ ~3 ~-18 ~3 ~3 minecraft:air
+cmd execute as @p at @s run fill ~-14 ~ ~3 ~-14 ~3 ~3 minecraft:air
+cmd execute as @p at @s run fill ~-10 ~ ~3 ~-10 ~3 ~3 minecraft:air
+cmd execute as @p at @s run fill ~-6 ~ ~3 ~-6 ~3 ~3 minecraft:air
+cmd execute as @p at @s run fill ~-2 ~ ~3 ~-2 ~3 ~3 minecraft:air
+cmd execute as @p at @s run fill ~2 ~ ~3 ~2 ~3 ~3 minecraft:air
+cmd execute as @p at @s run fill ~6 ~ ~3 ~6 ~3 ~3 minecraft:air
+cmd execute as @p at @s run fill ~10 ~ ~3 ~10 ~3 ~3 minecraft:air
+cmd execute as @p at @s run fill ~14 ~ ~3 ~14 ~3 ~3 minecraft:air
+cmd execute as @p at @s run fill ~18 ~ ~3 ~18 ~3 ~3 minecraft:air
+look 0 0
+sleep 5
+shot wall2-0
+cmd execute as @p at @s run tp @s ~0.5 ~ ~
+look 0 0
+sleep 2
+shot wall2-1
+cmd execute as @p at @s run tp @s ~0.5 ~ ~
+look 0 0
+sleep 2
+shot wall2-2
+cmd execute as @p at @s run tp @s ~0.5 ~ ~
+look 0 0
+sleep 2
+shot wall2-3

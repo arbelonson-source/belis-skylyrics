@@ -32,6 +32,18 @@ class PlayerPickerTest {
 	}
 
 	@Test
+	void autoSwitchesOnPauseButExplicitChoiceStays() {
+		P mpvPaused = new P("mpv-session", "mpv", false);
+		P mpvPlaying = new P(mpvPaused.id(), "mpv", true);
+		P other = new P("firefox-session", "firefox", true);
+
+		assertEquals(other, choose(List.of(mpvPaused, other), "", mpvPlaying.id()));
+		assertEquals(other, choose(List.of(mpvPlaying, other), "", other.id()));
+		assertEquals(mpvPaused, choose(List.of(mpvPaused, other), "mpv", mpvPlaying.id()));
+		assertEquals(mpvPlaying, choose(List.of(mpvPlaying, other), "mpv", mpvPaused.id()));
+	}
+
+	@Test
 	void noPlayersMeansNone() {
 		assertNull(choose(List.of(), "mpv", null));
 		assertNull(choose(List.of(), "", "x"));

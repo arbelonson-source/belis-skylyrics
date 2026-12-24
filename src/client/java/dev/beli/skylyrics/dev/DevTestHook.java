@@ -23,6 +23,7 @@ import dev.beli.skylyrics.config.SkyLyricsConfig;
 import dev.beli.skylyrics.gui.SkyLyricsScreen;
 import dev.beli.skylyrics.lyrics.LrcParser;
 import dev.beli.skylyrics.lyrics.LyricsService;
+import dev.beli.skylyrics.lyrics.SitesDown;
 import dev.beli.skylyrics.media.DemoSource;
 
 /**
@@ -34,9 +35,10 @@ import dev.beli.skylyrics.media.DemoSource;
  * {@code shot <name>} (saves the game frame alone to {@code screenshots/<name>.png}, without anything
  * the desktop draws on top), {@code uncap} (no frame limit, vsync or idle slowdown), {@code fps [seconds]} (logs the frame
  * rate over that long), {@code frames <label> <seconds>} (times every rendered frame for that long, 1 to 600 s, and logs
- * one line, {@code FRAMES label=<label> frames=<n> avg_ms=<x> p95_ms=<y> max_ms=<z>}: milliseconds from one frame's start to the
- * next's, the average, the 95th percentile and the longest; run {@code uncap} first, or the frame limit is what is measured; a script can
- * {@code wait FRAMES label=<label>} for it), {@code memory <label>} (collects garbage, then logs
+ * one line, {@code FRAMES label=<label> frames=<n> avg_ms=<x> p95_ms=<y> max_ms=<z> p50_ms=<m> p99_ms=<w>}: milliseconds from one frame's
+ * start to the next's, the average, the 95th percentile, the longest, the median and the 99th percentile; run {@code uncap} first, or the
+ * frame limit is what is measured; a script can {@code wait FRAMES label=<label>} for it), {@code skipdraw on|off} (skips SkyLyrics'
+ * drawing, see {@link SkipDraw}, so a {@code frames} run can be compared with and without it), {@code memory <label>} (collects garbage, then logs
  * {@code MEMORY label=<label> used_mb=<n> max_mb=<n> mod_threads=<n> threads=<n>}: the heap the game keeps, the threads named
  * SkyLyrics and all threads; compare it at the start, middle and end of a long run), {@code key <NAME> [ctrl] [shift] [alt]} (a key press and release on the open screen, plus the
  * typed character for letters, digits and space; names: A-Z, 0-9, F1-F25, TAB, ENTER, SPACE, ESCAPE, UP, DOWN, LEFT,
@@ -49,13 +51,16 @@ import dev.beli.skylyrics.media.DemoSource;
  * {@code madeup <n>} (made-up song n on at once),
  * {@code lookagain on|off} (the Music tab's Lyrics row offers "Look again" over the demo's or a made-up song's lyrics, as it
  * does over a player's, for a picture of it; no lyrics lookup is made, not even when the button is pressed),
+ * {@code sitesdown on|off} (every lyrics site lookup fails as if the site can't be reached, so the "can't reach the lyrics
+ * sites" row and its Retry can be checked; a saved answer and a .lrc beside the song still show; logs "Test hook: the lyrics
+ * sites are down ..." or "... are back"),
  * {@code type <text>} (typed characters on the open screen)
  * and {@code hover <x> <y>} (moves the mouse over the open screen, in scaled GUI pixels). These do nothing but log
  * when no screen is open.
  * <p>
  * Controller (needs the Controlify mod, {@code extra_mods=controlify}): {@code pad connect} plugs in a virtual SDL gamepad,
  * which Controlify reads like a real one (only the hardware is made up). {@code pad press <button>} presses one button
- * ({@code a b x y back guide start ls rs lb rb up down left right}) for one frame; when it has been let go it logs
+ * ({@code a b x y back guide start ls rs lb rb up down left right}) for one reading of it (a frame, or a game tick); when it has been let go it logs
  * "Test hook: pad pressed <button>; screen=.. focus=.. mode=.. pointer=.. moves=.." (pointer: Controlify's own mouse
  * pointer; moves: how often SkyLyrics' screens moved their focus for this press).
  * On SkyLyrics' own screens it says their own focus instead of Minecraft's: "screen=SkyLyricsScreen tab='..' focus='..'
@@ -77,7 +82,9 @@ import dev.beli.skylyrics.media.DemoSource;
  * {@code unbind skylyrics.open_settings} or {@code unbind skylyrics.library} (names as for {@code hold}). It logs
  * "Test hook: unbound ...", or "Test hook: no key mapping ..." for an unknown name.
  * <p>
- * {@code debug on|off} opens or closes the F3 debug screen, as the F3 key does.
+ * {@code debug on|off} opens or closes the F3 debug screen, as the F3 key does. {@code debug where} logs "Test hook: debug
+ * where: ..." with how far down SkyLyrics last saw each of F3's columns reach ("none seen lately" when it saw none).
+ * {@code debug scale <n>} sets the GUI scale F3 is drawn at (26.3 and later; -1 the game's own, 0 Auto).
  * <p>
  * World changes: {@code pause} opens the pause menu, as Escape does in a world ({@code pause nomenu} pauses as F3 + Esc
  * does, with no menu drawn). {@code quit} leaves the world to the title
@@ -512,6 +519,7 @@ public final class DevTestHook {
 	}
 
 	public void tick(Minecraft client) {
+		pad.tick(what -> padState(client, what));
 		keepHolds(client);
 		cycleTick(client);
 		boolean loadingNow = loading(client);
@@ -572,10 +580,21 @@ public final class DevTestHook {
 		int next = 0;
 		for (dev.beli.skylyrics.lyrics.LyricLine line : shown.lines()) {
 			String romaji = parts.length == 0 || line.isBreak() ? "" : parts[next++ % parts.length];
-			lines.add(new dev.beli.skylyrics.lyrics.LyricLine(line.timeMs(), line.text(), romaji));
+			lines.add(line.withRomaji(romaji));
 		}
 		swapLyrics(new dev.beli.skylyrics.lyrics.Lyrics(lines, shown.synced(), shown.instrumental()));
 	}
+
+	/**
+	 * "translated a / x | b / y": like "lines", but each "a / x" is two lines with the same stamp, an original and its
+	 * translation, as some lyrics sites write them. Made-up test phrases only, never real lyrics.
+	 */
+	private static void translated(String arg) {
+		swapLyrics(LrcParser.parseSynced(TimedLrc.sameStamp(arg, 4000, DemoSource.TRACK.lengthMs())));
+	}
+
+	// "lrc [00:08.00]<00:08.00>a <00:11.00>b | [00:12.00]c": raw LRC lines, given as written (enhanced LRC's word stamps
+	// too), cut at "|". Made-up test phrases only, never real lyrics.
 
 	/** "fastlines ms a | b | c": like "lines", but one line every {@code ms} milliseconds (fast songs, rap). */
 	private static void fastLines(String arg) {
@@ -917,6 +936,19 @@ public final class DevTestHook {
 			client.getDebugOverlay().toggleOverlay();
 		}
 		*///?}
+	}
+
+	/**
+	 * Sets the GUI scale F3 is drawn at, as the debug options screen (F3 + F6) does from 26.3: -1 keeps the game's GUI
+	 * scale, 0 is Auto (as a new game has it), any other number that scale.
+	 */
+	private static void debugScale(Minecraft client, String arg) {
+		//? if >=26.3 {
+		/*client.options.debugGuiScale().set(Integer.parseInt(arg.strip()));
+		SkyLyricsClient.LOG.info("Test hook: debug scale is now {}", client.options.debugGuiScale().get());
+		*///?} else {
+		SkyLyricsClient.LOG.warn("Test hook: debug scale {} ignored (F3 has its own GUI scale from 26.3)", arg);
+		//?}
 	}
 
 	/**
@@ -1294,7 +1326,8 @@ public final class DevTestHook {
 					}
 				}
 				// "debug on" or "debug off"; "debug fps", "debug net" and "debug pie" are F3+2, F3+3 and F3+1 (each opens F3 too);
-				// "debug pin fps" sets one of F3's lines to show always, "debug unpin fps" back as a new player has it (1.21.9+)
+				// "debug pin fps" sets one of F3's lines to show always, "debug unpin fps" back as a new player has it (1.21.9+);
+				// "debug where" logs where SkyLyrics last saw F3's text; "debug scale -1" sets F3's own GUI scale (26.3+)
 				case "debug" -> {
 					String[] words = arg.split("\\s+", 2);
 					switch (words[0]) {
@@ -1302,6 +1335,8 @@ public final class DevTestHook {
 						case "net" -> client.getDebugOverlay().toggleNetworkCharts();
 						case "pie" -> client.getDebugOverlay().toggleProfilerChart();
 						case "pin", "unpin" -> pinDebugLine(client, words.length > 1 ? words[1] : "", words[0].equals("pin"));
+						case "where" -> SkyLyricsClient.LOG.info("Test hook: debug where: {}", dev.beli.skylyrics.render.DebugText.describe());
+						case "scale" -> debugScale(client, words.length > 1 ? words[1] : "");
 						default -> debugScreen(client, arg.equals("on"));
 					}
 				}
@@ -1317,7 +1352,9 @@ public final class DevTestHook {
 				case "option" -> option(client, arg);
 				case "lines" -> lines(client, arg);
 				case "romaji" -> romaji(arg);
+				case "translated" -> translated(arg);
 				case "fastlines" -> fastLines(arg);
+				case "lrc" -> swapLyrics(LrcParser.parseSynced(String.join("\n", arg.split("\\s*\\|\\s*"))));
 			case "plain" -> plain(arg);
 				case "uncap" -> {
 					client.options.enableVsync().set(false);
@@ -1328,6 +1365,11 @@ public final class DevTestHook {
 					//?}
 				}
 				case "frames" -> frames(arg);
+				case "skipdraw" -> {
+					boolean on = SkipDraw.parse(arg);
+					dev.beli.skylyrics.util.Guard.skipForTest(SkipDraw.names(on));
+					SkyLyricsClient.LOG.info("Test hook: skipdraw {}", on ? "on" : "off");
+				}
 				case "memory" -> memory(arg);
 				case "heap" -> {
 					for (String reading : MemoryCheck.readings(client, arg.strip().isEmpty() ? "now" : arg.strip())) {
@@ -1347,6 +1389,15 @@ public final class DevTestHook {
 					};
 					DemoSource.lookAgainForTest(on);
 					SkyLyricsClient.LOG.info("Test hook: Look again over the demo's lyrics is {}", on ? "on" : "off");
+				}
+				case "sitesdown" -> {
+					boolean on = switch (arg.strip()) {
+						case "on" -> true;
+						case "off" -> false;
+						default -> throw new IllegalArgumentException("sitesdown needs on or off: '" + arg + "'");
+					};
+					SitesDown.forTest(on);
+					SkyLyricsClient.LOG.info("Test hook: the lyrics sites are {}", on ? "down (every lookup fails as offline)" : "back");
 				}
 				case "fps" -> {
 					fpsSeen.clear();

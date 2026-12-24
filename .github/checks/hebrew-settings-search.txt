@@ -1,0 +1,28 @@
+# Run with GAME_LANG=he_il. Search for the displayed label of Hide with F1.
+resize 800x480
+guiscale 2
+set hideWithF1 true
+gui 3
+sleep 2
+key f ctrl
+sleep 0.5
+type הסתרה עם F1
+sleep 1
+key enter
+expect sent key enter to SkyLyricsScreen
+shot hebrew-search-focused
+key space
+expect sent key space to SkyLyricsScreen
+shot hebrew-search-toggled
+key escape
+expect sent key escape to SkyLyricsScreen
+sleep 0.5
+shot hebrew-search-returned
+key down
+expect sent key down to SkyLyricsScreen
+sleep 0.5
+shot hebrew-search-next-row
+key space
+expect sent key space to SkyLyricsScreen
+key escape
+expect sent key escape to SkyLyricsScreen

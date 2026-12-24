@@ -8,6 +8,8 @@
 # OUT is where the pictures and logs go (default check-out), SIZE the window (default 1280x720), GRAPHICS the
 # graphics backend 26.x asks for (opengl, the default; vulkan; or default, the game's own pick), SHADERPACK a shader pack
 # for Iris (see below; empty = none), LOADER quilt to play on Quilt Loader instead of Fabric Loader (empty = Fabric).
+# GRAPHICS=vulkan plays on Mesa's lavapipe (software Vulkan, the runner has no GPU) and fails the check unless the game's
+# log says it really drew with Vulkan: 26.4 falls back to OpenGL by itself when Vulkan does not start.
 #
 # GAME_LANG (a Minecraft language code like he_il, de_de or ja_jp; empty = en_us) is the game's language from its very first
 # frame (options.txt "lang:"), not switched later. NEW_PLAYER=true plays the first minute of a brand-new player: the settings
@@ -23,6 +25,7 @@
 # The script file has one test hook command per line (the list is in the Javadoc of DevTestHook.java), plus:
 #   # ...              a comment; blank lines are skipped too
 #   sleep <seconds>    waits (decimals are fine)
+#   xkey <letter>     sends a real key on the private Xvfb display (requires xdotool)
 #   wait <text>        waits up to 120 s for a game log line with that text, e.g. "wait world line starts over"
 #   expect <text>      like wait, but the run FAILS if no log line with that text (plain text) comes within 30 s. It looks
 #                      at what the game logged since the commands before it were sent, so put it right after them,
@@ -30,7 +33,9 @@
 # Commands on lines next to each other go to the game together and run in the same game tick, in order; a sleep,
 # wait or expect line (or the end of the file) sends what came before it. After sending, this waits until the game has read
 # them, every `shot` picture is saved and every `burst` is written, and warns about commands the hook couldn't run.
-# The game always plays the demo song: a script that turns demoMode off is refused before the game starts.
+# The game plays the demo song by default. EMPTY_MEDIA_CHECK=true starts with demo off for an isolated media session.
+# STRICT_LOG=true (boot.yml) also fails the check when the game logged a SkyLyrics error or warning by the end of the script:
+# what counts (and what harmless noise doesn't) is listed in .github/scripts/log-check.sh, next to this file.
 set -euo pipefail
 
 VER=${1:?usage: game-check.sh <minecraft version> <script file>}
@@ -53,6 +58,38 @@ QUICK_PLAY=SkyTest
 [[ $GAME_LANG =~ ^[a-z]{2,3}_[a-z]{2,4}$ ]] || { echo "::error title=game check::GAME_LANG must look like he_il, not $GAME_LANG"; exit 1; }
 UPDATE_TO=${UPDATE_TO:-}
 REPO=${GITHUB_REPOSITORY:-arbelonson-source/belis-skylyrics}
+
+# The Java the game plays on, checked before anything is downloaded or any folder is made. Gradle (which starts the game;
+# build.gradle.kts sets no toolchain) runs on JAVA_HOME's java when JAVA_HOME is set, else on the java on PATH, and the
+# world below is made with that same java. The oldest Java a version starts on is build.gradle.kts's requiredJava:
+# 25 for 26.1 and newer, 21 before. .github/scripts/test-game-check-java.sh tests this part.
+refuse() { # message: stops at once, before $OUT or the game folders exist (fail would make them)
+	echo "::error title=game check $VER::$1"
+	echo "**Failed:** $1" >> "$SUMMARY"
+	exit 1
+}
+if [ -n "${JAVA_HOME:-}" ]; then
+	JAVA=$JAVA_HOME/bin/java
+	if [ ! -f "$JAVA" ] || [ ! -x "$JAVA" ]; then
+		refuse "JAVA_HOME is $JAVA_HOME, but it has no runnable bin/java: point JAVA_HOME at a JDK, or unset it to use the java on PATH"
+	fi
+else
+	JAVA=$(command -v java || true)
+	[ -n "$JAVA" ] || refuse "no Java: JAVA_HOME is not set and there is no java on PATH"
+fi
+[[ $JAVA == /* ]] || JAVA=$PWD/$JAVA # the world is made from another folder
+java_exit=0
+java_says=$(timeout 60 "$JAVA" -version 2>&1) || java_exit=$?
+[ "$java_exit" = 0 ] || refuse "\"$JAVA -version\" failed (exit $java_exit): $(head -n 1 <<< "$java_says")"
+java_re='version "([0-9]+)(\.([0-9]+))?'
+[[ $java_says =~ $java_re ]] || refuse "could not read a Java version from \"$JAVA -version\": $(head -n 1 <<< "$java_says")"
+JAVA_MAJOR=${BASH_REMATCH[1]}
+[ "$JAVA_MAJOR" != 1 ] || JAVA_MAJOR=${BASH_REMATCH[3]:-1} # Java 8 and older say 1.8.0
+NEED_JAVA=21
+if [[ $VER =~ ^([0-9]+)\. ]] && ((BASH_REMATCH[1] >= 26)); then NEED_JAVA=25; fi
+((JAVA_MAJOR >= NEED_JAVA)) || refuse "Minecraft $VER needs Java $NEED_JAVA; found $JAVA_MAJOR ($JAVA)"
+echo "Java $JAVA_MAJOR: $JAVA"
+
 mkdir -p "$OUT" "$WORK" "$RUN/saves" "$RUN/config"
 : > "$OUT/hook-warnings.txt"
 
@@ -126,7 +163,7 @@ SCREEN_H=$((BASH_REMATCH[2] > 1080 ? BASH_REMATCH[2] : 1080))
 mapfile -t LINES < <(sed 's/\r$//' "$SCRIPT")
 for raw in "${LINES[@]}"; do
 	line=$(trim "$raw")
-	if [[ ${line,,} =~ ^set[[:space:]]+demomode([[:space:]]+(.*))?$ ]] && [ "$(trim "${BASH_REMATCH[2]}")" != true ]; then
+	if [ "${EMPTY_MEDIA_CHECK:-}" != true ] && [[ ${line,,} =~ ^set[[:space:]]+demomode([[:space:]]+(.*))?$ ]] && [ "$(trim "${BASH_REMATCH[2]}")" != true ]; then
 		fail "the script turns the demo song off (\"$line\"); checks always play the demo song"
 	fi
 	if [[ $line =~ ^sleep[[:space:]]+ ]] && ! [[ $line =~ ^sleep[[:space:]]+[0-9]+(\.[0-9]+)?$ ]]; then
@@ -151,7 +188,7 @@ if [ ! -f "$RUN/saves/SkyTest/level.dat" ]; then
 			difficulty=peaceful spawn-protection=0 > server.properties
 		# Keep the server's input open until the world is ready, then tell it to stop
 		( for _ in $(seq 450); do grep -q 'Done (' server.log 2>/dev/null && break; sleep 2; done; echo stop; sleep 15 ) \
-			| timeout 900 java -Xmx2G -jar server.jar --nogui > server.log 2>&1 || true
+			| timeout 900 "$JAVA" -Xmx2G -jar server.jar --nogui > server.log 2>&1 || true
 	)
 	[ -f "$WORK/server/SkyTest/level.dat" ] || fail "the server didn't make a world" "$WORK/server/server.log"
 	rm -rf "$RUN/saves/SkyTest"
@@ -165,6 +202,8 @@ if [ -n "$RELEASE_JAR" ]; then
 	cat > "$RUN/config/skylyrics.json" <<'EOF'
 { "demoMode": true, "updates": "INSTALL" }
 EOF
+elif [ "${EMPTY_MEDIA_CHECK:-}" = true ]; then
+	printf '%s\n' '{ "demoMode": false, "updates": "OFF" }' > "$RUN/config/skylyrics.json"
 elif [ -n "$NEW_PLAYER" ]; then
 	# A file with no "introSeen" counts as an old player's (the tour is skipped), so the flag is written out as false
 	cat > "$RUN/config/skylyrics.json" <<'EOF'
@@ -193,6 +232,15 @@ inactivityFpsLimit:"minimized"
 preferredGraphicsBackend:"$GRAPHICS"
 lang:$GAME_LANG
 EOF
+# IMPROVED_TRANSPARENCY=true turns Video Settings > Improved Transparency on (26.x; the preset becomes Custom so the game
+# keeps it); NO_RENDER_MODS=true plays without Sodium and Iris (vanilla's renderer)
+if [ "${IMPROVED_TRANSPARENCY:-}" = true ]; then
+	printf '%s\n' 'graphicsPreset:"custom"' 'improvedTransparency:true' >> "$RUN/options.txt"
+	echo "- Improved Transparency: on" >> "$SUMMARY"
+fi
+NO_RENDER_MODS=${NO_RENDER_MODS:-}
+[ "$NO_RENDER_MODS" = true ] || NO_RENDER_MODS=""
+[ -z "$NO_RENDER_MODS" ] || echo "- vanilla renderer: no Sodium, no Iris" >> "$SUMMARY"
 
 # A shader pack (SHADERPACK: a Modrinth project name like complementary-reimagined, or a https link to a pack's .zip) goes
 # into the game's shaderpacks folder and Iris is told to use it. Without SHADERPACK the folder is left as it is.
@@ -263,14 +311,23 @@ export SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER=skip
 # The runner has no sound card, so the game turned its sound off and never played music (no "Now Playing" toast). OpenAL
 # Soft's null driver gives it a silent one.
 export ALSOFT_DRIVERS=null
+# 26.4 skips CPU Vulkan devices (VulkanBackend.findPhysicalDevice: "Skipping CPU device") unless this system property is
+# set, and lavapipe is the runner's only Vulkan device. JAVA_TOOL_OPTIONS reaches the game's own java process whatever
+# the mod branch's build file says. OpenGL ignores it.
+if [ "$GRAPHICS" != opengl ]; then
+	export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:+$JAVA_TOOL_OPTIONS }-Drenderpearl.vulkan.allowcpudevice=true"
+fi
 start_game() { # the game in the background, its console in $1
 	LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 ${SCREEN_W}x${SCREEN_H}x24" \
-		./gradlew --no-configuration-cache ":$VER:runProductionClient" ${QUICK_PLAY:+-PquickPlay="$QUICK_PLAY"} -PwindowSize="$SIZE" ${LOADER:+-Ploader="$LOADER"} ${EXTRA_MODS_DIR:+-Pextra_mods_dir="$EXTRA_MODS_DIR"} ${RELEASE_JAR:+-Pjar_from_mods=true} \
+		bash -c 'printf "%s\n" "$DISPLAY" "$XAUTHORITY" > "$1"; shift; exec "$@"' bash "$OUT/game-display" \
+		./gradlew --no-configuration-cache ":$VER:runProductionClient" ${QUICK_PLAY:+-PquickPlay="$QUICK_PLAY"} -PwindowSize="$SIZE" ${LOADER:+-Ploader="$LOADER"} ${EXTRA_MODS_DIR:+-Pextra_mods_dir="$EXTRA_MODS_DIR"} ${RELEASE_JAR:+-Pjar_from_mods=true} ${NO_RENDER_MODS:+-Pno_render_mods=true} \
 		> "$1" 2>&1 &
 	GAME=$!
 	CONSOLE=$1
 }
 start_game "$OUT/game.log"
+# What counts as a SkyLyrics error in the game log (STRICT_LOG and the updater check): one list, in log-check.sh
+LOG_CHECK=$(dirname "${BASH_SOURCE[0]}")/log-check.sh
 
 new_lines() { # from line: the game log after that line
 	tail -n "+$(($1 + 1))" "$LOG" 2>/dev/null || true
@@ -295,9 +352,13 @@ wait_log() { # extended regex, seconds, from line [-F for plain text]: waits for
 await_world() { # settle seconds, console log: the mod has started (demo song on) and the world is open
 	wait_log "Beli's SkyLyrics .* ready" 1200 0 || fail "the mod didn't start" "$2"
 	ready=$(grep -m1 "Beli's SkyLyrics .* ready" "$LOG")
+	local expected_demo=true
+	if [ "${EMPTY_MEDIA_CHECK:-}" = true ]; then
+		expected_demo=false
+	fi
 	case $ready in
-		*"demo true"*) ;;
-		*) fail "the demo song is off: $ready" ;;
+		*"demo $expected_demo"*) ;;
+		*) fail "expected demo mode $expected_demo: $ready" ;;
 	esac
 	if [ -n "$NEW_PLAYER" ] && [ "$2" = "$OUT/game.log" ]; then
 		# Stays on the title screen (where the tour opens); the script joins the world itself
@@ -305,11 +366,24 @@ await_world() { # settle seconds, console log: the mod has started (demo song on
 		sleep 15
 		return 0
 	fi
-	wait_log "joined the game" 600 0 || fail "the world didn't open" "$LOG"
+	# Newer versions translate the join message when the client hosts the game.
+	wait_log "joined the game|logged in with entity id [0-9]+ at" 600 0 || fail "the world didn't open" "$LOG"
 	echo "In the world; letting the chunks and the demo song settle"
 	sleep "$1"
 }
 await_world 20 "$OUT/game.log"
+# Asked for Vulkan: the game must really draw with it ("Using graphics backend Vulkan, using drivers: ..."), not with
+# the OpenGL it falls back to
+if [ "$GRAPHICS" = vulkan ]; then
+	backend=$(grep -m1 -o 'Using graphics backend.*' "$LOG" || true)
+	if ! grep -qi 'Using graphics backend vulkan' <<< "$backend"; then
+		why=$(grep -E -i 'Failed to create backend|vulkan|lavapipe|llvmpipe|Skipping CPU device|Device \[' "$LOG" | head -n 20 || true)
+		echo "- **FAILED: asked for Vulkan, the game says: ${backend:-no backend line}**" >> "$SUMMARY"
+		[ -z "$why" ] || printf '%s\n' '```' "$why" '```' >> "$SUMMARY"
+		fail "asked for Vulkan but the game did not draw with it (${backend:-no backend line})" "$LOG"
+	fi
+	echo "- Vulkan: $backend; $(grep -m1 -o 'Using graphics device: .*' "$LOG" || true)" >> "$SUMMARY"
+fi
 
 BATCH=()
 SENT_AT=0
@@ -394,6 +468,14 @@ for raw in "${LINES[@]}"; do
 			echo "expecting: $text"
 			wait_log "$text" 30 "$SENT_AT" -F || fail "the log did not show what the script expects: $text" "$LOG"
 			;;
+		xkey\ *)
+			send
+			key=$(trim "${line#xkey}")
+			[[ $key =~ ^[a-z]$ ]] || fail "xkey needs one lowercase letter"
+			mapfile -t display_env < "$OUT/game-display"
+			[[ ${display_env[0]} =~ ^:[0-9]+$ && -f ${display_env[1]} ]] || fail "no authorized private Xvfb display"
+			DISPLAY=${display_env[0]} XAUTHORITY=${display_env[1]} xdotool key --clearmodifiers "$key" || fail "could not send $key to the private Xvfb display"
+			;;
 		*) BATCH+=("$line") ;;
 	esac
 done
@@ -451,8 +533,9 @@ update_check() {
 		echo "- **FAILED: the game runs SkyLyrics $running, expected $NEW_VER+$VER**" >> "$SUMMARY"
 		fail "after the restart the game runs SkyLyrics $running, not $NEW_VER+$VER" "$LOG"
 	fi
-	if grep -qE "SkyLyrics.*(ERROR|Exception)|\[SkyLyrics\].*(ERROR|WARN)" "$LOG"; then
-		warn "the restarted game logged SkyLyrics errors or warnings: $(grep -m3 -E 'SkyLyrics.*(ERROR|Exception)|\[SkyLyrics\].*(ERROR|WARN)' "$LOG" | cut -c1-200 | tr '\n' ' ')"
+	local problems
+	if ! problems=$(bash "$LOG_CHECK" "$LOG"); then
+		warn "the restarted game logged SkyLyrics errors or warnings: $(head -n 3 <<< "$problems" | cut -c1-200 | tr '\n' ' ')"
 	fi
 	echo "- **Passed:** $OLD_NAME was replaced by $NEW_NAME (same sha256 as the release download: \`$NEW_SHA\`), and the game restarted on $running" >> "$SUMMARY"
 	echo "Updater check passed"
@@ -480,12 +563,35 @@ demo_after=$(grep -o '"demoMode"[^,}]*' "$RUN/config/skylyrics.json" || true)
 	echo "- mod: $(git rev-parse --short HEAD 2>/dev/null || echo '?'), script: \`$SCRIPT\`, window $SIZE"
 	echo "- graphics: $(grep -m1 -o "graphics backend.*" "$LOG" || true) $(grep -m1 -o "GPU: .*" "$LOG" || echo '?')"
 	echo "- frame rate: $FPS"
+	# the hook's frames measurements, one per line, so an A/B check can be read from the run page
+	if grep -q 'FRAMES label=' "$LOG" 2>/dev/null; then
+		echo "- frame times (ms):"
+		grep -o 'FRAMES label=.*' "$LOG" | sed 's/^/  - /' || true
+	fi
 	echo "- pictures: $pictures; settings file at the end: $demo_after"
 	if [ -s "$OUT/hook-warnings.txt" ]; then
 		echo "- hook warnings:"
 		sed 's/^/  - /' "$OUT/hook-warnings.txt"
 	fi
 } >> "$SUMMARY"
+# STRICT_LOG: the boot must not have logged any SkyLyrics error or warning (checked while the game still runs, so its
+# shutdown doesn't count)
+if [ "${STRICT_LOG:-}" = true ]; then
+	log_exit=0
+	problems=$(bash "$LOG_CHECK" "$LOG") || log_exit=$?
+	if [ "$log_exit" != 0 ]; then
+		[ "$log_exit" = 1 ] || problems="log-check.sh could not read the game log $LOG (exit $log_exit)"
+		printf '%s\n' "$problems" > "$OUT/log-problems.txt"
+		{
+			echo "- **FAILED: the game log has $(wc -l < "$OUT/log-problems.txt") SkyLyrics error or warning line(s)** (first lines of each; the whole log is latest.log):"
+			echo '```'
+			head -n 20 "$OUT/log-problems.txt"
+			echo '```'
+		} >> "$SUMMARY"
+		fail "the game log has SkyLyrics errors or warnings (what counts: .github/scripts/log-check.sh):%0A$(head -n 10 "$OUT/log-problems.txt" | cut -c1-300 | annotate)" "$LOG"
+	fi
+	echo "- game log: no SkyLyrics errors or warnings (STRICT_LOG)" >> "$SUMMARY"
+fi
 stop_game
 collect
 ls -la "$OUT"

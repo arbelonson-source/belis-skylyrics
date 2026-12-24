@@ -16,10 +16,15 @@
 # for the version plus its required dependencies; the summary lists what was found (a name with no build is skipped).
 # With -f shaderpack=complementary-reimagined (or a https link to a pack's .zip, which pins the version) Iris starts with
 # that pack on; the summary says whether the mod sees shaders on.
+# With -f vulkan=true a 26.x game draws with Vulkan (Mesa's lavapipe, in software) instead of OpenGL, which is what 26.4 picks
+# by default for a player; give it -f vanilla=true too (Iris calls OpenGL). The check fails unless the game's log says Vulkan.
 # With -f lang=he_il (any Minecraft language code: de_de, ja_jp, ...) the game starts in that language from its first frame
 # (empty = en_us). With -f new_player=true it plays a brand-new player's first minute: the tour was never seen, the game stops
 # at the title screen where the tour opens, and the script joins the world itself (see .github/checks/firstminute.txt):
 #   gh workflow run screenshots.yml --ref ci/game-check -f version=1.21.11 -f mod_ref=<branch> -f script=.github/checks/firstminute.txt -f lang=he_il -f new_player=true
+# With -f strict_log=true the check also fails when the game logged a SkyLyrics error or warning (Guard turning a hook off
+# for a few seconds, a Mixin warning about our mixins, a stack trace through our code; the list is in
+# .github/scripts/log-check.sh). boot.yml always plays with it.
 # With -f release_jar=v0.8.0 the game plays that RELEASE's jar (downloaded from the public release address into the game's
 # mods folder, no build) with the in-game updater on, and the check fails unless the updater replaces it with the newest
 # release's jar for the same Minecraft version (update_to = that release, default the latest) and the restarted game runs it
@@ -65,6 +70,18 @@ on:
       new_player:
         type: boolean
         default: false
+      improved_transparency:
+        type: boolean
+        default: false
+      vanilla:
+        type: boolean
+        default: false
+      vulkan:
+        type: boolean
+        default: false
+      strict_log:
+        type: boolean
+        default: false
   workflow_dispatch:
     inputs:
       version:
@@ -105,6 +122,22 @@ on:
         description: 'A brand-new player: the tour has not been seen, the game waits at the title screen (the script joins the world)'
         type: boolean
         default: false
+      improved_transparency:
+        description: 'Video Settings > Improved Transparency on (26.x)'
+        type: boolean
+        default: false
+      vanilla:
+        description: 'Without Sodium and Iris (the game draws with its own renderer)'
+        type: boolean
+        default: false
+      vulkan:
+        description: 'Draw with Vulkan (lavapipe, software) instead of OpenGL (26.x; use with vanilla, Iris needs OpenGL); fails unless the game really ran on Vulkan'
+        type: boolean
+        default: false
+      strict_log:
+        description: 'Fail when the game log shows a SkyLyrics error or warning (.github/scripts/log-check.sh; boot.yml turns it on)'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -125,6 +158,10 @@ jobs:
       UPDATE_TO: ${{ inputs.update_to }}
       GAME_LANG: ${{ inputs.lang || 'en_us' }}
       NEW_PLAYER: ${{ inputs.new_player && 'true' || '' }}
+      IMPROVED_TRANSPARENCY: ${{ inputs.improved_transparency && 'true' || '' }}
+      NO_RENDER_MODS: ${{ inputs.vanilla && 'true' || '' }}
+      GRAPHICS: ${{ inputs.vulkan && 'vulkan' || 'opengl' }}
+      STRICT_LOG: ${{ inputs.strict_log && 'true' || '' }}
     steps:
       - name: checkout the check tools
         uses: actions/checkout@v6

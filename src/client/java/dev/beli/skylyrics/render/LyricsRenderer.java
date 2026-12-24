@@ -37,6 +37,7 @@ import net.minecraft.network.chat.Style;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.material.FogType;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.jspecify.annotations.Nullable;
@@ -177,6 +178,11 @@ public final class LyricsRenderer {
 	static final float NEXT_ALPHA_NOON = 0.95f;
 	/** From this far into the blend the darkened words go without the drop shadow, which would smear dark letters. */
 	private static final float NOON_BARE = 0.75f;
+	/**
+	 * The noon darkening is for words seen against the bright sky, so it needs the open sky over the camera: none at this
+	 * sky light or less (under a roof, in a cave, deep in a forest), fully at 15 (nothing overhead), blended between.
+	 */
+	static final int OPEN_SKY_FROM = 11;
 	/** The light copy is this much brighter than the face. */
 	private static final float DEPTH_LIGHT = 1.035f;
 	/** How far apart the layers behind the text sit in the world, in text units. */
@@ -195,6 +201,13 @@ public final class LyricsRenderer {
 	private boolean light;
 	private float visibility;
 	private float daylight;
+	/**
+	 * How much of the open sky is behind the words (see {@link BehindWords}), 0 to 1, eased like the daylight so a doorway
+	 * doesn't flicker.
+	 */
+	private float skyView = 1;
+	/** The sky light behind the words, looked at a few times a second. */
+	private final BehindWords behindWords = new BehindWords();
 	/** The noon darkening of the look in use, and the settings and time it was worked out for. */
 	private float lookInk;
 	private @Nullable SkyLyricsConfig lookInkCfg;
@@ -260,6 +273,7 @@ public final class LyricsRenderer {
 		SkyEffects.forgetStars();
 		WorldWords.forgetPlayers();
 		Visibility.forget();
+		behindWords.forget();
 	}
 
 	/** You joined a world: its first song title floats up again. A dimension change within a world doesn't count. */
@@ -269,6 +283,7 @@ public final class LyricsRenderer {
 		// The arc lines' spots belong to the last world's view too
 		arcAnchors.clear();
 		Visibility.forget();
+		behindWords.forget();
 	}
 
 	/** Forget where the lyrics were anchored, so the next frame starts them where you look now (Lazy follow). */
@@ -327,7 +342,35 @@ public final class LyricsRenderer {
 	private record ArcSlot(int index, ArcText arc) {}
 
 	/** A line cut into words and placed for the arc layout. */
+	/** {@code total}: how many of the line's code points are sung, its words' timing is spread over (see {@link #arcWordAt}). */
 	private record ArcText(String[] words, float[] widths, int[] firstChar, int[] phraseEnd, int total, List<ArcLayout.Group> groups, boolean rtl, float space) {}
+
+	/**
+	 * When an Arc word starting at code point {@code firstChar} is sung, in a line sung from {@code start} to {@code end}
+	 * whose first {@code sung} code points are sung: spread by letters, and a word past them (a joined line's translation)
+	 * at the end, so it comes in once the original has been sung instead of being sung itself.
+	 */
+	static long arcWordAt(int firstChar, int sung, long start, long end) {
+		return start + (end - start) * Math.min(firstChar, sung) / Math.max(1, sung);
+	}
+
+	/**
+	 * {@link #arcWordAt(int, int, long, long)} for a line that is over at {@code lineEnd}, capped by {@link #arcWordCap}.
+	 */
+	static long arcWordAt(int firstChar, int sung, long start, long end, long lineEnd) {
+		return arcWordCap(arcWordAt(firstChar, sung, start, end), start, lineEnd);
+	}
+
+	/**
+	 * An Arc word due at {@code at}, of a line from {@code start} that is over at {@code lineEnd}: it comes in no later than
+	 * lets it be fully in when the line starts to leave ({@link #LEAD_MS} before {@code lineEnd}), and never before the line's
+	 * start. On back-to-back lines a word sung (or stamped) in the line's last moments, or a joined line's translation that
+	 * comes once the original is sung, would otherwise only show as the line fades out. A word with time to spare keeps its
+	 * own time.
+	 */
+	static long arcWordCap(long at, long start, long lineEnd) {
+		return Math.max(start, Math.min(at, lineEnd - LEAD_MS - ARC_WORD_DELAY_MS - ARC_WORD_FADE_MS));
+	}
 
 	public LyricsRenderer(MediaTracker tracker, LyricsService service, AlbumArt art) {
 		this.tracker = tracker;
@@ -369,7 +412,8 @@ public final class LyricsRenderer {
 	 * On 26.1 the solid and translucent feature passes run, and the submit nodes are cleared, before END_MAIN fires,
 	 * so anything submitted there is never drawn. There the words must be submitted at COLLECT_SUBMITS (26.2+ and
 	 * the 1.21.x line still draw what END_MAIN submits). 26.4's END_MAIN hands over no way to submit at all, so there the
-	 * words are submitted at COLLECT_SUBMITS too, and water, ice and stained glass may paint over them.
+	 * words are submitted at COLLECT_SUBMITS too, and their text is moved to the phase 26.4 draws after water, ice and
+	 * stained glass (see {@link TextAfterWater}).
 	 */
 	//? if >=26.4 {
 	/*private static final boolean LATE_SUBMITS_LOST = true;
@@ -385,6 +429,13 @@ public final class LyricsRenderer {
 	public void renderEarly(WorldRenderContext context) {
 	//?}
 		if (ScreenLayer.shadersOn() || LATE_SUBMITS_LOST) {
+			//? if >=26.4 {
+			/*if (!ScreenLayer.shadersOn()) {
+				// Their text still goes after water, ice and stained glass, as on the other versions (see TextAfterWater)
+				TextAfterWater.run(() -> guardedRender(context));
+				return;
+			}
+			*///?}
 			guardedRender(context);
 		}
 	}
@@ -462,7 +513,7 @@ public final class LyricsRenderer {
 				&& !Visibility.hiddenByChoice(mc, cfg, tracker.playing()) && !Visibility.hidden(mc, cfg);
 		visibility = approach(visibility, want ? 1 : 0, dt * 3f);
 		updateColor(cfg, dt, now, shown.indexAt(time));
-		updateDaylight(mc, camera, dt);
+		updateDaylight(mc, cfg, camera, shown.indexAt(time), now, dt);
 		updateAnchor(cfg, camera, dt);
 		// Every layout, so the crosshair, sky and hat flashes follow the lines even where nothing here animates them
 		clock.frame(visibility > 0.01f && !shown.isEmpty(), shown.instrumental(), shown.indexAt(time), now, ANIM_NS);
@@ -619,6 +670,21 @@ public final class LyricsRenderer {
 		return Math.tan(fovDeg * DEG / 2) * aspect;
 	}
 
+	/**
+	 * Time since the last frame, in seconds, keeping up with resource reloads (see {@link #step}) but not the frame rate:
+	 * for frames that draw nothing.
+	 */
+	private float frameTime(Minecraft mc, long now) {
+		long gap = lastFrame == 0 ? 0 : now - lastFrame;
+		lastFrame = now;
+		boolean reloading = loadingScreenUp(mc);
+		if (reloading || wasReloading) {
+			LyricsFont.fontsReloaded();
+		}
+		wasReloading = reloading;
+		return Math.min(0.1f, gap / 1e9f);
+	}
+
 	/** Time since the last frame, in seconds, and whether the effects have to be light this frame. */
 	private float step(Minecraft mc, SkyLyricsConfig cfg, long now) {
 		long gap = lastFrame == 0 ? 0 : now - lastFrame;
@@ -689,6 +755,15 @@ public final class LyricsRenderer {
 		//?}
 	}
 
+	/**
+	 * Whether {@code next} takes over from the lyrics on show as new ones: the line on show starts over and the World words
+	 * are dropped. Not for the same lines only marked as from the song's .lrc now (LRCGET saving what the site gave): the
+	 * Music tab says where they came from, and the sky goes on as it was.
+	 */
+	public static boolean startsOver(Lyrics shown, Lyrics next) {
+		return next != shown && !(next.fromFile() && !shown.fromFile() && next.sameWords(shown));
+	}
+
 	/** {@code lyrics} as shown: none when they are not timed and the player prefers nothing then (they can't follow the song). */
 	public static Lyrics shownKind(Lyrics lyrics, SkyLyricsConfig cfg) {
 		return !cfg.showPlainLyrics && !lyrics.synced() && !lyrics.instrumental() ? Lyrics.NONE : lyrics;
@@ -708,18 +783,21 @@ public final class LyricsRenderer {
 		hasLyrics = !current.isEmpty() || current.instrumental();
 		if (hasLyrics) {
 			if (current != shown) {
-				shown = current;
-				clock.reset();
-				wrapCache.clear();
-				romajiRowCache.clear();
-				arcRomajiRowCache.clear();
-				romajiInfoCache.clear();
-				offsetCache.clear();
-				offsetCacheRtl.clear();
-				infoCache.clear();
-				arcCache.clear();
-				arcAnchors.clear();
-				worldWords.newLyrics();
+				boolean over = startsOver(shown, current);
+				shown = current; // the same lines from another place too, so they are compared only once
+				if (over) {
+					clock.reset();
+					wrapCache.clear();
+					romajiRowCache.clear();
+					arcRomajiRowCache.clear();
+					romajiInfoCache.clear();
+					offsetCache.clear();
+					offsetCacheRtl.clear();
+					infoCache.clear();
+					arcCache.clear();
+					arcAnchors.clear();
+					worldWords.newLyrics();
+				}
 			}
 			frozenTime = time;
 		} else {
@@ -755,9 +833,15 @@ public final class LyricsRenderer {
 	 * Title screen: no world is drawn there, so the lines go flat in the gap between the lowest button
 	 * ({@code top}) and the copyright text ({@code bottom}), sized to fit it.
 	 */
-	public void renderMenu(GuiGraphics g, float top, float bottom, float maxWidth) {
-		Guard.run("lyrics on the title screen", () -> drawMenu(g, top, bottom, maxWidth));
+	public void renderMenu(GuiGraphics g, java.util.function.Supplier<MenuSpace> space) {
+		Guard.run("lyrics on the title screen", () -> drawMenu(g, space));
 	}
+
+	/**
+	 * The room the title screen has for its lines: between {@code top} (under the lowest button) and {@code bottom} (above
+	 * the copyright text), at most {@code maxWidth} wide. Asked for only on frames that draw a line: finding it walks the buttons.
+	 */
+	public record MenuSpace(float top, float bottom, float maxWidth) {}
 
 	/** The title screen lyrics' size: what fits the height under the buttons and the width beside them, at most 1.5 x Size. */
 	static float menuScale(float height, float maxWidth, float size) {
@@ -825,24 +909,47 @@ public final class LyricsRenderer {
 		return sinceNs < 0 || sinceNs > MENU_AWAY_NS ? 0 : approach(visibility, want ? 1 : 0, dt * 3f);
 	}
 
-	private void drawMenu(GuiGraphics g, float top, float bottom, float maxWidth) {
+	/**
+	 * Whether the title screen's lyrics are switched off (Lyrics, or Lyrics on the title screen) and have faded out: such a
+	 * frame keeps the song, the colour and the frame time in step but counts no frame rate (nothing is drawn) and needs no
+	 * room under the buttons. It forgets the last world's count, so settings' "Right now" shows no stale number and the
+	 * next world counts afresh.
+	 */
+	static boolean menuOff(SkyLyricsConfig cfg, float visibility) {
+		return !(cfg.enabled && cfg.titleScreenLyrics) && visibility <= 0.01f;
+	}
+
+	private void drawMenu(GuiGraphics g, java.util.function.Supplier<MenuSpace> space) {
 		Minecraft mc = Minecraft.getInstance();
 		SkyLyricsConfig cfg = SkyLyricsConfig.get();
 		long now = System.nanoTime();
-		float dt = step(mc, cfg, now);
+		float dt;
+		if (menuOff(cfg, visibility)) {
+			dt = frameTime(mc, now);
+			budget.forgive();
+			light = cfg.effects == SkyLyricsConfig.Effects.LIGHT;
+		} else {
+			dt = step(mc, cfg, now);
+		}
 		long time = takeLyrics(cfg);
 		boolean want = cfg.enabled && cfg.titleScreenLyrics && hasLyrics && !(cfg.hideWhenPaused && !tracker.playing());
 		visibility = menuFade(visibility, want, dt, now - menuFrameAt);
 		menuFrameAt = now;
 		updateColor(cfg, dt, now, shown.indexAt(time));
 		daylight = approach(daylight, 1, dt * 2f); // menus have no time of day, and the dark halo reads on any backdrop
-		if (visibility <= 0.01f || shown.isEmpty() && !shown.instrumental() || menuScale(bottom - top, maxWidth, cfg.size) < MENU_MIN_SCALE) {
+		if (visibility <= 0.01f || shown.isEmpty() && !shown.instrumental()) {
+			return;
+		}
+		MenuSpace room = space.get();
+		float top = room.top(), bottom = room.bottom(), maxWidth = room.maxWidth();
+		if (menuScale(bottom - top, maxWidth, cfg.size) < MENU_MIN_SCALE) {
 			return;
 		}
 		wrapAt(mc, cfg, MENU_WRAP);
 		// The title screen's lines are sized to fit the room under the buttons: none scrolls
 		Draw draw = new Draw(new ScreenCanvas(g, mc.font), mc.font, cfg, rgb(), MENU_WRAP, Float.POSITIVE_INFINITY);
 		draw.noInk(); // no noon sky behind the title screen's lines
+		draw.openSky();
 		// A line that wraps to two rows, or has romaji, makes the stack taller: smaller to fit it whole, and centred in the room
 		float scale = menuScale(bottom - top, maxWidth, cfg.size);
 		float shift = 0;
@@ -897,12 +1004,7 @@ public final class LyricsRenderer {
 		float sungChars = 0;
 		boolean over = false;
 		if (sungLine(index)) {
-			LyricLine line = shown.get(index);
-			//? if >=26.1 {
-			/*text = line.drawString();
-			*///?} else {
-			text = line.text();
-			//?}
+			text = worldText(shown.get(index));
 			int total = text.codePointCount(0, text.length());
 			sungChars = sungChars(shown, index, time, total);
 			over = lineOver(shown, index, time);
@@ -956,6 +1058,8 @@ public final class LyricsRenderer {
 			worldWords.rewind(now);
 		}
 		if (!dead) {
+			// Hidden, no word is placed (each costs block lookups); the ones still due come as the words show again
+			worldWords.visible(alpha > 0.01f);
 			worldWords.update(index, text, sungChars, over, fixedYaw, fixedPitch, camera, mc.level, mc.font, style, now);
 		}
 		if (alpha <= 0.01f) {
@@ -964,20 +1068,22 @@ public final class LyricsRenderer {
 		}
 		Font.DisplayMode mode = cfg.seeThroughBlocks ? Font.DisplayMode.SEE_THROUGH : Font.DisplayMode.NORMAL;
 		int wordsRgb = cfg.worldTint ? SkyTint.tint(rgb(), SkyTint.sky(), SkyTint.AMOUNT) : rgb();
+		// The glow follows what is behind the words, as in the other layouts; the shadow and the dark edge follow the day
+		float glowDay = glowDay(daylight, skyView);
 		if (ScreenLayer.worldWordsOnScreen(cfg)) {
 			// With a shader pack the pack's fog and haze would wash the words out in the world: the same cards go to the HUD
 			screenWords.clear();
 			//? if >=26.1 {
-			/*worldWords.render(context.poseStack(), screenWords, camera, mode, style, wordsRgb, alpha, cfg.glow, daylight, cfg.size, light, now);
+			/*worldWords.render(context.poseStack(), screenWords, camera, mode, style, wordsRgb, alpha, cfg.glow, daylight, glowDay, cfg.size, light, now);
 			*///?} else {
-			worldWords.render(context.matrices(), screenWords, camera, mode, style, wordsRgb, alpha, cfg.glow, daylight, cfg.size, light, now);
+			worldWords.render(context.matrices(), screenWords, camera, mode, style, wordsRgb, alpha, cfg.glow, daylight, glowDay, cfg.size, light, now);
 			//?}
 			return;
 		}
 		//? if >=26.1 {
-		/*worldWords.render(context.poseStack(), context.submitNodeCollector(), camera, mode, style, wordsRgb, alpha, cfg.glow, daylight, cfg.size, light, now);
+		/*worldWords.render(context.poseStack(), context.submitNodeCollector(), camera, mode, style, wordsRgb, alpha, cfg.glow, daylight, glowDay, cfg.size, light, now);
 		*///?} else {
-		worldWords.render(context.matrices(), context.commandQueue(), camera, mode, style, wordsRgb, alpha, cfg.glow, daylight, cfg.size, light, now);
+		worldWords.render(context.matrices(), context.commandQueue(), camera, mode, style, wordsRgb, alpha, cfg.glow, daylight, glowDay, cfg.size, light, now);
 		//?}
 	}
 
@@ -1022,8 +1128,17 @@ public final class LyricsRenderer {
 	}
 
 	/**
-	 * How many of a line's {@code total} letters have been sung at {@code time}: spread over the line's time slot. Plain
-	 * (unsynced) lyrics have estimated slots too, so their words come out one by one the same way instead of all at once.
+	 * The words the World layout throws into the world for a line: those sung, so of a joined "original / translation" line
+	 * the original alone (the translation has no moment of its own to come out at).
+	 */
+	static String worldText(LyricLine line) {
+		return line.sungText();
+	}
+
+	/**
+	 * How many of a line's {@code total} letters have been sung at {@code time}: spread over the line's time slot, or for a
+	 * line with word stamps ("enhanced" LRC) each word at its own stamp. Plain (unsynced) lyrics have estimated slots too,
+	 * so their words come out one by one the same way instead of all at once.
 	 */
 	static float sungChars(Lyrics lyrics, int index, long time, int total) {
 		long start = lyrics.get(index).timeMs(), end = lyrics.sungEnd(index);
@@ -1032,7 +1147,39 @@ public final class LyricsRenderer {
 		long last = Math.min(end, lyrics.lineEnd(index) - LEAD_MS - FLIP_SLACK_MS);
 		// A short line is on show for little longer than it takes to sing, so its words start as it comes in
 		long first = start - (long) (LEAD_MS * Mth.clamp(1 - (end - start) / (float) FAST_LINE_MS, 0, 1));
-		return progress(time - LEAD_MS, first, Math.max(last, first + MIN_REVEAL_MS)) * total;
+		long until = Math.max(last, first + MIN_REVEAL_MS);
+		long t = time - LEAD_MS;
+		if (!lyrics.wordTimed(index) || t <= first || t >= until) {
+			return progress(t, first, until) * total;
+		}
+		// The words come at their stamps; only after the last word's stamp is the singing squeezed into what is left, so
+		// the last word is still out before the line is let go
+		long knee = Math.min(Math.max(lyrics.lastWordTime(index), start), Math.min(until, end));
+		double sungTime;
+		if (knee <= start || knee <= first) {
+			sungTime = start + (end - start) * (double) (t - first) / Math.max(1, until - first);
+		} else if (t <= knee) {
+			sungTime = start + (knee - start) * (double) (t - first) / Math.max(1, knee - first);
+		} else {
+			sungTime = knee + (end - knee) * (double) (t - knee) / Math.max(1, until - knee);
+		}
+		return lyrics.sungShare(index, (long) sungTime) * total;
+	}
+
+	/**
+	 * How far the singing is through line {@code index} at song time {@code time}, for the Lines layout and its Type
+	 * animation ({@link Lyrics#sungShare}: by letter count, or by the line's word stamps): the song time is
+	 * {@link #LEAD_MS} ahead, which only shows the line early, so it comes off first, as in World and Arc; every layout
+	 * lights the same word at the same moment.
+	 */
+	static float linesSung(Lyrics lyrics, int index, long time) {
+		return lyrics.sungShare(index, time - LEAD_MS);
+	}
+
+	/** How many code points of a line are sung (see {@link LyricLine#sungText}). */
+	static int sungCodePoints(LyricLine line) {
+		String sung = line.sungText();
+		return sung.codePointCount(0, sung.length());
 	}
 
 	/**
@@ -1504,8 +1651,9 @@ public final class LyricsRenderer {
 			return;
 		}
 		// through: how far the singing is through the line, 0 to 1, for a line too tall for the view to scroll by
+		// sungCps: how many of the text's code points the karaoke fill may light (-1: all of them)
 		record Item(String text, float r, float scale, float alpha, float highlight, float sung, float through, int maxChars, float wordsT,
-				float flareT, String romaji) {
+				float flareT, String romaji, int sungCps) {
 		}
 		List<Item> items = new ArrayList<>();
 		for (int i = center - 2; i <= center + 2; i++) {
@@ -1521,6 +1669,7 @@ public final class LyricsRenderer {
 			String romaji = "";
 			float sung;
 			float through = i < center ? 1 : 0;
+			int sungCps = -1;
 			if (i < 0) {
 				// Before the first line: little notes that fill up until the singing starts. A wait too short for them
 				// keeps its place all the same, so the first line waits below it and rises from there
@@ -1548,13 +1697,17 @@ public final class LyricsRenderer {
 					if (i < center || i == center && (!cfg.karaoke || !shown.synced())) {
 						sung = i == center || i < center ? 1 : 0;
 					} else if (i == center) {
-						sung = progress(time, line.timeMs(), shown.sungEnd(i));
+						sung = linesSung(shown, i, time);
 					} else {
 						sung = 0;
 					}
 					if (i == center) {
 						// The singing's place even without the karaoke fill, which lights the whole line at once
-						through = Mth.clamp(progress(time, line.timeMs(), shown.sungEnd(i)), 0, 1);
+						through = Mth.clamp(linesSung(shown, i, time), 0, 1);
+					}
+					if (cfg.karaoke && shown.synced()) {
+						// The fill lights only what is sung: a joined line's translation stays unlit
+						sungCps = sungCodePoints(line);
 					}
 				}
 			}
@@ -1563,9 +1716,10 @@ public final class LyricsRenderer {
 			int maxChars = -1;
 			if (cfg.animation == Animation.TYPEWRITER && i == center && clock.last() == center) {
 				// How far the singing has got through the line (synced words only; breaks and the wait before the first line have none)
+				int letters = text.codePointCount(0, text.length());
 				float singing = i >= 0 && !shown.get(i).isBreak() && shown.synced()
-						? progress(time, shown.get(i).timeMs(), shown.sungEnd(i)) : 0;
-				maxChars = typedChars(now - clock.changedAt(), singing, text.codePointCount(0, text.length()));
+						? linesSung(shown, i, time) * Math.min(letters, sungCodePoints(shown.get(i))) / Math.max(1, letters) : 0;
+				maxChars = typedChars(now - clock.changedAt(), singing, letters);
 			}
 			float wordsT = Float.NaN, flareT = Float.NaN;
 			if (i == center && clock.last() == center && clock.previous() != Integer.MIN_VALUE) {
@@ -1588,7 +1742,7 @@ public final class LyricsRenderer {
 				}
 			}
 			float stale = slotFade(shown, center, i, time);
-			items.add(new Item(text, r, scale, a * alpha * stale, highlight, sung, through, maxChars, wordsT, flareT, highlight > 0.02f ? romaji : ""));
+			items.add(new Item(text, r, scale, a * alpha * stale, highlight, sung, through, maxChars, wordsT, flareT, highlight > 0.02f ? romaji : "", sungCps));
 		}
 		if (items.isEmpty()) {
 			return;
@@ -1626,7 +1780,7 @@ public final class LyricsRenderer {
 		float[] ys = stack(rs, heights, leans);
 		for (int k = 0; k < items.size(); k++) {
 			Item it = items.get(k);
-			draw.line(it.text, ys[k] - extras[k] / 2, it.scale, it.alpha, it.highlight, it.sung, it.maxChars, it.wordsT, it.flareT);
+			draw.line(it.text, null, ys[k] - extras[k] / 2, it.scale, it.alpha, it.highlight, it.sung, it.maxChars, it.wordsT, it.flareT, it.sungCps);
 			if (extras[k] > 0 && romajiRows != null) {
 				// Smaller and dimmer than the line, in the line's colour, filling as the line is sung
 				List<String> rr = romajiRows.get(k);
@@ -1932,39 +2086,54 @@ public final class LyricsRenderer {
 	}
 
 	/**
-	 * Styles of one base in a few colours, each built once. The depth copies share one colour and the face colour repeats
-	 * from word to word and frame to frame, so most words find theirs here. Render thread only.
+	 * Styles of one base in many colours, each built once. The depth copies share one colour and the face colour repeats
+	 * from word to word and frame to frame, so most words find theirs here. Two-tone gives every letter of a line its own
+	 * colour and its glow another, so this holds a few whole lines of them, found by colour. Render thread only.
 	 */
 	static final class ColorStyles {
-		private static final int SIZE = 16;
+		/** Slots (a power of two): a long sung line and its two neighbours in Two-tone ask for about 250 colours. */
+		private static final int SIZE = 1024;
+		/** Kept under three quarters full, so a lookup finds its colour or an empty slot within a few steps. */
+		private static final int MOST = SIZE * 3 / 4;
 		private Style base;
 		private final int[] rgbs = new int[SIZE];
 		private final Style[] styles = new Style[SIZE];
-		private int count, next;
+		private int count;
+		/** How many Styles were asked for and how many had to be built (for the tests). */
+		int asked, made;
 
 		Style of(Style base, int rgb) {
+			asked++;
 			if (base != this.base) {
 				this.base = base;
-				count = 0;
-				next = 0;
+				clear();
 			}
-			for (int i = 0; i < count; i++) {
+			int i = slot(rgb);
+			for (Style found; (found = styles[i]) != null; i = (i + 1) & (SIZE - 1)) {
 				if (rgbs[i] == rgb) {
-					return styles[i];
+					return found;
 				}
 			}
 			Style made = base.withColor(rgb);
-			int at;
-			if (count < SIZE) {
-				at = count++;
-			} else {
-				// Oldest first; kept in range, as this lives as long as the game
-				at = next;
-				next = (next + 1) % SIZE;
+			this.made++;
+			if (count == MOST) {
+				// Full of colours gone by (a line being sung makes new ones as it fills): start again, as this lives as long as the game
+				clear();
+				i = slot(rgb);
 			}
-			rgbs[at] = rgb;
-			styles[at] = made;
+			rgbs[i] = rgb;
+			styles[i] = made;
+			count++;
 			return made;
+		}
+
+		private static int slot(int rgb) {
+			return (rgb * 0x9E3779B9) >>> (32 - Integer.numberOfTrailingZeros(SIZE));
+		}
+
+		private void clear() {
+			Arrays.fill(styles, null);
+			count = 0;
 		}
 	}
 
@@ -2007,10 +2176,21 @@ public final class LyricsRenderer {
 			this.wrapWidth = wrapWidth;
 			this.view = view;
 			this.base = LyricsFont.sky(cfg);
-			float blend = noonBlend(daylight);
+			float blend = noonBlend(daylight, skyView);
 			float dark = blend > 0 ? lookInk(cfg) : 0;
 			this.noon = dark > 0 ? blend : 0;
 			this.ink = blend * dark;
+			this.glowDay = glowDay(daylight, skyView);
+		}
+
+		/**
+		 * How much of the day's dark glow this frame has ({@link LyricsRenderer#glowDay(float, float)}).
+		 */
+		private float glowDay;
+
+		/** Glow as under the open sky: the title screen has no roof, and its dark glow reads on any backdrop. */
+		void openSky() {
+			glowDay = daylight;
 		}
 
 		/** How far into the noon darkening this frame is (0 for looks without it), and how far toward black the words go. */
@@ -2075,8 +2255,11 @@ public final class LyricsRenderer {
 			return info;
 		}
 
-		/** How much bigger each character is drawn (1 = normal): the word being sung swells, then settles. */
-		float @Nullable [] growth(String row, Display d, int charIndex, float sungChars, float highlight) {
+		/**
+		 * How much bigger each character is drawn (1 = normal): the word being sung swells, then settles. A word that starts at
+		 * or past {@code sungLimit} (a joined line's translation) is never sung, so never swells.
+		 */
+		float @Nullable [] growth(String row, Display d, int charIndex, float sungChars, float highlight, int sungLimit) {
 			int n = d.cps.length;
 			int[] rank = wordRanks(row);
 			int[][] bounds = wordBounds(row);
@@ -2089,7 +2272,7 @@ public final class LyricsRenderer {
 			boolean any = false;
 			for (int w = 0; w < words; w++) {
 				float start = charIndex + first[w], end = charIndex + last[w] + 1;
-				byWord[w] = wordGrowth(sungChars, start, end, highlight);
+				byWord[w] = start >= sungLimit ? 1 : wordGrowth(sungChars, start, end, highlight);
 				any |= byWord[w] > 1.001f;
 			}
 			if (!any) {
@@ -2108,8 +2291,8 @@ public final class LyricsRenderer {
 			return new String(cps, 0, cps.length);
 		}
 
-		/** Cuts a line into words and places them for the arc layout. */
-		ArcText arcText(int index, String text) {
+		/** Cuts a line into words and places them for the arc layout; its first {@code sungCps} code points are sung. */
+		ArcText arcText(int index, String text, int sungCps) {
 			ArcWords split = arcWords(text);
 			List<String> words = split.words();
 			int[] cps = text.codePoints().toArray();
@@ -2131,7 +2314,7 @@ public final class LyricsRenderer {
 			// Cut into more rows when the usual ones would run off the sides of the view
 			List<ArcLayout.Group> groups = ArcLayout.fit(widths, pause, split.tight(), space, ArcLayout.seed(index, text),
 					TopBarWords.visualRanks(pieces), arcFitRoom);
-			return new ArcText(words.toArray(String[]::new), widths, firstChar, phraseEnds(split.tight(), pause), Math.max(1, cps.length), groups, rtl, space);
+			return new ArcText(words.toArray(String[]::new), widths, firstChar, phraseEnds(split.tight(), pause), Math.max(1, Math.min(sungCps, cps.length)), groups, rtl, space);
 		}
 
 		/**
@@ -2156,7 +2339,7 @@ public final class LyricsRenderer {
 				}
 			}
 			if (arc == null) {
-				arc = arcText(index, text);
+				arc = arcText(index, text, sungCodePoints(line));
 				slots.add(new ArcSlot(index, arc));
 			}
 			boolean leaving = shot.leave() >= 0;
@@ -2167,7 +2350,7 @@ public final class LyricsRenderer {
 			}
 			// Without word timing (karaoke off, plain lyrics) the words come in one after another as the line starts
 			boolean timed = cfg.karaoke && shown.synced();
-			long start = line.timeMs(), end = shown.sungEnd(index);
+			long start = line.timeMs(), end = shown.sungEnd(index), last = shown.lineEnd(index);
 			long sungAt = time - LEAD_MS - ARC_WORD_DELAY_MS;
 			float since = (now - clock.changedAt()) / 1e9f;
 			int dark = depthDark(color, daylight), light = depthLight(color);
@@ -2182,7 +2365,7 @@ public final class LyricsRenderer {
 			int nextWord = -1;
 			if (!leaving && timed) {
 				for (int w = 0; w < words; w++) {
-					if (wordAt(arc, w, start, end) > sungAt) {
+					if (wordAt(arc, w, shown, index, start, last) > sungAt) {
 						nextWord = w;
 						break;
 					}
@@ -2199,11 +2382,11 @@ public final class LyricsRenderer {
 				sungWord = words - 1;
 			} else if (timed) {
 				int w = 0;
-				for (int i = 0; i < words && wordAt(arc, i, start, end) <= sungAt; i++) {
+				for (int i = 0; i < words && wordAt(arc, i, shown, index, start, last) <= sungAt; i++) {
 					w = i;
 				}
-				long at = wordAt(arc, w, start, end);
-				long next = w + 1 < words ? wordAt(arc, w + 1, start, end) : end;
+				long at = wordAt(arc, w, shown, index, start, last);
+				long next = w + 1 < words ? wordAt(arc, w + 1, shown, index, start, last) : end;
 				sungWord = w + Mth.clamp((sungAt - at) / (float) Math.max(1, next - at), 0, 1);
 			} else {
 				sungWord = Math.min(words - 1, since / WORD_STAGGER);
@@ -2218,11 +2401,11 @@ public final class LyricsRenderer {
 					float e = 1, current = 0, ahead = 0;
 					if (leaving && timed) {
 						// A word not out yet comes in over a moment as the line fades, instead of popping up in full
-						e = leaveReveal(Mth.clamp((sungAt - wordAt(arc, w, start, end)) / (float) ARC_WORD_FADE_MS, 0, 1), leave);
+						e = leaveReveal(Mth.clamp((sungAt - wordAt(arc, w, shown, index, start, last)) / (float) ARC_WORD_FADE_MS, 0, 1), leave);
 					} else if (!leaving && timed) {
-						long at = wordAt(arc, w, start, end);
+						long at = wordAt(arc, w, shown, index, start, last);
 						int after = arc.phraseEnd()[w];
-						long next = after < words ? wordAt(arc, after, start, end) : end;
+						long next = after < words ? wordAt(arc, after, shown, index, start, last) : end;
 						e = Mth.clamp((sungAt - at) / (float) ARC_WORD_FADE_MS, 0, 1);
 						if (sungAt >= at) {
 							current = Mth.clamp((next - sungAt) / (float) ARC_CURRENT_MS, 0, 1);
@@ -2231,8 +2414,8 @@ public final class LyricsRenderer {
 						e = arcUntimedShown(since, w);
 					}
 					if (w == nextWord) {
-						long before = w > 0 ? wordAt(arc, w - 1, start, end) : start;
-						long at = wordAt(arc, w, start, end);
+						long before = w > 0 ? wordAt(arc, w - 1, shown, index, start, last) : start;
+						long at = wordAt(arc, w, shown, index, start, last);
 						ahead = Mth.lerp(Mth.clamp((sungAt - before) / (float) Math.max(1, at - before), 0, 1), NEXT_ALPHA_MIN, NEXT_ALPHA_MAX);
 						ahead = Mth.lerp(noon, ahead, NEXT_ALPHA_NOON);
 					}
@@ -2304,7 +2487,7 @@ public final class LyricsRenderer {
 			Display d = Display.of(word, rtl);
 			int argb = Math.max(4, Math.round(alpha * 255)) << 24 | 0xFFFFFF;
 			if (cfg.glow > 0.01f) {
-				int halo = mix(glowOf(face), 0x000000, 0.75f * daylight);
+				int halo = mix(glowOf(face), 0x000000, 0.75f * glowDay);
 				glowRing(canvas, x, y, colored(d, halo), cfg.glow, alpha, halo, LyricsRenderer.this.light);
 			}
 			if (cfg.depth && withDepth) {
@@ -2315,9 +2498,12 @@ public final class LyricsRenderer {
 			canvas.letters(x, y, colored(d, mix(face, 0x000000, ink)), cfg.shadow && !cfg.depth && noon < NOON_BARE, argb, 0);
 		}
 
-		/** When a word of the line starts being sung, spreading the line's time over its letters. */
-		private static long wordAt(ArcText arc, int w, long start, long end) {
-			return start + (end - start) * arc.firstChar()[w] / arc.total();
+		/**
+		 * When Arc word {@code w} of line {@code index} comes in: when it is sung (by letter count, or at its own stamp,
+		 * {@link Lyrics#sungAt}), but no later than lets it be fully in when the line starts to leave ({@link #arcWordCap}).
+		 */
+		private static long wordAt(ArcText arc, int w, Lyrics lyrics, int index, long start, long lineEnd) {
+			return arcWordCap(lyrics.sungAt(index, arc.firstChar()[w], arc.total()), start, lineEnd);
 		}
 
 		private FormattedCharSequence colored(Display d, int rgb) {
@@ -2347,6 +2533,16 @@ public final class LyricsRenderer {
 		/** {@link #line(String, float, float, float, float, float, int, float, float)} with the rows given ({@code null}: wrapped as usual). */
 		void line(String text, @Nullable List<String> given, float y, float scale, float alpha, float highlight, float sung, int maxChars,
 				float wordsT, float flareT) {
+			line(text, given, y, scale, alpha, highlight, sung, maxChars, wordsT, flareT, -1);
+		}
+
+		/**
+		 * {@link #line(String, List, float, float, float, float, float, int, float, float)} with the karaoke fill spread over the
+		 * first {@code sungCps} code points only (-1: the whole text): the rest, a joined line's translation, is never lit and
+		 * never swells.
+		 */
+		void line(String text, @Nullable List<String> given, float y, float scale, float alpha, float highlight, float sung, int maxChars,
+				float wordsT, float flareT, int sungCps) {
 			alpha *= cfg.opacity;
 			if (alpha <= 0.01f) {
 				return;
@@ -2358,22 +2554,25 @@ public final class LyricsRenderer {
 			LineInfo info = given != null ? romajiInfo(text, rows) : info(text, rows);
 			int[] starts = info.starts;
 			int total = info.total, words = info.words;
-			float sungChars = sung * total;
+			int sungLimit = sungCps < 0 ? total : Math.min(sungCps, total);
+			float sungChars = sung * sungLimit;
+			// What the fill reads: past the sung part nothing more is lit (for a whole line this changes nothing)
+			float filled = Math.min(sungChars, sungLimit);
 			float stagger = wordStagger(words);
 
 			float day = daylight;
 			int bright = mix(mix(color, 0xFFFFFF, 0.55f - 0.08f * day), 0x000000, ink);
 			int dim = mix(color, 0x000000, 0.45f - 0.4f * day); // dark words would sink into the dark halo
 			int secondary = mix(color, 0xFFFFFF, 0.25f - 0.25f * day);
-			int halo = mix(glowOf(color), 0x000000, 0.75f * day);
+			int halo = mix(glowOf(color), 0x000000, 0.75f * glowDay);
 			// Two-tone: the same shades of the second colour, blended in letter by letter along the line
 			int tone = cfg.twoTone ? cfg.toneColor : -1;
 			int brightTo = tone < 0 ? bright : mix(mix(tone, 0xFFFFFF, 0.55f - 0.08f * day), 0x000000, ink);
 			int dimTo = tone < 0 ? dim : mix(tone, 0x000000, 0.45f - 0.4f * day);
 			int secondaryTo = tone < 0 ? secondary : mix(tone, 0xFFFFFF, 0.25f - 0.25f * day);
-			int haloTo = tone < 0 ? halo : mix(glowOf(tone), 0x000000, 0.75f * day);
+			int haloTo = tone < 0 ? halo : mix(glowOf(tone), 0x000000, 0.75f * glowDay);
 			int letters = total;
-			float haloWeight = 1 + 0.9f * day;
+			float haloWeight = 1 + 0.9f * glowDay;
 			boolean byWord = !Float.isNaN(wordsT);
 			// The darkened sung letters go without the drop shadow; the pale ones still to come keep it
 			boolean bare = noon >= NOON_BARE && highlight > 0.5f;
@@ -2413,7 +2612,7 @@ public final class LyricsRenderer {
 					flare[v] = Float.isNaN(flareT) ? 0 : pulse(flareT - wordStart - (byWord ? WORD_FADE * 0.6f : 0)) * highlight;
 				}
 				float[] at = offsets(row, d, rtl);
-				float[] grow = growing ? growth(row, d, charIndex, sungChars, highlight) : null;
+				float[] grow = growing ? growth(row, d, charIndex, sungChars, highlight, sungLimit) : null;
 				if (grow != null) {
 					// A bigger word pushes its neighbours aside instead of covering them
 					if (scratchSpread.length < n + 1) {
@@ -2431,9 +2630,9 @@ public final class LyricsRenderer {
 				// Draw runs of characters that share the same visibility and size; normally that's the whole row
 				for (int from = 0; from < n; ) {
 					int to = from + 1;
-					boolean sungRun = bare && fillOf(sungChars, charIndex, d.group[from]) >= 0.5f;
+					boolean sungRun = bare && fillOf(filled, charIndex, d.group[from]) >= 0.5f;
 					while (to < n && (reveal[to] == reveal[from] && flare[to] == flare[from] && (grow == null || grow[to] == grow[from])
-							&& (!bare || fillOf(sungChars, charIndex, d.group[to]) >= 0.5f == sungRun)
+							&& (!bare || fillOf(filled, charIndex, d.group[to]) >= 0.5f == sungRun)
 							|| d.cps[to] == ' ')) {
 						to++;
 					}
@@ -2457,7 +2656,7 @@ public final class LyricsRenderer {
 						LastStyle last = new LastStyle();
 						FormattedCharSequence seq = sink -> {
 							for (int v = a0; v < a1; v++) {
-								float fill = fillOf(sungChars, start, d.group[v]);
+								float fill = fillOf(filled, start, d.group[v]);
 								Style st;
 								if (tone < 0 && last.style != null && fill == last.fill) {
 									// Without a second tone the colour depends on the fill alone
@@ -2482,15 +2681,23 @@ public final class LyricsRenderer {
 							}
 							return true;
 						};
-						float ga = (cfg.glow + 0.9f * fl) * alpha * Mth.lerp(day, 0.25f + 0.75f * highlight, 0.7f + 0.3f * highlight)
+						float ga = (cfg.glow + 0.9f * fl) * alpha * Mth.lerp(glowDay, 0.25f + 0.75f * highlight, 0.7f + 0.3f * highlight)
 								* f * haloWeight;
 						if (ga > 0.02f) {
+							// Two-tone: the glow follows the letters into the second colour; only its strength comes from the copy.
+							// Each letter's glow Style is found once here, not again by every copy
+							Style[] glowStyles = null;
+							if (tone >= 0) {
+								glowStyles = new Style[a1 - a0];
+								for (int v = a0; v < a1; v++) {
+									glowStyles[v - a0] = colors.of(base,
+											mix(halo, haloTo, letters < 2 ? 0 : (start + d.group[v]) / (float) (letters - 1)));
+								}
+							}
+							Style[] glowEach = glowStyles;
 							FormattedCharSequence glowSeq = sink -> {
 								for (int v = a0; v < a1; v++) {
-									// Two-tone: the glow follows the letters into the second colour; only its strength comes from the copy
-									Style glowStyle = tone < 0 ? base
-											: colors.of(base, mix(halo, haloTo, letters < 2 ? 0 : (start + d.group[v]) / (float) (letters - 1)));
-									if (!sink.accept(v, glowStyle, d.cps[v])) {
+									if (!sink.accept(v, glowEach == null ? base : glowEach[v - a0], d.cps[v])) {
 										return false;
 									}
 								}
@@ -2684,7 +2891,10 @@ public final class LyricsRenderer {
 				logical[i] = i;
 			}
 			int[] cluster = TextCut.clusterStarts(row);
-			if (!Bidi.requiresBidi(row.toCharArray(), 0, row.length())) {
+			// Only text read left to right may skip the reordering: a piece of a right-to-left line with no Hebrew or
+			// Arabic of its own ("2024," or "Hi!") still puts its punctuation on the line's side, the left (an empty row has
+			// nothing to reorder, and the reordering would refuse it)
+			if (n == 0 || rightBase != Boolean.TRUE && !Bidi.requiresBidi(row.toCharArray(), 0, row.length())) {
 				return dropMarks(new Display(cps, logical, cluster));
 			}
 			int[] charToCp = new int[row.length() + 1];
@@ -3108,11 +3318,66 @@ public final class LyricsRenderer {
 		return dev.beli.skylyrics.util.LineBreaks.pieces(word);
 	}
 
-	private void updateDaylight(Minecraft mc, Camera camera, float dt) {
+	/**
+	 * Where the words being sung sit around the camera, as yaw and pitch: the Lines' spot ({@code linesYaw},
+	 * {@code linesPitch}), or in the Arc layout the line's own spot ({@code arc}, as last frame placed it). An Arc line
+	 * with no spot yet (on its first frame, and in a gap or a break between lines) is about to be put where you look, a
+	 * little above it, or with a compass direction or the View lock ({@code arcFixed}) by the Lines' spot. The World
+	 * words, and a spot that isn't a number, are where you look. An instrumental song's note line sits at the Lines'
+	 * spot in every layout.
+	 */
+	static float[] wordsDirection(Layout layout, boolean instrumental, @Nullable float[] arc, boolean arcFixed,
+			float linesYaw, float linesPitch, float camYaw, float camPitch) {
+		float yaw = linesYaw, pitch = linesPitch;
+		if (layout == Layout.ARC && !instrumental) {
+			if (arc != null) {
+				yaw = arc[0];
+				pitch = arc[1];
+			} else if (!arcFixed) {
+				yaw = camYaw;
+				pitch = camPitch - (ARC_ABOVE_MIN + ARC_ABOVE_MAX) / 2;
+			}
+		}
+		if (layout == Layout.WORLD && !instrumental || !Float.isFinite(yaw) || !Float.isFinite(pitch)) {
+			yaw = camYaw;
+			pitch = camPitch;
+		}
+		return new float[] {yaw, pitch};
+	}
+
+	/**
+	 * How far out to either side of their middle the side rays of {@link BehindWords#view} go for words {@code units}
+	 * wide, as a share of the words' distance: a third of their width each way, so each of the three rays stands for a
+	 * third of the words. {@code sky} and {@code size} are the Placement and Size; an Arc line's words are drawn smaller.
+	 */
+	static float sideReach(float units, boolean sky, float size, boolean arc) {
+		double unit = Math.tan(rowAngle(sky, size) * DEG) / ROW_H * (arc ? ARC_SIZE : 1);
+		float side = (float) (Math.max(0, units) / 3 * unit);
+		return Float.isFinite(side) ? side : 0;
+	}
+
+	/** How wide the words of line {@code index} are drawn, in text units, at most a whole row; half a row between lines. */
+	private float wordsWidth(Font font, SkyLyricsConfig cfg, int index) {
+		boolean sky = cfg.placement == Placement.SKY;
+		boolean arc = cfg.layout == Layout.ARC && !shown.instrumental();
+		float row = arc ? 2 * arcFitRoom : wrapCacheWidth > 0 ? wrapCacheWidth : sky ? SKY_WRAP : 190;
+		row = Math.min(row, sky ? SKY_WRAP : 190);
+		if (shown.get(index) == null || shown.instrumental()) {
+			return row / 2;
+		}
+		float width = LyricsFont.width(font, LyricsFont.sky(cfg), menuText(cfg, index));
+		return width > 0 ? Math.min(row, width) : row / 2;
+	}
+
+	/** The world's blocks for {@link BehindWords}, pointed at the frame's level while the daylight is worked out. */
+	private final BehindWords.LevelCells levelCells = new BehindWords.LevelCells();
+
+	private void updateDaylight(Minecraft mc, SkyLyricsConfig cfg, Camera camera, int index, long now, float dt) {
 		ClientLevel level = mc.level;
 		float target = 0;
 		float sun = 0;
-		if (level != null && SkyEffects.overworldSky(level)) {
+		boolean overworld = level != null && SkyEffects.overworldSky(level);
+		if (overworld) {
 			float partial = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
 			float height = SkyEffects.sunHeight(level, camera, partial);
 			if (camera.getFluidInCamera() == FogType.NONE) {
@@ -3120,7 +3385,39 @@ public final class LyricsRenderer {
 			}
 			sun = sunUp(height);
 		}
+		levelCells.level = overworld ? level : null;
+		Vec3 eye = camera.position();
+		daylightStep(overworld ? levelCells : null, eye.x, eye.y, eye.z, camera.yRot(), camera.xRot(), mc.font, cfg, index, now, dt,
+				target, sun);
+		levelCells.level = null;
+	}
+
+	/**
+	 * The daylight, the sun and how much of the open sky is behind the words after a frame of {@code dt} seconds, the
+	 * camera's eye at {@code x, y, z} looking along {@code camYaw} and {@code camPitch}. {@code cells} are the blocks of
+	 * a world under the overworld's sky, or null (no world, the Nether, the End), where only the daylight counts;
+	 * {@code target} is the daylight the sky asks for and {@code sun} how far the sun is up. By what is behind the words,
+	 * not the shade at the camera: from the shade of a hall the words may sit over the bright view outside, and under
+	 * the open sky over the dark inside of a cave.
+	 */
+	void daylightStep(BehindWords.@Nullable Cells cells, double x, double y, double z, float camYaw, float camPitch, Font font,
+			SkyLyricsConfig cfg, int index, long now, float dt, float target, float sun) {
+		float view = 1;
+		if (cells != null) {
+			if (behindWords.due(now)) {
+				ArcAnchor spot = cfg.layout == Layout.ARC ? arcAnchors.get(index) : null;
+				boolean fixed = ViewLock.applies(cfg) || cfg.placement == Placement.SKY && cfg.direction != SkyLyricsConfig.Direction.FOLLOW;
+				float[] at = wordsDirection(cfg.layout, shown.instrumental(), spot == null ? null : new float[] {spot.yaw, spot.pitch},
+						fixed, anchorYaw, anchorPitch, camYaw, camPitch);
+				float side = cfg.layout == Layout.WORLD && !shown.instrumental() ? 0
+						: sideReach(wordsWidth(font, cfg, index), cfg.placement == Placement.SKY, cfg.size,
+								cfg.layout == Layout.ARC && !shown.instrumental());
+				behindWords.view(BehindWords.view(cells, x, y, z, at[0], at[1], side));
+			}
+			view = behindWords.view();
+		}
 		sunlight = approach(sunlight, sun, dt * 2f);
+		skyView = approach(skyView, view, dt * 2f);
 		daylight = approach(daylight, Math.max(target, BACKDROP * backdrop), dt * 2f);
 	}
 
@@ -3153,6 +3450,28 @@ public final class LyricsRenderer {
 	/** How far into the noon darkening a {@code day} of daylight is, 0 to 1. */
 	static float noonBlend(float day) {
 		return Mth.clamp((day - NOON_FROM) / (NOON_FULL - NOON_FROM), 0, 1);
+	}
+
+	/**
+	 * {@link #noonBlend(float)} for a camera that sees {@code view} of the open sky ({@link #skyView(int)}): under a roof
+	 * or in a cave at noon the screen behind the words is dark, so they keep their own pale colour and their shadow.
+	 */
+	static float noonBlend(float day, float view) {
+		return noonBlend(day) * Mth.clamp(view, 0, 1);
+	}
+
+	/**
+	 * How much of the day's dark glow the words get with {@code day} of daylight and {@code view} of the open sky behind
+	 * them ({@link #skyView}), in every layout: the daylight, but only as far as the words are over the open sky. Over a
+	 * ceiling, a wall or the inside of a cave the screen behind them is dark, so the glow is light there, as at night.
+	 */
+	static float glowDay(float day, float view) {
+		return day * Mth.clamp(view, 0, 1);
+	}
+
+	/** How much of the open sky a camera with this sky light (0 to 15) sees: 0 up to {@link #OPEN_SKY_FROM}, 1 at 15. */
+	static float skyView(int skyLight) {
+		return Mth.clamp((skyLight - OPEN_SKY_FROM) / (float) (15 - OPEN_SKY_FROM), 0, 1);
 	}
 
 	/** How far toward black the words of {@code look} go at noon; 0 for the looks that read as they are, and for Custom. */

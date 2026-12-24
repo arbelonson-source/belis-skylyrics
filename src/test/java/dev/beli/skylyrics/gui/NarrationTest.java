@@ -226,11 +226,11 @@ class NarrationTest {
 		// Under "Nothing playing" the card shows where a song can come from; the Narrator said only "Nothing playing"
 		String hint = dev.beli.skylyrics.media.MediaTracker.idleHint(true, false, false);
 		assertEquals("Now playing, Nothing playing, " + hint,
-				SkyLyricsScreen.nowPlayingNarration(dev.beli.skylyrics.media.Track.NONE, false, hint));
+				SkyLyricsScreen.nowPlayingNarration(dev.beli.skylyrics.media.Track.NONE, false, hint, true, true));
 		// Before the player is read the card shows no hint, and none is said
-		assertEquals("Now playing, Nothing playing", SkyLyricsScreen.nowPlayingNarration(dev.beli.skylyrics.media.Track.NONE, false, ""));
+		assertEquals("Now playing, Nothing playing", SkyLyricsScreen.nowPlayingNarration(dev.beli.skylyrics.media.Track.NONE, false, "", false, false));
 		// A song playing is said as before
 		dev.beli.skylyrics.media.Track song = new dev.beli.skylyrics.media.Track("Glow", "Lumen", "", 1000, "", "test");
-		assertEquals("Now playing, Glow, Lumen, Paused, button", SkyLyricsScreen.nowPlayingNarration(song, false, hint));
+		assertEquals("Now playing, Glow, Lumen, Paused, button", SkyLyricsScreen.nowPlayingNarration(song, false, hint, true, true));
 	}
 }

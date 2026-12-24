@@ -169,13 +169,23 @@ public final class ScreenLayer {
 	 * spans at that distance. Null when the point is behind the camera.
 	 */
 	public static Vector3f project(Vector3f offset, int width, int height) {
+		Vector3f out = new Vector3f();
+		return project(offset, width, height, out) ? out : null;
+	}
+
+	/**
+	 * {@link #project(Vector3f, int, int)} written into {@code out}, for a caller that projects many points a frame: false
+	 * (and {@code out} left as it was) when the point is behind the camera. {@code out} may be {@code offset}.
+	 */
+	public static boolean project(Vector3f offset, int width, int height, Vector3f out) {
 		clip.set(offset.x, offset.y, offset.z, 1f).mul(viewProjection);
 		if (clip.w < 0.05f) {
-			return null;
+			return false;
 		}
 		float x = (clip.x / clip.w * 0.5f + 0.5f) * width;
 		float y = (0.5f - clip.y / clip.w * 0.5f) * height;
-		return new Vector3f(x, y, height * 0.5f * pixelsPerUnit / clip.w);
+		out.set(x, y, height * 0.5f * pixelsPerUnit / clip.w);
+		return true;
 	}
 
 	/**

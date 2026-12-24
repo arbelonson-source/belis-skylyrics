@@ -155,7 +155,8 @@ public final class NeteaseClient implements LyricsSource {
 		if (result == null || !(result.get("songs") instanceof JsonArray songs)) {
 			return java.util.List.of();
 		}
-		String wantArtist = key(TitleCleaner.mainArtist(track.artist()));
+		String wantName = TitleCleaner.mainArtist(track.artist());
+		String wantArtist = key(wantName);
 		String wantTitle = key(TitleCleaner.forSearch(track.title()));
 		double seconds = track.lengthMs() / 1000.0;
 		// id -> rank; a stable sort keeps the reply's order between equal ranks, as the closest-first pick did
@@ -172,7 +173,7 @@ public final class NeteaseClient implements LyricsSource {
 			}
 			Long duration = number(song, "duration");
 			double diff = seconds > 0 && duration != null ? Math.abs(duration / 1000.0 - seconds) : -1;
-			boolean sameArtist = sameArtist(song, wantArtist);
+			boolean sameArtist = sameArtist(song, wantName);
 			if (!sameArtist && (artistsOnly && !wantArtist.isEmpty() || otherLatinArtist(song, wantArtist))) {
 				continue; // "Someone Else" is not "Made Up Band", however close the length (the main site wants the same artist)
 			}
@@ -253,15 +254,15 @@ public final class NeteaseClient implements LyricsSource {
 		return key.codePoints().allMatch(c -> !Character.isLetter(c) || Character.UnicodeScript.of(c) == Character.UnicodeScript.LATIN);
 	}
 
-	private static boolean sameArtist(JsonObject song, String wantArtist) {
-		if (wantArtist.isEmpty() || !(song.get("artists") instanceof JsonArray artists)) {
+	/** Whether one of the song's artists, under any of its spellings, is the wanted one (see {@link TitleCleaner#artistMatches}). */
+	private static boolean sameArtist(JsonObject song, String wantName) {
+		if (!(song.get("artists") instanceof JsonArray artists)) {
 			return false;
 		}
 		for (JsonElement a : artists) {
 			if (a instanceof JsonObject o) {
 				for (String other : names(o)) {
-					String name = key(other);
-					if (!name.isEmpty() && (name.contains(wantArtist) || wantArtist.contains(name))) {
+					if (TitleCleaner.artistMatches(wantName, other)) {
 						return true;
 					}
 				}

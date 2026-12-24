@@ -1,0 +1,54 @@
+# The settings header's song pill, playing vs paused, fix/headerPlayB283 (J103, Q-G373), 1280x720, the demo song.
+# Compare the branch with main:
+#   gh workflow run screenshots.yml --ref main -f version=1.21.11 -f mod_ref=fix/headerPlayB283 -f script=.github/checks/headerplay283.txt
+#   gh workflow run screenshots.yml --ref main -f version=1.21.11 -f mod_ref=main -f script=.github/checks/headerplay283.txt
+# The pill is at the top right, left of Preview: a mark, then the song's name.
+# 1. headerplay283-playing-g3 / -g2: playing, GUI scale 3 and 2: a round dot in the cover's colour. Same on both.
+# 2. headerplay283-paused-g3 / -g2: paused. Branch: two short upright bars (❚❚) in grey where the dot was, clear of
+#    the name. Main: the same round dot, only grey.
+# 3. headerplay283-dark-playing / -dark-paused: the demo song given a dark cover (a shot of the settings screen):
+#    playing is a dark dot, paused the bars. Main: two dots hard to tell apart.
+# The game log must have no error from SkyLyrics.
+
+cmd weather clear
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+look 0 -20
+sleep 6
+
+guiscale 3
+music play
+gui 3
+sleep 3
+shot headerplay283-playing-g3
+music pause
+sleep 2
+shot headerplay283-paused-g3
+close
+sleep 1
+
+guiscale 2
+music play
+gui 3
+sleep 3
+shot headerplay283-playing-g2
+music pause
+sleep 2
+shot headerplay283-paused-g2
+close
+sleep 1
+
+guiscale 3
+songcover screenshots/headerplay283-playing-g3.png
+music play
+gui 3
+sleep 3
+shot headerplay283-dark-playing
+music pause
+sleep 2
+shot headerplay283-dark-paused
+close
+sleep 1
+music play
+songcover

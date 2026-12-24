@@ -72,6 +72,8 @@ public final class MprisSource implements MediaSource {
 	private volatile boolean lastPlaying;
 	private volatile double lastRate = 1.0;
 	private String currentDisplayName = "";
+	/** What the followed player said it can do at the last poll (CanSeek...), null when none is followed. Read by the card. */
+	private volatile @Nullable Reading followed;
 
 	/** Where the players' state comes from; replaced in tests. */
 	interface Reader {
@@ -362,10 +364,21 @@ public final class MprisSource implements MediaSource {
 	}
 
 	/** @param ad a Spotify ad: no song to show, but the player plays it (see {@link #spotifyAd}) */
-	record Reading(String busName, Track track, long positionMs, boolean playing, String trackId, double rate, boolean ad) {
+	/**
+	 * @param canSeek       the player's CanSeek: false for one that ignores a seek (a live stream, some web pages)
+	 * @param canGoNext     its CanGoNext
+	 * @param canGoPrevious its CanGoPrevious
+	 */
+	record Reading(String busName, Track track, long positionMs, boolean playing, String trackId, double rate, boolean ad,
+			boolean canSeek, boolean canGoNext, boolean canGoPrevious) {
 		/** The speed as the song clock takes it, so a reading moved on by hand and a relative seek agree with the lyrics. */
 		Reading {
 			rate = Snapshot.usableRate(rate);
+		}
+
+		/** A reading of a player that can do everything (one that doesn't say otherwise). */
+		Reading(String busName, Track track, long positionMs, boolean playing, String trackId, double rate, boolean ad) {
+			this(busName, track, positionMs, playing, trackId, rate, ad, true, true, true);
 		}
 
 		Reading(String busName, Track track, long positionMs, boolean playing, String trackId, double rate) {
@@ -378,7 +391,7 @@ public final class MprisSource implements MediaSource {
 
 		/** The same reading, not playing. */
 		Reading halted() {
-			return new Reading(busName, track, positionMs, false, trackId, rate, ad);
+			return new Reading(busName, track, positionMs, false, trackId, rate, ad, canSeek, canGoNext, canGoPrevious);
 		}
 
 		/** The same reading {@code ms} later (a playing song has moved on). */
@@ -387,7 +400,7 @@ public final class MprisSource implements MediaSource {
 			if (track.lengthMs() > 0) {
 				pos = Math.min(pos, track.lengthMs());
 			}
-			return new Reading(busName, track, pos, playing, trackId, rate, ad);
+			return new Reading(busName, track, pos, playing, trackId, rate, ad, canSeek, canGoNext, canGoPrevious);
 		}
 	}
 
@@ -410,7 +423,8 @@ public final class MprisSource implements MediaSource {
 	private record Answered(@Nullable Reading reading, long atNanos) {
 	}
 
-	private final ExecutorService readers = Executors.newCachedThreadPool(r -> {
+	/** Where the reads run; replaced in tests (to hold a read back before it has begun). */
+	ExecutorService readers = Executors.newCachedThreadPool(r -> {
 		Thread t = new Thread(r, "SkyLyrics MPRIS read");
 		t.setDaemon(true);
 		return t;
@@ -501,6 +515,7 @@ public final class MprisSource implements MediaSource {
 		});
 		lastGood.keySet().retainAll(names);
 		browserNames.keySet().retainAll(names);
+		discCheck.onlyThese(names); // a player that went away mid-song: a disc guess for its file ends with that play
 
 		// Ask every player at once; one that's stuck only costs ANSWER_WAIT_MS, and is not asked again until it answers
 		Set<String> fresh = new HashSet<>();
@@ -595,6 +610,7 @@ public final class MprisSource implements MediaSource {
 			current = null;
 			emptyPolls = 0;
 			currentTrackId = null;
+			followed = null;
 			return Snapshot.NOTHING;
 		}
 		if (!chosen.busName.equals(current)) {
@@ -602,6 +618,7 @@ public final class MprisSource implements MediaSource {
 		}
 		current = chosen.busName;
 		currentTrackId = chosen.trackId;
+		followed = chosen;
 		lastPositionMs = chosen.positionMs;
 		Long at = readAt.get(chosen);
 		lastPositionAtNs = at != null ? at : nanos.getAsLong();
@@ -643,6 +660,7 @@ public final class MprisSource implements MediaSource {
 	 */
 	static @Nullable Reading reading(String busName, Map<String, Variant<?>> all, Callable<Object> getPosition) {
 		if (stopped(all)) {
+			discCheck.on(busName, "");
 			return new Reading(busName, Track.NONE, 0, false, "");
 		}
 		boolean playing = "Playing".equals(value(all.get("PlaybackStatus")));
@@ -659,30 +677,40 @@ public final class MprisSource implements MediaSource {
 		String art = string(meta.get("mpris:artUrl"));
 		String trackId = string(meta.get("mpris:trackid"));
 		String url = string(meta.get("xesam:url"));
+		discCheck.on(busName, filePath(url)); // before the file is checked: a song played again is a new play
 		String sentTitle = title, sentArtist = artist; // what 0.8.0 named the song by (SongNames080)
 		String file = fileName(url);
-		if (!file.isEmpty() && (title.isEmpty() || title.equals(file))) {
+		boolean fromFile = !file.isEmpty() && (title.isEmpty() || title.equals(file));
+		if (fromFile) {
 			// No title tag: mpv and VLC name the song after its file ("Band - Song.mp3"), and some players send only the
 			// address. Shown so it had ".mp3" in it, and looked up so it never got lyrics; with no title it showed nothing
-			title = MEDIA_ENDING.matcher(file).replaceFirst("").strip();
-			String[] parts = FILE_DASH.split(title, 2);
-			if (artist.isEmpty() && parts.length == 2 && !parts[0].isBlank() && !parts[1].isBlank()) {
-				title = parts[1].strip();
-				if (!TRACK_NUMBER.matcher(parts[0].strip()).matches()) {
-					artist = parts[0].strip();
-				}
-			}
+			String[] song = TitleCleaner.fileSong(MEDIA_ENDING.matcher(file).replaceFirst(""), artist, discNumbered(filePath(url)));
+			artist = song[0];
+			title = song[1];
 		}
 
 		String player = playerId(busName);
 		double rate = value(all.get("Rate")) instanceof Number n ? n.doubleValue() : 1.0;
+		boolean canSeek = can(all, "CanSeek"), canGoNext = can(all, "CanGoNext"), canGoPrevious = can(all, "CanGoPrevious");
 		if (spotifyAd(trackId, url)) {
-			return new Reading(busName, new Track("", "", "", 0, "", player), Math.max(0, positionUs / 1000), playing, trackId, rate, true);
+			return new Reading(busName, new Track("", "", "", 0, "", player), Math.max(0, positionUs / 1000), playing, trackId, rate, true,
+					canSeek, canGoNext, canGoPrevious);
 		}
 
-		Track track = TitleCleaner.clean(new Track(title, artist, album, lengthUs / 1000, art, player, url.length() > 1000 ? "" : songUri(player, url)));
+		Track read = new Track(title, artist, album, lengthUs / 1000, art, player, url.length() > 1000 ? "" : songUri(player, url));
+		// 0.9.0 split a file's name at fewer dashes: its timing is under that name
+		Track track = SongNames090.note(fromFile ? Readers090.linuxFile(read, file, sentArtist) : read, TitleCleaner.clean(read));
 		track = SongNames080.note(new Track(sentTitle, sentArtist, album, 0, "", player), track);
-		return new Reading(busName, track, Math.max(0, positionUs / 1000), playing, trackId, rate);
+		return new Reading(busName, track, Math.max(0, positionUs / 1000), playing, trackId, rate, false, canSeek, canGoNext, canGoPrevious);
+	}
+
+	/**
+	 * Whether the player says it can do this (CanSeek, CanGoNext, CanGoPrevious). A player that ignores a control says so
+	 * here, and its Seek or Next then does nothing; one that doesn't say (not every player sends them) is taken at its word
+	 * that it can, as before.
+	 */
+	static boolean can(Map<String, Variant<?>> all, String property) {
+		return !(value(all.get(property)) instanceof Boolean b) || b;
 	}
 
 	/**
@@ -698,16 +726,18 @@ public final class MprisSource implements MediaSource {
 	/** The ending of a sound or video file's name ("Song.flac"). */
 	private static final Pattern MEDIA_ENDING = Pattern.compile("(?i)\\.(mp3|flac|ogg|oga|opus|m4a|m4b|aac|alac|wav|wave|wma|ape|wv|mpc|spx|tta"
 			+ "|aif|aiff|aifc|dsf|dff|ac3|dts|mka|mkv|mp4|m4v|webm|mov|avi|wmv|flv|mpg|mpeg|ts|3gp)$");
-	/** "Band - Song" in a file name. */
-	private static final Pattern FILE_DASH = Pattern.compile("\\s+[-\u2013\u2014]\\s+");
-	/** "07" in "07 - Song.mp3": a track number, not a band. */
-	private static final Pattern TRACK_NUMBER = Pattern.compile("\\d{1,3}");
 
 	/**
 	 * The file name in a local file's address ("file:///a/Band%20-%20Song.mp3", or a bare path "/a/Band - Song.mp3" as some
 	 * mpv scripts send it), "" for anything else (a web stream's title is its own).
 	 */
 	static String fileName(String url) {
+		String path = filePath(url);
+		return path.substring(path.lastIndexOf('/') + 1).strip();
+	}
+
+	/** The path of the file at a "file://" or plain "/" address, or "" for none. */
+	private static String filePath(String url) {
 		String path;
 		if (url.startsWith("file://")) {
 			try {
@@ -720,10 +750,57 @@ public final class MprisSource implements MediaSource {
 		} else {
 			return "";
 		}
-		return path == null ? "" : path.substring(path.lastIndexOf('/') + 1).strip();
+		return path == null ? "" : path;
 	}
 
-	private static final Pattern SPOTIFY_SONG_URL = Pattern.compile("https://open\\.spotify\\.com/(track|episode)/([A-Za-z0-9]+)(?:[?#].*)?");
+	/** The most of a folder's other files looked at for one numbered for the same disc: a folder may hold a whole library. */
+	private static final int SIBLINGS_LOOKED_AT = 2000;
+
+	/** Checks {@link #discNumbered}; replaced in tests (with a folder look that hangs). */
+	static volatile DiscFolderCheck discCheck = new DiscFolderCheck(MprisSource::sameDiscFile, DiscFolderCheck.LOOK_TIMEOUT_MS);
+
+	/**
+	 * Whether the song file at {@code path}, whose name starts with three digits ("101 - Song.mp3"), is on a multi-disc album
+	 * numbered disc first (disc 1, track 01) rather than by a band named "101" ("311 - Amber.mp3"): it is in that disc's own
+	 * folder ("CD1" for "1xx"), or its folder holds another song file numbered for the same disc with another track ("102 - ...").
+	 * So is the 100th file of a long folder numbered with three digits: "001 - ..." and "002 - ..." beside it say so.
+	 * A band's own folder has its name in front of every file ("311 - Down.mp3"), also on its deluxe edition's "CD1", and two
+	 * bands' songs ("311", "112") are on no one disc. A folder that takes too long to look through (a network share that stopped
+	 * answering) counts as a disc's, as on Windows (see {@link DiscFolderCheck}).
+	 */
+	static boolean discNumbered(String path) {
+		return discCheck.numbered(path);
+	}
+
+	/**
+	 * Whether {@code dir} holds another song file numbered for the disc of {@code number} ("102" for "101"), or two that are
+	 * numbered with three digits from 001 on (one alone, "007 - Theme.mp3", may be a name).
+	 */
+	private static boolean sameDiscFile(java.nio.file.Path dir, String number) throws java.io.IOException {
+		try (java.nio.file.DirectoryStream<java.nio.file.Path> files = java.nio.file.Files.newDirectoryStream(dir)) {
+			int seen = 0;
+			int padded = 0;
+			for (java.nio.file.Path file : files) {
+				if (++seen > SIBLINGS_LOOKED_AT) {
+					break;
+				}
+				String name = file.getFileName().toString();
+				String other = TitleCleaner.discTrack(name);
+				if (other != null && other.charAt(0) == number.charAt(0) && !other.equals(number) && MEDIA_ENDING.matcher(name).find()) {
+					return true;
+				}
+				if (TitleCleaner.paddedTrack(name) && MEDIA_ENDING.matcher(name).find() && ++padded == 2) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	/** The language part of a Spotify share link ("intl-de" in "https://open.spotify.com/intl-de/track/ID", or "intl-pt-BR"). */
+	static final String SPOTIFY_LANGUAGE = "intl-[a-z]{2}(?:-[A-Za-z]{2})?";
+	private static final Pattern SPOTIFY_SONG_URL = Pattern.compile("https://open\\.spotify\\.com/(?:" + SPOTIFY_LANGUAGE
+			+ "/)?(track|episode)/([A-Za-z0-9]+)(?:[?#].*)?");
 
 	/**
 	 * The song address to keep. Spotify's desktop app sends "https://open.spotify.com/track/ID" as xesam:url; it
@@ -1003,6 +1080,24 @@ public final class MprisSource implements MediaSource {
 	@Override
 	public String displayName() {
 		return currentDisplayName;
+	}
+
+	@Override
+	public boolean canSeek() {
+		Reading r = followed;
+		return r == null || r.canSeek;
+	}
+
+	@Override
+	public boolean canGoNext() {
+		Reading r = followed;
+		return r == null || r.canGoNext;
+	}
+
+	@Override
+	public boolean canGoPrevious() {
+		Reading r = followed;
+		return r == null || r.canGoPrevious;
 	}
 
 	@Override

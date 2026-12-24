@@ -13,9 +13,14 @@ base.archivesName = property("mod.archives") as String
 val requiredJava: JavaVersion = if (sc.current.parsed >= "26.1") JavaVersion.VERSION_25 else JavaVersion.VERSION_21
 
 repositories {
-	maven("https://maven.terraformersmc.com/releases/") { name = "Terraformers" }
-	// Modrinth's packages come only from Modrinth: otherwise Gradle may ask Maven Central first (Loom adds it ahead of
-	// these), and a "too many requests" answer from there fails the build though Modrinth has the file
+	// Mod Menu (com.terraformersmc) comes only from TerraformersMC's Maven and Modrinth's packages only from Modrinth:
+	// otherwise Gradle may ask Maven Central first (Loom adds it ahead of these), and a "too many requests" answer from
+	// there fails the build though the right repository has the file
+	exclusiveContent {
+		forRepository { maven("https://maven.terraformersmc.com/releases/") { name = "Terraformers" } }
+		filter { includeGroup("com.terraformersmc") }
+	}
+	maven("https://maven.terraformersmc.com/releases/") { name = "Terraformers (anything else)" }
 	exclusiveContent {
 		forRepository { maven("https://api.modrinth.com/maven") { name = "Modrinth" } }
 		filter { includeGroup("maven.modrinth") }
@@ -89,7 +94,13 @@ tasks.register<net.fabricmc.loom.task.prod.ClientProductionRunTask>("runProducti
 	if (project.hasProperty("modsDir")) {
 		mods.from(fileTree(project.property("modsDir").toString()) { include("*.jar") })
 	} else {
-		mods.from(productionMods)
+		// -Pno_render_mods=true (the screenshots workflow's vanilla input) leaves Sodium and Iris out: the game draws with
+		// vanilla's own renderer, as for a player without them
+		if (findProperty("no_render_mods") == "true") {
+			mods.from(productionMods.filter { !it.name.startsWith("sodium") && !it.name.startsWith("iris") })
+		} else {
+			mods.from(productionMods)
+		}
 		// -Pextra_mods_dir=/path adds the jars in that folder (the screenshots workflow's extra_mods input)
 		if (project.hasProperty("extra_mods_dir")) {
 			mods.from(fileTree(project.property("extra_mods_dir").toString()) { include("*.jar") })
@@ -112,8 +123,10 @@ tasks.register<net.fabricmc.loom.task.prod.ClientProductionRunTask>("runProducti
 	if (project.hasProperty("quickPlay")) {
 		programArgs.addAll("--quickPlaySingleplayer", project.property("quickPlay").toString())
 	}
-	// Each version gets its own game folder, since worlds don't load in older versions
-	runDir = rootProject.file(if (mc == "1.21.11") "run-prod" else "run-prod-$mc")
+	// Each version gets its own game folder, since worlds don't load in older versions. Named after the node (26.4 for
+	// the node that plays 26.4.1): .github/scripts/game-check.sh looks for run-prod-<node>
+	val node = sc.current.project
+	runDir = rootProject.file(if (node == "1.21.11") "run-prod" else "run-prod-$node")
 }
 
 // -Ploader=quilt (the screenshots workflow's loader input) plays the same test game on Quilt Loader instead of Fabric

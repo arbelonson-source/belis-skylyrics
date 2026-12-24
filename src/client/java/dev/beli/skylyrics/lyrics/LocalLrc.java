@@ -8,12 +8,16 @@ import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.BasicFileAttributes;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
@@ -38,13 +42,34 @@ final class LocalLrc {
 	private static final Logger LOG = LoggerFactory.getLogger("SkyLyrics");
 	/** About 1 MB: real lyrics files are a few KB, so a bigger one is not lyrics (or is somebody's trap). */
 	static final int MAX_BYTES = 1024 * 1024;
-	/** What may follow the song's name, in this order. ".txt" counts only when it has timed lines like the others. */
-	private static final String[] ENDINGS = {".lrc", ".LRC", ".txt"};
+	/**
+	 * What may follow the song's name, in this order. ".txt" counts only when it has timed lines like the others. On a disk
+	 * that tells upper and lower case apart (Linux), the same name in another case ("Song.Lrc", "SONG.LRC") counts after
+	 * the exact one.
+	 */
+	private static final String[] ENDINGS = {".lrc", ".txt"};
+	/** How many names of the song's folder are looked through for one in another case: a folder bigger than this is no album. */
+	private static final int MAX_LISTED = 20_000;
 
 	/** How long the lyrics worker waits for the disk before it asks the sites as if there were no file. */
 	static final long READ_TIMEOUT_MS = 2000;
+	/**
+	 * How long a read waits for the song's folder to be listed (for "Song.Lrc"): well within {@link #READ_TIMEOUT_MS}, so a big
+	 * flat folder on a slow share costs only the names in another case, never the read itself.
+	 */
+	static final long LIST_TIMEOUT_MS = 1000;
+	/** How many folders' answer to "does it tell cases apart?" are kept: more than any library plays from in a session. */
+	private static final int MAX_FOLDERS_KEPT = 256;
+	/** Per folder, whether it tells upper and lower case apart; see {@link #caseSensitive}. */
+	private static final java.util.Map<Path, Boolean> CASE_SENSITIVE = new java.util.HashMap<>();
 
 	private LocalLrc() {
+	}
+
+	/** Gives the names in a song's folder that are the song's in another case (see {@link #otherCase}); a test may give a slow one. */
+	@FunctionalInterface
+	interface Lister {
+		List<String> list(Path folder, String stem);
 	}
 
 	/**
@@ -55,17 +80,37 @@ final class LocalLrc {
 	 */
 	static final class Timed {
 		private final Function<@Nullable String, @Nullable String> reader;
+		private final Function<@Nullable String, @Nullable Long> stamper;
 		private final long timeoutMs;
 		private final AtomicBoolean running = new AtomicBoolean();
 		private final AtomicBoolean told = new AtomicBoolean();
+		/** Whether a listing of a song's folder is still waiting on the disk: its own flag, so it never turns a read away. */
+		private final AtomicBoolean listing = new AtomicBoolean();
 
 		Timed() {
-			this(LocalLrc::read, READ_TIMEOUT_MS);
+			this(LocalLrc::otherCase, READ_TIMEOUT_MS, LIST_TIMEOUT_MS);
 		}
 
 		Timed(Function<@Nullable String, @Nullable String> reader, long timeoutMs) {
 			this.reader = reader;
+			this.stamper = LocalLrc::folderStamp;
 			this.timeoutMs = timeoutMs;
+		}
+
+		/**
+		 * Reads the real files, with {@code lister} looking through the song's folder for its name in another case. The listing
+		 * runs on a thread of its own and a read waits for it at most {@code listTimeoutMs}: one that takes longer (a big flat
+		 * folder on a slow share) is left to end by itself, the read goes on with the exact names alone and frees its turn in
+		 * time, and until that listing ends later reads don't list at all (as with a hung read, no threads pile up).
+		 */
+		Timed(Lister lister, long timeoutMs, long listTimeoutMs) {
+			this.stamper = LocalLrc::folderStamp;
+			this.timeoutMs = timeoutMs;
+			Lister guarded = (folder, stem) -> {
+				List<String> names = run(listing, listTimeoutMs, () -> lister.list(folder, stem), null);
+				return names == null ? List.of() : names;
+			};
+			this.reader = uri -> LocalLrc.read(uri, guarded);
 		}
 
 		/** Whether an earlier read is still waiting on the disk. */
@@ -75,35 +120,71 @@ final class LocalLrc {
 
 		/** Same as {@link LocalLrc#read}, and null as well when the disk takes too long or an earlier read still hangs. */
 		@Nullable String read(@Nullable String uri) {
+			return guarded(uri, reader);
+		}
+
+		/**
+		 * Same as {@link LocalLrc#folderStamp}, and null as well when the disk takes too long or an earlier read still hangs: a
+		 * look at a folder on a share that stopped answering hangs just like a read.
+		 */
+		@Nullable Long folderStamp(@Nullable String uri) {
+			return guarded(uri, stamper);
+		}
+
+		private <T> @Nullable T guarded(@Nullable String uri, Function<@Nullable String, @Nullable T> work) {
 			if (!isFileAddress(uri)) {
 				return null; // nothing to read: no thread needed
 			}
-			if (!running.compareAndSet(false, true)) {
+			return run(running, timeoutMs, () -> work.apply(uri), () -> {
+				if (told.compareAndSet(false, true)) {
+					LOG.warn("The lyrics file beside a song took over {} ms to read (a network drive that doesn't answer?). Lyrics sites are asked instead", timeoutMs);
+				}
+			});
+		}
+
+		/**
+		 * Runs {@code work} on a thread of its own and waits for it at most {@code ms}; null when it took longer, failed, or the
+		 * last one under {@code busy} hasn't ended yet. {@code busy} is set from the start until the work really ends.
+		 */
+		private static <T> @Nullable T run(AtomicBoolean busy, long ms, java.util.function.Supplier<@Nullable T> work, @Nullable Runnable late) {
+			if (!busy.compareAndSet(false, true)) {
 				return null; // the share hasn't answered the last one yet
 			}
 			// A thread per read, not a pool: a pool's worker is still busy for a moment after its job ends, and a read started
 			// right then (Retry after editing the file) was turned away
-			FutureTask<@Nullable String> job = new FutureTask<>(() -> {
+			AtomicBoolean ran = new AtomicBoolean();
+			FutureTask<@Nullable T> job = new FutureTask<>(() -> {
+				ran.set(true);
 				try {
-					return reader.apply(uri);
+					return work.get();
 				} finally {
-					running.set(false);
+					busy.set(false); // before the answer is handed over, so the next read right after it gets its turn
 				}
 			});
 			try {
-				Thread t = new Thread(job, "SkyLyrics local lyrics file");
+				// A read called off before its thread got going (the song skipped right then) never runs at all: it is freed
+				// here instead, or it would count as hanging for the rest of the session and no song's file would be read again
+				Thread t = new Thread(() -> {
+					try {
+						job.run();
+					} finally {
+						if (!ran.get()) {
+							busy.set(false);
+						}
+					}
+				}, "SkyLyrics local lyrics file");
 				t.setDaemon(true);
 				t.start();
 			} catch (RuntimeException | OutOfMemoryError e) {
-				running.set(false);
+				busy.set(false);
 				return null;
 			}
 			try {
-				return job.get(timeoutMs, TimeUnit.MILLISECONDS);
+				return job.get(ms, TimeUnit.MILLISECONDS);
 			} catch (TimeoutException e) {
 				job.cancel(true); // frees it if it can be interrupted; if not it ends when the disk answers
-				if (told.compareAndSet(false, true)) {
-					LOG.warn("The lyrics file beside a song took over {} ms to read (a network drive that doesn't answer?). Lyrics sites are asked instead", timeoutMs);
+				if (late != null) {
+					late.run();
 				}
 				return null;
 			} catch (InterruptedException e) {
@@ -128,6 +209,10 @@ final class LocalLrc {
 	 * @param uri the address the player reported for the song
 	 */
 	static @Nullable String read(@Nullable String uri) {
+		return read(uri, LocalLrc::otherCase);
+	}
+
+	static @Nullable String read(@Nullable String uri, Lister lister) {
 		Path song = songFile(uri);
 		if (song == null) {
 			return null;
@@ -143,17 +228,128 @@ final class LocalLrc {
 		if (folder == null) {
 			return null;
 		}
+		List<String> listed = null; // the folder's names that are the song's in another case, looked up once if needed
 		for (String ending : ENDINGS) {
+			String exact = stem + ending;
+			// ".LRC" as well, by name, so a disk that tells cases apart needn't be listed for the common upper-case ending
+			List<String> names = new ArrayList<>(List.of(exact, stem + ending.toUpperCase(Locale.ROOT)));
+			String text = firstTimed(folder, names);
+			if (text != null) {
+				return text;
+			}
+			if (listed == null) {
+				// Only a disk that tells cases apart can hold a "Song.Lrc" the exact name missed: Windows, macOS and a share that
+				// doesn't tell them apart are never listed
+				listed = caseSensitive(folder, name) ? lister.list(folder, stem) : List.of();
+			}
+			List<String> others = new ArrayList<>();
+			for (String other : listed) {
+				if (other.equalsIgnoreCase(exact) && !names.contains(other)) {
+					others.add(other);
+				}
+			}
+			others.sort(null); // the same one each time when there are several
+			text = firstTimed(folder, others);
+			if (text != null) {
+				return text;
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Whether {@code folder} tells upper and lower case apart (most Linux disks), asked of the song's own file {@code name}: a
+	 * folder that finds it under its name with every letter's case turned round too ("sONG.FLAC") doesn't. Asked once per
+	 * folder (two small looks at the disk) and kept. No when it can't be told: a name with no letter that has a case, or the
+	 * song's file gone (that answer isn't kept).
+	 */
+	static boolean caseSensitive(Path folder, String name) {
+		synchronized (CASE_SENSITIVE) {
+			Boolean known = CASE_SENSITIVE.get(folder);
+			if (known != null) {
+				return known;
+			}
+		}
+		StringBuilder turned = new StringBuilder(name.length());
+		name.codePoints().forEach(c -> turned.appendCodePoint(Character.isUpperCase(c) ? Character.toLowerCase(c)
+				: Character.isLowerCase(c) ? Character.toUpperCase(c) : c));
+		String flipped = turned.toString();
+		if (flipped.equals(name)) {
+			return false;
+		}
+		boolean sensitive;
+		try {
+			if (!Files.exists(folder.resolve(name), LinkOption.NOFOLLOW_LINKS)) {
+				return false;
+			}
+			sensitive = !Files.exists(folder.resolve(flipped), LinkOption.NOFOLLOW_LINKS);
+		} catch (InvalidPathException | SecurityException e) {
+			return false;
+		}
+		synchronized (CASE_SENSITIVE) {
+			if (CASE_SENSITIVE.size() >= MAX_FOLDERS_KEPT) {
+				CASE_SENSITIVE.clear();
+			}
+			CASE_SENSITIVE.put(folder, sensitive);
+		}
+		return sensitive;
+	}
+
+	/** The text of the first of these files in {@code folder} that has timed lines, or null. */
+	private static @Nullable String firstTimed(Path folder, List<String> names) {
+		for (String name : names) {
 			try {
-				String text = readFile(folder.resolve(stem + ending));
+				String text = readFile(folder.resolve(name));
 				if (text != null && timed(text)) {
 					return text;
 				}
 			} catch (IOException | InvalidPathException | SecurityException e) {
-				LOG.debug("Couldn't read the lyrics file beside a song: {}", e.toString()); // the next ending, then the sites
+				LOG.debug("Couldn't read the lyrics file beside a song: {}", e.toString()); // the next name, then the sites
 			}
 		}
 		return null;
+	}
+
+	/**
+	 * The names in {@code folder} that are the song's name in any case followed by four more letters (an ending): on a
+	 * disk that tells cases apart, "Song.Lrc" and "SONG.LRC" for "Song.flac". Empty when the folder can't be listed.
+	 */
+	private static List<String> otherCase(Path folder, String stem) {
+		List<String> found = new ArrayList<>();
+		int longest = stem.length() + 4; // ".lrc", ".txt"
+		try (DirectoryStream<Path> entries = Files.newDirectoryStream(folder)) {
+			int seen = 0;
+			for (Path entry : entries) {
+				if (++seen > MAX_LISTED) {
+					break;
+				}
+				Path fileName = entry.getFileName();
+				String name = fileName == null ? "" : fileName.toString();
+				if (name.length() == longest && name.regionMatches(true, 0, stem, 0, stem.length())) {
+					found.add(name);
+				}
+			}
+		} catch (IOException | java.nio.file.DirectoryIteratorException | SecurityException e) {
+			LOG.debug("Couldn't look through the folder of a song: {}", e.toString());
+		}
+		return found;
+	}
+
+	/**
+	 * When the song's folder last changed (a file saved in it, renamed or removed), as a number to compare, or null when there
+	 * is no folder to look at. One small look at the disk: what tells that a .lrc may have been saved while the song plays.
+	 */
+	static @Nullable Long folderStamp(@Nullable String uri) {
+		Path song = songFile(uri);
+		Path folder = song == null ? null : song.getParent();
+		if (folder == null) {
+			return null;
+		}
+		try {
+			return Files.readAttributes(folder, BasicFileAttributes.class).lastModifiedTime().to(TimeUnit.NANOSECONDS);
+		} catch (IOException | SecurityException e) {
+			return null;
+		}
 	}
 
 	/** A file ending ("flac", "mp3"): a few letters or digits, so "2 - Song" in "Vol. 2 - Song" isn't one. */

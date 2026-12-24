@@ -215,6 +215,76 @@ class GuardTest {
 		assertTrue(used < 50_000, "allocated " + used + " bytes for 10000 calls");
 	}
 
+	private static final java.util.function.BooleanSupplier YES = () -> true;
+
+	// red while Guard.test wraps the answer in a new array and lambda on every call (the crosshair asks every frame)
+	@Test
+	void anAnsweringBodyMakesNoObjectPerCall() {
+		ThreadMXBean mx = (ThreadMXBean) ManagementFactory.getThreadMXBean();
+		long id = Thread.currentThread().getId();
+		int yes = 0;
+		for (int i = 0; i < 200_000; i++) {
+			yes += Guard.test("allocation answer", YES) ? 1 : 0;
+		}
+		long before = mx.getThreadAllocatedBytes(id);
+		for (int i = 0; i < 10_000; i++) {
+			yes += Guard.test("allocation answer", YES) ? 1 : 0;
+		}
+		long used = mx.getThreadAllocatedBytes(id) - before;
+		assertEquals(210_000, yes);
+		assertTrue(used < 50_000, "allocated " + used + " bytes for 10000 calls");
+	}
+
+	// red while every call takes one lock shared by all entry points: a muted feature reading the clock on the render
+	// thread held up every other feature on every other thread
+	@Test
+	void aMutedFeatureCheckingItsPauseHoldsUpNoOtherFeature() throws Exception {
+		java.util.concurrent.CountDownLatch entered = new java.util.concurrent.CountDownLatch(1);
+		java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+		Thread[] slow = new Thread[1];
+		Guard shared = new Guard(() -> {
+			if (Thread.currentThread() == slow[0]) {
+				entered.countDown();
+				try {
+					release.await(10, java.util.concurrent.TimeUnit.SECONDS);
+				} catch (InterruptedException e) {
+					Thread.currentThread().interrupt();
+				}
+			}
+			return now.get();
+		}, new Guard.Sink() {
+			@Override
+			public void first(String what, Throwable error) {
+			}
+
+			@Override
+			public void count(String what, int errors) {
+			}
+		});
+		assertFalse(shared.attempt("muted", GuardTest::boom));
+		slow[0] = new Thread(() -> shared.attempt("muted", () -> {
+		}));
+		java.util.concurrent.ExecutorService other = java.util.concurrent.Executors.newSingleThreadExecutor();
+		try {
+			slow[0].start();
+			assertTrue(entered.await(10, java.util.concurrent.TimeUnit.SECONDS));
+			AtomicInteger ran = new AtomicInteger();
+			java.util.concurrent.Future<Boolean> done = other.submit(() -> shared.attempt("other", ran::incrementAndGet));
+			boolean finished;
+			try {
+				finished = done.get(2, java.util.concurrent.TimeUnit.SECONDS);
+			} catch (java.util.concurrent.TimeoutException e) {
+				finished = false;
+			}
+			assertTrue(finished, "the other feature waited for the muted one's clock");
+			assertEquals(1, ran.get());
+		} finally {
+			release.countDown();
+			slow[0].join(10_000);
+			other.shutdownNow();
+		}
+	}
+
 	// red if the first error's trace reaches the game log with the player's home folder or a token in an exception message
 	@Test
 	void theLoggedTraceHidesHomeFolderAndTokens() {

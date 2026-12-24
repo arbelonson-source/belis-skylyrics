@@ -17,17 +17,15 @@ import net.minecraft.client.renderer.rendertype.RenderTypes;
  * crossed. Nothing needs its depth: the blocks it stands behind are drawn before it, and light adds up in any order.
  * <p>
  * With a shader pack on, the vanilla type is kept: Iris draws that one with the pack's own program, and has none for
- * this one (as for {@link PaintedSkyType}). On 26.3 with Improved Transparency on, vanilla's own order independent
- * pipelines for the dragon rays draw it, as they draw the vanilla type.
+ * this one (as for {@link PaintedSkyType}). On 26.3 and later with Improved Transparency on, vanilla's own order
+ * independent pipelines for the dragon rays draw it, as they draw the vanilla type (and they leave no depth).
  */
 final class AddedLightType {
 	private AddedLightType() {}
 
 	/** The type to draw the added light with; {@code shaders} when a shader pack is on. */
 	static RenderType get(boolean shaders) {
-		//? if >=26.4 {
-		/*return RenderTypes.dragonRays(); // 26.4 builds its pipelines another way: not ported yet, so the vanilla type (with its depth) it is
-		*///?} else if >=26.2 {
+		//? if >=26.2 {
 		/*return shaders ? RenderTypes.dragonRays() : TYPE;
 		*///?} else {
 		return RenderTypes.dragonRays();
@@ -35,7 +33,32 @@ final class AddedLightType {
 	}
 
 	//? if >=26.4 {
-	/*// (no pipeline of our own on 26.4)
+	/*// 26.4 builds vanilla's added-light pipeline in RenderPipelines.additiveVisualEffect from a snippet it keeps to itself
+	// (MATRICES_FOG_SNIPPET), so the same snippet is built here, the same way (its bind groups come out in the same
+	// order), and then the same pipeline, with depth test and blending as there, but no depth write
+	private static final com.mojang.blaze3d.pipeline.RenderPipeline.Snippet MATRICES_FOG = com.mojang.blaze3d.pipeline.RenderPipeline.builder(
+					net.minecraft.client.renderer.pipeline.RenderPipelines.GLOBALS_SNIPPET)
+			.withBindGroupLayout(net.minecraft.client.renderer.BindGroupLayouts.PROJECTION)
+			.withBindGroupLayout(net.minecraft.client.renderer.BindGroupLayouts.DYNAMIC_TRANSFORMS)
+			.withBindGroupLayout(net.minecraft.client.renderer.BindGroupLayouts.FOG)
+			.buildSnippet();
+	static final com.mojang.blaze3d.pipeline.RenderPipeline PIPELINE = com.mojang.blaze3d.pipeline.RenderPipeline.builder(MATRICES_FOG)
+			.withLocation(dev.beli.skylyrics.SkyLyricsClient.id("pipeline/added_light"))
+			.withVertexShader("core/rendertype_lightning")
+			.withFragmentShader("core/rendertype_lightning")
+			.withVertexBinding(0, com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_COLOR)
+			.withPrimitiveTopology(com.mojang.renderpearl.api.pipeline.PrimitiveTopology.TRIANGLES)
+			.withColorTargetState(new com.mojang.renderpearl.api.pipeline.ColorTargetState(com.mojang.renderpearl.api.pipeline.BlendFunction.LIGHTNING))
+			.withDepthStencilState(new com.mojang.renderpearl.api.pipeline.DepthStencilState(
+					com.mojang.renderpearl.api.pipeline.DepthStencilState.DEFAULT.depthTest(), false))
+			.build();
+	// With Improved Transparency on, 26.4 asks the type for a pipeline per order independent stage: vanilla's dragon rays
+	// ones, which leave no depth either
+	private static final RenderType TYPE = RenderType.create("skylyrics_added_light",
+			net.minecraft.client.renderer.rendertype.RenderSetup.builder(stage -> stage == null ? PIPELINE
+					: net.minecraft.client.renderer.pipeline.RenderPipelines.additiveVisualEffect(
+							new net.minecraft.client.renderer.pipeline.RenderPipelines.AdditiveVisualEffectParameters(
+									com.mojang.renderpearl.api.pipeline.PrimitiveTopology.TRIANGLES, stage))).createRenderSetup());
 	*///?} else if >=26.3 {
 	/*static final com.mojang.renderpearl.api.pipeline.RenderPipeline PIPELINE = com.mojang.renderpearl.api.pipeline.RenderPipeline.builder(
 					net.minecraft.client.renderer.RenderPipelines.DRAGON_RAYS_SNIPPET)

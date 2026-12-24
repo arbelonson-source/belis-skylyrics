@@ -16,7 +16,8 @@ import net.minecraft.client.Minecraft;
  * depends on the game version and the mods (on 1.21.1 its left column nearly fills a GUI scale 3 screen, on 1.21.11 it
  * stops well above a bottom bar at GUI scale 2), so it is measured as the game draws each column, not guessed. From 26.3
  * F3 can be drawn smaller than the rest of the game ({@link #f3Scale}); its lines are then measured in its own units and
- * shrunk to GUI units as the game shrinks them.
+ * shrunk to GUI units as the game shrinks them. From 26.4 F3 is drawn in groups (titled boxes of facts and lines) and
+ * each group is kept as one box ({@link #groupDrawn}).
  */
 public final class DebugText {
 	/** The game puts each line this far below the one before, its first 2 down and 2 in from its side of the screen. */
@@ -38,12 +39,144 @@ public final class DebugText {
 		if (!measures(SkyLyricsConfig.get(), NowPlayingHud.f3Open(mc))) {
 			return;
 		}
-		int[] widths = new int[lines.size()];
-		for (int i = 0; i < widths.length; i++) {
-			String line = lines.get(i);
-			widths[i] = line == null || line.isEmpty() ? -1 : width.applyAsInt(line);
+		long now = System.nanoTime();
+		Frame frame = frame(mc, guiWidth, mc.getWindow().getGuiScaledHeight());
+		record((leftColumn ? LEFT : RIGHT).boxes(lines, leftColumn, frame, width, now), leftColumn, now);
+	}
+
+	/**
+	 * Called as the game starts laying out F3's columns (26.4 and later, DebugScreenOverlayMixin): from 26.4 F3 is drawn in
+	 * groups, each a titled box of facts and lines ({@link #groupDrawn}), and the boxes of one frame are kept once it ends
+	 * ({@link #groupsDone}). It only collects while a bar or a Record card could need it ({@link #measures}).
+	 */
+	public static void groupsStarted(int guiWidth) {
+		Minecraft mc = Minecraft.getInstance();
+		if (measures(SkyLyricsConfig.get(), NowPlayingHud.f3Open(mc))) {
+			GROUPS.start(frame(mc, guiWidth, mc.getWindow().getGuiScaledHeight()));
 		}
-		record(boxes(widths, leftColumn, frame(mc, guiWidth, mc.getWindow().getGuiScaledHeight())), leftColumn, System.nanoTime());
+	}
+
+	/**
+	 * Called as the game draws one of F3's groups (26.4 and later): its box as the game gives it back (left, top, width and
+	 * height of its text, in F3's units), its column, and whether it has a coloured strip at the screen's edge.
+	 */
+	public static void groupDrawn(boolean leftColumn, int x, int y, int w, int h, boolean accent) {
+		GROUPS.add(leftColumn, x, y, w, h, accent);
+	}
+
+	/** Called once the game has drawn F3 for this frame (26.4 and later): keeps the groups' boxes it drew. */
+	public static void groupsDone() {
+		GROUPS.end(System.nanoTime());
+	}
+
+	/** F3's groups of the frame being drawn (render thread only). */
+	static final Groups GROUPS = new Groups();
+
+	/**
+	 * F3's groups as 26.4 draws them, one box each, gathered over a frame and kept for both columns at its end. A column
+	 * with the same boxes as the frame before keeps the same array, so {@link #recent} doesn't put them together again.
+	 */
+	static final class Groups {
+		private final java.util.ArrayList<float[]> left = new java.util.ArrayList<>(), right = new java.util.ArrayList<>();
+		private float[][] lastLeft = new float[0][], lastRight = new float[0][];
+		private @Nullable Frame frame;
+
+		void start(Frame frame) {
+			this.frame = frame;
+			left.clear();
+			right.clear();
+		}
+
+		void add(boolean leftColumn, int x, int y, int w, int h, boolean accent) {
+			if (frame != null) {
+				(leftColumn ? left : right).add(groupBox(leftColumn, x, y, w, h, accent, frame.width()));
+			}
+		}
+
+		void end(long now) {
+			Frame f = frame;
+			if (f == null) {
+				return;
+			}
+			frame = null;
+			if (left.isEmpty() && right.isEmpty()) {
+				// No group seen this frame (the group hook didn't apply, or a mod draws F3 its own way): that is not an F3
+				// with no text, so nothing is recorded and the bar keeps to its estimate of where F3's text is
+				return;
+			}
+			lastLeft = same(lastLeft, inGui(left.toArray(new float[0][]), f.shrink()));
+			lastRight = same(lastRight, inGui(right.toArray(new float[0][]), f.shrink()));
+			record(lastLeft, true, now);
+			record(lastRight, false, now);
+		}
+
+		private static float[][] same(float[][] before, float[][] now) {
+			return java.util.Arrays.deepEquals(before, now) ? before : now;
+		}
+	}
+
+	/**
+	 * One of 26.4's F3 groups as the game draws it, in F3's units: the game hands back the box of its title and text
+	 * ({@code x}, {@code y}, {@code w}, {@code h}) and fills a background one unit wider all round; a group with an accent
+	 * colour also has a strip at the very edge of the screen on its side, which the box then reaches.
+	 */
+	static float[] groupBox(boolean leftColumn, int x, int y, int w, int h, boolean accent, int f3Width) {
+		float l = x - 1, r = x + w + 1;
+		if (accent) {
+			if (leftColumn) {
+				l = 0;
+			} else {
+				r = f3Width;
+			}
+		}
+		return new float[] {l, y - 1, r, y + h + 1};
+	}
+
+	/** How long a line's width is trusted while its text stays the same: a font change shows within this. */
+	static final long REMEASURE_NS = 100_000_000L;
+
+	/** The left and right column's last widths (render thread only). */
+	static final Column LEFT = new Column(), RIGHT = new Column();
+
+	/**
+	 * One column's lines as last measured, so a frame of F3 only measures the lines whose text changed (the game has just
+	 * measured them all itself): most of F3 stays the same from one frame to the next. Every line is measured again at
+	 * least every {@link #REMEASURE_NS}, so a new font can't leave old widths behind.
+	 */
+	static final class Column {
+		private String[] lines = new String[0];
+		private int[] widths = new int[0];
+		private long measuredAt;
+		private @Nullable Frame frame;
+		private float[][] boxes = new float[0][];
+
+		/** This column's line boxes for the game's {@code lines} in {@code frame}, the same as {@link DebugText#boxes(int[], boolean, Frame)}. */
+		float[][] boxes(List<String> lines, boolean leftColumn, Frame frame, ToIntFunction<String> width, long now) {
+			int n = lines.size();
+			boolean fresh = this.frame != null && now - measuredAt < REMEASURE_NS && n == this.lines.length;
+			if (!fresh) {
+				this.lines = new String[n];
+				measuredAt = now;
+			}
+			int[] widths = new int[n];
+			boolean same = fresh && frame.equals(this.frame);
+			for (int i = 0; i < n; i++) {
+				String line = lines.get(i);
+				if (fresh && java.util.Objects.equals(line, this.lines[i])) {
+					widths[i] = this.widths[i];
+					continue;
+				}
+				widths[i] = line == null || line.isEmpty() ? -1 : width.applyAsInt(line);
+				this.lines[i] = line;
+				same = same && widths[i] == this.widths[i];
+			}
+			if (!same) {
+				this.boxes = DebugText.boxes(widths, leftColumn, frame);
+				this.widths = widths;
+				this.frame = frame;
+			}
+			return this.boxes;
+		}
 	}
 
 	/**
@@ -161,19 +294,60 @@ public final class DebugText {
 	/**
 	 * Both columns' line boxes, or null when the game hasn't drawn F3's text lately: a column it stopped drawing is taken
 	 * as gone (F3 closed, or a mod draws F3 its own way), one it drew in its last frame still counts on a slow game
-	 * ({@link DrawnLately}). The game draws F3 after the HUD, so the bar and the card always read the last frame's.
+	 * ({@link DrawnLately}). The game draws F3 after the HUD, so the bar and the card always read the last frame's. Don't
+	 * change the array it gives.
 	 */
 	static float @Nullable [][] recent(long now) {
 		boolean l = DrawnLately.drawn(now, leftAt, leftBefore), r = DrawnLately.drawn(now, rightAt, rightBefore);
 		if (!l && !r) {
 			return null;
 		}
-		float[][] a = l ? left : new float[0][], b = r ? right : new float[0][];
+		float[][] a = l ? left : NONE, b = r ? right : NONE;
+		// Each column's boxes stay the same array while its lines do, so both together are put side by side only when one
+		// of them changes, not every time the bar and the card look (up to three times a frame)
+		Recent kept = recent;
+		if (kept != null && kept.a == a && kept.b == b) {
+			return kept.both;
+		}
 		float[][] both = new float[a.length + b.length][];
 		System.arraycopy(a, 0, both, 0, a.length);
 		System.arraycopy(b, 0, both, a.length, b.length);
+		recent = new Recent(a, b, both);
 		return both;
 	}
+
+	/**
+	 * For the test hook ("debug where"): how many boxes of F3's text SkyLyrics saw drawn lately, and how far down each
+	 * column's reach in GUI units, or that it saw none.
+	 */
+	public static String describe() {
+		float[][] l = DrawnLately.drawn(System.nanoTime(), leftAt, leftBefore) ? left : null;
+		float[][] r = DrawnLately.drawn(System.nanoTime(), rightAt, rightBefore) ? right : null;
+		if (l == null && r == null) {
+			return "none seen lately";
+		}
+		return "left " + reach(l) + ", right " + reach(r);
+	}
+
+	private static String reach(float @Nullable [][] boxes) {
+		if (boxes == null) {
+			return "not drawn";
+		}
+		float bottom = 0, wide = 0;
+		for (float[] box : boxes) {
+			bottom = Math.max(bottom, box[3]);
+			wide = Math.max(wide, box[2] - box[0]);
+		}
+		return String.format(java.util.Locale.ROOT, "%d boxes down to %.1f, widest %.1f", boxes.length, bottom, wide);
+	}
+
+	/** No lines. */
+	private static final float[][] NONE = new float[0][];
+
+	/** The columns {@link #recent} last put together, and the boxes it gave: don't change them. */
+	private record Recent(float[][] a, float[][] b, float[][] both) {}
+
+	private static volatile @Nullable Recent recent;
 
 	/**
 	 * The least top at which something spanning {@code left} to {@code right} keeps {@link TopBarLayout#DODGE_GAP} below

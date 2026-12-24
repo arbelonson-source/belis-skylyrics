@@ -42,6 +42,8 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.components.toasts.SystemToast;
 import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.locale.Language;
+import net.minecraft.client.resources.language.ClientLanguage;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import dev.beli.skylyrics.util.Steps;
@@ -60,6 +62,7 @@ import dev.beli.skylyrics.lyrics.LrclibClient;
 import dev.beli.skylyrics.lyrics.Lyrics;
 import dev.beli.skylyrics.lyrics.LyricsService;
 import dev.beli.skylyrics.lyrics.NeteaseClient;
+import dev.beli.skylyrics.lyrics.SitesDown;
 import dev.beli.skylyrics.media.ChosenSource;
 import dev.beli.skylyrics.media.HeardLibrary;
 import dev.beli.skylyrics.media.Library;
@@ -142,7 +145,7 @@ public final class SkyLyricsClient implements ClientModInitializer {
 	/** What a new song sets going, one step at a time: one failing step must not cost the song its lyrics or cover. */
 	public static void trackChanged(Track track, Runnable cover, Runnable heard, Runnable lyrics, Runnable flash) {
 		java.util.function.BiConsumer<String, RuntimeException> failed =
-				(step, e) -> LOG.warn("Track change step '{}' failed, going on with the rest: {}", step, e.toString());
+				(step, e) -> LOG.warn("Track change step '{}' failed, going on with the rest: {}", step, dev.beli.skylyrics.util.LogText.of(e));
 		// The tracker already shows the new title: the cover goes first, so the last song's is not drawn beside it while the rest runs
 		Steps.run("cover", cover, failed);
 		Steps.run("heard", heard, failed);
@@ -160,7 +163,7 @@ public final class SkyLyricsClient implements ClientModInitializer {
 		tracker.onDetailsChange(track -> trackChanged(track, () -> cover.accept(track), () -> heard.accept(track), () -> lyrics.accept(track), () -> { }));
 		tracker.onCoverChange(track -> {
 			java.util.function.BiConsumer<String, RuntimeException> failed =
-					(step, e) -> LOG.warn("Cover change step '{}' failed: {}", step, e.toString());
+					(step, e) -> LOG.warn("Cover change step '{}' failed: {}", step, dev.beli.skylyrics.util.LogText.of(e));
 			// The cover only: the lyrics and the song flash are already running for this song
 			Steps.run("cover", () -> cover.accept(track), failed);
 		});
@@ -186,8 +189,10 @@ public final class SkyLyricsClient implements ClientModInitializer {
 		Guard.setContext(() -> dev.beli.skylyrics.util.ErrorContext.tag(version, SkyLyricsConfig.get().layout, "LRCLIB+NetEase", readerName));
 		MediaSource music = new ChosenSource(reader, spotify, () -> SkyLyricsConfig.get().preferredPlayer);
 		tracker = new MediaTracker(music, () -> SkyLyricsConfig.get().demoMode);
-		// With Lyrics off nothing shows them or a cover, so no song goes to the lyrics sites or a cover server meanwhile
-		lyrics = new LyricsService(new FallbackSource(new LrclibClient(version), new NeteaseClient(version)), cache,
+		// With Lyrics off nothing shows them or a cover, so no song goes to the lyrics sites or a cover server meanwhile.
+		// SitesDown passes every call on; only a test check's "sitesdown on" makes the sites unreachable
+		lyrics = new LyricsService(new FallbackSource(new SitesDown(new LrclibClient(version), "LRCLIB"),
+				new SitesDown(new NeteaseClient(version), "NetEase")), cache,
 				() -> SkyLyricsConfig.get().enabled, () -> SkyLyricsConfig.get().showRomaji);
 		art = new AlbumArt(() -> SkyLyricsConfig.get().enabled);
 		covers = new CoverCache(cache.resolve("covers"));
@@ -314,6 +319,8 @@ public final class SkyLyricsClient implements ClientModInitializer {
 			ClientTickEvents.END_CLIENT_TICK.register(client -> Guard.run("test hook tick", () -> testHook.tick(client)));
 		}
 		ClientLifecycleEvents.CLIENT_STOPPING.register(client -> shutdown());
+		Language startsIn = Language.getInstance();
+		startLanguage = new StartLanguage(startsIn, startsIn instanceof ClientLanguage);
 		Updater.start(cfg.updatesAtStart(), version); // not the defaults of a settings file that could not be read
 		if (FabricLoader.getInstance().isModLoaded("exordium")) {
 			LOG.info("Exordium is installed: it redraws the HUD less often, so the lyrics may trail behind when you turn. Turn off Exordium's HUD buffering if they do.");
@@ -327,6 +334,11 @@ public final class SkyLyricsClient implements ClientModInitializer {
 	}
 
 	private void drawTitle(Screen screen, GuiGraphics g) {
+		// The buttons are walked only on frames that draw a line under them
+		renderer.renderMenu(g, () -> titleSpace(screen));
+	}
+
+	private static LyricsRenderer.MenuSpace titleSpace(Screen screen) {
 		int bottom = screen.height - TITLE_FOOTER;
 		java.util.List<int[]> buttons = new java.util.ArrayList<>();
 		//? if >=26.1 {
@@ -339,7 +351,7 @@ public final class SkyLyricsClient implements ClientModInitializer {
 			}
 		}
 		MenuRoom.Room room = MenuRoom.of(screen.width, bottom, buttons.toArray(new int[0][]));
-		renderer.renderMenu(g, room.top() + 4, bottom, room.maxWidth());
+		return new LyricsRenderer.MenuSpace(room.top() + 4, bottom, room.maxWidth());
 	}
 
 	/** Room left at the bottom of the title screen for the version and copyright lines. */
@@ -430,6 +442,9 @@ public final class SkyLyricsClient implements ClientModInitializer {
 		return presses.get(key).acts(drain(key), key.isDown());
 	}
 
+	/** Whether the player's language is loaded yet, for the music player pop-up (see {@link #playerNoticeDue}). */
+	private StartLanguage startLanguage;
+
 	/** The update news, kept for chat until a world is open. */
 	private Component updateLine;
 
@@ -467,6 +482,8 @@ public final class SkyLyricsClient implements ClientModInitializer {
 	private void upkeep() {
 		// Lyrics just turned back on (key, settings, or the file): the song that came while they were off is looked up now
 		lyrics.wake();
+		// A .lrc saved beside a local song while it plays (LRCGET, Picard) replaces the site's lyrics within a few seconds
+		lyrics.checkLocalFile();
 		art.wake();
 		art.upload();
 	}
@@ -504,12 +521,21 @@ public final class SkyLyricsClient implements ClientModInitializer {
 	}
 
 	private void playerNotice(Minecraft client) {
-		if (tracker.takeReadFailure()) {
+		if (playerNoticeDue(startLanguage.loaded(Language.getInstance()), tracker::takeReadFailure)) {
 			KeyMapping settingsKey = openSettingsKey();
 			Component title = Component.literal(tracker.networkDown() ? Tr.t("SkyLyrics can't reach the internet or Spotify") : Tr.t("SkyLyrics can't read your music player"));
 			Component body = Component.literal(Tr.t("Open the settings (%s) → Music to see why", settingsKey == null ? "J" : settingsKey.getTranslatedKeyMessage().getString()));
 			toast(client, Pop.PLAYER, title, body);
 		}
+	}
+
+	/**
+	 * Whether the "can't read your music player" pop-up comes now: {@code takeFailure} says whether it is due, and takes it
+	 * if so (it comes once). It comes ten seconds into failing reads, which on a slow start is still on the loading screen,
+	 * before the player's language is loaded: it waits for that, unused, like the update news, or its words were English.
+	 */
+	static boolean playerNoticeDue(boolean languageLoaded, java.util.function.BooleanSupplier takeFailure) {
+		return languageLoaded && takeFailure.getAsBoolean();
 	}
 
 	private void attackKey(Minecraft client) {

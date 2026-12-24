@@ -159,9 +159,19 @@ final class RendererRig implements AutoCloseable {
 		field("daylight").set(lyrics, day);
 	}
 
+	/** How much of the open sky the camera sees, 0 to 1 (the game eases this toward the sky light at the camera). */
+	void skyView(float view) throws Exception {
+		field("skyView").set(lyrics, view);
+	}
+
 	/** A field of the renderer, by name. */
 	Object get(String name) throws Exception {
 		return field(name).get(lyrics);
+	}
+
+	/** Sets a field of the renderer, by name. */
+	void set(String name, Object value) throws Exception {
+		field(name).set(lyrics, value);
 	}
 
 	Map<?, ?> map(String name) throws Exception {

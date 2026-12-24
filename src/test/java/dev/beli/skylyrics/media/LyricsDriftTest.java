@@ -21,7 +21,9 @@ import org.junit.jupiter.api.Test;
 /**
  * Whether the lyrics stay in time with the song over five minutes: a made-up player (drifting clock, late and bunched
  * answers, seeks, a pause, a song change, an old position now and then) is read twice a second as the game does, and
- * every 16 ms the line the mod would show is held against the line the player is really at. All on a pretend clock.
+ * every 16 ms the line the mod would show is held against the line the player is really at. All on a pretend clock:
+ * nothing here may read System.nanoTime for a frame, or a slow CI machine pausing the test between two readings shows up
+ * as a line gone for one frame (once on Windows CI, 2026-12-24).
  */
 class LyricsDriftTest {
 	private static final long FRAME_MS = 16;
@@ -225,9 +227,9 @@ class LyricsDriftTest {
 				if (s.track().isNone()) {
 					continue;
 				}
-				// The tracker reads System.nanoTime: the reading is moved to the real clock by the pretend clock's distance
-				long position = tracker.positionMs(new Snapshot(s.track(), s.positionMs(), s.playing(),
-						System.nanoTime() - (START_NANOS + t * 1_000_000 - s.readAtNanos()), s.rate()));
+				// Asked on the pretend clock, not System.nanoTime: a pause of the test's own thread (a slow CI machine, a
+				// garbage collection) between two readings of the real clock moved one frame on and showed a flicker
+				long position = MediaTracker.positionAt(s, START_NANOS + t * 1_000_000);
 				int song = s.track().title().endsWith("1") ? 1 : 0;
 				int line = lyrics[song].indexAt(LyricsRenderer.songTime(position, cfg, s.track()));
 				if (!s.track().sameSong(shownTrack)) {

@@ -1,0 +1,44 @@
+# Compare both lyric layers with the HUD shown, then hidden.
+# With Hide with F1 on, the lyric line should disappear.
+# With it off, the lyric line should return while the bar and card stay hidden.
+set nowPlayingHud true
+set hudOnlyOnChange false
+set recordCard true
+set hideWhenPaused false
+set direction FOLLOW
+cmd weather clear
+cmd time set midnight
+seek 21
+set layout LINES
+set layer SCREEN
+look 0 -8
+sleep 6
+shot f1-screen-on
+set hideWithF1 true
+hud off
+sleep 2
+shot f1-screen-hidden
+set hideWithF1 false
+sleep 2
+shot f1-screen-fallback
+hud on
+set layout WORLD
+set layer WORLD
+look 0 8
+sleep 2
+# Return to a sung line for each World capture.
+seek 24
+expect world line starts over (other: a new lyric line)
+sleep 0.5
+shot f1-world-on
+set hideWithF1 true
+hud off
+seek 24
+sleep 1
+shot f1-world-hidden
+set hideWithF1 false
+seek 24
+expect world line starts over (other: a new lyric line)
+sleep 0.5
+shot f1-world-visible
+hud on

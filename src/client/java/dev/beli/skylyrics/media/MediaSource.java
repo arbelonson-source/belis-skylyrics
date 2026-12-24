@@ -11,8 +11,26 @@ public interface MediaSource extends AutoCloseable {
 
 	void previous();
 
-	/** Seek to an absolute position. Not every player supports this. */
+	/** Seek to an absolute position. Not every player supports this: see {@link #canSeek}. */
 	default void seek(long positionMs) {
+	}
+
+	/**
+	 * Whether the player followed now says it can jump within its song (a live stream or some web pages can't): if not,
+	 * the Now playing card offers no seek bar to click. Asked from the render thread.
+	 */
+	default boolean canSeek() {
+		return true;
+	}
+
+	/** Whether the player followed now says it can go to the next song (a single video page can't). */
+	default boolean canGoNext() {
+		return true;
+	}
+
+	/** Whether the player followed now says it can go back a song. */
+	default boolean canGoPrevious() {
+		return true;
 	}
 
 	/**

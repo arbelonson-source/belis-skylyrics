@@ -1,0 +1,115 @@
+# Minecraft 26.4 with other renderers (land/batch278, job J85): the night sky's looks, the lyrics behind water, ice and
+# stained glass, and F3 with a bottom bar and the Record card, once per renderer set-up. It joins light264.txt (parts 1 to
+# 3) and f3on264B278.txt (parts 0 and 2) into one game. Run from check/b278mods (its workflow has the vanilla and
+# improved_transparency inputs):
+#   A. Sodium + Iris, no pack (every test game has them):
+#      gh workflow run screenshots.yml --ref check/b278mods -f version=26.4 -f mod_ref=land/batch278 -f script=.github/checks/mods264B278.txt
+#   B. Sodium + Iris with a shader pack:          ... the same plus -f shaderpack=complementary-reimagined
+#   C. Sodium + Iris, Improved Transparency on:   ... the same plus -f improved_transparency=true
+#   D. vanilla (no Sodium, no Iris):              -f mod_ref=check/b278mods -f vanilla=true
+#   E. vanilla, Improved Transparency on:         -f mod_ref=check/b278mods -f vanilla=true -f improved_transparency=true
+#   F. vanilla on Vulkan (what 26.4 picks first for a player; job J87, run from check/vulkanB279):
+#      gh workflow run screenshots.yml --ref check/vulkanB279 -f version=26.4 -f mod_ref=check/vulkanB279 -f vanilla=true -f vulkan=true -f script=.github/checks/mods264B278.txt
+# What to look for (each picture against the same one on the other runs and on light264's 1.21.11 reference):
+# 1. mods-1-aurora-clouds, mods-1-nebula-clouds: the curtains and the nebula drawn, the clouds going on behind them.
+# 2. mods-2-sky-lyrics-behind-aurora: every letter of the Sky lyrics whole behind the aurora (See through blocks off).
+# 3. A wall 10 blocks north: red stained glass left, ice middle, water (held in by barriers) right.
+#    mods-3-glass-see-through: the words over all three, untinted. mods-3-glass-blocked (See through blocks off): the
+#    glass, ice and water hide the words behind them like any block (not tinted words showing through).
+#    mods-3-glass-blocked-fading (10 frames): a line fading in or out cuts no holes in the water or glass.
+# 4. mods-4-f3-bottom-auto: F3 open, bottom bar shows under F3's groups. mods-4-f3-card-bl / mods-4-f3-card-br: the
+#    Record card in a bottom corner hides only where F3's groups of its side reach it (debug where lines).
+# The game log must have no error from SkyLyrics and no mixin warning about a SkyLyrics hook.
+
+# A clear night that stays night; the lyrics pinned to the north
+cmd weather clear
+cmd time set midnight
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+shaders
+set direction NORTH
+set layout LINES
+set placement SKY
+set sky AURORA
+set skyStrength 0.8
+set constellations false
+set shootingStars false
+set twinkle false
+set skyPulse false
+option clouds fancy
+option renderDistance 6
+sleep 15
+
+# 1. The clouds behind the aurora and the nebula
+look 258 -40
+sleep 4
+shot mods-1-aurora-clouds
+set sky NEBULA
+sleep 6
+shot mods-1-nebula-clouds
+
+# 2. The Sky lyrics behind the aurora
+set sky AURORA
+set shootingStars true
+set seeThroughBlocks false
+set distance 160
+look 180 -20
+sleep 6
+shot mods-2-sky-lyrics-behind-aurora
+set shootingStars false
+set distance 64
+set sky OFF
+option clouds off
+
+# 3. Up on a slab at y 120, a wall 10 blocks north: red stained glass, ice, and water held in by barriers
+cmd execute at @p run fill ~-2 119 ~-2 ~2 119 ~2 minecraft:stone
+cmd execute as @p at @s run tp @s ~ 120 ~ 180 -20
+sleep 4
+cmd execute at @p run fill ~-21 ~ ~-10 ~-8 ~40 ~-10 minecraft:red_stained_glass
+cmd execute at @p run fill ~-7 ~ ~-10 ~6 ~40 ~-10 minecraft:ice
+cmd execute at @p run fill ~7 ~-1 ~-11 ~22 ~41 ~-9 minecraft:barrier
+cmd execute at @p run fill ~8 ~ ~-10 ~21 ~40 ~-10 minecraft:water
+look 180 -25
+sleep 6
+set seeThroughBlocks true
+sleep 3
+shot mods-3-glass-see-through
+set seeThroughBlocks false
+sleep 3
+shot mods-3-glass-blocked
+burst mods-3-glass-blocked-fading 10 150
+wait burst mods-3-glass-blocked-fading wrote
+
+# 4. F3 open (at noon, as f3on264B278.txt): a bottom bar, then the Record card in the bottom corners, 1920x1080 GUI 3
+set seeThroughBlocks true
+set direction FOLLOW
+cmd time set noon
+look 0 -20
+resize 1920x1080
+guiscale 3
+sleep 4
+music pause
+sleep 1
+seek 25.5
+sleep 2
+set barPosition BOTTOM
+debug on
+sleep 3
+debug where
+shot mods-4-f3-bottom-auto
+debug scale -1
+set barPosition TOP
+set recordCard true
+set cardCorner BOTTOM_LEFT
+sleep 3
+debug where
+shot mods-4-f3-card-bl
+set cardCorner BOTTOM_RIGHT
+sleep 3
+debug where
+shot mods-4-f3-card-br
+debug off
+debug scale 0
+set recordCard false
+music play
+sleep 2

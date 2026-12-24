@@ -142,6 +142,33 @@ class SpotifyWebSourceTest {
 	}
 
 	@Test
+	void aSongWhoseNameShowsNothingIsTheSharedNoSong() {
+		// "\u3164" (a Hangul filler) is all some uploads are called: Track empties it, and the reader must then say "no song"
+		// with the shared Track.NONE, as the Linux, Mac and Windows readers do, or every "== Track.NONE" check counts it as playing
+		for (String name : new String[] {"\u3164", "\u3164 \u2800", " "}) {
+			String body = "{\"is_playing\": true, \"progress_ms\": 1000, \"currently_playing_type\": \"track\","
+					+ " \"item\": {\"name\": \"" + name + "\", \"uri\": \"spotify:track:9\", \"duration_ms\": 200000,"
+					+ " \"artists\": [{\"name\": \"Made Up Band\"}], \"album\": {\"name\": \"Album\"}}}";
+			assertSame(Snapshot.NOTHING, SpotifyWebSource.parse(body, 0), name);
+		}
+	}
+
+	@Test
+	void aSongWhoseNameShowsNothingIsNoSongButStillCountsAsPlaying(@TempDir Path dir) throws Exception {
+		FakeHttp http = new FakeHttp(200);
+		http.apiAnswers.add("{\"is_playing\": true, \"progress_ms\": 1000, \"currently_playing_type\": \"track\","
+				+ " \"item\": {\"name\": \"\u3164\", \"duration_ms\": 200000, \"artists\": [{\"name\": \"Made Up Band\"}]}}");
+		SpotifyWebSource source = signedIn(dir, http);
+		long asked = System.nanoTime();
+		Snapshot s = source.poll();
+		assertSame(Track.NONE, s.track());
+		assertFalse(s.playing());
+		// Spotify still plays something, as for an ad: the next song is asked for every second, not every 4 s
+		long done = System.nanoTime();
+		assertTrue(source.pollDue(asked + 2 * SEC + (done - asked), true));
+	}
+
+	@Test
 	void accountFollowsTheClientIdAndTheSavedSignIn(@TempDir Path dir) throws IOException {
 		Path login = dir.resolve("spotify-login.json");
 		String[] id = {""};
@@ -614,6 +641,48 @@ class SpotifyWebSourceTest {
 			assertEquals(SpotifyWebSource.Account.SIGNED_OUT, source.account(), error);
 			assertEquals(e.getMessage(), source.problem(), error);
 			assertFalse(Files.exists(dir.resolve("login.json")), error);
+		}
+	}
+
+	@Test
+	void aRefreshRefusedForAnyLastingReasonSignsOutInsteadOfSayingTryAgainForever(@TempDir Path dir) throws Exception {
+		// invalid_request is what a damaged sign-in file gets; the others can't fix themselves either
+		for (String error : new String[] {"invalid_request", "invalid_scope", "unsupported_grant_type", "something_new"}) {
+			for (int status : new int[] {400, 401}) {
+				FakeHttp http = new FakeHttp(200);
+				http.tokenStatus = status;
+				http.tokenStatusBody = "{\"error\":\"" + error + "\",\"error_description\":\"Bad request\"}";
+				SpotifyWebSource source = signedIn(dir, http);
+				source.sleeper = ms -> { };
+				String what = error + " " + status;
+				IOException e = assertThrows(IOException.class, source::poll, what);
+				assertEquals("Spotify signed you out, sign in again", e.getMessage(), what);
+				assertEquals(SpotifyWebSource.Account.SIGNED_OUT, source.account(), what);
+				assertEquals(e.getMessage(), source.problem(), what);
+			}
+		}
+	}
+
+	@Test
+	void aRefreshThatFailsForAPassingReasonStaysSignedIn(@TempDir Path dir) throws Exception {
+		// A server fault, a busy Spotify, a timeout or an answer that isn't Spotify's own refusal can all fix themselves
+		String[][] answers = {
+				{"500", "{\"error\":\"server_error\"}"}, {"503", "{}"}, {"502", "<html>bad gateway</html>"},
+				{"400", "{\"error\":\"temporarily_unavailable\"}"}, {"400", "{\"error\":\"server_error\"}"},
+				{"408", "{\"error\":\"timeout\"}"}, {"400", "{}"}, {"400", "<html>captive portal</html>"},
+				// OAuth token errors come as 400 or 401: a 403 or 404 with an error in it is a proxy's or a regional block's
+				{"403", "{\"error\":\"invalid_request\"}"}, {"403", "{\"error\":\"invalid_grant\"}"}, {"404", "{\"error\":\"not_found\"}"},
+				{"405", "{\"error\":\"invalid_client\"}"}};
+		for (String[] answer : answers) {
+			FakeHttp http = new FakeHttp(200);
+			http.tokenStatus = Integer.parseInt(answer[0]);
+			http.tokenStatusBody = answer[1];
+			SpotifyWebSource source = signedIn(dir, http);
+			source.sleeper = ms -> fail("not a refusal: no other login to wait for");
+			String what = answer[0] + " " + answer[1];
+			assertThrows(IOException.class, source::poll, what);
+			assertEquals(SpotifyWebSource.Account.SIGNED_IN, source.account(), what);
+			assertTrue(Files.exists(dir.resolve("login.json")), what);
 		}
 	}
 
@@ -1347,8 +1416,14 @@ class SpotifyWebSourceTest {
 			}
 		}
 		FakeHttp odd = new FakeHttp(200);
-		odd.tokenBadBody = "{\"error\":\"invalid_request\",\"error_description\":\"Invalid refresh_token parameter\"}";
+		odd.tokenBadBody = "{\"error\":\"temporarily_unavailable\",\"error_description\":\"Try again later\"}";
 		assertEquals("Spotify didn't answer, try again", MediaTracker.failureText(assertThrows(IOException.class, signedIn(dir, odd)::poll)));
+		// A refusal that won't pass signs out, in our words, not Spotify's "Invalid refresh_token parameter"
+		FakeHttp damaged = new FakeHttp(200);
+		damaged.tokenBadBody = "{\"error\":\"invalid_request\",\"error_description\":\"Invalid refresh_token parameter\"}";
+		SpotifyWebSource refused = signedIn(dir, damaged);
+		refused.sleeper = ms -> { };
+		assertEquals("Spotify signed you out, sign in again", MediaTracker.failureText(assertThrows(IOException.class, refused::poll)));
 		// The song itself: a server error is said in words, not as "error 502"
 		FakeHttp api = new FakeHttp(502);
 		assertEquals(busy, MediaTracker.failureText(assertThrows(IOException.class, signedIn(dir, api)::poll)));

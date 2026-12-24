@@ -7,6 +7,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.Test;
@@ -64,6 +65,44 @@ class LookAgainTest {
 			assertEquals("made-up newer line", firstLine(s));
 			assertEquals(LyricsService.Note.NONE, s.snapshot().note());
 		} finally {
+			s.shutdownAndWait(10, TimeUnit.SECONDS);
+		}
+		assertEquals("made-up newer line", saved(A));
+	}
+
+	@Test
+	void repeatedRefreshesKeepOnlyTheNewestUsableAnswer() throws Exception {
+		AtomicInteger requests = new AtomicInteger();
+		CountDownLatch started = new CountDownLatch(1);
+		CountDownLatch release = new CountDownLatch(1);
+		LyricsService s = new LyricsService(track -> switch (requests.incrementAndGet()) {
+			case 1 -> OLD;
+			case 2 -> {
+				started.countDown();
+				LyricsOffTest.answerComesAnyway(release);
+				yield new LrclibClient.Result("[00:01.00]A canceled answer", null, false);
+			}
+			case 3 -> NEWER;
+			default -> throw new AssertionError("an extra refresh reached the site");
+		}, dir, n -> 60_000);
+
+		try {
+			s.load(A);
+			assertTrue(s.awaitIdle(10, TimeUnit.SECONDS));
+			s.retry();
+			assertTrue(started.await(10, TimeUnit.SECONDS));
+			s.retry();
+			s.retry();
+			assertEquals("made-up old line", firstLine(s));
+			release.countDown();
+			assertTrue(s.awaitIdle(10, TimeUnit.SECONDS));
+			assertEquals(A, s.track());
+			assertEquals(LyricsService.State.READY, s.state());
+			assertEquals(LyricsService.Note.NONE, s.snapshot().note());
+			assertEquals("made-up newer line", firstLine(s));
+			assertEquals(3, requests.get(), "the intermediate queued refresh was superseded");
+		} finally {
+			release.countDown();
 			s.shutdownAndWait(10, TimeUnit.SECONDS);
 		}
 		assertEquals("made-up newer line", saved(A));

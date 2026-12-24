@@ -1,7 +1,7 @@
 package dev.beli.skylyrics.util;
 
-import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
 import java.util.function.LongSupplier;
@@ -29,9 +29,16 @@ public final class Guard {
 		void count(String what, int errors);
 	}
 
+	/**
+	 * One entry point. The check before each call reads only the two volatile fields, without a lock: Guard is called from
+	 * more than one thread, and a feature waiting out its mute (it reads the clock) must not hold up the others. The
+	 * logging fields are kept under the state's own lock.
+	 */
 	private static final class State {
-		long mutedUntil;
-		boolean muted;
+		/** When the mute after the last error ends; read only once {@link #failed} is set. */
+		volatile long mutedUntil;
+		/** Set (after {@link #mutedUntil}) by the first error; a feature that never threw reads no clock at all. */
+		volatile boolean failed;
 		boolean logged;
 		long lastLog;
 		int unreported;
@@ -86,15 +93,39 @@ public final class Guard {
 
 	private final LongSupplier clock;
 	private final Sink sink;
-	private final Map<String, State> states = new HashMap<>();
+	private final Map<String, State> states = new ConcurrentHashMap<>();
 
 	public Guard(LongSupplier clock, Sink sink) {
 		this.clock = clock;
 		this.sink = sink;
 	}
 
+	/**
+	 * Entry points the test hook's {@code skipdraw on} turns off, to time a frame without SkyLyrics' drawing; null in a
+	 * player's game (only the test hook sets it), so a guarded call reads one null field and runs as before.
+	 */
+	private static volatile java.util.Set<String> skipForTest;
+
+	/** Sets the entry points that are skipped as if muted (null: none). For the test hook only. */
+	public static void skipForTest(java.util.Set<String> names) {
+		skipForTest = names == null ? null : java.util.Set.copyOf(names);
+	}
+
+	/** The entry points skipped for a test right now, null when none. */
+	public static java.util.Set<String> skippedForTest() {
+		return skipForTest;
+	}
+
+	private static boolean skipped(String what) {
+		java.util.Set<String> skip = skipForTest;
+		return skip != null && skip.contains(what);
+	}
+
 	/** Runs {@code body} unless this entry point is muted; anything it throws (but a fatal error) is logged and mutes it. */
 	public static void run(String what, Runnable body) {
+		if (skipped(what)) {
+			return;
+		}
 		SHARED.attempt(what, body);
 	}
 
@@ -103,14 +134,18 @@ public final class Guard {
 	 * lambda where it runs) with its values passed here makes no new object per call.
 	 */
 	public static <A, B> void run(String what, BiConsumer<A, B> body, A a, B b) {
+		if (skipped(what)) {
+			return;
+		}
 		SHARED.attempt(what, body, a, b);
 	}
 
-	/** Like {@link #run}, for a body that answers; false when it threw or was muted. */
+	/** Like {@link #run}, for a body that answers; false when it threw, was muted or is skipped for a test. */
 	public static boolean test(String what, BooleanSupplier body) {
-		boolean[] result = {false};
-		SHARED.attempt(what, () -> result[0] = body.getAsBoolean());
-		return result[0];
+		if (skipped(what)) {
+			return false;
+		}
+		return SHARED.answer(what, body);
 	}
 
 	/** True if the body ran without throwing. */
@@ -120,17 +155,30 @@ public final class Guard {
 
 	/** {@link #attempt(String, Runnable)} for a body that takes two values. */
 	public <A, B> boolean attempt(String what, BiConsumer<A, B> body, A a, B b) {
-		State state;
-		synchronized (states) {
-			state = states.computeIfAbsent(what, k -> new State());
-			if (state.muted && clock.getAsLong() - state.mutedUntil < 0) {
-				return false;
-			}
-			state.muted = false;
+		State state = open(what);
+		if (state == null) {
+			return false;
 		}
 		try {
 			body.accept(a, b);
 			return true;
+		} catch (Throwable e) {
+			if (isFatal(e)) {
+				throw e;
+			}
+			failed(what, state, e);
+			return false;
+		}
+	}
+
+	/** {@link #attempt(String, Runnable)} for a body that answers: its answer, false when it threw or was muted. */
+	public boolean answer(String what, BooleanSupplier body) {
+		State state = open(what);
+		if (state == null) {
+			return false;
+		}
+		try {
+			return body.getAsBoolean();
 		} catch (Throwable e) {
 			if (isFatal(e)) {
 				throw e;
@@ -151,13 +199,25 @@ public final class Guard {
 		return e instanceof VirtualMachineError && !(e instanceof StackOverflowError);
 	}
 
+	/** The entry point's state, or null while it is muted. Takes no lock once the entry point is known. */
+	private State open(String what) {
+		State state = states.get(what);
+		if (state == null) {
+			state = states.computeIfAbsent(what, k -> new State());
+		}
+		if (state.failed && clock.getAsLong() - state.mutedUntil < 0) {
+			return null;
+		}
+		return state;
+	}
+
 	private void failed(String what, State state, Throwable e) {
 		long now = clock.getAsLong();
 		boolean first = false;
 		int count = 0;
-		synchronized (states) {
-			state.muted = true;
+		synchronized (state) {
 			state.mutedUntil = now + MUTE_NANOS;
+			state.failed = true;
 			if (!state.logged) {
 				state.logged = true;
 				state.lastLog = now;

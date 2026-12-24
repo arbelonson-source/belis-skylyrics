@@ -1,0 +1,69 @@
+# Q-G339: in Hebrew Settings at a small window, scroll the Player row fully out of sight, get back to it with the keyboard
+# search alone, change the player, and check the choice is kept after Settings is closed and opened again. The demo song
+# plays throughout, so its lyric must still show in the sky after closing. (Following a real player's local lyric needs the
+# local MPRIS fixtures; the GitHub game has none.)
+# Run it: gh workflow run screenshots.yml --ref <branch> -f version=1.21.11 -f mod_ref=<branch> -f script=.github/checks/qg339-hebrew-player-offscreen.txt -f lang=he_il -f size=800x360
+cmd weather clear
+cmd time set midnight
+cmd gamerule doDaylightCycle false
+look 0 -20
+set preferredPlayer
+guiscale 2
+gui 2
+sleep 2
+pad status
+expect pad status; screen=SkyLyricsScreen
+scroll 0 -60
+sleep 1
+shot qg339-player-scrolled-away
+
+# Back to the Player row by search ("נגן" is Player), without resizing
+key f ctrl
+sleep 0.5
+type נגן
+sleep 0.5
+key enter
+expect sent key enter to SkyLyricsScreen
+sleep 0.5
+pad status
+expect focus='נגן' value='אוטומטי'
+shot qg339-player-found
+
+# Change it from Auto to Spotify with the keyboard
+key right
+expect sent key right to SkyLyricsScreen
+sleep 0.5
+pad status
+expect focus='נגן' value='Spotify'
+shot qg339-player-changed
+# The first Escape leaves the search, the second closes Settings
+key escape
+expect sent key escape to SkyLyricsScreen
+sleep 0.5
+key escape
+expect sent key escape to SkyLyricsScreen
+sleep 3
+shot qg339-closed-lyric
+
+# Opened again: the choice is kept, found the same way
+gui 2
+sleep 2
+scroll 0 -60
+sleep 0.5
+key f ctrl
+sleep 0.5
+type נגן
+sleep 0.5
+key enter
+expect sent key enter to SkyLyricsScreen
+sleep 0.5
+pad status
+expect focus='נגן' value='Spotify'
+shot qg339-player-kept
+key escape
+expect sent key escape to SkyLyricsScreen
+sleep 0.5
+key escape
+expect sent key escape to SkyLyricsScreen
+sleep 2
+shot qg339-after-reopen-lyric

@@ -1,0 +1,16 @@
+# Run with GAME_LANG=he_il. Search with the translated label and the English player name.
+set preferredPlayer spotify
+gui 2
+sleep 2
+key f ctrl
+sleep 0.5
+type נגן Spotify
+sleep 0.5
+key enter
+expect sent key enter to SkyLyricsScreen
+sleep 1
+shot hebrew-mixed-player-focused
+key escape
+expect sent key escape to SkyLyricsScreen
+key escape
+expect sent key escape to SkyLyricsScreen

@@ -304,6 +304,8 @@ public final class MacMediaSource implements MediaSource {
 	private long lastAt;
 	private volatile boolean haveLast;
 	private @Nullable App current;
+	/** The song (or ad) {@link #current} plays, as last read. */
+	private @Nullable Track currentTrack;
 	private volatile String currentDisplayName = "";
 
 	/** @param looking whether anything on screen shows the song; when not, osascript runs far less often */
@@ -414,6 +416,12 @@ public final class MacMediaSource implements MediaSource {
 
 	@Override
 	public synchronized Snapshot poll() throws Exception {
+		Snapshot read = read();
+		sendWaitingPress();
+		return read;
+	}
+
+	private Snapshot read() throws Exception {
 		boolean lookingNow = looking.getAsBoolean();
 		boolean returned = lookingNow && !wasLooking; // the song may have changed while nobody looked: read at once
 		wasLooking = lookingNow;
@@ -493,6 +501,7 @@ public final class MacMediaSource implements MediaSource {
 				preferredPlayer.get(), current == null ? null : current.name());
 		if (chosen == null) {
 			current = null;
+			currentTrack = null;
 			for (Failure f : last.failures()) {
 				if (isDenied(f.code())) {
 					throw new IOException(Tr.t("Allow your launcher (Minecraft, Prism Launcher…) to control %s in System Settings → Privacy & Security → Automation", f.app().name()));
@@ -506,6 +515,7 @@ public final class MacMediaSource implements MediaSource {
 			return Snapshot.NOTHING;
 		}
 		current = chosen.app();
+		currentTrack = chosen.track();
 		currentDisplayName = chosen.app().displayName();
 		if (chosen.track().isNone()) {
 			return Snapshot.NOTHING; // an ad: no song to show, but the buttons still reach the app that plays it
@@ -592,12 +602,17 @@ public final class MacMediaSource implements MediaSource {
 			String artist = field(f, 5);
 			String album = field(f, 6);
 			String stream = field(f, 9);
+			String artist090 = artist, title090 = title; // as 0.9.0 read it, for the timing saved under that name
 			if (artist.isEmpty() && !stream.isEmpty()) {
-				// Internet radio: the "song" is the station and the artist is empty; the stream title is "Artist - Song"
-				int dash = stream.indexOf(" - ");
-				if (dash > 0 && dash + 3 < stream.length()) {
-					artist = stream.substring(0, dash).strip();
-					title = stream.substring(dash + 3).strip();
+				String[] then = Readers090.macStream(stream);
+				artist090 = then[0];
+				title090 = then[1];
+				// Internet radio: the "song" is the station and the artist is empty; the stream title is "Artist - Song", split as
+				// on Linux and Windows. Music gives no stream address, so the line is the station's own only when it starts with the
+				// station's own name
+				if (TitleCleaner.stationStreamSplit(stream, title) instanceof String[] split) {
+					artist = split[0];
+					title = split[1];
 				} else {
 					title = stream;
 				}
@@ -612,7 +627,8 @@ public final class MacMediaSource implements MediaSource {
 				position = Math.min(position, length);
 			}
 			Track track = new Track(title, artist, album, length, field(f, 7), app.key(), uri);
-			players.add(new Reading(app, TitleCleaner.clean(track), position, playing));
+			Track read090 = new Track(title090, artist090, album, length, field(f, 7), app.key(), uri);
+			players.add(new Reading(app, SongNames090.note(read090, TitleCleaner.clean(track)), position, playing));
 		}
 		return new Answer(players, failures, ads, answered);
 	}
@@ -780,10 +796,81 @@ public final class MacMediaSource implements MediaSource {
 		};
 	}
 
-	/** Sends a command to the app being followed; the app is left alone if it has quit since. */
-	private synchronized void control(String command) {
+	/**
+	 * A button press made while osascript couldn't be run (one still waits on macOS's "allow your launcher to control
+	 * Spotify" question, or the reader is waiting before it tries again), with the app and song it was meant for (null when
+	 * nothing was followed yet: the first Play, while macOS asks) and when ({@link #clock}). Sent once a read works again,
+	 * only if the same app is still followed (a Next meant for Spotify must not skip a song in Music) and, for Next and
+	 * Previous, still plays the same song; Play/Pause is about the app, so it goes even if the song moved on. Dropped with
+	 * only a debug line, the first Play seemed broken: it did nothing and nothing said why.
+	 */
+	private record Kept(String command, @Nullable App app, @Nullable Track track, long at) {
+	}
+
+	/** Guarded by {@link #pressLock}, which {@link #close} takes too without waiting for a poll. */
+	private @Nullable Kept waitingPress;
+	private final Object pressLock = new Object();
+	private static final String PLAY_PAUSE = "playpause";
+	/**
+	 * How long a waiting press is still sent: as long as a poll waits for the question to be answered. Older, it is
+	 * dropped: Play pressed minutes ago shouldn't start a song out of nowhere.
+	 */
+	static final long PRESS_KEPT_NS = GIVE_UP_NS;
+
+	/**
+	 * Sends a command to the app being followed; the app is left alone if it has quit since.
+	 *
+	 * @param mayKeep whether the press may wait for an osascript that is still running: not a seek, which is about a
+	 *                moment of the song that will have passed (and maybe about a song that will have ended)
+	 */
+	private synchronized void control(String command, boolean mayKeep) {
+		synchronized (pressLock) { // so close() can't forget the press between this check and the keeping
+			if (pending != null || System.nanoTime() < retryAt) {
+				// No second osascript while one waits (it could pop a second question up); the last press goes once it answers
+				if (!mayKeep) {
+					LOG.debug("A seek while osascript waits was dropped");
+				} else if (command.equals(PLAY_PAUSE) && waitingPress != null && waitingPress.command().equals(PLAY_PAUSE)) {
+					waitingPress = null; // pressed twice: back where it was
+				} else {
+					waitingPress = new Kept(command, current, currentTrack, clock.getAsLong());
+				}
+				return;
+			}
+			waitingPress = null; // this press comes after it
+		}
+		send(command);
+	}
+
+	/** Sends the press that waited, if any, now that a read went through and the followed app is known. */
+	private void sendWaitingPress() {
+		Kept kept;
+		synchronized (pressLock) {
+			kept = waitingPress;
+			if (kept == null || pending != null || System.nanoTime() < retryAt) {
+				return;
+			}
+			waitingPress = null;
+		}
+		if (clock.getAsLong() - kept.at() > PRESS_KEPT_NS) {
+			LOG.debug("A button press waited too long for osascript and was dropped");
+			return;
+		}
+		if (kept.app() != null && kept.app() != current) {
+			LOG.debug("A button press that waited for osascript was meant for another app and was dropped");
+			return;
+		}
+		// Play/Pause is about the app, not the song: a Pause still goes when the next song (or an ad) began meanwhile
+		if (kept.app() != null && !kept.command().equals(PLAY_PAUSE)
+				&& (kept.track() == null || currentTrack == null || !kept.track().sameSong(currentTrack))) {
+			LOG.debug("A button press that waited for osascript was meant for another song and was dropped");
+			return;
+		}
+		send(kept.command());
+	}
+
+	private void send(String command) {
 		App app = current;
-		if (app == null || pending != null) {
+		if (app == null) {
 			return;
 		}
 		try {
@@ -798,23 +885,23 @@ public final class MacMediaSource implements MediaSource {
 
 	@Override
 	public void playPause() {
-		control("playpause");
+		control(PLAY_PAUSE, true);
 	}
 
 	@Override
 	public void next() {
-		control("next track");
+		control("next track", true);
 	}
 
 	@Override
 	public void previous() {
-		control("previous track");
+		control("previous track", true);
 	}
 
 	@Override
 	public void seek(long positionMs) {
 		// Whole numbers and a division, so the script holds no decimal point to get wrong
-		control(String.format(Locale.ROOT, "set player position to (%d / 1000)", Math.max(0, positionMs)));
+		control(String.format(Locale.ROOT, "set player position to (%d / 1000)", Math.max(0, positionMs)), false);
 	}
 
 	@Override
@@ -841,6 +928,9 @@ public final class MacMediaSource implements MediaSource {
 		}
 		retryAt = 0;
 		fails = 0;
+		synchronized (pressLock) { // after pending and retryAt: a press checking them now goes straight out instead
+			waitingPress = null;
+		}
 		deniedUntil.clear();
 		frozenUntil.clear();
 		seen.clear();

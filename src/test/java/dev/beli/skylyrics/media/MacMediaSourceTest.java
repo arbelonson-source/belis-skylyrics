@@ -13,9 +13,14 @@ import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 /** Everything here runs without a Mac: osascript's answers are made up. */
 class MacMediaSourceTest {
@@ -235,6 +240,115 @@ class MacMediaSourceTest {
 		assertEquals("Song Two", r.track().title());
 		assertEquals("Other Band", r.track().artist());
 		assertEquals("Other Album", r.track().album());
+	}
+
+	@Test
+	void radioStreamTitleSplitsAtEveryDashTheCleanerKnows() {
+		// a station may write "Artist – Song" with an en dash, em dash or another look-alike, as the Linux and Windows readers split
+		for (String dash : List.of("‐", "‒", "–", "—", "―", "−", "－")) {
+			MacMediaSource.Reading r = MacMediaSource.parse("Music\tplaying\t\t\tNorth Wave FM\t\tNorth Wave FM\t\t\tThe Paper Gulls " + dash
+					+ " Lantern Weather\n").players().getFirst();
+			assertEquals("The Paper Gulls", r.track().artist(), "dash U+" + Integer.toHexString(dash.charAt(0)));
+			assertEquals("Lantern Weather", r.track().title(), "dash U+" + Integer.toHexString(dash.charAt(0)));
+			assertEquals("", r.track().album());
+		}
+		// only the first spaced dash splits; a dash inside a word does not
+		MacMediaSource.Reading r = MacMediaSource.parse("Music\tplaying\t\t\tStation\t\t\t\t\tMoss–Kite — Slow Tide – Live\n")
+				.players().getFirst();
+		assertEquals("Moss–Kite", r.track().artist());
+		assertEquals("Slow Tide – Live", r.track().title());
+		// a dash at an end is no split
+		r = MacMediaSource.parse("Music\tplaying\t\t\tStation\t\t\t\t\tLantern Weather —\n").players().getFirst();
+		assertEquals("", r.track().artist());
+		assertEquals("Lantern Weather —", r.track().title());
+	}
+
+	/** The one reading a Music radio station gives for the stream title {@code stream}, the station named {@code station}. */
+	private static Track radio(String station, String stream) {
+		return MacMediaSource.parse("Music\tplaying\t\t\t" + station + "\t\t" + station + "\t\t\t" + stream + "\n").players().getFirst()
+				.track();
+	}
+
+	@Test
+	void radioStreamTitleKeepsTheGuardsOfTheLinuxAndWindowsSplit() {
+		// a version after the dash is no song: the line stays whole, as on Linux and Windows
+		for (String line : List.of("Lantern Weather \u2013 Live", "Lantern Weather - Live", "Lantern Weather \u2014 Remastered 2011",
+				"Lantern Weather - Skrillex Remix")) {
+			Track t = radio("North Wave FM", line);
+			assertEquals("", t.artist(), line);
+			assertEquals(line, t.title(), line);
+		}
+		// a track number names no band and goes
+		Track t = radio("North Wave FM", "01 \u2013 Intro");
+		assertEquals("", t.artist());
+		assertEquals("Intro", t.title());
+		t = radio("North Wave FM", "7 - Intro");
+		assertEquals("", t.artist());
+		assertEquals("Intro", t.title());
+		// three digits are a band's name
+		t = radio("North Wave FM", "311 - Paper Kite");
+		assertEquals("311", t.artist());
+		assertEquals("Paper Kite", t.title());
+		// the station's own line between songs is no band's song: on the Mac the station's name stands in for the server's
+		for (String line : List.of("North Wave FM \u2013 The Best Mix", "North Wave FM \u2013 Only Good Songs", "NORTH WAVE fm - Only Good Songs")) {
+			t = radio("North Wave FM", line);
+			assertEquals("", t.artist(), line);
+			assertEquals(line, t.title(), line);
+		}
+		t = radio("North Wave FM 101.5", "North Wave FM - Only Good Songs");
+		assertEquals("", t.artist());
+		// a band whose name is not the station's still splits, and a short name in the station's is still a band ("Wave")
+		t = radio("North Wave FM", "Wave \u2013 Only Good Songs");
+		assertEquals("Wave", t.artist());
+		assertEquals("Only Good Songs", t.title());
+		// a band written with a spaced en dash splits at its first dash, as on Linux and Windows
+		t = radio("North Wave FM", "Moss \u2013 Kite - Slow Tide");
+		assertEquals("Moss", t.artist());
+		assertEquals("Kite - Slow Tide", t.title());
+	}
+
+	@Test
+	void radioStationNamedAfterItsBandStillSplitsTheBandsSongs() {
+		// on the Mac the station argument is the station's own name, not a server: a station that plays one band and is named
+		// after it ("Exclusively Queen") is no station's own line when the band's name is only part of the station's
+		Track t = radio("Exclusively Queen", "Queen - Bohemian Rhapsody");
+		assertEquals("Queen", t.artist());
+		assertEquals("Bohemian Rhapsody", t.title());
+		t = radio("All The Paper Gulls", "The Paper Gulls – Lantern Weather");
+		assertEquals("The Paper Gulls", t.artist());
+		assertEquals("Lantern Weather", t.title());
+		t = radio("Nova Lane Forever FM", "Nova Lane - Silver Docks");
+		assertEquals("Nova Lane", t.artist());
+		assertEquals("Silver Docks", t.title());
+		// the station's own name, or it with a radio word or a frequency, is still the station's own line
+		for (String[] own : List.of(new String[] {"North Wave FM", "North Wave FM – Only Good Songs"},
+				new String[] {"North Wave", "North Wave Radio - Only Good Songs"},
+				new String[] {"Radio North Wave", "North Wave FM - Only Good Songs"},
+				new String[] {"North Wave 98.7FM", "North Wave 98.7 - Only Good Songs"},
+				new String[] {"North Wave FM 101.5", "North Wave FM - Only Good Songs"},
+				new String[] {"Nova Lane Radio", "Nova Lane Radio - Non-stop Nova Lane"},
+				new String[] {"Wave FM", "Wave FM - The Beat"},
+				new String[] {"Radio 7", "Radio 7 - Only Good Songs"})) {
+			t = radio(own[0], own[1]);
+			assertEquals("", t.artist(), own[0] + " / " + own[1]);
+			assertEquals(own[1], t.title(), own[0] + " / " + own[1]);
+		}
+	}
+
+	@Test
+	void aStationNamedAfterABandWithARadioWordStillSplitsTheBandsSongs() {
+		// "Nova Lane Radio" plays Nova Lane: only a first part with a radio word of its own is the station's name. A number may be
+		// the band's ("Sum 41"), so it is no radio word there, a frequency is
+		for (String[] song : List.of(new String[] {"Nova Lane Radio", "Nova Lane"}, new String[] {"NOVA LANE FM", "Nova Lane"},
+				new String[] {"Radio Nova Lane 88.8", "Nova Lane"}, new String[] {"Nova Lane 101.9 FM", "Nova Lane"},
+				new String[] {"Nova Lane 2", "Nova Lane"}, new String[] {"Nova 41 Radio", "Nova 41"},
+				new String[] {"Nova-182 FM", "Nova-182"}, new String[] {"Nova Lane Stream", "Nova Lane"})) {
+			Track t = radio(song[0], song[1] + " - Silver Docks");
+			assertEquals(song[1], t.artist(), song[0]);
+			assertEquals("Silver Docks", t.title(), song[0]);
+		}
+		// a station with the band's very name can't be told from it, and keeps its line whole
+		assertEquals("", radio("Nova Lane", "Nova Lane - Silver Docks").artist());
 	}
 
 	@Test
@@ -539,6 +653,61 @@ class MacMediaSourceTest {
 				a.failures());
 	}
 
+	@ParameterizedTest
+	@CsvSource({
+		"'', false, Song One, Spotify, New Spotify track, Spotify",
+		"music, false, Song Two, Apple Music, New Music track, Apple Music",
+		"music, true, Song Two, Apple Music, New Spotify track, Spotify"
+	})
+	void leavingTheDemoRestoresMacPlayerSelection(String preference, boolean musicClosed, String before,
+			String beforeApp, String after, String afterApp)
+			throws Exception {
+		FakeRunner runner = new FakeRunner();
+		runner.answer(SPOTIFY_PLAYING + MUSIC_PAUSED);
+		String musicAfter = musicClosed ? "Music\tquit\n" : MUSIC_PAUSED.replace("Song Two", "New Music track");
+		runner.answer(SPOTIFY_PLAYING.replace("Song One", "New Spotify track") + musicAfter);
+		AtomicBoolean demo = new AtomicBoolean();
+		MediaTracker tracker = new MediaTracker(new MacMediaSource(() -> preference, runner, 0), demo::get);
+		LinkedBlockingQueue<Track> changes = new LinkedBlockingQueue<>();
+		tracker.onTrackChange(changes::add);
+		try {
+			tracker.refresh();
+			assertEquals(before, changes.poll(20, TimeUnit.SECONDS).title());
+			assertEquals(beforeApp, tracker.sourceName());
+
+			demo.set(true);
+			tracker.refresh();
+			assertEquals(DemoSource.PLAYER, changes.poll(20, TimeUnit.SECONDS).player());
+
+			demo.set(false);
+			tracker.refresh();
+			assertEquals(after, changes.poll(20, TimeUnit.SECONDS).title());
+			assertEquals(afterApp, tracker.sourceName());
+		} finally {
+			tracker.shutdown();
+		}
+	}
+
+	@Test
+	void followsThePlayingAppWhenThePreferredOneCloses() throws Exception {
+		FakeRunner runner = new FakeRunner();
+		String[] preferred = {""};
+		MacMediaSource source = new MacMediaSource(() -> preferred[0], runner, 0);
+
+		runner.answer(SPOTIFY_PLAYING + MUSIC_PAUSED);
+		assertEquals("Song One", source.poll().track().title());
+		assertEquals("Spotify", source.displayName());
+
+		preferred[0] = "music";
+		runner.answer(SPOTIFY_PLAYING + MUSIC_PAUSED);
+		assertEquals("Song Two", source.poll().track().title());
+		assertEquals("Apple Music", source.displayName());
+
+		runner.answer(SPOTIFY_PLAYING + "Music\tquit\n");
+		assertEquals("Song One", source.poll().track().title());
+		assertEquals("Spotify", source.displayName());
+	}
+
 	@Test
 	void followsAppsAndSendsControls() throws Exception {
 		FakeRunner runner = new FakeRunner();
@@ -782,15 +951,236 @@ class MacMediaSourceTest {
 		MacMediaSource source = new MacMediaSource(() -> "", runner, 0);
 		runner.answer(MUSIC_PAUSED);
 		source.poll();
-		FakeRun slow = new FakeRun(new MacMediaSource.Result(0, SPOTIFY_PLAYING, ""), 2);
+		FakeRun slow = new FakeRun(new MacMediaSource.Result(0, MUSIC_PAUSED, ""), 2);
 		runner.plans.add(slow);
 		IOException e = assertThrows(IOException.class, source::poll);
 		assertTrue(e.getMessage().contains("click OK"), e.getMessage());
-		source.playPause(); // no button presses while waiting
+		source.playPause(); // no second osascript while one waits: the press waits for it
 		assertThrows(IOException.class, source::poll);
-		assertEquals("Song One", source.poll().track().title(), "the answer, once it comes");
 		assertEquals(2, runner.starts);
+		runner.answer("Music\tdone\n");
+		assertEquals("Song Two", source.poll().track().title(), "the answer, once it comes");
+		assertEquals(3, runner.starts, "then the press");
 		assertFalse(slow.killed);
+	}
+
+	/**
+	 * First use: macOS asks whether the launcher may control Spotify, and osascript waits for the answer. Play pressed
+	 * meanwhile was dropped with only a debug log line, so it seemed broken. The last press now waits and goes to the app
+	 * once the question is answered.
+	 */
+	@Test
+	void aPressWhileMacOSAsksGoesOnceItIsAnswered() throws Exception {
+		FakeRunner runner = new FakeRunner();
+		MacMediaSource source = new MacMediaSource(() -> "", runner, 0);
+		FakeRun asking = new FakeRun(new MacMediaSource.Result(0, SPOTIFY_PLAYING, ""), 2);
+		runner.plans.add(asking);
+		assertThrows(IOException.class, source::poll, "waiting for the question");
+		source.next();
+		source.playPause(); // the last press is the one that counts
+		assertEquals(1, runner.starts, "no second osascript while one waits");
+		assertThrows(IOException.class, source::poll);
+		runner.answer("Spotify\tdone\n");
+		assertEquals("Song One", source.poll().track().title());
+		assertEquals(2, runner.starts, "the press was dropped");
+		assertEquals(List.of("Spotify", SPOTIFY_STILL_OPEN + "tell application \"Spotify\" to playpause\nreturn {\"done\"}"), args(runner.commands.getLast()));
+		runner.answer(SPOTIFY_PAUSED);
+		source.poll();
+		assertEquals(3, runner.starts, "sent once, not again with every poll");
+	}
+
+	/** A press while the reader waits before trying osascript again (it kept failing) goes once a read works again. */
+	@Test
+	void aPressDuringTheBackOffGoesWhenTheReaderIsBack() throws Exception {
+		FakeRunner runner = new FakeRunner();
+		MacMediaSource source = new MacMediaSource(() -> "", runner, 0);
+		runner.answer(SPOTIFY_PLAYING);
+		source.poll();
+		runner.plans.add(new IOException("No such file"));
+		assertThrows(IOException.class, source::poll);
+		source.next();
+		source.seek(65_000); // a seek is never kept, and it leaves the kept Next alone
+		assertEquals(2, runner.starts, "nothing is started during the back-off");
+		java.lang.reflect.Field retry = MacMediaSource.class.getDeclaredField("retryAt");
+		retry.setAccessible(true);
+		retry.setLong(source, 0); // the pause is over
+		runner.answer(SPOTIFY_PLAYING);
+		runner.answer("Spotify\tdone\n");
+		assertEquals("Song One", source.poll().track().title());
+		assertEquals(4, runner.starts, "the Next was dropped");
+		assertTrue(args(runner.commands.getLast()).get(1).contains("to next track"), "the same app and song: the Next goes");
+	}
+
+	/** A press that waited over a minute (a question nobody answered) is too old to act on: no song starts out of nowhere. */
+	@Test
+	void aPressThatWaitedOverAMinuteIsDropped() throws Exception {
+		FakeRunner runner = new FakeRunner();
+		long[] now = {0};
+		MacMediaSource source = onClock(runner, now);
+		runner.plans.add(new FakeRun(new MacMediaSource.Result(0, SPOTIFY_PLAYING, ""), 1));
+		assertThrows(IOException.class, source::poll);
+		source.playPause();
+		now[0] += 61_000;
+		assertEquals("Song One", source.poll().track().title());
+		assertEquals(1, runner.starts, "a press from over a minute ago was sent");
+	}
+
+	/**
+	 * Q-G379: a click on the bar while osascript waits is about a moment in the song being played then. Sent once the
+	 * reader is back, it jumped whatever was playing by then (another song) to that time, so a seek is never kept.
+	 */
+	@Test
+	void aSeekIsNeverKeptForLater() throws Exception {
+		FakeRunner runner = new FakeRunner();
+		MacMediaSource source = new MacMediaSource(() -> "", runner, 0);
+		runner.answer(SPOTIFY_PLAYING);
+		source.poll();
+		String otherSong = SPOTIFY_PLAYING.replace("Song One", "Song Three");
+		runner.plans.add(new FakeRun(new MacMediaSource.Result(0, otherSong, ""), 1));
+		assertThrows(IOException.class, source::poll, "waiting");
+		source.seek(95_000);
+		assertEquals("Song Three", source.poll().track().title());
+		assertEquals(2, runner.starts, "a seek kept while osascript waited was sent to another song");
+		for (List<String> command : runner.commands) {
+			assertFalse(command.getLast().contains("set player position"), command.getLast());
+		}
+	}
+
+	/**
+	 * Q-G379: Next pressed for Spotify while osascript waits (macOS asking about Music, just opened) went to Music when
+	 * Music was the one followed once the answer came.
+	 */
+	@Test
+	void aPressKeptForSpotifyIsNotSentToMusic() throws Exception {
+		FakeRunner runner = new FakeRunner();
+		MacMediaSource source = new MacMediaSource(() -> "", runner, 0);
+		runner.answer(SPOTIFY_PLAYING);
+		source.poll();
+		runner.plans.add(new FakeRun(new MacMediaSource.Result(0, MUSIC_PLAYING, ""), 1));
+		assertThrows(IOException.class, source::poll, "waiting");
+		source.next();
+		assertEquals("Song Two", source.poll().track().title());
+		assertEquals("Apple Music", source.displayName());
+		assertEquals(2, runner.starts, "a Next meant for Spotify was sent to Music");
+	}
+
+	/** Q-G379: Next kept for one song isn't sent once another song plays: it would skip a song nobody skipped. */
+	@Test
+	void aPressKeptForOneSongIsNotSentToTheNext() throws Exception {
+		FakeRunner runner = new FakeRunner();
+		MacMediaSource source = new MacMediaSource(() -> "", runner, 0);
+		runner.answer(SPOTIFY_PLAYING);
+		source.poll();
+		runner.plans.add(new FakeRun(new MacMediaSource.Result(0, SPOTIFY_PLAYING.replace("Song One", "Song Three"), ""), 1));
+		assertThrows(IOException.class, source::poll, "waiting");
+		source.next();
+		assertEquals("Song Three", source.poll().track().title());
+		assertEquals(2, runner.starts, "a Next meant for another song was sent");
+	}
+
+	/**
+	 * Q-G387: Play/Pause is about the app, not the song. Pause pressed while macOS asked was dropped when the song had
+	 * moved on by the time the answer came (the next song began, or a radio stream's song line changed), so the music
+	 * kept playing after the player pressed Pause. A Next kept the same way is still dropped.
+	 */
+	@Test
+	void aPlayPauseKeptForOneSongStillGoesWhenTheSongMovedOn() throws Exception {
+		FakeRunner runner = new FakeRunner();
+		MacMediaSource source = new MacMediaSource(() -> "", runner, 0);
+		runner.answer(SPOTIFY_PLAYING);
+		source.poll();
+		String otherSong = SPOTIFY_PLAYING.replace("Song One", "Song Three");
+		runner.plans.add(new FakeRun(new MacMediaSource.Result(0, otherSong, ""), 1));
+		assertThrows(IOException.class, source::poll, "waiting");
+		source.playPause();
+		runner.answer("Spotify\tdone\n");
+		assertEquals("Song Three", source.poll().track().title());
+		assertEquals(3, runner.starts, "a Pause kept while the song moved on in the same app was dropped");
+		assertEquals(List.of("Spotify", SPOTIFY_STILL_OPEN + "tell application \"Spotify\" to playpause\nreturn {\"done\"}"), args(runner.commands.getLast()));
+		// the same with Next: it would skip a song nobody skipped
+		runner.plans.add(new FakeRun(new MacMediaSource.Result(0, SPOTIFY_PLAYING, ""), 1));
+		assertThrows(IOException.class, source::poll, "waiting");
+		source.next();
+		assertEquals("Song One", source.poll().track().title());
+		assertEquals(4, runner.starts, "a Next meant for another song was sent");
+	}
+
+	/** Q-G387: a Pause kept through a song turning into an ad, or an ad into a song, still reaches the same app. */
+	@Test
+	void aPlayPauseKeptThroughAnAdStillGoes() throws Exception {
+		FakeRunner runner = new FakeRunner();
+		MacMediaSource source = new MacMediaSource(() -> "", runner, 0);
+		runner.answer(SPOTIFY_PLAYING);
+		source.poll();
+		runner.plans.add(new FakeRun(new MacMediaSource.Result(0, SPOTIFY_AD, ""), 1));
+		assertThrows(IOException.class, source::poll, "waiting");
+		source.playPause();
+		runner.answer("Spotify\tdone\n");
+		assertSame(Snapshot.NOTHING, source.poll(), "the ad");
+		assertEquals(3, runner.starts, "a Pause kept from the song into the ad was dropped");
+		assertTrue(args(runner.commands.getLast()).get(1).contains("to playpause"));
+		// and from the ad into the next song
+		runner.plans.add(new FakeRun(new MacMediaSource.Result(0, SPOTIFY_PLAYING, ""), 1));
+		assertThrows(IOException.class, source::poll, "waiting");
+		source.playPause();
+		runner.answer("Spotify\tdone\n");
+		assertEquals("Song One", source.poll().track().title());
+		assertEquals(5, runner.starts, "a Pause kept from the ad into the song was dropped");
+		assertTrue(args(runner.commands.getLast()).get(1).contains("to playpause"));
+	}
+
+	/** Q-G387: Play/Pause still isn't sent to another app than the one it was pressed for. */
+	@Test
+	void aPlayPauseKeptForSpotifyIsNotSentToMusic() throws Exception {
+		FakeRunner runner = new FakeRunner();
+		MacMediaSource source = new MacMediaSource(() -> "", runner, 0);
+		runner.answer(SPOTIFY_PLAYING);
+		source.poll();
+		runner.plans.add(new FakeRun(new MacMediaSource.Result(0, MUSIC_PLAYING, ""), 1));
+		assertThrows(IOException.class, source::poll, "waiting");
+		source.playPause();
+		assertEquals("Song Two", source.poll().track().title());
+		assertEquals("Apple Music", source.displayName());
+		assertEquals(2, runner.starts, "a Pause meant for Spotify was sent to Music");
+	}
+
+	/** Q-G379: Play/Pause pressed twice while osascript waits cancel out; only the second one was sent. */
+	@Test
+	void playPauseTwiceWhileWaitingSendsNothing() throws Exception {
+		FakeRunner runner = new FakeRunner();
+		MacMediaSource source = new MacMediaSource(() -> "", runner, 0);
+		runner.answer(SPOTIFY_PLAYING);
+		source.poll();
+		runner.plans.add(new FakeRun(new MacMediaSource.Result(0, SPOTIFY_PLAYING, ""), 1));
+		assertThrows(IOException.class, source::poll, "waiting");
+		source.playPause();
+		source.playPause();
+		assertEquals("Song One", source.poll().track().title());
+		assertEquals(2, runner.starts, "two Play/Pause presses that cancel out still sent one");
+		// three of them still toggle once
+		runner.plans.add(new FakeRun(new MacMediaSource.Result(0, SPOTIFY_PLAYING, ""), 1));
+		assertThrows(IOException.class, source::poll, "waiting");
+		source.playPause();
+		source.playPause();
+		source.playPause();
+		runner.answer("Spotify\tdone\n");
+		assertEquals("Song One", source.poll().track().title());
+		assertEquals(4, runner.starts, "an odd number of presses is one Play/Pause");
+		assertTrue(args(runner.commands.getLast()).get(1).contains("to playpause"));
+	}
+
+	/** The demo song or Spotify Web taken over, or Reconnect: a press still waiting is forgotten with the osascript. */
+	@Test
+	void standByForgetsAWaitingPress() throws Exception {
+		FakeRunner runner = new FakeRunner();
+		MacMediaSource source = new MacMediaSource(() -> "", runner, 0);
+		runner.plans.add(new FakeRun(new MacMediaSource.Result(0, "", ""), Integer.MAX_VALUE));
+		assertThrows(IOException.class, source::poll);
+		source.playPause();
+		source.standBy();
+		runner.answer(SPOTIFY_PLAYING);
+		assertEquals("Song One", source.poll().track().title());
+		assertEquals(2, runner.starts, "the press from before was sent");
 	}
 
 	@Test

@@ -69,7 +69,8 @@ class UpdaterQuietFailuresTest {
 				});
 				assertEquals(1, tries.get());
 				assertEquals(1, updateLines(log), failure + ": " + log.lines());
-				assertTrue(log.lines().stream().noneMatch(l -> l.contains("\tat ") || l.contains("Exception in")), log.lines().toString());
+				// LogCapture writes an exception handed to the log after " | " (the real log prints its whole trace there)
+				assertTrue(log.lines().stream().noneMatch(l -> l.contains(" | ")), "no trace: " + log.lines());
 			}
 		}
 		assertNull(Updater.takeNotice());
