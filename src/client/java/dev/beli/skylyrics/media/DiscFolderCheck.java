@@ -28,8 +28,12 @@ import org.slf4j.LoggerFactory;
  * Every Linux player is read at the same moment, so two readings may want a look at once. The later one waits for the
  * running look while it is younger than the limit (a local disk answers in ms), then makes its own: it never reads a
  * disc-numbered file as a band's only because another player's look was running. Only a look stuck past the limit makes it
- * answer "band" at once, and that answer is kept for the file like any other, so the song's name doesn't change mid-song
- * when the share answers. A few answers are kept by path, so two players' songs don't push each other out.
+ * answer "band" at once, and that answer is kept for the file, so the song's name doesn't change mid-song when the share
+ * answers. A few answers are kept by path, so two players' songs don't push each other out.
+ * <p>
+ * An answer given only because a look was stuck or ran out of time is a guess: it is kept only while a player is still on
+ * that file ({@link #on}). Once every player has gone on to another file (or stopped), it is dropped, so the song played again
+ * later is looked at again and gets its real name, rather than the guess for the rest of the session.
  */
 final class DiscFolderCheck {
 	private static final Logger LOG = LoggerFactory.getLogger("SkyLyrics");
@@ -51,6 +55,15 @@ final class DiscFolderCheck {
 	/** How many files' answers are kept: one or two per player that plays, read many times a second while a song plays. */
 	static final int KEPT = 8;
 
+	/** What a file gave: whether it is disc-numbered, and whether that was only a guess because a look hung. */
+	private record Answer(boolean numbered, boolean guess) {
+		static final Answer BAND = new Answer(false, false);
+		static final Answer GUESS = new Answer(false, true);
+	}
+
+	/** How many players' files are remembered: far more players than anyone runs at once. */
+	private static final int PLAYERS = 16;
+
 	/** The look that holds the gate: when it started, and a latch let go when it ends. */
 	private static final class Running {
 		final long started = System.nanoTime();
@@ -63,10 +76,17 @@ final class DiscFolderCheck {
 	private final AtomicReference<@Nullable Running> gate = new AtomicReference<>();
 	private final AtomicBoolean told = new AtomicBoolean();
 	/** The last few files checked, and what each gave; the oldest read goes first. Guarded by itself. */
-	private final Map<String, Boolean> kept = new LinkedHashMap<>(16, 0.75f, true) {
+	private final Map<String, Answer> kept = new LinkedHashMap<>(16, 0.75f, true) {
 		@Override
-		protected boolean removeEldestEntry(Map.Entry<String, Boolean> eldest) {
+		protected boolean removeEldestEntry(Map.Entry<String, Answer> eldest) {
 			return size() > KEPT;
+		}
+	};
+	/** The file each player was last read on ("" for none), by its bus name. Guarded by {@link #kept}. */
+	private final Map<String, String> playing = new LinkedHashMap<>(16, 0.75f, true) {
+		@Override
+		protected boolean removeEldestEntry(Map.Entry<String, String> eldest) {
+			return size() > PLAYERS;
 		}
 	};
 
@@ -78,6 +98,24 @@ final class DiscFolderCheck {
 	/** Whether an earlier look is still waiting on the disk. */
 	boolean stuck() {
 		return gate.get() != null;
+	}
+
+	/**
+	 * A player was read on the file at {@code path} ("" for none: no file, or stopped). When it was on another file before and
+	 * no other player is on that one, that file's guess is dropped: the song isn't playing any more, so the next time it plays
+	 * its folder is looked at again.
+	 */
+	void on(String player, String path) {
+		synchronized (kept) {
+			String was = playing.put(player, path);
+			if (was == null || was.isEmpty() || was.equals(path) || playing.containsValue(was)) {
+				return;
+			}
+			Answer a = kept.get(was);
+			if (a != null && a.guess()) {
+				kept.remove(was);
+			}
+		}
 	}
 
 	/** See {@link MprisSource#discNumbered}. */
@@ -96,11 +134,11 @@ final class DiscFolderCheck {
 		try {
 			dir = Path.of(folder.isEmpty() ? "/" : folder);
 		} catch (RuntimeException e) {
-			return keep(path, false); // a path the system can't take: a band's name, as with no folder known
+			return keep(path, Answer.BAND); // a path the system can't take: a band's name, as with no folder known
 		}
 		Path dirName = dir.getFileName();
 		if (dirName != null && DISC_FOLDER.matcher(dirName.toString()).matches()) {
-			return keep(path, true); // only the name: no need to ask the disk
+			return keep(path, new Answer(true, false)); // only the name: no need to ask the disk
 		}
 		long timeoutNanos = TimeUnit.MILLISECONDS.toNanos(timeoutMs);
 		// Waiting for other readings' looks ends by then however many players there are: each one waited for is younger than
@@ -109,10 +147,10 @@ final class DiscFolderCheck {
 		while (true) {
 			Running mine = new Running();
 			if (gate.compareAndSet(null, mine)) {
-				Boolean found = timed(mine, dir, number);
+				Answer found = timed(mine, dir, number);
 				// Not kept when this read was called off: the file is read again next time. A look that ran out of time is
-				// kept, so a song's name doesn't change while it plays and a dead share is asked once per song, not on every
-				// reading
+				// kept as a guess, so a song's name doesn't change while it plays and a dead share is asked once per play, not
+				// on every reading
 				return found == null ? false : keep(path, found);
 			}
 			Running held = gate.get();
@@ -122,9 +160,9 @@ final class DiscFolderCheck {
 			long now = System.nanoTime();
 			long heldLeft = held.started + timeoutNanos - now;
 			if (heldLeft <= 0) {
-				// the share hasn't answered a look that ran out of time: a band's name, kept so it can't change mid-song
-				// when the share answers
-				return keep(path, false);
+				// the share hasn't answered a look that ran out of time: a band's name, kept as a guess so it can't change
+				// mid-song when the share answers
+				return keep(path, Answer.GUESS);
 			}
 			long waitLeft = waitUntil - now;
 			if (waitLeft <= 0) {
@@ -146,15 +184,16 @@ final class DiscFolderCheck {
 
 	private @Nullable Boolean known(String path) {
 		synchronized (kept) {
-			return kept.get(path);
+			Answer a = kept.get(path);
+			return a == null ? null : a.numbered();
 		}
 	}
 
-	private boolean keep(String path, boolean numbered) {
+	private boolean keep(String path, Answer answer) {
 		synchronized (kept) {
-			kept.put(path, numbered);
+			kept.put(path, answer);
 		}
-		return numbered;
+		return answer.numbered();
 	}
 
 	private void free(Running mine) {
@@ -162,8 +201,8 @@ final class DiscFolderCheck {
 		mine.done.countDown();
 	}
 
-	/** What the look found; false when it failed or ran out of time; null when the read was called off. */
-	private @Nullable Boolean timed(Running mine, Path dir, String number) {
+	/** What the look found; a band when it failed, a guessed band when it ran out of time; null when the read was called off. */
+	private @Nullable Answer timed(Running mine, Path dir, String number) {
 		AtomicBoolean ran = new AtomicBoolean();
 		FutureTask<Boolean> job = new FutureTask<>(() -> {
 			ran.set(true);
@@ -189,23 +228,23 @@ final class DiscFolderCheck {
 			t.start();
 		} catch (RuntimeException | OutOfMemoryError e) {
 			free(mine);
-			return false;
+			return Answer.GUESS; // no thread to look with: not the folder's answer
 		}
 		try {
-			return job.get(timeoutMs, TimeUnit.MILLISECONDS);
+			return new Answer(job.get(timeoutMs, TimeUnit.MILLISECONDS), false);
 		} catch (TimeoutException e) {
 			job.cancel(true); // frees it if it can be interrupted; if not it ends when the disk answers
 			if (told.compareAndSet(false, true)) {
 				LOG.warn("A song's folder took over {} ms to look through (a network drive that doesn't answer?). Its three-digit name is read as a band's", timeoutMs);
 			}
-			return false;
+			return Answer.GUESS;
 		} catch (InterruptedException e) {
 			job.cancel(true);
 			Thread.currentThread().interrupt(); // the read was called off: its own cancel goes on
 			return null;
 		} catch (ExecutionException e) {
 			// no folder to read (gone, not allowed): a band's name, as with no folder known
-			return false;
+			return Answer.BAND;
 		}
 	}
 }

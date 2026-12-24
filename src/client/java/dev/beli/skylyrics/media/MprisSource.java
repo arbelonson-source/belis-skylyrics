@@ -659,6 +659,7 @@ public final class MprisSource implements MediaSource {
 	 */
 	static @Nullable Reading reading(String busName, Map<String, Variant<?>> all, Callable<Object> getPosition) {
 		if (stopped(all)) {
+			discCheck.on(busName, "");
 			return new Reading(busName, Track.NONE, 0, false, "");
 		}
 		boolean playing = "Playing".equals(value(all.get("PlaybackStatus")));
@@ -675,6 +676,7 @@ public final class MprisSource implements MediaSource {
 		String art = string(meta.get("mpris:artUrl"));
 		String trackId = string(meta.get("mpris:trackid"));
 		String url = string(meta.get("xesam:url"));
+		discCheck.on(busName, filePath(url)); // before the file is checked: a song played again is a new play
 		String sentTitle = title, sentArtist = artist; // what 0.8.0 named the song by (SongNames080)
 		String file = fileName(url);
 		boolean fromFile = !file.isEmpty() && (title.isEmpty() || title.equals(file));

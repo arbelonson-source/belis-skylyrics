@@ -40,7 +40,12 @@ class DiscFolderHangTest {
 
 	/** "artist | title" the Linux reader gives an untagged file at this path. */
 	private static String read(String path) {
-		Track t = AsRead.linux("org.mpris.MediaPlayer2.vlc", "", "", "", "file://" + path.replace(" ", "%20"));
+		return read("org.mpris.MediaPlayer2.vlc", path);
+	}
+
+	/** "artist | title" this Linux player is read as playing an untagged file at this path. */
+	private static String read(String player, String path) {
+		Track t = AsRead.linux(player, "", "", "", "file://" + path.replace(" ", "%20"));
 		return t.artist() + " | " + t.title();
 	}
 
@@ -88,8 +93,8 @@ class DiscFolderHangTest {
 		// the next track while the share still hangs: read at once, and no second look piles up behind the first
 		assertEquals("102 | Other Song", assertTimeoutPreemptively(READ_WITHIN, () -> read("/share/Album/102 - Other Song.mp3")));
 		assertEquals(1, looks.get());
-		// a disc's own folder needs no look at all
-		assertEquals(" | Third Song", assertTimeoutPreemptively(READ_WITHIN, () -> read("/share/CD2/201 - Third Song.mp3")));
+		// a disc's own folder needs no look at all (another player's song, so the first player still plays track 102)
+		assertEquals(" | Third Song", assertTimeoutPreemptively(READ_WITHIN, () -> read("org.mpris.MediaPlayer2.mpv", "/share/CD2/201 - Third Song.mp3")));
 
 		// the share answers: the track read while it hung keeps its name (it may be playing), and the next track's folder
 		// is looked at again, and what it finds counts
@@ -174,6 +179,45 @@ class DiscFolderHangTest {
 			assertEquals(first, r, "the local song's name never changes while it plays: " + readings);
 		}
 		assertEquals(1, looks.get(), "no second look piled up behind the hung one");
+	}
+
+	/**
+	 * A local song read as a band's only because a look on a share hung: the name stays while the song plays, also after the
+	 * share answers and while another player changes song, but once its player has gone on to another song, the local song
+	 * played again later is looked at again and gets its real name (disc and track), not the guess for the rest of the session.
+	 */
+	@Test
+	void aLocalSongReadAsABandWhileAShareHungGetsItsRealNameWhenPlayedAgain() throws InterruptedException {
+		AtomicInteger looks = new AtomicInteger();
+		DiscFolderCheck check = new DiscFolderCheck((folder, number) -> {
+			looks.incrementAndGet();
+			return folder.startsWith("/share") ? hang() : true; // the local album has other songs of disc 1
+		}, LIMIT_MS);
+		MprisSource.discCheck = check;
+		String other = "org.mpris.MediaPlayer2.mpv";
+
+		assertEquals("101 | Paper Moon", assertTimeoutPreemptively(READ_WITHIN, () -> read(other, "/share/Album/101 - Paper Moon.mp3")));
+		assertTrue(check.stuck(), "the look still hangs");
+
+		String local = "/home/me/Music/Album/105 - Local Song.mp3";
+		// read while the share's look hangs: a band's name, and it stays while the song plays
+		assertEquals("105 | Local Song", assertTimeoutPreemptively(READ_WITHIN, () -> read(local)));
+		assertEquals("105 | Local Song", assertTimeoutPreemptively(READ_WITHIN, () -> read(local)));
+		// the other player goes on to a tagged song meanwhile: the local song still plays, its name doesn't change
+		assertEquals("Tagged", AsRead.linux(other, "Tagged", "Someone", "", "file:///share/Album/Tagged.mp3").title());
+		assertEquals("105 | Local Song", assertTimeoutPreemptively(READ_WITHIN, () -> read(local)));
+		// the share answers: still the same play of the local song, still the same name
+		answer.countDown();
+		waitUntilFree(check);
+		assertEquals("105 | Local Song", assertTimeoutPreemptively(READ_WITHIN, () -> read(local)));
+		assertEquals(1, looks.get(), "the local folder wasn't looked at while the song played");
+
+		// another song (tagged, so no look), then the local song again: looked at now, read as disc 1 track 05
+		Track next = AsRead.linux("org.mpris.MediaPlayer2.vlc", "Next Song", "Someone", "", "file:///home/me/Music/Other/Next.mp3");
+		assertEquals("Next Song", next.title());
+		assertEquals(" | Local Song", assertTimeoutPreemptively(READ_WITHIN, () -> read(local)));
+		assertEquals(" | Local Song", assertTimeoutPreemptively(READ_WITHIN, () -> read(local)));
+		assertEquals(2, looks.get(), "looked at once more, then kept");
 	}
 
 	/** While one reading's look hangs, another player's reading still comes back within the limit. */
