@@ -15,18 +15,39 @@ import com.ibm.icu.text.Transliterator;
 
 /** Tidies up song info, mostly for browser players where the "title" is a YouTube video title. */
 public final class TitleCleaner {
-	private static final Set<String> BROWSERS = Set.of(
-			"firefox", "chromium", "chrome", "google-chrome", "brave", "vivaldi", "opera", "edge", "msedge", "zen", "librewolf", "plasma-browser-integration",
-			"floorp", "waterfox");
+	/**
+	 * Browsers known by a word of their player name: the Windows reader's key ("arc" from Arc's app id, "thorium.&lt;id&gt;",
+	 * "opera" for Opera GX, "browser" from Yandex's browser.exe) or a Linux player's own MPRIS name ("google-chrome-beta",
+	 * "microsoft-edge", "app.zen_browser.zen", "org.kde.falkon"). Only browsers: a music app's titles are the song's, so no
+	 * word here may name one.
+	 */
+	private static final Set<String> BROWSER_WORDS = Set.of(
+			"firefox", "chromium", "chrome", "brave", "vivaldi", "opera", "operagx", "edge", "msedge", "zen", "librewolf", "floorp",
+			"waterfox", "arc", "dia", "comet", "yandex", "thorium", "cromite", "supermium", "whale", "coccoc", "maxthon", "slimjet",
+			"iridium", "sidekick", "wavebox", "icecat", "seamonkey", "palemoon", "basilisk", "falkon", "konqueror",
+			"qutebrowser", "midori", "epiphany", "ladybird", "duckduckgo", "ecosia");
 	/**
 	 * Browsers whose player name says more than their name: Firefox's other builds ("firefox-esr", "firefox-nightly"), and
 	 * GNOME Web, named by its app id and window ("org.gnome.Epiphany.instance-3", "org.gnome.Epiphany.Devel.Sandboxed...").
 	 */
 	private static final Pattern BROWSER_NAMED = Pattern.compile("(?i)firefox|chromium|epiphany");
+	private static final Pattern NAME_WORDS = Pattern.compile("[^\\p{L}\\p{N}]+");
 
-	/** Whether the player is a web browser, whose "title" is the page's: a video title like "Artist - Song (Official Video)". */
+	/**
+	 * Whether the player is a web browser, whose "title" is the page's: a video title like "Artist - Song (Official Video)".
+	 * Any word of its name may say so, and a word ending in "browser" ("browser", "yandex_browser", "MullvadBrowser",
+	 * "plasma-browser-integration").
+	 */
 	private static boolean browser(String player) {
-		return BROWSERS.contains(player.toLowerCase(Locale.ROOT)) || BROWSER_NAMED.matcher(player).find();
+		if (BROWSER_NAMED.matcher(player).find()) {
+			return true;
+		}
+		for (String word : NAME_WORDS.split(player.toLowerCase(Locale.ROOT))) {
+			if (BROWSER_WORDS.contains(word) || word.endsWith("browser")) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**
