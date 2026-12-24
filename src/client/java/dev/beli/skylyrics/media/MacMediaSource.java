@@ -414,6 +414,12 @@ public final class MacMediaSource implements MediaSource {
 
 	@Override
 	public synchronized Snapshot poll() throws Exception {
+		Snapshot read = read();
+		sendWaitingPress();
+		return read;
+	}
+
+	private Snapshot read() throws Exception {
 		boolean lookingNow = looking.getAsBoolean();
 		boolean returned = lookingNow && !wasLooking; // the song may have changed while nobody looked: read at once
 		wasLooking = lookingNow;
@@ -786,10 +792,48 @@ public final class MacMediaSource implements MediaSource {
 		};
 	}
 
+	/**
+	 * The last button press made while osascript couldn't be run (one still waits on macOS's "allow your launcher to control
+	 * Spotify" question, or the reader is waiting before it tries again), and when ({@link #clock}). Sent once a read works
+	 * again. Dropped with only a debug line, the first Play seemed broken: it did nothing and nothing said why.
+	 */
+	private volatile @Nullable String waitingPress;
+	private long waitingPressAt;
+	/**
+	 * How long a waiting press is still sent: as long as a poll waits for the question to be answered. Older, it is
+	 * dropped: Play pressed minutes ago shouldn't start a song out of nowhere.
+	 */
+	static final long PRESS_KEPT_NS = GIVE_UP_NS;
+
 	/** Sends a command to the app being followed; the app is left alone if it has quit since. */
 	private synchronized void control(String command) {
+		if (pending != null || System.nanoTime() < retryAt) {
+			// No second osascript while one waits (it could pop a second question up); the last press goes once it answers
+			waitingPress = command;
+			waitingPressAt = clock.getAsLong();
+			return;
+		}
+		waitingPress = null; // this press comes after it
+		send(command);
+	}
+
+	/** Sends the press that waited, if any, now that a read went through and the followed app is known. */
+	private void sendWaitingPress() {
+		String command = waitingPress;
+		if (command == null || pending != null || System.nanoTime() < retryAt) {
+			return;
+		}
+		waitingPress = null;
+		if (clock.getAsLong() - waitingPressAt > PRESS_KEPT_NS) {
+			LOG.debug("A button press waited too long for osascript and was dropped");
+			return;
+		}
+		send(command);
+	}
+
+	private void send(String command) {
 		App app = current;
-		if (app == null || pending != null) {
+		if (app == null) {
 			return;
 		}
 		try {
@@ -847,6 +891,7 @@ public final class MacMediaSource implements MediaSource {
 		}
 		retryAt = 0;
 		fails = 0;
+		waitingPress = null;
 		deniedUntil.clear();
 		frozenUntil.clear();
 		seen.clear();
