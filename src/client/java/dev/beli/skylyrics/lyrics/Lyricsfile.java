@@ -1,12 +1,16 @@
 package dev.beli.skylyrics.lyrics;
 
+import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.StringJoiner;
+import java.util.TreeSet;
 
 import org.jspecify.annotations.Nullable;
+
+import dev.beli.skylyrics.util.LineBreaks;
 
 /**
  * Reads the word times out of LRCLIB's "lyricsfile" (<a href="https://github.com/tranxuanthang/lyricsfile">a draft format</a>
@@ -38,6 +42,12 @@ final class Lyricsfile {
 	}
 
 	private record Line(String text, long startMs, long endMs, List<Word> words) {
+		/** What is shown: the words, or the line's text when it isn't cut into any. */
+		String allWords() {
+			StringBuilder all = new StringBuilder();
+			words.forEach(w -> all.append(w.text()));
+			return words.isEmpty() ? text : all.toString();
+		}
 	}
 
 	/** Not the shape read here. */
@@ -47,65 +57,117 @@ final class Lyricsfile {
 		}
 	}
 
-	/**
-	 * The file's lines as enhanced LRC ({@code [mm:ss.xxx]<mm:ss.xxx>word <mm:ss.xxx>word<mm:ss.xxx>}), or null when it can't
-	 * be read or times no word on its own (many files have each whole line as its one "word").
-	 */
-	static @Nullable String toEnhancedLrc(@Nullable String yaml) {
-		if (yaml == null || yaml.length() > MAX_CHARS) {
-			return null;
-		}
-		List<Line> lines;
-		try {
-			lines = new Lyricsfile(yaml).document();
-		} catch (OddFile e) {
-			return null;
-		}
-		StringBuilder out = new StringBuilder();
-		boolean timed = false;
-		for (int i = 0; i < lines.size(); i++) {
-			timed |= write(out, lines.get(i), i + 1 < lines.size() ? lines.get(i + 1).startMs() : NO_TIME);
-		}
-		return timed ? out.toString() : null;
-	}
-
-	/** A line's words with their stamps, and when the line starts in their file. */
-	private record Timed(long startMs, String words) {
-	}
-
-	/** How far apart the same line may start in the two texts: many songs had them uploaded separately, most within 0.1 s. */
-	private static final long SAME_LINE_MS = 500;
+	/** From this share of a song's lines timed by word on, the few others in between don't stand out. */
+	private static final double MOST = 0.8;
+	/** Under this share the words of most lines would still be spread by guess, so word times here and there only look uneven. */
+	private static final double ENOUGH = 0.5;
 
 	/**
-	 * LRCLIB's synced lyrics with the file's word times put in: every line stays as it is, with its own stamp and words, and
-	 * one the file has too (the same text, starting within {@link #SAME_LINE_MS}) gets its word stamps. A line the file
-	 * lacks or has in other words, or a break only the synced lyrics mark, keeps going by its stamp alone.
+	 * LRCLIB's synced lyrics with the file's word times. The two are often separate uploads, so there are three ways:
+	 * <ul>
+	 * <li>the synced lyrics' own lines, with the word stamps of each line the file has too ({@link #merged}), when that times
+	 * {@link #MOST} of them;
+	 * <li>else the file's lines instead of them, all from one source ({@link #whole}), when it is the same song in full;
+	 * <li>else the first way if it times {@link #ENOUGH} of the lines, and otherwise the synced lyrics as they are.
+	 * </ul>
 	 *
 	 * @return {@code synced} itself when the file adds nothing to it
 	 */
 	static String withWordTimes(String synced, @Nullable String yaml) {
-		String lrc = toEnhancedLrc(yaml);
-		if (lrc == null) {
+		Lyricsfile file = read(yaml);
+		if (file == null) {
 			return synced;
 		}
-		Map<String, List<Timed>> timed = new HashMap<>();
-		for (String row : lrc.split("\n")) {
+		String merged = file.merged(synced);
+		double share = timedShare(LrcParser.parseSynced(merged));
+		if (share >= MOST) {
+			return merged;
+		}
+		String whole = file.whole(LrcParser.parseSynced(synced));
+		if (whole != null && timedShare(LrcParser.parseSynced(whole)) >= MOST) {
+			return whole;
+		}
+		return share >= ENOUGH ? merged : synced;
+	}
+
+	/** The file's lines alone as enhanced LRC, or null when it can't be read. */
+	static @Nullable String toEnhancedLrc(@Nullable String yaml) {
+		Lyricsfile file = read(yaml);
+		return file == null ? null : file.write(new long[0]);
+	}
+
+	/**
+	 * The share of the lines whose words have their own times, of those that have words to time: not a line of one word, nor
+	 * one the file knows as one phrase (a stamp and no space in it; Japanese files often time each phrase of a line).
+	 */
+	private static double timedShare(Lyrics lyrics) {
+		int lines = 0, timed = 0;
+		for (int i = 0; i < lyrics.lines().size(); i++) {
+			LyricLine line = lyrics.get(i);
+			if (line.wordStamps() > 1) {
+				lines++;
+				timed += lyrics.wordTimed(i) ? 1 : 0;
+			} else if (line.text().indexOf(' ') >= 0 || line.wordStamps() == 0 && LineBreaks.hasCjk(line.text())) {
+				lines++;
+			}
+		}
+		return lines == 0 ? 0 : timed / (double) lines;
+	}
+
+	/**
+	 * A text's letters and digits alone, without case and accents: what two spellings of a line have in common. Letter by
+	 * letter, unlike {@link dev.beli.skylyrics.media.TitleCleaner#key}, so a place in one text can be found in the other.
+	 */
+	private static String letters(String text) {
+		StringBuilder out = new StringBuilder(text.length());
+		text.codePoints().forEach(cp -> letters(out, cp));
+		return out.toString();
+	}
+
+	private static void letters(StringBuilder out, int cp) {
+		if (cp < 0x80) {
+			if (Character.isLetterOrDigit(cp)) {
+				out.append((char) Character.toLowerCase(cp));
+			}
+		} else {
+			Normalizer.normalize(Character.toString(cp), Normalizer.Form.NFKD).codePoints().filter(Character::isLetterOrDigit)
+					.forEach(c -> out.appendCodePoint(Character.toLowerCase(c)));
+		}
+	}
+
+	// The synced lyrics' lines with the file's word stamps
+
+	/** How far apart the same line may start in the two texts: most start within 0.1 s, and a word stamp belongs to its line's time. */
+	private static final long SAME_LINE_MS = 500;
+
+	/**
+	 * The synced lyrics with the word stamps of the lines the file has too (the same letters, starting within
+	 * {@link #SAME_LINE_MS}). Every line keeps its stamp and its own spelling, and so does a line or a break the file lacks.
+	 */
+	private String merged(String synced) {
+		Map<String, List<LyricLine>> timed = new HashMap<>();
+		for (String row : write(new long[0]).split("\n")) {
 			LyricLine line = onlyLine(row);
 			if (line != null && line.wordStamps() > 0) {
-				timed.computeIfAbsent(line.text(), t -> new ArrayList<>()).add(new Timed(line.timeMs(), row.substring(row.indexOf(']') + 1)));
+				timed.computeIfAbsent(letters(line.text()), t -> new ArrayList<>()).add(line);
 			}
 		}
 		StringJoiner out = new StringJoiner("\n");
-		boolean any = false;
 		int rows = 0;
 		for (String row : synced.split("\\R")) {
 			// The parser reads no more lines than that either
 			LyricLine line = rows++ < LrcParser.MAX_LINES ? onlyLine(row) : null;
-			Timed words = line == null || line.wordStamps() > 0 ? null : takeNearest(timed.get(line.text()), line.timeMs());
-			any |= words != null;
-			out.add(words == null ? row : row.substring(0, row.indexOf(']') + 1) + words.words());
+			LyricLine words = line == null || line.wordStamps() > 0 ? null : takeNearest(timed.get(letters(line.text())), line.timeMs());
+			if (words != null) {
+				String stamped = row.substring(0, row.indexOf(']') + 1) + stamped(line.text(), words);
+				LyricLine now = onlyLine(stamped);
+				if (now != null && now.timeMs() == line.timeMs() && now.text().equals(line.text())) {
+					row = stamped;
+				}
+			}
+			out.add(row);
 		}
-		return any && sameLines(LrcParser.parseSynced(out.toString()), LrcParser.parseSynced(synced)) ? out.toString() : synced;
+		return out.toString();
 	}
 
 	/** The one line with words that this row of LRC gives, or null when it gives none, several (two stamps) or a break. */
@@ -115,53 +177,217 @@ final class Lyricsfile {
 	}
 
 	/** Takes out the line that starts nearest to {@code startMs} (a chorus comes back several times), or null when none is near. */
-	private static @Nullable Timed takeNearest(@Nullable List<Timed> lines, long startMs) {
+	private static @Nullable LyricLine takeNearest(@Nullable List<LyricLine> lines, long startMs) {
 		int best = -1;
 		for (int i = 0; lines != null && i < lines.size(); i++) {
-			long apart = Math.abs(lines.get(i).startMs() - startMs);
-			if (apart <= SAME_LINE_MS && (best < 0 || apart < Math.abs(lines.get(best).startMs() - startMs))) {
+			long apart = Math.abs(lines.get(i).timeMs() - startMs);
+			if (apart <= SAME_LINE_MS && (best < 0 || apart < Math.abs(lines.get(best).timeMs() - startMs))) {
 				best = i;
 			}
 		}
 		return best < 0 ? null : lines.remove(best);
 	}
 
-	/** Whether both show the same lines at the same times, word stamps aside. */
-	private static boolean sameLines(Lyrics a, Lyrics b) {
-		if (a.lines().size() != b.lines().size()) {
-			return false;
+	/** {@code text} with the word stamps of {@code words}, a line of the same letters: each stamp before the letter it times there. */
+	private static String stamped(String text, LyricLine words) {
+		String theirs = words.text();
+		int[] before = new int[words.wordStamps()]; // how many letters come before each stamp
+		for (int k = 0; k < before.length; k++) {
+			before[k] = letters(theirs.substring(0, theirs.offsetByCodePoints(0, words.wordStart(k)))).length();
 		}
-		for (int i = 0; i < a.lines().size(); i++) {
-			LyricLine mine = a.get(i), theirs = b.get(i);
-			if (mine.timeMs() != theirs.timeMs() || mine.sungLength() != theirs.sungLength() || !mine.text().equals(theirs.text())) {
-				return false;
+		StringBuilder out = new StringBuilder();
+		StringBuilder letters = new StringBuilder();
+		int open = 0; // where the marks right before a word start ("(oh"): they come with it; -1 inside a word
+		int k = 0;
+		for (int i = 0; i < text.length(); ) {
+			int cp = text.codePointAt(i);
+			i += Character.charCount(cp);
+			int sofar = letters.length();
+			letters(letters, cp);
+			if (letters.length() > sofar) {
+				int stamp = -1;
+				while (k < before.length && before[k] <= sofar) {
+					stamp = k++;
+				}
+				if (stamp >= 0) {
+					StringBuilder time = new StringBuilder("<");
+					stamp(time, words.wordTime(stamp));
+					out.insert(open >= 0 ? open : out.length(), time.append('>'));
+				}
+				open = -1;
+			}
+			out.appendCodePoint(cp);
+			if (cp == ' ') {
+				open = out.length();
 			}
 		}
-		return true;
+		if (words.wordsEnd() >= 0) {
+			out.append('<');
+			stamp(out, words.wordsEnd());
+			out.append('>');
+		}
+		return out.toString();
+	}
+
+	// The file's lines instead of the synced lyrics'
+
+	/**
+	 * How many of the synced lyrics' letters the file must have, in order: with fewer a verse or a chorus is missing that shows
+	 * today. In LRCLIB's songs the same words written twice share 95 to 100 %, and one with parts missing under 92 %.
+	 */
+	private static final double KEPT = 0.95;
+	/** How many of the file's letters the synced lyrics must have: it may have more, like the "oh"s in the background. */
+	private static final double KNOWN = 0.85;
+	/** A long rap has about 8,000 letters; the comparison takes longer the longer the texts. */
+	private static final int MAX_LETTERS = 20_000;
+	/**
+	 * How far apart a line both have may start in the same recording. Usually it is under a second; in another cut nearly every
+	 * line is off by more, so half of them are enough to tell.
+	 */
+	private static final long SAME_RECORDING_MS = 1_500;
+
+	/**
+	 * The file's own lines, with the breaks {@code shown} (the synced lyrics) has, or null when they are not clearly the same
+	 * song in full: a line without a time or out of order, other words or parts missing, or the times of another recording.
+	 */
+	private @Nullable String whole(Lyrics shown) {
+		// Credits a copy from NetEase starts with, which the synced lyrics have lost already
+		while (!lines.isEmpty() && LrclibClient.withoutCredits("[00:00.00]" + lines.getFirst().allWords()) == null) {
+			lines.removeFirst();
+		}
+		if (!complete) {
+			return null;
+		}
+		StringJoiner myText = new StringJoiner(" "), theirText = new StringJoiner(" ");
+		lines.forEach(l -> myText.add(l.allWords()));
+		shown.lines().forEach(l -> theirText.add(l.text()));
+		// Words that lost the spaces between them have the right letters, but can't be shown
+		if (words(myText) < MOST * words(theirText) || !sameWords(letters(myText.toString()), letters(theirText.toString())) || !sameRecording(shown)) {
+			return null;
+		}
+		return write(shown.lines().stream().filter(LyricLine::isBreak).mapToLong(LyricLine::timeMs).toArray());
+	}
+
+	private static int words(StringJoiner text) {
+		return text.toString().strip().split("\\s+").length;
+	}
+
+	/** Whether the lines with the same letters mostly start together ({@link #SAME_RECORDING_MS}), and there are some to tell by. */
+	private boolean sameRecording(Lyrics shown) {
+		Map<String, TreeSet<Long>> mine = new HashMap<>();
+		for (Line line : lines) {
+			mine.computeIfAbsent(letters(line.allWords()), t -> new TreeSet<>()).add(line.startMs());
+		}
+		int sung = 0, same = 0, together = 0;
+		for (LyricLine line : shown.lines()) {
+			String letters = letters(line.text());
+			if (letters.isEmpty()) {
+				continue;
+			}
+			sung++;
+			TreeSet<Long> starts = mine.get(letters);
+			if (starts != null) {
+				same++;
+				together += starts.subSet(line.timeMs() - SAME_RECORDING_MS, true, line.timeMs() + SAME_RECORDING_MS, true).isEmpty() ? 0 : 1;
+			}
+		}
+		return together * 2 >= same && together * 8 >= sung && together > 0;
+	}
+
+	/**
+	 * Whether two texts' letters are the same but for a few ({@link #KEPT} and {@link #KNOWN}): Myers' greedy difference, which
+	 * stops as soon as too many differ.
+	 */
+	static boolean sameWords(String mine, String theirs) {
+		int n = mine.length(), m = theirs.length();
+		if (Math.max(n, m) > MAX_LETTERS) {
+			return false;
+		}
+		int most = (int) Math.ceil(n * (1 - KNOWN) + m * (1 - KEPT));
+		int[] far = new int[2 * most + 3]; // how far into mine each diagonal has come; diagonal k is at most + 1 + k
+		for (int d = 0; d <= most; d++) {
+			for (int k = -d; k <= d; k += 2) {
+				int at = most + 1 + k;
+				int x = k == -d || k != d && far[at - 1] < far[at + 1] ? far[at + 1] : far[at - 1] + 1;
+				while (x < n && x - k < m && mine.charAt(x) == theirs.charAt(x - k)) {
+					x++;
+				}
+				far[at] = x;
+				if (x >= n && x - k >= m) {
+					double shared = (n + m - d) / 2.0;
+					return shared >= KEPT * m && shared >= KNOWN * n;
+				}
+			}
+		}
+		return false;
 	}
 
 	// Writing the LRC
 
-	/** @return whether the line got word stamps */
-	private static boolean write(StringBuilder out, Line line, long nextStartMs) {
+	/**
+	 * A break shorter than this would only flash by. Also how much later than the gap it belongs to the synced lyrics may mark
+	 * one, as the two texts can be a little apart.
+	 */
+	private static final long SHORTEST_BREAK_MS = 1_000;
+
+	/**
+	 * The file's lines as enhanced LRC ({@code [mm:ss.xxx]<mm:ss.xxx>word <mm:ss.xxx>word<mm:ss.xxx>}).
+	 *
+	 * @param breaks when the synced lyrics have a break, rising: each goes into the gap it falls in here, but not before the
+	 *               line in front of it is sung, so a long gap still shows as one
+	 */
+	private String write(long[] breaks) {
+		StringBuilder out = new StringBuilder();
+		int b = 0;
+		for (int i = -1; i < lines.size(); i++) {
+			long next = i + 1 < lines.size() ? lines.get(i + 1).startMs() : MAX_MS;
+			long over = 0;
+			if (i >= 0) {
+				Line line = lines.get(i);
+				long end = sungEnd(line, next);
+				write(out, line, end);
+				over = end != NO_TIME ? end : Math.max(line.startMs(), line.words().isEmpty() ? 0 : line.words().getLast().startMs()) + SHORTEST_BREAK_MS;
+				while (b < breaks.length && breaks[b] < line.startMs()) {
+					b++;
+				}
+			}
+			// A gap too short for one leaves the break to the next gap
+			if (b < breaks.length && breaks[b] < next + SHORTEST_BREAK_MS && next - over >= SHORTEST_BREAK_MS) {
+				out.append('[');
+				stamp(out, Math.clamp(breaks[b++], over, next - SHORTEST_BREAK_MS));
+				out.append("]\n");
+			}
+		}
+		return out.toString();
+	}
+
+	/** When the line's last word is over: its own end, else the line's, or {@link #NO_TIME} when neither can be right. */
+	private static long sungEnd(Line line, long nextStartMs) {
+		long end = line.words().isEmpty() ? NO_TIME : line.words().getLast().endMs();
+		if (end == NO_TIME && line.endMs() != nextStartMs) { // else it only says where the next line starts
+			end = line.endMs();
+		}
+		String text = line.allWords();
+		return end - line.startMs() >= (long) FASTEST_MS_PER_CHAR * text.codePointCount(0, text.length())
+				&& (line.words().isEmpty() || end > line.words().getLast().startMs()) ? end : NO_TIME;
+	}
+
+	private static void write(StringBuilder out, Line line, long end) {
 		out.append('[');
 		stamp(out, line.startMs());
 		out.append(']');
 		if (line.words().isEmpty()) {
 			out.append(line.text()).append('\n');
-			return false;
+			return;
 		}
 		int timed = 0;
 		for (Word word : line.words()) {
 			timed += word.startMs() != NO_TIME && !word.text().isBlank() ? 1 : 0;
 		}
 		Word last = line.words().getLast();
-		// One word (or a whole line as one) with no end of its own says no more than the line's stamp
-		boolean stamps = (timed > 1 || timed == 1 && last.endMs() != NO_TIME) && line.words().size() <= LrcParser.MAX_WORD_STAMPS;
-		int letters = 0;
+		boolean stamps = line.words().size() <= LrcParser.MAX_WORD_STAMPS;
 		for (Word word : line.words()) {
 			String text = word.text();
-			letters += text.codePointCount(0, text.length());
 			int start = 0;
 			while (start < text.length() && (Character.isWhitespace(text.charAt(start)) || Character.isSpaceChar(text.charAt(start)))) {
 				start++;
@@ -175,17 +401,13 @@ final class Lyricsfile {
 			}
 			out.append(text, start, text.length());
 		}
-		if (stamps) {
-			// The last word's own end, else the line's, unless that is only where the next line starts
-			long end = last.endMs() != NO_TIME ? last.endMs() : line.endMs() != nextStartMs ? line.endMs() : NO_TIME;
-			if (end > last.startMs() && end - line.startMs() >= (long) FASTEST_MS_PER_CHAR * letters) {
-				out.append('<');
-				stamp(out, end);
-				out.append('>');
-			}
+		// A whole line as one "word" gets an end only when it has one of its own: the line's is often wrong
+		if (stamps && end != NO_TIME && (timed > 1 || last.endMs() != NO_TIME)) {
+			out.append('<');
+			stamp(out, end);
+			out.append('>');
 		}
 		out.append('\n');
-		return stamps;
 	}
 
 	/** "mm:ss.xxx" */
@@ -213,10 +435,26 @@ final class Lyricsfile {
 	/** Where the row after the current one starts. */
 	private int after;
 	private int words;
+	private List<Line> lines = List.of();
+	/** Whether every line has a time, none before the one in front of it. */
+	private boolean complete = true;
 
 	private Lyricsfile(String yaml) {
 		this.yaml = yaml;
 		this.after = yaml.startsWith("\uFEFF") ? 1 : 0;
+	}
+
+	private static @Nullable Lyricsfile read(@Nullable String yaml) {
+		if (yaml == null || yaml.length() > MAX_CHARS) {
+			return null;
+		}
+		Lyricsfile file = new Lyricsfile(yaml);
+		try {
+			file.lines = file.document();
+		} catch (OddFile e) {
+			return null;
+		}
+		return file.lines.isEmpty() ? null : file;
 	}
 
 	/** Moves to the next row, blank ones and comments too. */
@@ -354,6 +592,7 @@ final class Lyricsfile {
 					default -> skipValue(column);
 				}
 			} while (indent == column);
+			complete &= start != NO_TIME && (lines.isEmpty() || start >= lines.getLast().startMs());
 			// A line not timed yet, or with neither text nor words, isn't in LRCLIB's synced lyrics either
 			if (start != NO_TIME && (text != null || words != null && !words.isEmpty())) {
 				if (lines.size() >= LrcParser.MAX_LINES) {
