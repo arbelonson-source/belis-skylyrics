@@ -139,8 +139,12 @@ public final class NowPlayingHud {
 	private static final float SIGNAL_W = BARS * BAR_W + (BARS - 1) * BAR_GAP;
 	/** A unit, written the same in every language like the debug screen's. */
 	private static final String FPS = " fps";
-	/** Room kept for the frame rate, so the bar doesn't twitch as the digits change. */
-	private static final String FPS_SAMPLE = "000" + FPS;
+	/**
+	 * Room kept for the frame rate, so the bar doesn't twitch as the digits change: three digits, or as many as the frame
+	 * rate has had since the game started ({@link #noteFps}), so "1200 fps" isn't drawn past the bar's room.
+	 */
+	private String fpsSample = "000" + FPS;
+	private int fpsDigits = 3;
 
 	/** How long the last line counts as being sung, for keeping the bar up. */
 	private static final long LAST_LINE_MS = 8_000;
@@ -513,7 +517,26 @@ public final class NowPlayingHud {
 			TopBarLayout.Fit fit) {}
 
 	private Sizes sizes(Minecraft mc, SkyLyricsConfig cfg, int guiWidth) {
+		if (cfg.barStats) {
+			noteFps(mc.getFps());
+		}
 		return sizes(mc.font, cfg, guiWidth);
+	}
+
+	/**
+	 * Notes the frame rate the stats will show: once it has had more digits than the room kept for it, the room grows to
+	 * that many and stays, so a fast game showing 1000 fps or more has its whole text inside the bar's box (clear of the
+	 * screen's edge and the effect icons) and the bar doesn't twitch each time it dips under 1000 again.
+	 */
+	void noteFps(int fps) {
+		int digits = 1; // counted, not written out: this runs every frame
+		for (int v = Math.max(0, fps); v >= 10; v /= 10) {
+			digits++;
+		}
+		if (digits > fpsDigits) {
+			fpsDigits = digits;
+			fpsSample = "0".repeat(digits) + FPS;
+		}
 	}
 
 	/** The clock's bold style per letter kind, made once instead of every frame. */
@@ -524,7 +547,7 @@ public final class NowPlayingHud {
 	private @Nullable Object sizedFont, sizedLanguage;
 	private @Nullable String sizedClock;
 	private boolean sizedSmooth, sizedPing, sizedStats;
-	private int sizedGuiWidth;
+	private int sizedGuiWidth, sizedFpsDigits;
 	private float sizedBarSize;
 	private long sizedReloads;
 
@@ -535,7 +558,7 @@ public final class NowPlayingHud {
 		Sizes kept = sized;
 		if (kept != null && font == sizedFont && language == sizedLanguage && reloads == sizedReloads && clock.equals(sizedClock)
 				&& cfg.smoothFont == sizedSmooth && cfg.barPing == sizedPing && cfg.barStats == sizedStats && guiWidth == sizedGuiWidth
-				&& Float.compare(cfg.barSize, sizedBarSize) == 0) {
+				&& Float.compare(cfg.barSize, sizedBarSize) == 0 && fpsDigits == sizedFpsDigits) {
 			return kept;
 		}
 		Style style = LyricsFont.base(cfg);
@@ -554,6 +577,7 @@ public final class NowPlayingHud {
 		sizedPing = cfg.barPing;
 		sizedStats = cfg.barStats;
 		sizedGuiWidth = guiWidth;
+		sizedFpsDigits = fpsDigits;
 		sizedBarSize = cfg.barSize;
 		return made;
 	}
@@ -1258,7 +1282,7 @@ public final class NowPlayingHud {
 	private float statsWidth(SkyLyricsConfig cfg, Font font, Style style, float textScale) {
 		float w = cfg.barPing ? SIGNAL_W : 0;
 		if (cfg.barStats) {
-			w += (cfg.barPing ? SIGNAL_TEXT_GAP : 0) + LyricsFont.cachedWidth(font, style, FPS_SAMPLE) * textScale;
+			w += (cfg.barPing ? SIGNAL_TEXT_GAP : 0) + LyricsFont.cachedWidth(font, style, fpsSample) * textScale;
 		}
 		return w;
 	}

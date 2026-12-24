@@ -1,0 +1,102 @@
+# F3 on Minecraft 26.4 (feat/f3on264B278): SkyLyrics sees where F3's text is again. From 26.4 F3 is drawn in titled
+# groups instead of plain lines and SkyLyrics saw none of it, so a bar or Record card at the bottom went by where F3's
+# text usually ends, and lines pinned to show with F3 closed didn't push a top bar or card down. Run at 1920x1080 on
+# 26.4 (the branch, then main for the before-pictures) and on 1.21.11 (the reference, where it always worked):
+#   gh workflow run screenshots.yml --ref feat/f3on264B278 -f version=26.4 -f mod_ref=feat/f3on264B278 -f script=.github/checks/f3on264B278.txt -f size=1920x1080
+#   gh workflow run screenshots.yml --ref feat/f3on264B278 -f version=26.4 -f mod_ref=c4a8747f -f script=.github/checks/f3on264B278.txt -f size=1920x1080
+#   gh workflow run screenshots.yml --ref feat/f3on264B278 -f version=1.21.11 -f mod_ref=feat/f3on264B278 -f script=.github/checks/f3on264B278.txt -f size=1920x1080
+# c4a8747f (branch feat/f3on264B278-before) is main plus this branch's test hooks alone ("debug where", "debug scale"),
+# so the before-pictures have F3 at the same scale and their log says what main saw. Read the log lines "Test hook:
+# debug where: ...": on 26.4 the branch's should say "left N boxes down to ..., right ..." wherever F3 is open (or lines
+# are pinned), the before-run's "none seen lately"; 1.21.11's give the reference.
+# "debug scale -1" draws F3 at the game's GUI scale (26.4's Debug Options default is Auto, half the biggest GUI scale,
+# so at 1920x1080 and GUI scale 3 F3 is drawn at 2, smaller than the bar); 1.21.11 ignores it (F3 always at GUI scale).
+# The world is creative, so a bottom bar sits 50 above the bottom.
+# Result (2026-12-24, runs 51447823779 branch 26.4, 51447827711 before 26.4, 51447833078 branch 1.21.11): the
+# before-run said "none seen lately" at every step; the branch saw F3's groups (at the GUI scale: left 6 boxes down to
+# 255, right 5 down to 264, which is where the pictures show them end, Sodium's and Iris's groups included). Branch: the
+# bottom bar and the bottom left card show under F3 at 640x360 (main hid the card by the old guess), the bar hides at
+# 426x240 where F3 fills the screen, and with FPS and position pinned the top bar and top left card move below the
+# groups (main: the card under the Position group).
+#
+# 0. f3on-bottom-auto: F3 open at its default (Auto) scale, bottom bar, GUI 3 (640x360): F3's groups end above the bar:
+#    the bar shows on both (unchanged).
+# 1. f3on-bottom-full-720: F3 at the GUI scale, 1280x720 at GUI 3 (426x240): branch: no bar wherever F3's left column
+#    reaches it (where-line: left column down past ~170); main: the bar under F3's text if it reaches that far, or the bar
+#    hidden by the old guess. Compare with the where-line: the bar should hide exactly when F3's groups reach it.
+#    f3on-bottom-full-1080: the same at 640x360: branch: the bar shows if F3's groups end above it (where-line).
+# 2. f3on-card-bl / f3on-card-br: Record card bottom left / bottom right, F3 at the GUI scale, 640x360: branch: a card
+#    hides only where F3's groups of its side reach it (main: bottom left hid by the old guess below 320, bottom right
+#    never hid).
+# 3. Pinned lines, F3 closed (26.4 puts them in groups with titles): f3on-pin-card-tl (FPS and position pinned, top left
+#    card): branch: the card below the groups; main: the groups over the card. f3on-pin-bar (the system specs too, top
+#    bar): branch: the bar below the groups its width reaches; main: the groups over the bar.
+# 4. f3on-unpinned: every line back as a new player has it, F3 at Auto again: the top bar at its usual place, no lines.
+
+cmd weather clear
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+set layout LINES
+resize 1920x1080
+guiscale 3
+look 0 -20
+sleep 8
+music pause
+sleep 1
+seek 25.5
+sleep 2
+
+# 0. F3 open at its default scale, bottom bar
+set barPosition BOTTOM
+debug on
+sleep 3
+debug where
+shot f3on-bottom-auto
+
+# 1. F3 at the GUI scale, at 1280x720 and 1920x1080
+debug scale -1
+resize 1280x720
+sleep 3
+debug where
+shot f3on-bottom-full-720
+resize 1920x1080
+sleep 3
+debug where
+shot f3on-bottom-full-1080
+
+# 2. Record card in the bottom corners
+set barPosition TOP
+set recordCard true
+set cardCorner BOTTOM_LEFT
+sleep 3
+debug where
+shot f3on-card-bl
+set cardCorner BOTTOM_RIGHT
+sleep 3
+debug where
+shot f3on-card-br
+debug off
+
+# 3. Pinned lines with F3 closed
+set cardCorner TOP_LEFT
+debug pin fps
+debug pin player_position
+sleep 3
+debug where
+shot f3on-pin-card-tl
+set recordCard false
+debug pin system_specs
+sleep 3
+debug where
+shot f3on-pin-bar
+
+# 4. Back as a new player has it
+debug unpin fps
+debug unpin player_position
+debug unpin system_specs
+debug scale 0
+sleep 3
+debug where
+shot f3on-unpinned
+music play

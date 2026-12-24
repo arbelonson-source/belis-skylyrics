@@ -1272,12 +1272,18 @@ final class WorldWords {
 		}
 		waiting |= catching;
 		catching = false;
+		if (lineText == null || over) {
+			letGo(now);
+		}
 		if (waiting && !unplaced) {
 			waiting = false;
 			boolean flash = false;
 			for (Card c : cards) {
 				flash |= c.waiting && c.flashes;
 			}
+			// Owed words the line let go of before they came up (it moved on, ended or jumped back, or a flowing line started
+			// over) are dropped unseen: drawn now they would only fade in to fade straight out, a stale line flashing up
+			cards.removeIf(WorldWords::leftUnseen);
 			for (Card c : cards) {
 				if (c.waiting) {
 					// Its arrival (the fade in, pop, slide or drop) starts now that it is drawn, and all of them arrive
@@ -1291,10 +1297,12 @@ final class WorldWords {
 				flashAt = now;
 			}
 		}
-		if (lineText == null || over) {
-			letGo(now);
-		}
 		expire(camera.position(), now);
+	}
+
+	/** Whether a card still waiting to be drawn ({@link Card#waiting}) was let go or cut meanwhile, so it is never drawn. */
+	private static boolean leftUnseen(Card c) {
+		return c.waiting && (c.goneAt >= 0 || c.cutAt >= 0);
 	}
 
 	/** Minecraft's Notification Display Time, which a song's title in the World stays up for {@link #TITLE_HOLD} times. */

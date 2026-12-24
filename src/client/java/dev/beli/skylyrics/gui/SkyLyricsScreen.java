@@ -2530,6 +2530,30 @@ public final class SkyLyricsScreen extends Screen {
 		return font.width(hint) > idleHintRoom(rowW) ? hint : "";
 	}
 
+	/**
+	 * Room for the Now playing card's song title and artist in a row {@code rowW} wide: from beside the cover to the
+	 * three player buttons on the right.
+	 */
+	static int nowPlayingTextRoom(int rowW) {
+		return rowW - 14 - NOW_PLAYING_COVER - 3 * 20 - 14;
+	}
+
+	/**
+	 * The whole of the playing song's {@code title} and {@code under} it (the artist, or the player) that the Now playing
+	 * card cuts short with "…" in a row {@code rowW} wide, joined with " · ", for its tooltip; empty when both fit.
+	 */
+	static String cutNowPlaying(net.minecraft.client.gui.Font font, String title, String under, int rowW) {
+		int room = nowPlayingTextRoom(rowW);
+		List<String> cut = new ArrayList<>(2);
+		if (font.width(title) > room) {
+			cut.add(title);
+		}
+		if (font.width(under) > room) {
+			cut.add(under);
+		}
+		return String.join(" · ", cut);
+	}
+
 	/** What the Narrator says for the Now playing card: the song, or with nothing playing, the card's {@code idleHint} on where to play one. */
 	static String nowPlayingNarration(Track track, boolean playing, String idleHint) {
 		if (track == Track.NONE) {
@@ -2567,7 +2591,17 @@ public final class SkyLyricsScreen extends Screen {
 
 		@Override
 		String cutValue(net.minecraft.client.gui.Font font) {
-			return mod.tracker().snapshot().track() == Track.NONE ? cutIdleHint(font, idleHint(), w) : "";
+			Track track = mod.tracker().snapshot().track();
+			if (track == Track.NONE) {
+				return cutIdleHint(font, idleHint(), w);
+			}
+			// A long title or artist ends in "…" beside the cover, some ten letters in the smallest window
+			return cutNowPlaying(font, track.title(), under(track), w);
+		}
+
+		/** The line under the title: the artist, or the player when the song has none. */
+		private String under(Track track) {
+			return track.artist().isEmpty() ? mod.tracker().sourceName() : track.artist();
 		}
 
 		private int buttonX(int i) {
@@ -2606,9 +2640,9 @@ public final class SkyLyricsScreen extends Screen {
 				return;
 			}
 
-			int textW = w - (tx - x) - 3 * 20 - 14;
+			int textW = nowPlayingTextRoom(w);
 			g.drawString(font, Ui.visual(Ui.clip(font, track.title(), textW)), tx, y + 8, Ui.TEXT, false);
-			String sub = track.artist().isEmpty() ? tracker.sourceName() : track.artist();
+			String sub = under(track);
 			g.drawString(font, Ui.visual(Ui.clip(font, sub, textW)), tx, y + 19, Ui.MUTED, false);
 
 			String[] glyphs = {"◀◀", reading.playing() ? "❚❚" : "▶", "▶▶"};

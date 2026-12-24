@@ -1,0 +1,80 @@
+# Now playing card tooltip and the library's playing bars, fix/guiHunt2B277 (J78), with the demo song and the demo's
+# made-up library. Minecraft 1.21.11; the script comes from check/b277games, the mod from mod_ref:
+#   gh workflow run screenshots.yml --ref check/b277games -f version=1.21.11 -f mod_ref=fix/guiHunt2B277 -f script=.github/checks/nowplaying277.txt
+#   gh workflow run screenshots.yml --ref check/b277games -f version=1.21.11 -f mod_ref=main -f script=.github/checks/nowplaying277.txt
+#
+# The mouse: the game puts it in the middle of the window when a screen opens from the world (Minecraft lets go of it
+# there), and "hover" only tells the screen, not the frame's mouse. Minecraft also caps the GUI scale by the window's
+# height (scale 2 needs 480 rows), so a GUI scale above 1 can't put the card under the middle of the window: in a
+# settings panel 272 high the card sits above the middle. Only a window under 240 high at GUI scale 1 does it (the panel
+# then starts 8 from the top and the card runs from y 62 to 116). So the tooltip shots use windows 220 high.
+#
+# 1. np277-library-whole: the song library (grid, Liked songs), the demo song renamed "Beacon Hum" by "Lumen Drift":
+#    the moving bars on the "Beacon Hum" cover (by Lumen Drift). The same on both.
+# 2. np277-library-part: renamed "Beacon Hum" by "Lume", only part of the artist's name "Lumen". Branch: no cover has
+#    the bars. Main: "Beacon Hum" by Lumen Drift still has them ("lume" is inside "lumen drift").
+#    (Not the "Intro" by Ana / by Dianara case in Recently heard: the checks always play the demo song, and with it
+#    on the library is the made-up one, so Recently heard can't be shown without new test hook code. The same rule.)
+# 3. np277-tooltip-800: an 800x220 window at GUI scale 1, the Music tab, a long made-up song name; the mouse on the Now
+#    playing card (the card lit up). The title and the artist end in "…" beside the cover. Branch: a tooltip by the
+#    mouse with the whole title and artist, joined with " · ". Main: no tooltip.
+# 4. np277-tooltip-320: a 320x220 window at GUI scale 1 (the smallest settings width, rows 184 wide): the title has
+#    some ten letters' room. Branch: the same tooltip, wrapped. Main: none.
+# 5. np277-short-320: the same window, the demo song's own name: at this width even "Neon Skyline" is cut ("Neon
+#    Skyl…"), so the branch shows "Neon Skyline · SkyLyrics Demo" in the tooltip; main none.
+# Seen 2026-12-23 (runs 51429398118 branch, 51429404766 main): all five as described above.
+# The game log must have no error from SkyLyrics.
+
+cmd weather clear
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+look 0 -20
+sleep 6
+
+song Beacon Hum | Lumen Drift
+sleep 2
+set libraryView GRID
+screen dev.beli.skylyrics.gui.LibraryScreen
+sleep 4
+shot np277-library-whole
+song Beacon Hum | Lume
+sleep 3
+shot np277-library-part
+close
+sleep 2
+
+song A Very Long Made Up Song Title For A Small Window | The Made Up Band Of Very Long Names
+sleep 2
+guiscale 1
+sleep 2
+resize 800x220
+sleep 3
+gui 2
+sleep 1
+hover 400 110
+sleep 3
+shot np277-tooltip-800
+close
+sleep 2
+
+resize 320x220
+sleep 3
+gui 2
+sleep 1
+hover 160 110
+sleep 3
+shot np277-tooltip-320
+close
+sleep 2
+
+song
+sleep 2
+gui 2
+sleep 1
+hover 160 110
+sleep 3
+shot np277-short-320
+close
+resize 1280x720
+guiscale 0
