@@ -239,4 +239,16 @@ class OldSongName090TimingTest {
 		assertEquals("412", windows.artist());
 		readerFindsIt(windows, "Paper Moon", "");
 	}
+	@Test
+	void aVideoInABrowserNotListedThenFindsItsV090Timing() {
+		// v0.9.0 (and v0.8.0) knew no Arc or Zen from Flathub as a browser: the channel was the artist and the title stayed whole
+		String title = "Nova Lane - Paper Moon (Official Video)";
+		Track arc = AsRead.windows("TheBrowserCompany.Arc_ttt1ap7aakyb4!Arc", title, "Some Uploads", "");
+		Track zen = AsRead.linux("org.mpris.MediaPlayer2.app.zen_browser.zen", title, "Some Uploads", "", "");
+		for (Track now : new Track[] {arc, zen}) {
+			assertEquals("Paper Moon", now.title(), now.player());
+			assertEquals("Nova Lane", now.artist(), now.player());
+			assertEquals(700, by090(title, "Some Uploads", 700).songOffset(now), now.player());
+		}
+	}
 }
