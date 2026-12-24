@@ -354,6 +354,17 @@ public final class LyricsRenderer {
 		return start + (end - start) * Math.min(firstChar, sung) / Math.max(1, sung);
 	}
 
+	/**
+	 * {@link #arcWordAt(int, int, long, long)} for a line that is over at {@code lineEnd}: a word past the sung ones (a joined
+	 * line's translation) comes in no later than lets it be fully in when the line starts to leave, {@link #LEAD_MS} before
+	 * {@code lineEnd}. On back-to-back lines the original is sung until then, so its translation would otherwise only show as
+	 * the line fades out; a line with time to spare still brings it in once the original has been sung.
+	 */
+	static long arcWordAt(int firstChar, int sung, long start, long end, long lineEnd) {
+		long at = arcWordAt(firstChar, sung, start, end);
+		return firstChar < sung ? at : Math.max(start, Math.min(at, lineEnd - LEAD_MS - ARC_WORD_DELAY_MS - ARC_WORD_FADE_MS));
+	}
+
 	public LyricsRenderer(MediaTracker tracker, LyricsService service, AlbumArt art) {
 		this.tracker = tracker;
 		this.service = service;
@@ -2302,7 +2313,7 @@ public final class LyricsRenderer {
 			}
 			// Without word timing (karaoke off, plain lyrics) the words come in one after another as the line starts
 			boolean timed = cfg.karaoke && shown.synced();
-			long start = line.timeMs(), end = shown.sungEnd(index);
+			long start = line.timeMs(), end = shown.sungEnd(index), last = shown.lineEnd(index);
 			long sungAt = time - LEAD_MS - ARC_WORD_DELAY_MS;
 			float since = (now - clock.changedAt()) / 1e9f;
 			int dark = depthDark(color, daylight), light = depthLight(color);
@@ -2317,7 +2328,7 @@ public final class LyricsRenderer {
 			int nextWord = -1;
 			if (!leaving && timed) {
 				for (int w = 0; w < words; w++) {
-					if (wordAt(arc, w, start, end) > sungAt) {
+					if (wordAt(arc, w, start, end, last) > sungAt) {
 						nextWord = w;
 						break;
 					}
@@ -2334,11 +2345,11 @@ public final class LyricsRenderer {
 				sungWord = words - 1;
 			} else if (timed) {
 				int w = 0;
-				for (int i = 0; i < words && wordAt(arc, i, start, end) <= sungAt; i++) {
+				for (int i = 0; i < words && wordAt(arc, i, start, end, last) <= sungAt; i++) {
 					w = i;
 				}
-				long at = wordAt(arc, w, start, end);
-				long next = w + 1 < words ? wordAt(arc, w + 1, start, end) : end;
+				long at = wordAt(arc, w, start, end, last);
+				long next = w + 1 < words ? wordAt(arc, w + 1, start, end, last) : end;
 				sungWord = w + Mth.clamp((sungAt - at) / (float) Math.max(1, next - at), 0, 1);
 			} else {
 				sungWord = Math.min(words - 1, since / WORD_STAGGER);
@@ -2353,11 +2364,11 @@ public final class LyricsRenderer {
 					float e = 1, current = 0, ahead = 0;
 					if (leaving && timed) {
 						// A word not out yet comes in over a moment as the line fades, instead of popping up in full
-						e = leaveReveal(Mth.clamp((sungAt - wordAt(arc, w, start, end)) / (float) ARC_WORD_FADE_MS, 0, 1), leave);
+						e = leaveReveal(Mth.clamp((sungAt - wordAt(arc, w, start, end, last)) / (float) ARC_WORD_FADE_MS, 0, 1), leave);
 					} else if (!leaving && timed) {
-						long at = wordAt(arc, w, start, end);
+						long at = wordAt(arc, w, start, end, last);
 						int after = arc.phraseEnd()[w];
-						long next = after < words ? wordAt(arc, after, start, end) : end;
+						long next = after < words ? wordAt(arc, after, start, end, last) : end;
 						e = Mth.clamp((sungAt - at) / (float) ARC_WORD_FADE_MS, 0, 1);
 						if (sungAt >= at) {
 							current = Mth.clamp((next - sungAt) / (float) ARC_CURRENT_MS, 0, 1);
@@ -2366,8 +2377,8 @@ public final class LyricsRenderer {
 						e = arcUntimedShown(since, w);
 					}
 					if (w == nextWord) {
-						long before = w > 0 ? wordAt(arc, w - 1, start, end) : start;
-						long at = wordAt(arc, w, start, end);
+						long before = w > 0 ? wordAt(arc, w - 1, start, end, last) : start;
+						long at = wordAt(arc, w, start, end, last);
 						ahead = Mth.lerp(Mth.clamp((sungAt - before) / (float) Math.max(1, at - before), 0, 1), NEXT_ALPHA_MIN, NEXT_ALPHA_MAX);
 						ahead = Mth.lerp(noon, ahead, NEXT_ALPHA_NOON);
 					}
@@ -2451,8 +2462,8 @@ public final class LyricsRenderer {
 		}
 
 		/** When a word of the line starts being sung, spreading the line's time over its letters. */
-		private static long wordAt(ArcText arc, int w, long start, long end) {
-			return arcWordAt(arc.firstChar()[w], arc.total(), start, end);
+		private static long wordAt(ArcText arc, int w, long start, long end, long lineEnd) {
+			return arcWordAt(arc.firstChar()[w], arc.total(), start, end, lineEnd);
 		}
 
 		private FormattedCharSequence colored(Display d, int rgb) {
