@@ -1,0 +1,49 @@
+# Arc and translated lines (fix/arcTranslateB283): in the Arc layout, a line joined from an original and its translation
+# ("original / translation") brings the translation in while the line is still up, fully shown before it moves on, even
+# though the original is sung over the line's whole 4 s. Compare the branch with main by running it twice:
+# Run: gh workflow run screenshots.yml --ref main -f version=1.21.11 -f mod_ref=fix/arcTranslateB283 -f script=.github/checks/arctranslate283.txt
+#      gh workflow run screenshots.yml --ref main -f version=1.21.11 -f mod_ref=main -f script=.github/checks/arctranslate283.txt
+#
+# Same test lines as karaoke282.txt, every 4 s; the line at 8 s is "Lanterns in the rain / Faroles en la lluvia", the
+# next one (12 s) "Over the silver water / Sobre el agua plata".
+# 1 (arc-early): about 1.5 s into the line at 8 s: the first word or two of "Lanterns in the rain" out, no "/" and no
+#   Spanish word yet (main and the branch alike; the "/" may show faintly as the next word).
+# 2 (arc-late_00 .. arc-late_04): 11.45 s to about 11.85 s, the last moment before the line leaves (the "where" line logs
+#   the real time). The branch: "Faroles en la lluvia" rises in over the first shots and is fully shown in the last ones,
+#   with the whole original. Main: no Spanish word in any of them (it only appeared during the line's fade-out, after
+#   these shots).
+# 3 (arc-next): the next line, about 1 s in: "Over the silver water" starts on its own, the old line is gone.
+
+cmd weather clear
+cmd time set midnight
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+guiscale 2
+set recordCard false
+set nowPlayingHud false
+set showPrevious false
+set showNext false
+set karaoke true
+translated Over the silver water / Sobre el agua plata | Under the quiet hill / Bajo la colina quieta | Lanterns in the rain / Faroles en la lluvia
+set layout ARC
+look 0 -20
+sleep 6
+
+# 1: while the original is sung (the line is placed where you look as it starts, so seek before it)
+seek 7.5
+sleep 2
+where
+shot arc-early
+
+# 2: just before the line leaves
+seek 11.45
+where
+burst arc-late 5 100
+sleep 1
+
+# 3: the next line
+seek 12.9
+sleep 0.1
+where
+shot arc-next
+quit
