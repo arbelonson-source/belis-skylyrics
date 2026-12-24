@@ -1,0 +1,159 @@
+# Copy look and Paste look in the Look tab's Themes card (Minecraft 1.21.11 and 26.4, the workflow's usual 1280x720).
+#   gh workflow run screenshots.yml --ref main -f version=1.21.11 -f mod_ref=feat/lookCodeG393 -f script=.github/checks/lookcode393.txt -f strict_log=true
+#
+# English at GUI scale 3, then German at GUI scale 4 in a 1280x960 window (320x240, the narrowest screen the game gives; a
+# 1280x720 window stops at scale 3, and the first German pictures of this check were 3 for that). Everything is pressed from
+# the keyboard: the row under the look picker has the keyboard, and in it the outlined button does.
+#
+# What to look for:
+#  1. lookcode-en-nothing: Paste look pressed with no code on the clipboard: "That isn't a look code" under "Look code",
+#     Retro still picked above it, no Undo paste row.
+#  2. lookcode-en-copied: Dreamy is on; Copy look says "Code copied".
+#  3. lookcode-en-sky-before: Retro in the sky (green Minecraft letters, no painted sky). The demo is put at the same line
+#     for both sky pictures: left alone, the second fell in a gap between verses on one version and after the last line on
+#     the other, with no words in the sky.
+#  4. lookcode-en-before: the Look tab with Retro picked (its tile outlined, its name in violet on the right).
+#  5. lookcode-en-pasted: after Paste look: "Look pasted", and an Undo paste row under it with an Undo button.
+#  6. lookcode-en-after: the top of the same tab: Dreamy picked, the Colour card's settings are Dreamy's.
+#  7. lookcode-en-sky-after: the same line as Dreamy (pink handwriting, the nebula).
+#  8. lookcode-en-back: opened again, Undo paste is still there. lookcode-en-undone: after Undo: "Your old look is back", the
+#     Undo paste row gone. lookcode-en-undone-top: Retro picked again.
+#  9. lookcode-de-*: the same in German at GUI scale 4: "Kopieren" and "Einfügen" side by side inside the card on a line
+#     of their own, no text cut with "…", "Rückgängig" inside the card.
+
+cmd time set midnight
+cmd weather clear
+look 0 -30
+sleep 6
+
+# Retro, English, GUI scale 3
+guiscale 3
+set layout ARC
+set placement SKY
+set colorMode FIXED
+set color 7077774
+set smoothFont false
+set scriptFont false
+set boldFont false
+set roundFont false
+set depth false
+set glow 0
+set glowPick false
+set pulse false
+set opacity 1
+set sky OFF
+set skyStrength 0.7
+set size 1
+set animation TYPEWRITER
+set uppercase false
+set worldFlow false
+gui 1
+sleep 2
+key TAB
+key TAB
+key RIGHT
+key ENTER
+sleep 2
+shot lookcode-en-nothing
+close
+
+# Dreamy, copied
+set color 16033535
+set smoothFont true
+set scriptFont true
+set depth true
+set glow 0.4
+set pulse true
+set opacity 0.9
+set sky NEBULA
+set skyStrength 0.85
+set size 1.15
+set animation FADE
+gui 1
+sleep 2
+key TAB
+key TAB
+key ENTER
+sleep 2
+shot lookcode-en-copied
+close
+
+# Retro again: before the paste
+set color 7077774
+set smoothFont false
+set scriptFont false
+set depth false
+set glow 0
+set pulse false
+set opacity 1
+set sky OFF
+set skyStrength 0.7
+set size 1
+set animation TYPEWRITER
+sleep 2
+seek 23
+sleep 4
+where
+shot lookcode-en-sky-before
+gui 1
+sleep 2
+shot lookcode-en-before
+key TAB
+key TAB
+key RIGHT
+key ENTER
+sleep 2
+shot lookcode-en-pasted
+key HOME
+sleep 2
+shot lookcode-en-after
+close
+sleep 2
+seek 23
+sleep 4
+where
+shot lookcode-en-sky-after
+gui 1
+sleep 2
+key TAB
+key TAB
+key TAB
+sleep 2
+shot lookcode-en-back
+key ENTER
+sleep 2
+shot lookcode-en-undone
+key HOME
+sleep 2
+shot lookcode-en-undone-top
+close
+
+# German at GUI scale 4; Dreamy is still on the clipboard and Retro is on
+lang de_de
+sleep 15
+resize 1280x960
+sleep 1.5
+guiscale 4
+sleep 2
+gui 1
+sleep 3
+shot lookcode-de-before
+key TAB
+key TAB
+sleep 2
+shot lookcode-de-row
+key RIGHT
+key ENTER
+sleep 2
+shot lookcode-de-pasted
+key TAB
+sleep 2
+shot lookcode-de-undo
+key HOME
+sleep 2
+shot lookcode-de-after
+close
+lang en_us
+sleep 15
+guiscale 0
+resize 1280x720
