@@ -119,13 +119,12 @@ class EqualiserTest {
 			return hi - lo;
 		}
 
-		/** The most rises of a tenth of the height or more that begin within one second, of any bar (WCAG's flashes). */
+		/** The most rises of a tenth of the height or more that come within one second, of any bar (WCAG's flashes). */
 		int flashesASecond() {
 			int most = 0;
 			for (int i = 0; i < TopBarLayout.BARS; i++) {
 				List<Integer> starts = new ArrayList<>();
 				float low = h.get(0)[i], high = low;
-				int lowAt = 0;
 				boolean up = false;
 				for (int f = 1; f < h.size(); f++) {
 					float v = h.get(f)[i];
@@ -134,15 +133,13 @@ class EqualiserTest {
 						if (v < high - 0.1f) {
 							up = false;
 							low = v;
-							lowAt = f;
 						}
 					} else if (v < low) {
 						low = v;
-						lowAt = f;
 					} else if (v > low + 0.1f) {
 						up = true;
 						high = v;
-						starts.add(lowAt);
+						starts.add(f);
 					}
 				}
 				for (int a = 0; a < starts.size(); a++) {
