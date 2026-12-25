@@ -554,8 +554,8 @@ public final class WindowsMediaSource implements MediaSource {
 		}
 		// Only the name is known, not the folder that tells a multi-disc album's "101 - Song" from a band's "311 - Song": read as by a
 		// band "101", a disc's song finds no lyrics (the sites check the artist), while a band's song with no artist is still looked
-		// up by its title and length. 0.9.0 read three digits so too.
-		String[] song = TitleCleaner.fileSong(title, track.artist(), true);
+		// up by its title and length. 0.9.0 read three digits so too. Digits that touch the name ("100-Year Winter") stay.
+		String[] song = TitleCleaner.fileSong(title, track.artist(), !TitleCleaner.touchingDiscTrack(title));
 		return new Track(song[1], song[0], track.album(), track.lengthMs(), track.artUrl(), track.player(), track.uri());
 	}
 

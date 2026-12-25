@@ -169,6 +169,60 @@ class UntaggedFileNameTest {
 		assertEquals("Nova Lane | Paper Moon", String.join(" | ", windows("103 - Nova Lane - Paper Moon.mp3")));
 	}
 
+	/** "001-First Song", "01_Intro": a number with a 0 in front touching the name with a dash or an underscore is the track's. */
+	@Test
+	void aTrackNumberTouchingTheName() {
+		reads("", "First Song", "001-First Song.mp3");
+		reads("", "Second Song", "002_Second Song.mp3");
+		reads("", "Intro", "01-Intro.flac");
+		reads("", "Intro", "01- Intro.flac");
+		reads("", "Intro", "01 -Intro.flac");
+		reads("Nova Lane", "Paper Moon", "07-Nova Lane - Paper Moon.mp3");
+		reads("", "(Intro)", "01-(Intro).mp3");
+	}
+
+	/** The 100th file of such a folder has no 0 in front: the files beside it tell, as for "100 - Last Song". */
+	@Test
+	@org.junit.jupiter.api.condition.DisabledOnOs(org.junit.jupiter.api.condition.OS.WINDOWS)
+	void theHundredthFileTouchingItsNumberOnLinux(@TempDir Path dir) throws IOException {
+		Path top = dir.resolve("Top 100");
+		file(top, "001-First Song.mp3");
+		file(top, "002_Second Song.mp3");
+		assertEquals(" | First Song", linuxAt(top.resolve("001-First Song.mp3")));
+		assertEquals(" | Last Song", linuxAt(file(top, "100-Last Song.mp3")));
+		assertEquals("Nova Lane | Last Song", linuxAt(file(top, "101_Nova Lane - Last Song.mp3")));
+		// a multi-disc album
+		Path album = dir.resolve("Made Up Album");
+		file(album, "102-Other Song.mp3");
+		assertEquals(" | Paper Moon", linuxAt(file(album, "101-Paper Moon.mp3")));
+		assertEquals(" | Paper Moon", linuxAt(file(dir.resolve("CD2"), "201-Paper Moon.mp3")));
+		// nothing beside it says so: the number is the name's own
+		assertEquals(" | 100-Year Winter", linuxAt(file(dir.resolve("alone"), "100-Year Winter.mp3")));
+		Path mixed = dir.resolve("Downloads");
+		file(mixed, "01-Intro.mp3");
+		file(mixed, "02-Paper Moon.mp3");
+		file(mixed, "500-Mile Road.mp3");
+		assertEquals(" | 100-Year Winter", linuxAt(file(mixed, "100-Year Winter.mp3")));
+	}
+
+	/** Windows has only the name, and there a number touching it is as often its own. */
+	@Test
+	void threeDigitsTouchingTheNameStayOnWindows() {
+		assertEquals(" | 100-Year Winter", String.join(" | ", windows("100-Year Winter.mp3")));
+		assertEquals(" | Last Song", String.join(" | ", windows("100 - Last Song.mp3")));
+	}
+
+	/** Numbers joined by a dash, or with no 0 in front, are the name's. */
+	@Test
+	void namesWithANumberAndADashStay() {
+		for (String name : new String[] {"50-50", "1-800-273-8255", "99-Problems", "24-7", "0-60", "00-7", "01-02-2024", "7-Eleven", "4-Ever", "808-State", "1979-Forever", "0815-Song", "007",
+				"01-", "100-", "001-002"}) {
+			reads("", name, name + ".mp3");
+		}
+		reads("Nova Lane", "50-50", "Nova Lane - 50-50.mp3");
+		reads("", "50-50", "01-50-50.mp3".replace("01-", "01 - "));
+	}
+
 	@Test
 	void aNumberThatIsPartOfTheTitleStays() {
 		reads("", "99 Luftballons", "99 Luftballons.mp3");

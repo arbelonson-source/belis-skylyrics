@@ -90,6 +90,14 @@ public final class TitleCleaner {
 			Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 	private static final Pattern ARTIST_NOISE = Pattern.compile("(?i)(\\s*-\\s*topic|vevo|\\s+official)$");
 	/**
+	 * "The official channel" or "official page" after a singer's name in Hebrew, Arabic and Russian, as {@link #ARTIST_NOISE}'s "Official": "שם -
+	 * הערוץ הרשמי", "اسم | القناة الرسمية", "Имя (официальный канал)". Also before the name's Latin spelling. In front of a name it stays: "Официальный канал
+	 * группы ..." goes on in another case.
+	 */
+	private static final Pattern CHANNEL_NOISE = Pattern.compile("(?iu)(?<=[\\p{L}\\p{M}\\p{N}\\p{Po})\\]])\\s*(?:[(\\[|\uFF5C:\u00B7\u2022\\-\u2010\u2012\u2013\u2014]\\s*){0,3}"
+			+ "(?<![\\p{L}\\p{M}\\p{N}])(?:ה?(?:ערוץ|עמוד)\\s+ה?רשמי|(?:ال)?(?:قنا|صفح)[ةه]\\s+(?:ال)?رسمي[ةه]|официальн(?:ый\\s+канал|ая\\s+страница))"
+			+ "(?![\\p{L}\\p{M}\\p{N}])\\s*[)\\]]?\\s*");
+	/**
 	 * What a title may use for a spaced dash: a hyphen, the en and em dashes, and the look-alikes other scripts' keyboards and
 	 * uploads use (hyphen U+2010, figure dash, horizontal bar, minus sign, full-width hyphen).
 	 */
@@ -127,6 +135,9 @@ public final class TitleCleaner {
 					// with a year ("ماجدة الرومي - كلمات 1991"); after a "|" the song has mostly been named ("- Song | Клип 2026")
 					+ "|(?iu)\\s+[|\uFF5C" + DASHES + "]\\s+" + CLIP_WORDS + "(?:\\s+(?:" + CLIP_WORDS + "|песни|трека))+(?:\\s+\\d{4})?[!.]*$"
 					+ "|(?iu)\\s+[|\uFF5C]\\s+" + CLIP_WORDS + "\\s+\\d{4}[!.]*$"
+					// "Song / Artist\uFF1AMUSIC VIDEO", "Artist\u300ESong\u300F -MUSiC CLiP-"
+					+ "|(?i)(?<=\\S)\\s*[:\uFF1A]\\s*(?:" + NOISE_WORD + "(?:\\s+" + NOISE_WORD + ")+|" + NOISE_ALONE + ")$"
+					+ "|(?i)\\s+-" + NOISE_WORD + "(?:\\s+" + NOISE_WORD + ")+-$"
 					// "official clip" with no spaced dash or bar in front of it: no song's name ends so. A sign before it goes too ("Song / קליפ
 					// רשמי", "Song. Премьера клипа")
 					+ "|(?iu)(?<=\\S)\\s*[/\\\\:.\u00B7\u2022" + DASHES + "]?\\s+(?:(?:ה?(?:ווידאו|וידאו|וידיאו)\\s+)?ה?קליפ\\s+ה?רשמי"
@@ -137,6 +148,14 @@ public final class TitleCleaner {
 			"(?<=[\\p{IsHebrew}\\p{IsArabic}\\p{IsCyrillic}][)\\]!?.\"'\u201D]{0,3})\\s+[|\uFF5C]\\s+[^\\p{IsHebrew}\\p{IsArabic}\\p{IsCyrillic}]*$");
 	/** Another recording or another singer, named after the bar. */
 	private static final Pattern OTHER_AFTER_BAR = Pattern.compile("(?i)\\b(?:remix|mix|cover|karaoke|instrumental|mashup|acapella|part|pt|vol)\\b");
+
+	/** Words after the song in those languages for another recording: {@link #OTHER_RECORDING}'s, "without a voice", "only music", a mix, played faster or slower. */
+	private static final Pattern OTHER_AFTER_SONG = Pattern.compile("(?iu)" + OTHER_RECORDING
+			+ "|(?<![\\p{L}\\p{M}])(?:микс|ميكس|מיקס|عزف)(?![\\p{L}\\p{M}])|ускорен|замедлен|بدون\\s+صوت|موسيقى\\s+فقط");
+	/** What a title that names its song twice has between its two sides: a bar (also typed as "\u2502" or "I"), a slash or a dash. */
+	private static final Pattern SIDE_GAP = Pattern.compile("\\s*([|\uFF5C\u2502])\\s*|\\s+(I)\\s+|\\s*/\\s*|\\s+[" + DASHES + "]\\s+");
+	/** A year in brackets ending a title's first side: "Song (2024) / ...", "Song [2020] | ...". */
+	private static final Pattern YEAR_END = Pattern.compile("\\s*[(\\[]\\s*\\d{4}\\s*[)\\]]$");
 
 	/**
 	 * " / THE FIRST TAKE" after the song in "Artist - Song / THE FIRST TAKE", the show's name, as are " / THE FIRST TAKE FES" and
@@ -157,6 +176,14 @@ public final class TitleCleaner {
 			"(?<=\\S)\\s+(?:(?:feat|ft)\\.\\s*|(?:ft|featuring)\\s+)\\S.*?(?=\\s+[(\\[\uFF08\uFF3B\u3010\u3014]|\\s+[" + DASHES + "]\\s|$)",
 			Pattern.CASE_INSENSITIVE);
 
+	/** A record label's channel by its name: it is never the singer. */
+	private static final Pattern LABEL_CHANNEL = Pattern.compile("(?i)\\b(?:records|recordings|entertainment|fueled by ramen)\\b");
+	/** "Band: Song", with no bracket in front of the colon. */
+	private static final Pattern BAND_COLON = Pattern.compile("([^:\uFF1A()\\[\\]\u3010\u3011]*[^\\s:\uFF1A()\\[\\]\u3010\u3011])\\s*(?::\\s|\uFF1A)\\s*(\\S.*)");
+
+	/** A quote mark that opens a quote, in front of a word: what follows it is the song's name, a colon in it too. */
+	private static final Pattern OPENED_QUOTE = Pattern.compile("[\u300C\u300E\u2018\u201C]|(?:^|\\s)['\"]");
+
 	private TitleCleaner() {
 	}
 
@@ -176,13 +203,14 @@ public final class TitleCleaner {
 	}
 
 	/**
-	 * The artist without a channel's "- Topic", "VEVO" or " Official" at its end. The pattern reads only the last
+	 * The artist without a channel's "- Topic", "VEVO" or " Official" at its end, nor "the official channel" in {@link #CHANNEL_NOISE}'s languages. The pattern reads only the last
 	 * {@link #MAX_TEXT} chars, but a longer credit (a charity single's dozen names) is kept whole: it is what the player
 	 * says, and a song's saved timing is keyed by it.
 	 */
 	private static String withoutArtistNoise(String artist) {
 		int head = Math.max(0, artist.length() - MAX_TEXT);
-		return (artist.substring(0, head) + ARTIST_NOISE.matcher(artist.substring(head)).replaceAll("")).trim();
+		String end = ARTIST_NOISE.matcher(artist.substring(head)).replaceAll("");
+		return (artist.substring(0, head) + CHANNEL_NOISE.matcher(end).replaceAll(" ")).trim();
 	}
 
 	/** A web stream's address (a radio station's), not a file's ("file://"), a music app's ("spotify:") or none. */
@@ -194,19 +222,23 @@ public final class TitleCleaner {
 	 * or a leading 0; a station plays bands called "311" or "112", so three digits are a name.
 	 */
 	private static final Pattern TRACK_NUMBER = Pattern.compile("0\\d{0,2}|\\d{1,2}");
+	/** A dash or an underscore that touches a file's number or its name: "001-Song", "01_Song", "01- Song". A digit after it makes one number: "01-02". */
+	private static final String TOUCHING = "\\s*[_" + DASHES + "]\\s*(?=[^\\s\\d_" + DASHES + "])";
 	/**
-	 * A track number in front of a song file's name: "01 - ", "3. ", or "03 " with a leading 0. Up to two digits or a leading 0,
+	 * A track number in front of a song file's name: "01 - ", "3. ", or "03 " or "03-" with a leading 0. Up to two digits or a leading 0,
 	 * as {@link #TRACK_NUMBER}: "311 - Amber" is by the band 311. A number followed by a space alone, with no leading 0, is the
-	 * title's own ("99 Balloons"), and so is a lone "0" ("0 to 100").
+	 * title's own ("99 Balloons"), and so is a lone "0" ("0 to 100"), and one a dash joins to the name ("99-Problems", "50-50").
 	 */
 	private static final Pattern FILE_TRACK_NUMBER = Pattern.compile("(?:0\\d{0,2}|\\d{1,2})(?:\\.\\s+|\\s+[" + DASHES + "]\\s+)"
-			+ "|0\\d{1,2}\\s+");
+			+ "|0\\d{1,2}" + TOUCHING + "|0\\d{1,2}\\s+");
 	/**
 	 * A multi-disc album's disc and track number in front of a song file's name: "101 - " is disc 1, track 01, and "311. " disc 3,
 	 * track 11. Only where a reader can tell the file is on such an album ({@link #fileSong(String, String, boolean)}): alone,
-	 * "311 - Amber" is by the band 311.
+	 * "311 - Amber" is by the band 311, and "100-Year Winter" is a song.
 	 */
-	private static final Pattern FILE_DISC_TRACK = Pattern.compile("[1-9]\\d{2}(?:\\.\\s+|\\s+[" + DASHES + "]\\s+)");
+	private static final Pattern FILE_DISC_TRACK = Pattern.compile("[1-9]\\d{2}(?:\\.\\s+|\\s+[" + DASHES + "]\\s+|" + TOUCHING + ")");
+	/** {@link #FILE_DISC_TRACK} with its dash touching the number or the name. */
+	private static final Pattern FILE_DISC_TRACK_TOUCHING = Pattern.compile("[1-9]\\d{2}(?!\\s+[" + DASHES + "]\\s)" + TOUCHING);
 
 	/**
 	 * The {artist, title} of a song named after its file, {@code name} being the file's name without its ending and
@@ -241,7 +273,15 @@ public final class TitleCleaner {
 	}
 
 	/**
-	 * The three digits a song file's name starts with as a disc and track number would ("101" in "101 - Song.mp3"), or null.
+	 * Whether three digits in front of a song file's name touch it ("100-Year Winter", "100-Last Song"). Only the file's folder
+	 * tells a track from a song's own name then, so a reader that doesn't know the folder leaves the name whole.
+	 */
+	static boolean touchingDiscTrack(String name) {
+		return FILE_DISC_TRACK_TOUCHING.matcher(name.strip()).lookingAt();
+	}
+
+	/**
+	 * The three digits a song file's name starts with as a disc and track number would ("101" in "101 - Song.mp3" or "101-Song.mp3"), or null.
 	 * A reader that knows the file's folder compares them with its other files' to tell a disc's numbering from a band's name.
 	 */
 	static @Nullable String discTrack(String fileName) {
@@ -355,7 +395,7 @@ public final class TitleCleaner {
 			String raw = capped(title).trim();
 			Matcher again = NAME_AFTER_CLIP.matcher(raw);
 			title = again.find() && DASH.matcher(raw.substring(0, again.start())).find()
-					? raw.substring(0, again.start()) + " | " + again.group(1) : raw;
+					? raw.substring(0, again.start()) + " | " + again.group(1) : withBarAfterTag(raw);
 			title = withoutNoise(title).trim();
 			title = NOISE_TAIL.matcher(title).replaceFirst("").trim();
 			// video words in brackets or after a "|" ("Artist 'Song' (Official Video)") say a quoted song is the video's
@@ -375,7 +415,7 @@ public final class TitleCleaner {
 			String channel = key(artist);
 			// On the artist's own channel "Artist - Live" is a song called "Live", not Spotify's "Song - Live" in a browser. A video
 			// names no album; a music site does, and there "Band - 2015 Remaster" by that band is the band's song called "Band"
-			boolean channelFirst = parts.length == 2 && track.album().isBlank() && !channel.isEmpty() && key(parts[0]).equals(channel);
+			boolean channelFirst = parts.length == 2 && track.album().isBlank() && isChannel(parts[0], channel, artist);
 			// A cover's singer is not the song's artist: a video only, as a music site's or a Topic channel's cover is a release
 			String[] cover = topic || !track.album().isBlank() ? null : coverSong(title, channel);
 			if (cover != null) {
@@ -392,8 +432,10 @@ public final class TitleCleaner {
 				// "《Song》 - Artist" on any channel: the marks say the first part is the song (when the second has none)
 				boolean markedFirst = track.album().isBlank() && !channelFirst && marksSong(parts[0].trim(), channel)
 						&& !marksSong(parts[1].trim(), channel);
-				boolean songFirst = markedFirst || !channel.isEmpty() && key(parts[1]).equals(channel) && !key(parts[0]).equals(channel);
-				artist = parts[songFirst ? 1 : 0].trim();
+				// "Song - Artist | Artist's Latin name": the side in front is the one the song is in too
+				String second = firstSide(parts[1].trim());
+				boolean songFirst = markedFirst || isChannel(second, channel, artist) && !isChannel(parts[0], channel, artist);
+				artist = markedFirst ? parts[1].trim() : songFirst ? second : parts[0].trim();
 				String song = unquoted(parts[songFirst ? 0 : 1].trim());
 				// a video's "Artist - 《Song》": the marks go as quotes do; a music site's release keeps the name it gives
 				title = track.album().isBlank() ? unmarked(song, channel) : song;
@@ -402,6 +444,9 @@ public final class TitleCleaner {
 				// "Song / Artist" from a video only: a music site names an album, and its "Love / Hate" is a song's own name
 				if (quoted == null && track.album().isBlank()) {
 					quoted = slashSong(title, channel);
+				}
+				if (quoted == null && track.album().isBlank()) {
+					quoted = colonSong(title, channel, artist, videoTag);
 				}
 				if (quoted != null) {
 					artist = quoted[0];
@@ -563,7 +608,8 @@ public final class TitleCleaner {
 			}
 			boolean videoWord = !ANY_BRACKET.matcher(rest).replaceAll(" ").isBlank();
 			if (!artist.isEmpty() && !song.isEmpty() && onlyVideoWords(rest) && (videoWord || mvBefore || videoTag)) {
-				return new String[] {artist, song};
+				// "Artist: 'Song'"
+				return new String[] {artist.endsWith(":") || artist.endsWith("\uFF1A") ? artist.substring(0, artist.length() - 1).strip() : artist, song};
 			}
 		}
 		return null;
@@ -873,6 +919,20 @@ public final class TitleCleaner {
 	}
 
 	/**
+	 * A video title "Band: Song" as {artist, song}, or null. Many a song has a colon in its own name ("Act II: Date"), so only on the
+	 * band's own channel, or for a video ({@code videoTag}) on a record label's, which can't be the singer.
+	 */
+	private static String @Nullable [] colonSong(String title, String channel, String channelName, boolean videoTag) {
+		Matcher m = BAND_COLON.matcher(title);
+		if (!m.matches() || OPENED_QUOTE.matcher(m.group(1)).find()
+				|| !isChannel(m.group(1), channel, channelName) && !(videoTag && LABEL_CHANNEL.matcher(capped(channelName)).find())) {
+			return null;
+		}
+		String song = m.group(2).strip();
+		return VERSION_TAG.matcher(song).matches() || versionEnd(song) ? null : new String[] {m.group(1).strip(), unquoted(song)};
+	}
+
+	/**
 	 * A cover's tag in brackets: 【歌ってみた】 ("I tried singing it", as Japanese singers name their covers), (Cover), [cover],
 	 * 【カバー】, "(Covered by X)", "【歌ってみた/X】"; group 1 is the singer X, when it names one. Only those words: "(Piano Cover)"
 	 * has no singing, and "(Cover Me Remix)" names a song.
@@ -965,6 +1025,25 @@ public final class TitleCleaner {
 		return false;
 	}
 
+	/**
+	 * Whether a title's part is the channel's name: the same {@link #key}, or on a channel named in Latin letters and in Hebrew, Arabic or
+	 * Cyrillic ones ("بلقيس | Balqees") the name in either.
+	 */
+	private static boolean isChannel(String part, String channel, String channelName) {
+		String k = key(part);
+		if (channel.isEmpty() || k.equals(channel)) {
+			return !channel.isEmpty();
+		}
+		return !k.isEmpty() && has(channelName, 1) && has(channelName, 2) && (k.equals(sideKey(channelName, 1)) || k.equals(sideKey(channelName, 2)));
+	}
+
+	/** The {@link #key} of a name without its letters of the other side. */
+	private static String sideKey(String name, int side) {
+		StringBuilder own = new StringBuilder();
+		capped(name).codePoints().filter(c -> side(c) == 0 || side(c) == side).forEach(own::appendCodePoint);
+		return key(own.toString());
+	}
+
 	/** Whether the channel's {@link #key} is the part's, or one holds the other ("Ayase / YOASOBI" holds "YOASOBI"). */
 	private static boolean channelNames(String channel, String part) {
 		String k = key(part);
@@ -1041,10 +1120,11 @@ public final class TitleCleaner {
 		String t = withoutNoise(capped(title));
 		t = NOISE_TAIL.matcher(t.trim()).replaceFirst("");
 		Matcher bar = LATIN_AFTER_BAR.matcher(t);
-		if (bar.find() && !NO_VOCALS.matcher(bar.group()).find() && !retimed(bar.group()) && !OTHER_AFTER_BAR.matcher(bar.group()).find()) {
+		if (bar.find() && !otherRecording(bar.group())) {
 			// "Song - הקליפ הרשמי | Name": the tag in front of the bar is at the end now
 			t = NOISE_TAIL.matcher(t.substring(0, bar.start())).replaceFirst("");
 		}
+		t = firstSide(t);
 		Matcher version = DASH_VERSION.matcher(t);
 		if (version.find() && !noVocals(version.group())) {
 			t = t.substring(0, version.start());
@@ -1056,6 +1136,87 @@ public final class TitleCleaner {
 		// after "feat", so a title like "A Feat Of Strength" does too.
 		t = GUEST_TAIL.matcher(t.trim()).replaceFirst("");
 		return t.trim();
+	}
+
+	/** Whether what a title has after its song says it is another recording, whose words or times are not the song's. */
+	private static boolean otherRecording(String after) {
+		return NO_VOCALS.matcher(after).find() || retimed(after) || OTHER_AFTER_BAR.matcher(after).find() || OTHER_AFTER_SONG.matcher(after).find();
+	}
+
+	/** A letter's side in a title that names its song twice: 1 for Latin, 2 for Hebrew, Arabic and Cyrillic, 0 for anything else. */
+	private static int side(int c) {
+		if (!Character.isLetter(c)) {
+			return 0;
+		}
+		return switch (Character.UnicodeScript.of(c)) {
+			case LATIN -> 1;
+			case HEBREW, ARABIC, CYRILLIC -> 2;
+			default -> 0;
+		};
+	}
+
+	private static boolean has(String s, int side) {
+		return s.codePoints().anyMatch(c -> side(c) == side);
+	}
+
+	/** Whether the text is "Name - Name" with letters of that side in both. */
+	private static boolean twoNames(String s, int side) {
+		Matcher dash = SPACED_DASH.matcher(s);
+		return dash.find() && has(s.substring(0, dash.start()), side) && has(s.substring(dash.end()), side);
+	}
+
+	/**
+	 * A title that names its song twice, in Latin letters and in Hebrew, Arabic or Cyrillic ones, cut to the side it starts with:
+	 * "Drama | بلقيس - دراما" is "Drama". The artist was read from that side too, and it is the one the song is released under. After a
+	 * bar the other letters are enough; after a slash or a dash it must be "Artist - Song" once more, as "Love / Любовь" may be one
+	 * name. What stands between the two after a bar ("| Official Music Video 2024 |") goes too, but nothing does when any of it
+	 * names another recording.
+	 */
+	private static String firstSide(String t) {
+		if (!has(t, 1) || !has(t, 2)) {
+			return t;
+		}
+		int firstBar = -1;
+		Matcher gap = SIDE_GAP.matcher(t);
+		while (gap.find()) {
+			String first = t.substring(0, gap.start());
+			boolean bar = gap.group(1) != null;
+			if (bar && firstBar < 0 && !first.isBlank()) {
+				firstBar = gap.start();
+			}
+			int own = has(first, 1) ? 1 : 2;
+			int other = 3 - own;
+			if (has(first, other) || !has(first, own)) {
+				continue;
+			}
+			String second = t.substring(gap.end());
+			if (second.codePoints().map(TitleCleaner::side).filter(side -> side != 0).findFirst().orElse(0) != other
+					|| other == 1 && has(second, own) || !(bar || gap.group(2) != null) && !twoNames(second, other)) {
+				continue;
+			}
+			int end = firstBar >= 0 ? firstBar : gap.start();
+			return otherRecording(t.substring(end)) ? t : NOISE_TAIL.matcher(YEAR_END.matcher(t.substring(0, end)).replaceFirst("")).replaceFirst("");
+		}
+		return t;
+	}
+
+	/**
+	 * "Artist - Song (Official Music Video) الفنان - الأغنية" with a bar after the tag, as other channels write it: without the tag nothing would
+	 * part the song's name from the second side ({@link #firstSide}).
+	 */
+	private static String withBarAfterTag(String title) {
+		Matcher tag = NOISE.matcher(title);
+		while (tag.find()) {
+			String first = title.substring(0, tag.start());
+			String second = title.substring(tag.end()).strip();
+			if (has(first, 2)) {
+				return title;
+			}
+			if (!second.isEmpty() && side(second.codePointAt(0)) == 2 && twoNames(second, 2) && DASH.matcher(first).find()) {
+				return title.substring(0, tag.end()) + " | " + second;
+			}
+		}
+		return title;
 	}
 
 	/** "(Remastered)", "[Live]", "(Radio Edit)", "(from X)" …: a version of the same song. "remix" and "part N" are not. */
