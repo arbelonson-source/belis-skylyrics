@@ -2659,7 +2659,7 @@ public final class LyricsRenderer {
 					if (f > 0.004f) {
 						float sx = x + at[from];
 						float e = 1 - (1 - f) * (1 - f);
-						float sy = ry + (byWord ? (1 - e) * 3 : 0);
+						float sy = ry + (byWord ? (1 - e) * 3 * Calm.drift() : 0);
 						float size = grow == null ? 1 : grow[from];
 						if (size != 1) {
 							// Grow around the middle of the letters, so the word swells up and down evenly

@@ -199,7 +199,7 @@ class CalmMotionTest {
 			}
 		}
 		// Without the switch every animation but the ones that only fade or type moves here, so the scene can show it
-		assertEquals(List.of("WORDS", "FADE", "TYPEWRITER"), still);
+		assertEquals(List.of("FADE", "TYPEWRITER"), still);
 	}
 
 	@Test
