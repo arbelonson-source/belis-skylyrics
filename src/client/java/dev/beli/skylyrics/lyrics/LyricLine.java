@@ -29,6 +29,8 @@ public final class LyricLine {
 	private final long wordsEnd;
 	/** {@link #latin()} once worked out; null until first asked. Made from the final fields alone, so a race only works it out twice. */
 	private String latin;
+	/** {@link #translation()} once worked out, kept the same way. */
+	private String translation;
 
 	public LyricLine(long timeMs, String text, String romaji, int sungLength) {
 		this(timeMs, text, romaji, sungLength, NO_STARTS, NO_TIMES, -1);
@@ -146,6 +148,16 @@ public final class LyricLine {
 	/** The part of {@link #text} that is sung: the whole line, or the original of a joined "original / translation" line. */
 	public String sungText() {
 		return sungLength == text.length() ? text : text.substring(0, sungLength);
+	}
+
+	/** What a joined "original / translation" line says after the original, "" for a line that is all sung. */
+	public String translation() {
+		String t = translation;
+		if (t == null) {
+			int from = sungLength + LrcParser.JOINED.length();
+			translation = t = sungLength == 0 || from >= text.length() ? "" : text.substring(from).strip();
+		}
+		return t;
 	}
 
 	/**

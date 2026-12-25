@@ -434,6 +434,9 @@ public final class SkyLyricsScreen extends Screen {
 		Row songTitle = new Toggle(Tr.t("Song title"), Tr.t("A new song's name floats up in the sky"),
 				() -> cfg.worldTitle, v -> cfg.worldTitle = v)
 				.when(() -> cfg.layout == Layout.WORLD);
+		Row second = new Toggle(Tr.t("Translation line"), Tr.t("A line's translation, small and still under its words, if any"),
+				() -> cfg.worldSecond, v -> cfg.worldSecond = v)
+				.when(() -> cfg.layout == Layout.WORLD);
 
 		Row previous = new Toggle(Tr.t("Previous line"), Tr.t("The line that just ended, faded"),
 				() -> cfg.showPrevious, v -> cfg.showPrevious = v)
@@ -485,7 +488,7 @@ public final class SkyLyricsScreen extends Screen {
 				.when(() -> flatLayout(cfg.layout));
 		Row capitals = new Toggle(Tr.t("CAPITALS"), Tr.t("Write every lyric in capital letters"),
 				() -> cfg.uppercase, v -> cfg.uppercase = v);
-		// The World layout draws its own words and has no second line
+		// The World layout draws its own words; its small line is the translation (see "second")
 		Row romaji = new Toggle(Tr.t("Romaji / pinyin"), Tr.t("Latin letters under Japanese, Korean and Chinese lines, if any"),
 				() -> cfg.showRomaji, v -> cfg.showRomaji = v)
 				.when(() -> flatLayout(cfg.layout));
@@ -495,7 +498,7 @@ public final class SkyLyricsScreen extends Screen {
 
 		return List.of(
 				new Card(Tr.t("Position"), layout, placement, direction, viewLock, lazyFollow, height, distance, worldDistance, size, worldWords, linger, tilt, rise, flow, curve, hold, middle, nudge, avoid, knock, tint, glide, death, songTitle),
-				new Card(Tr.t("Lines"), previous, next, karaoke, grow, animation, arrival, leaving, soft, big, pulse, capitals, romaji, arcSplit));
+				new Card(Tr.t("Lines"), previous, next, karaoke, grow, animation, arrival, leaving, soft, big, pulse, capitals, romaji, second, arcSplit));
 	}
 
 	private List<Card> lookTab() {

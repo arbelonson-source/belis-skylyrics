@@ -223,6 +223,18 @@ final class WorldWords {
 	static final int TITLE_MAX = 32;
 	/** The widest a title may look, in degrees of view: a bit more than a word, as it is the one big card. */
 	static final float TITLE_MAX_DEGREES = 45;
+	/** A line's translation (see {@link #second}): its size next to a word's, how opaque it is, how strongly it glows and how far out it floats. */
+	static final float SECOND_SIZE = 0.6f, SECOND_ALPHA = 0.8f, SECOND_GLOW = 0.5f, SECOND_DISTANCE = 10f;
+	/** The widest its rows may look, in degrees (no wider than the kept-clear middle), and the room over, under and between them. */
+	static final float SECOND_DEGREES = 30, SECOND_GAP = 0.6f;
+	/** Its longest text, in characters (a longer one is cut with an ellipsis), and the most rows it takes. */
+	static final int SECOND_MAX = 90, SECOND_ROWS = 2;
+	/** One translation makes way for the next in this many seconds, before that one fades in. */
+	static final float SECOND_SWAP = 0.2f;
+	/** Without the middle kept clear it sits this far under where you look, so the crosshair stays free. */
+	static final float SECOND_UNDER = 3f;
+	/** Look this far away from it (degrees), or walk this far (blocks), and it comes along to where the words now gather. */
+	static final float SECOND_LOST = 35f, SECOND_FAR = 30f;
 
 	/** One card: where it stands, what it shows, and how it's turned. */
 	private static final class Card {
@@ -253,6 +265,8 @@ final class WorldWords {
 		float cutFor = CUT;
 		/** A new song's title: it keeps its own time, and stays while the lyrics change over. */
 		boolean title;
+		/** A row of the sung line's translation: it stands still, small and dim, until its line is over (see {@link #second}). */
+		boolean second;
 		/** When it started dropping away because you died, or -1. */
 		long fellAt = -1;
 		/** The flowing line it's part of, or null. */
@@ -450,6 +464,15 @@ final class WorldWords {
 	private int placing = -1;
 	private long rng = System.nanoTime();
 
+	/** The sung line's translation, "" for none, and whether its rows are up. */
+	private String secondText = "";
+	private boolean secondUp;
+	/** The flowing line the translation's rows were placed under, or null. */
+	private @Nullable Sentence secondOf;
+	/** Its rows as first measured for {@link #secondText}: what they say, and how wide, in text units. */
+	private Display[] secondRows = new Display[0];
+	private float[][] secondAt = new float[0][];
+
 	/** For tests: fixes the random numbers, so a layout comes out the same every run. */
 	void seed(long seed) {
 		rng = seed;
@@ -509,6 +532,7 @@ final class WorldWords {
 	 */
 	void rewind(long now) {
 		letGo(now);
+		secondGoes(now);
 		spawned = 0;
 		startsOver(() -> "other: rewind (the song jumped back)");
 		sentence = null;
@@ -521,6 +545,9 @@ final class WorldWords {
 	void newLyrics() {
 		startsOver(() -> "other: newLyrics (new lyrics, a style or font change, a world change)");
 		cards.removeIf(c -> !c.title);
+		secondUp = false;
+		secondOf = null;
+		secondRows = new Display[0];
 		line = Integer.MIN_VALUE;
 		spawned = 0;
 		lineRaw = null;
@@ -807,7 +834,7 @@ final class WorldWords {
 
 	/** How many blocks card {@code c} has moved up or down while leaving, {@code ahead} seconds from now. */
 	private float leftUp(Card c, long now, float ahead) {
-		return c.goneAt < 0 ? 0 : leaveUp(leave, (now - c.goneAt) / 1e9f + ahead, fade, Calm.motion());
+		return c.goneAt < 0 || c.second ? 0 : leaveUp(leave, (now - c.goneAt) / 1e9f + ahead, fade, Calm.motion());
 	}
 
 	/** How visible a card cut short {@code seconds} ago still is. */
@@ -1215,6 +1242,7 @@ final class WorldWords {
 			measuredAt = epoch;
 			spawned = 0;
 			unplaced = false;
+			secondGoes(now);
 			startsOver(() -> "other: a new lyric line");
 			last = sentence;
 			sentence = null;
@@ -1228,6 +1256,8 @@ final class WorldWords {
 			lineWidth = Float.NaN;
 			measureLine(font, style);
 			measuredAt = epoch;
+			secondGoes(now);
+			secondRows = new Display[0];
 		}
 		int due = 0;
 		while (due < lineChunks.size() && lineChunks.get(due)[0] <= sungChars) {
@@ -1251,9 +1281,17 @@ final class WorldWords {
 			}
 			if (lineText == null || over) {
 				letGo(now);
+				secondGoes(now);
 			}
 			expire(camera.position(), now);
 			return;
+		}
+		if (!secondText.isEmpty()) {
+			measureSecond(font, style);
+		}
+		if (!flow && !secondText.isEmpty()) {
+			// Before the words, which then go round it
+			keepSecond(over, centre(fixedYaw, fixedPitch, camera.yRot(), camera.xRot(), gliding), camera, level, font, style, now);
 		}
 		spawned = unplaced ? resumeFrom(spawned, due, over, !hold ? 1 : flow ? Integer.MAX_VALUE : maxCards)
 				: skipTo(spawned, due, fresh, over);
@@ -1272,8 +1310,13 @@ final class WorldWords {
 		}
 		waiting |= catching;
 		catching = false;
+		if (flow && !secondText.isEmpty()) {
+			// After the line's first word, which picks where the line goes
+			keepSecond(over, centre(fixedYaw, fixedPitch, camera.yRot(), camera.xRot(), gliding), camera, level, font, style, now);
+		}
 		if (lineText == null || over) {
 			letGo(now);
+			secondGoes(now);
 		}
 		if (waiting && !unplaced) {
 			waiting = false;
@@ -1556,13 +1599,230 @@ final class WorldWords {
 		return c.goneRgb;
 	}
 
-	/** Every card shown so far starts fading. */
+	/** Every word shown so far starts fading. */
 	private void letGo(long now) {
 		for (Card c : cards) {
-			if (c.goneAt < 0 && !c.title) {
+			if (c.goneAt < 0 && !c.title && !c.second) {
 				c.goneAt = now;
 			}
 		}
+	}
+
+	/** The translation that's up starts fading; the line's own, if it is still sung, comes up anew. */
+	private void secondGoes(long now) {
+		if (secondUp) {
+			for (Card c : cards) {
+				if (c.second && c.goneAt < 0) {
+					c.goneAt = now;
+				}
+			}
+		}
+		secondUp = false;
+		secondOf = null;
+	}
+
+	/**
+	 * The translation that comes with the line being sung, "" when it has none (or the Translation line setting is off).
+	 * It shows small, dim and still while its line is sung: under a flowing line's rows, and for scattered words in the
+	 * middle, just over the part of your view that is kept clear, where the words then go round it. Call before {@link #update}.
+	 */
+	void second(String text, long now) {
+		if (!text.equals(secondText)) {
+			secondGoes(now);
+			secondText = text;
+			secondRows = new Display[0];
+		}
+	}
+
+	/** Puts the translation up when it isn't and can be, or again where the words now gather when you left it behind. */
+	private void keepSecond(boolean over, float[] centre, Camera camera, @Nullable ClientLevel level, Font font, Style style, long now) {
+		Vec3 eye = camera.position();
+		if (secondUp && (flow ? secondOf != sentence : secondLost(centre, eye))) {
+			secondGoes(now);
+		}
+		if (secondUp || over || lineText == null || flow && (sentence == null || sentence.pieces == 0)) {
+			return;
+		}
+		if (!flow) {
+			for (Card c : cards) {
+				if (c.title && c.goneAt < 0) {
+					return; // a new song's name has the same patch of sky for its few seconds
+				}
+			}
+		}
+		int rows = secondRows.length;
+		if (rows == 0) {
+			return;
+		}
+		float meant = flow ? sentence.distance : SECOND_DISTANCE, size = secondSize(meant), halfH = halfAngle(5 * size * wordScale, meant);
+		float row = 2 * halfH + SECOND_GAP / 2, tall = (rows - 1) * row + 2 * halfH, yaw, top;
+		if (flow) {
+			yaw = sentence.middle((float) Math.toDegrees(lineWidth * SIZE * wordScale * LINE_SPREAD / sentence.distance));
+			top = lineFoot(sentence, flowRows(sentence.width, sentence.distance), flowRow(sentence.distance)) + SECOND_GAP;
+			sentence.roof = top;
+			sentence.foot = top + tall;
+		} else {
+			yaw = centre[0];
+			top = clearMiddle ? centre[1] + MIDDLE_DROP - MIDDLE_H - SECOND_GAP - tall : centre[1] + SECOND_UNDER;
+			top = Mth.clamp(top, SCATTER_UP, scatterDown(centre[1]));
+		}
+		// Come in front of anything solid on the way out, as the words do, all its rows as far as each other
+		float distance = meant * away;
+		for (int k = 0; k < rows; k++) {
+			Vec3 dir = direction(yaw, top + halfH + k * row);
+			float w = secondAt[k][secondAt[k].length - 1] * size * away * wordScale / 2, h = 5 * size * away * wordScale, whole = meant * away;
+			distance = clearReach(CLOSEST, distance, 1, out -> buried(level, eye.add(dir.scale(out)), dir, w * (float) out / whole, h * (float) out / whole));
+		}
+		float shrink = distance / (meant * away);
+		boolean swap = false;
+		for (Card c : cards) {
+			if (c.second && c.cutAt < 0) {
+				c.cutAt = now;
+				c.cutFor = SECOND_SWAP;
+				swap = true;
+			}
+		}
+		for (int k = 0; k < rows; k++) {
+			float pitch = top + halfH + k * row;
+			Card c = new Card(secondRows[k], secondAt[k], eye.add(direction(yaw, pitch).scale(distance)), yaw, 0, 0, size * away * shrink,
+					swap ? now + (long) (SECOND_SWAP * 1e9f) : now);
+			c.second = true;
+			c.flashes = false;
+			c.lift = 0; // it doesn't float up
+			clearFor(c, eye, now);
+			// In front of the words in the list, so each word's next one is still the next in it
+			cards.add(0, c);
+		}
+		secondUp = true;
+		secondOf = flow ? sentence : null;
+	}
+
+	/** Words already up where a row of the translation comes make way for it (the last line's, or this one's after you turned away). */
+	private void clearFor(Card row, Vec3 eye, long now) {
+		float[] mine = footprint(row.pos.subtract(eye), 0, row.at[row.at.length - 1] * row.size * wordScale / 2, 5 * row.size * wordScale);
+		for (Card c : cards) {
+			if (c.title || c.second || c.cutAt >= 0) {
+				continue;
+			}
+			float[] o = footprint(c.pos.add(c.slid).subtract(eye), riseAfter((now - c.born) / 1e9f, rise) * c.lift + leftUp(c, now, 0),
+					c.at[c.at.length - 1] * c.size * wordScale / 2, 5 * c.size * wordScale);
+			if (Math.abs(Mth.wrapDegrees(mine[0] - o[0])) < mine[2] + o[2] && Math.abs(mine[1] - o[1]) < mine[3] + o[3]) {
+				c.cutAt = now;
+			}
+		}
+	}
+
+	/** Whether the translation that's up was left behind: you turned away from it, or walked past or away from it. */
+	private boolean secondLost(float[] centre, Vec3 eye) {
+		for (Card c : cards) {
+			if (c.second && c.goneAt < 0) {
+				Vec3 to = c.pos.subtract(eye);
+				double far = to.length();
+				return far < 1 || far > SECOND_FAR * Math.max(1, away) || Math.abs(Mth.wrapDegrees(yawOf(to) - centre[0])) > SECOND_LOST
+						|| Math.abs(pitchOf(to) - Mth.clamp(centre[1], SCATTER_UP, scatterDown(centre[1]))) > SECOND_LOST;
+			}
+		}
+		return true;
+	}
+
+	/** Splits the translation into its rows and measures them, once per text. */
+	private void measureSecond(Font font, Style style) {
+		if (secondRows.length > 0 || secondText.isEmpty()) {
+			return;
+		}
+		String text = secondText.replaceAll("\\s+", " ");
+		if (text.codePointCount(0, text.length()) > SECOND_MAX) {
+			text = text.substring(0, text.offsetByCodePoints(0, SECOND_MAX - 1)).stripTrailing() + "\u2026";
+		}
+		text = capitals ? capitals(text) : text;
+		boolean rtl = rightToLeft(text);
+		java.util.function.ToDoubleFunction<String> measure = measurer(font, style);
+		float most = 2 * (float) Math.tan(Math.toRadians(SECOND_DEGREES / 2)) / (SIZE * SECOND_SIZE * wordScale) * SECOND_DISTANCE;
+		String[] rows = secondRows(text, most, row -> wholeWidth(Display.of(row, rtl).cps(), measure));
+		secondRows = new Display[rows.length];
+		secondAt = new float[rows.length][];
+		for (int k = 0; k < rows.length; k++) {
+			secondRows[k] = Display.of(rows[k], rtl);
+			secondAt[k] = widths(secondRows[k], font, style);
+		}
+	}
+
+	/**
+	 * A translation as it is written: on one row when it is no wider than {@code most}, else on two ({@link #SECOND_ROWS})
+	 * about as wide as each other, split between words (or between Chinese or Japanese characters).
+	 */
+	static String[] secondRows(String text, float most, java.util.function.ToDoubleFunction<String> width) {
+		if (width.applyAsDouble(text) <= most) {
+			return new String[] {text};
+		}
+		int[] cps = text.codePoints().toArray();
+		List<int[]> chunks = chunks(text);
+		String[] best = {text};
+		double least = Double.MAX_VALUE;
+		for (int k = 1; k < chunks.size(); k++) {
+			String over = new String(cps, 0, chunks.get(k - 1)[1]), under = new String(cps, chunks.get(k)[0], cps.length - chunks.get(k)[0]);
+			double wide = Math.max(width.applyAsDouble(over), width.applyAsDouble(under));
+			if (wide < least) {
+				least = wide;
+				best = new String[] {over, under};
+			}
+		}
+		return best;
+	}
+
+	/** The translation's card size, before the settings: small, and smaller still when its widest row would look too wide. */
+	private float secondSize(float distance) {
+		float size = SIZE * SECOND_SIZE, side = sideView(ScreenLayer.tanHalfH());
+		for (float[] at : secondAt) {
+			size = Math.min(size, fitSize(SIZE * SECOND_SIZE, at[at.length - 1] * SIZE * SECOND_SIZE * wordScale, distance, Math.min(SECOND_DEGREES, 2 * rowSide(side))));
+		}
+		return size;
+	}
+
+	/** How much room, in degrees, a flowing line at {@code distance} leaves under its rows for the translation; 0 without one. */
+	private float secondRoom(float distance) {
+		return secondText.isEmpty() || secondAt.length == 0 || secondRows.length == 0 ? 0
+				: secondRows.length * (2 * halfAngle(5 * secondSize(distance) * wordScale, distance) + SECOND_GAP) + SECOND_GAP;
+	}
+
+	/** The patch of sky the translation that's up takes, as {@link #footprint} gives it (both its rows as one), or null. */
+	private float @Nullable [] secondBox(Vec3 eye) {
+		if (!secondUp) {
+			return null;
+		}
+		float[] box = null;
+		for (Card c : cards) {
+			if (!c.second || c.goneAt >= 0) {
+				continue;
+			}
+			float[] o = footprint(c.pos.subtract(eye), 0, c.at[c.at.length - 1] * c.size * wordScale / 2, 5 * c.size * wordScale);
+			if (box == null) {
+				box = o;
+			} else {
+				float top = Math.min(box[1] - box[3], o[1] - o[3]), foot = Math.max(box[1] + box[3], o[1] + o[3]);
+				box[1] = (top + foot) / 2;
+				box[2] = Math.max(box[2], o[2]);
+				box[3] = (foot - top) / 2;
+			}
+		}
+		return box;
+	}
+
+	/** How many rows the line being written takes, at most, on rows {@code width} degrees wide at {@code distance}. */
+	private int flowRows(float width, float distance) {
+		float wide = (float) Math.toDegrees(lineWidth * SIZE * wordScale * LINE_SPREAD / distance);
+		return Math.max(1, Mth.ceil(wide / (width * ROW_FILL)));
+	}
+
+	/** How deep a row of the line being written is, in degrees, at most. */
+	private float flowRow(float distance) {
+		return 2 * halfAngle(5 * SIZE * SIZE_LONG * (big && bigPiece >= 0 ? BIG : 1) * wordScale, distance) + Sentence.ROW_GAP;
+	}
+
+	/** The pitch a flowing line's words end above, once all {@code rows} of its rows are written, however they slope, bow and bob. */
+	static float lineFoot(Sentence line, int rows, float row) {
+		int written = line.rows + (line.under ? 0 : 1);
+		return line.low + Math.max(0, rows - written) * row + line.drop();
 	}
 
 	/**
@@ -1752,6 +2012,9 @@ final class WorldWords {
 						5 * c.size * wordScale);
 				under.add(c);
 				shown.add(print);
+				if (c.second) {
+					continue; // its room is kept below, while it's up; once it goes it makes way as a fading word does
+				}
 				// The words of the line being written are spaced by the line itself; they are kept here only so a
 				// restart of that line (see cutUnder) can clear them
 				if (c.of == null || c.of != sentence) {
@@ -1777,6 +2040,12 @@ final class WorldWords {
 			avoid.add(middle);
 			firm.add(middle);
 		}
+		float[] kept = secondBox(eye);
+		if (kept != null) {
+			// The line's translation stands still, so its words go round it
+			avoid.add(kept);
+			firm.add(kept);
+		}
 		placing = lineChunks.indexOf(chunk);
 		Sentence before = sentence;
 		float base = size;
@@ -1788,7 +2057,7 @@ final class WorldWords {
 		seenLow = lowestSeen(centre[1], seenHalf);
 		seenSide = sideView(ScreenLayer.tanHalfH());
 		for (boolean again = false;; again = true) {
-			spot = flow ? follow(centre, at, base, avoid, firm, now) : scatter(centre, at, base, avoid);
+			spot = flow ? follow(centre, at, base, avoid, firm, now) : offSecond(scatter(centre, at, base, avoid), at, base, kept);
 			Vec3 dir = direction(spot[0], spot[1]);
 			// Come in front of anything solid on the way out (a tree, a hill, a wall), so the card is neither inside a block
 			// nor hidden behind one
@@ -1915,7 +2184,7 @@ final class WorldWords {
 		for (int k = cards.size() - 1; k >= 0; k--) {
 			Card c = cards.get(k);
 			// A flowing line kept whole stays whole, however long, and goes all together when the next one starts
-			if (c.cutAt < 0 && !c.title && !(flow && hold) && ++kept > maxCards) {
+			if (c.cutAt < 0 && !c.title && !c.second && !(flow && hold) && ++kept > maxCards) {
 				// A lit card over the limit fades like a sung one; one already fading goes quickly
 				if (c.goneAt < 0) {
 					c.goneAt = now;
@@ -1951,7 +2220,7 @@ final class WorldWords {
 		for (int k = 0; k < shown.size(); k++) {
 			float[] o = shown.get(k);
 			Card c = under.get(k);
-			if (c.title || c.of != null && c.of == current) {
+			if (c.title || c.second && c.goneAt < 0 || c.of != null && c.of == current) {
 				continue;
 			}
 			boolean own = c.of != null && earlier.contains(c.of);
@@ -2012,6 +2281,19 @@ final class WorldWords {
 		return new float[] {bestYaw, bestPitch, bestDistance};
 	}
 
+	/** A scattered word's spot, moved straight up when it still lands on the line's translation ({@code kept}, null: none up). */
+	private float[] offSecond(float[] spot, float[] at, float size, float @Nullable [] kept) {
+		if (kept == null) {
+			return spot;
+		}
+		float fit = fitted(size, at, wordScale, spot[2]);
+		float halfW = halfAngle(at[at.length - 1] * fit * wordScale / 2, spot[2] * Mth.cos(spot[1] * DEG)), halfH = halfAngle(5 * fit * wordScale, spot[2]);
+		if (Math.abs(Mth.wrapDegrees(spot[0] - kept[0])) < halfW + kept[2] + CLEAR_PAD && Math.abs(spot[1] - kept[1]) < halfH + kept[3] + CLEAR_PAD) {
+			spot[1] = Math.max(SCATTER_UP, kept[1] - kept[3] - halfH - CLEAR_PAD);
+		}
+		return spot;
+	}
+
 	/** The highest a scattered word lands, in degrees (up is negative), and the lowest at the horizon and looking up. */
 	static final float SCATTER_UP = -75, SCATTER_DOWN = 45;
 	/** The lowest a scattered word ever lands: further down an upright card is seen nearly edge on from above. */
@@ -2058,15 +2340,17 @@ final class WorldWords {
 			float row = 2 * halfAngle(5 * SIZE * SIZE_LONG * (big && bigPiece >= 0 ? BIG : 1) * wordScale, distance) + Sentence.ROW_GAP;
 			// Under a line that sits over the kept-clear middle, the next one must still end above it
 			float reach = centre[1] - LIFT + VERSE_REACH;
+			// The line's translation goes under its rows, and has to fit there too
+			float room2 = secondRoom(distance);
 			if (verse && clearMiddle && Math.abs(Mth.wrapDegrees(last.left + last.width / 2 - centre[0])) < last.width / 2 + MIDDLE_W) {
 				reach = Math.min(reach, centre[1] + MIDDLE_DROP - MIDDLE_H - PAD_Y);
 			}
-			if (verse && last.low + rows * row <= reach) {
+			if (verse && Math.max(last.low, last.foot) + rows * row + room2 <= reach) {
 				// The next line of a verse goes just under the last one, while that still keeps it above the middle
 				bestCost = 0;
 				sentence = last.under();
 			}
-			float halfW = Math.min(wide, width) / 2, halfH = rows * row / 2 + PAD_Y, below = (rows - 2) * row / 2;
+			float halfW = Math.min(wide, width) / 2, halfH = (rows * row + room2) / 2 + PAD_Y, below = (rows - 2) * row / 2 + room2 / 2;
 			for (int t = 0; t < TRIES && bestCost > 0; t++) {
 				// With the middle kept clear, a line goes just over it, or off to the left or the right of where you look
 				float roll = next(), side = !clearMiddle || roll < OVER_MIDDLE ? 0 : roll < (1 + OVER_MIDDLE) / 2 ? -SIDE_YAW : SIDE_YAW;
@@ -2074,7 +2358,7 @@ final class WorldWords {
 				float top = centre[1] - LIFT + (next() * 2 - 1) * SENTENCE_SHIFT_Y;
 				if (clearMiddle && side == 0) {
 					// All its rows end above the kept-clear part
-					top = Math.min(top, centre[1] + MIDDLE_DROP - MIDDLE_H - PAD_Y - rows * row);
+					top = Math.min(top, centre[1] + MIDDLE_DROP - MIDDLE_H - PAD_Y - rows * row - room2);
 				}
 				float turn = Mth.lerp(next(), 0, SENTENCE_TURN) * (next() < 0.5f ? -1 : 1);
 				float slope = tilt * curve * Mth.lerp(next(), SENTENCE_SLOPE_MIN, SENTENCE_SLOPE_MAX) * (next() < 0.5f ? -1 : 1);
@@ -2107,7 +2391,8 @@ final class WorldWords {
 		float[] mark = sentence.mark();
 		int rowsBefore = sentence.rows;
 		float[] at2 = placeClear(sentence, halfW, halfH, next() * SENTENCE_INDENT, step(sentence.pieces, next()), firm);
-		if (!again && sentence.rows > rowsBefore && !rowFitsToItsEnd(sentence, at2[1] + halfH, centre, seenHalf)) {
+		if (!again && sentence.rows > rowsBefore && (!rowFitsToItsEnd(sentence, at2[1] + halfH, centre, seenHalf)
+				|| secondOf == sentence && sentence.low + sentence.drop() > sentence.roof)) {
 			// This piece started a row whose words would run off the bottom of the screen: the line starts over at the top
 			// instead, and this piece begins it
 			startsOver(() -> "below: top " + sentence.top + " rows " + sentence.rows);
@@ -2527,6 +2812,11 @@ final class WorldWords {
 		int runLeft;
 		/** Whether the next piece starts a new row, as the first piece of a line written under another one does. */
 		boolean newRow;
+		/** The pitches the line's translation takes, from its top to its foot, under which the next line of a verse goes; negative infinity: none. */
+		float roof = Float.NEGATIVE_INFINITY, foot = Float.NEGATIVE_INFINITY;
+		/** Where along its row the first piece began, and whether that was already a new row (a line written under another one). */
+		float begin;
+		boolean under;
 		/** How many rows have been started after the first. */
 		int rows;
 		/** How many pieces have been written. */
@@ -2592,6 +2882,7 @@ final class WorldWords {
 				run = runWidth(runPitch);
 			}
 			float whole = first ? run / 2 : wy;
+			boolean opening = pieces == 0;
 			float yaw = cursor + GAP * halfH + whole;
 			boolean wrap = !inRun && (newRow || cursor > left && yaw + whole > left + width);
 			if (wrap) {
@@ -2611,6 +2902,9 @@ final class WorldWords {
 				// little at both ends instead of all of it at the far one
 				float centre = (cursor - left - Math.max(rest, 2 * whole)) / 2, room = width - 2 * whole;
 				yaw = left + (room < 0 ? room / 2 : Math.min(Math.max(indent, centre), room)) + whole;
+			}
+			if (opening) {
+				begin = yaw - whole;
 			}
 			if (run <= 0 || first) {
 				rest -= yaw + whole - cursor;
@@ -2661,6 +2955,17 @@ final class WorldWords {
 		static float yawHalf(float halfW, float pitch) {
 			float p = Math.min(Math.abs(pitch), YAW_PITCH) * DEG;
 			return (float) Math.toDegrees(Math.atan(Math.tan(halfW * DEG) / Math.cos(p)));
+		}
+
+		/** The most the line's words drop below their rows: a downward slope, a downward bow and the last word's bob. */
+		float drop() {
+			return width * Math.max(0, -(float) Math.tan(slope * DEG)) + Math.max(0, -bend) + SENTENCE_BOB;
+		}
+
+		/** The middle, as drawn (yaw, degrees), of a line {@code wide} degrees long: of what it writes on its one row, or of its full rows. */
+		float middle(float wide) {
+			float middle = begin + wide > left + width ? left + width / 2 : begin + wide / 2;
+			return rtl ? 2 * left + width - middle : middle;
 		}
 
 		/** Where writing has got to, for {@link #back}. */
@@ -2743,8 +3048,9 @@ final class WorldWords {
 			next.home = home;
 			next.cursor = cursor;
 			next.above = above;
-			next.low = low + VERSE_GAP;
+			next.low = Math.max(low, foot) + VERSE_GAP;
 			next.newRow = true;
+			next.under = true;
 			return next;
 		}
 
@@ -2804,6 +3110,7 @@ final class WorldWords {
 		void swing(float turn, float tilt) {
 			left += turn;
 			cursor += turn;
+			begin += turn;
 			// A phrase against the line that is half written keeps the rest of its room beside its first word (NaN, no
 			// room taken yet, stays NaN)
 			runAt += turn;
@@ -2814,6 +3121,8 @@ final class WorldWords {
 			runPitch += moved;
 			above += moved;
 			low += moved;
+			roof += moved;
+			foot += moved;
 			home += moved;
 		}
 	}
@@ -2925,6 +3234,13 @@ final class WorldWords {
 			if (c.fellAt >= 0 || c.cutAt >= 0 || c.goneAt >= 0 && goneAlpha((now - c.goneAt) / 1e9f, fade) < 0.1f) {
 				continue;
 			}
+			if (c.second) {
+				// It stands still: the words slide off it, it never slides off them (nor off a player)
+				if (nudge && c.goneAt < 0) {
+					avoid.add(footprint(c.print, c.pos.x - eye.x, c.pos.y - eye.y, c.pos.z - eye.z, 0, c.at[c.at.length - 1] * c.size * wordScale / 2, 5 * c.size * wordScale));
+				}
+				continue;
+			}
 			double tx = c.pos.x + c.slide.x - eye.x, ty = c.pos.y + c.slide.y - eye.y, tz = c.pos.z + c.slide.z - eye.z;
 			double far = Math.sqrt(tx * tx + ty * ty + tz * tz);
 			if (far < 1e-3) {
@@ -3003,7 +3319,7 @@ final class WorldWords {
 		Card best = null;
 		double bestFar = Double.MAX_VALUE;
 		for (Card c : cards) {
-			if (c.fellAt >= 0 || c.cutAt >= 0 || c.goneAt >= 0 && goneAlpha((now - c.goneAt) / 1e9f, fade) < 0.2f) {
+			if (c.second || c.fellAt >= 0 || c.cutAt >= 0 || c.goneAt >= 0 && goneAlpha((now - c.goneAt) / 1e9f, fade) < 0.2f) {
 				continue;
 			}
 			Vec3 to = c.pos.add(c.slid).add(0, riseAfter((now - c.born) / 1e9f, rise) * c.lift + leftUp(c, now, 0), 0).subtract(eye);
@@ -3158,7 +3474,7 @@ final class WorldWords {
 		boolean noFlash = Calm.hideFlashes();
 		Card sung = null;
 		for (Card c : cards) {
-			if (c.goneAt < 0 && c.cutAt < 0 && !c.title && !c.waiting) {
+			if (c.goneAt < 0 && c.cutAt < 0 && !c.title && !c.second && !c.waiting) {
 				sung = c;
 			}
 		}
@@ -3169,6 +3485,9 @@ final class WorldWords {
 			}
 			float age = (now - c.born) / 1e9f;
 			float gone = c.goneAt < 0 ? 0 : (now - c.goneAt) / 1e9f;
+			// A translation has no arrival or leaving of its own: it fades in and out where it stands
+			WorldArrival arrival = c.second ? WorldArrival.FADE : this.arrival;
+			WorldLeave leave = c.second ? WorldLeave.SHRINK : this.leave;
 			boolean popping = arrival == WorldArrival.POP;
 			float fadeIn = arrival == WorldArrival.FADE ? SOFT_FADE : FADE_IN;
 			// A dissolving card stays bright: its letters go one by one instead
@@ -3186,7 +3505,7 @@ final class WorldWords {
 			}
 			float x = (float) (c.pos.x + c.slid.x - eye.x), z = (float) (c.pos.z + c.slid.z - eye.z);
 			float sway = swayAngle(age, c.born);
-			float rocking = tilt * still, flashing = Calm.flash(noFlash, 1);
+			float rocking = c.second ? 0 : tilt * still, flashing = Calm.flash(noFlash, 1);
 			float y = (float) (c.pos.y + c.slid.y - eye.y) + riseAfter(age, rise) * c.lift + leftUp(c, now, 0) + rocking * SWAY_BOB * Mth.sin(sway) - fallDrop(fell, still);
 			float hit = c.hitAt < 0 ? -1 : (now - c.hitAt) / 1e9f, spin = 0, squash = 1, shove = knockOut(hit) * still;
 			if (shove > 0) {
@@ -3200,10 +3519,10 @@ final class WorldWords {
 			// A flowing line's words don't pop: each one glides into its place in the sentence, whole, as it fades up
 			float enter = Calm.around(arrival == WorldArrival.ZOOM ? zoomIn(age) : popping && !flow ? pop(age) : 1, 1, still);
 			float replaced = i + 1 < cards.size() ? (now - cards.get(i + 1).born) / 1e9f : -1;
-			float since = c == sung || c.title ? -1 : replaced >= 0 ? replaced : c.goneAt >= 0 ? gone : -1;
+			float since = c == sung || c.title || c.second ? -1 : replaced >= 0 ? replaced : c.goneAt >= 0 ? gone : -1;
 			float grow = c.size * scale * enter * settled(since)
-					* (c.goneAt < 0 || leave != WorldLeave.SHRINK ? 1 : leaveSize(gone, fade, still)) * squash;
-			a *= settledAlpha(since);
+					* (c.goneAt < 0 || c.second || leave != WorldLeave.SHRINK ? 1 : leaveSize(gone, fade, still)) * squash;
+			a *= c.second ? SECOND_ALPHA : settledAlpha(since);
 			Vector3f centre = CENTRE.set(x, y, z);
 			float blown = blownBack(leave, gone, fade, c.rtl, still);
 			if (!showing(centre, c.at[n] * grow / 2, grow, look, blown)) {
@@ -3224,7 +3543,7 @@ final class WorldWords {
 			int shown = shownLetters(c.display.logical(), flow || !popping, age);
 			float typed = arrival == WorldArrival.TYPE ? age : -1;
 			float[] fades = letterFades(c, melt, typed);
-			int own = c.title ? rgb : toned(rgb, toneRgb, c.along);
+			int own = c.title || c.second ? rgb : toned(rgb, toneRgb, c.along);
 			int colour = c.goneAt < 0 ? mix(own, 0xFFFFFF, landingFlash(c.flashes, age) * flashing)
 					: paled(keptColour(c, own), gone);
 			if (shove > 0) {
@@ -3250,6 +3569,7 @@ final class WorldWords {
 			}
 			// The glow comes up just behind the letters, so a new word lights up as it lands
 			float ring = a * Mth.clamp(age / fadeIn, 0, 1) * GLOW_ALPHA * glow * glowFor(c == sung || c.title, c.goneAt < 0 ? -1 : gone, replaced, light) / 2 * GLOW_COPIES / copies;
+			ring = c.second ? ring * SECOND_GLOW : ring;
 			int halo = mix(glowRgb < 0 ? neon(colour) : glowRgb, 0x000000, HALO_DAY * glowDay);
 			Style haloStyle = copies > 0 && ring * 255 >= 4 ? c.haloStyle(style, halo) : null;
 			for (int k = 0; k < copies && ring * 255 >= 4; k++) {

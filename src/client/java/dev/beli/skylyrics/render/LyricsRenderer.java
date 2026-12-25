@@ -1062,6 +1062,7 @@ public final class LyricsRenderer {
 			worldWords.rewind(now);
 		}
 		if (!dead) {
+			worldWords.second(cfg.worldSecond && text != null ? shown.get(index).translation() : "", now);
 			// Hidden, no word is placed (each costs block lookups); the ones still due come as the words show again
 			worldWords.visible(alpha > 0.01f);
 			worldWords.update(index, text, sungChars, over, fixedYaw, fixedPitch, camera, mc.level, mc.font, style, now);

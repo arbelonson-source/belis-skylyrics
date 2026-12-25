@@ -295,6 +295,8 @@ public final class SkyLyricsConfig {
 	public boolean worldDeath = true;
 	/** World layout: a new song's name floats up in the sky for a few seconds. */
 	public boolean worldTitle = true;
+	/** World layout: a line that comes with a translation shows it small and still under its flying words. */
+	public boolean worldSecond = false;
 
 	// Lyrics
 	public boolean showPrevious = true;
