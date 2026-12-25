@@ -211,6 +211,16 @@ class TapSyncTest {
 	}
 
 	@Test
+	void tapsThatComeAReactionTimeAfterTheLinesLeaveASongInTimeAlone() {
+		// Who taps on hearing a line is 0.1 to 0.2 s behind it: saved, that would eat the 150 ms the lines are shown ahead
+		assertEquals(TapSync.Step.ALREADY, play(0, 0, 0, 120L, 160L, 190L).sync.step());
+		assertEquals(TapSync.Step.ALREADY, play(200, 500, 700, 120L, 160L, 190L).sync.step(), "in time by its saved timing");
+		Listener late = play(0, 0, 0, 300L, 300L, 300L);
+		assertEquals(TapSync.Step.DONE, late.sync.step(), "0.3 s is more than a reaction");
+		near(-300, late.sync.timing(), 50, "the timing");
+	}
+
+	@Test
 	void lyricsFurtherOffThanCanBeSavedAreSaidToBe() {
 		assertEquals(TapSync.Step.TOO_FAR, play(0, 0, 5_500, 0L, 0L, 0L, 0L, 0L).sync.step());
 		assertEquals(TapSync.Step.TOO_FAR, play(0, 0, -5_500, 0L, 0L, 0L, 0L, 0L).sync.step());
@@ -353,7 +363,7 @@ class TapSyncTest {
 				done++;
 				near(off - 60, l.sync.timing(), 200, "listener " + i + " off by " + off);
 			} else {
-				assertTrue(step == TapSync.Step.ALREADY && Math.abs(off) < 300, "listener " + i + " off by " + off + ": " + step);
+				assertTrue(step == TapSync.Step.ALREADY && Math.abs(off - 60) < 400, "listener " + i + " off by " + off + ": " + step);
 			}
 		}
 		assertTrue(done > 900, "only " + done + " got there");

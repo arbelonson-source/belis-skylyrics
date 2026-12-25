@@ -21,8 +21,12 @@ public final class TapSync {
 	static final int MOST_TAPS = 6;
 	/** A tap this soon after another is the same one again (a finger that bounced), not the next line. */
 	static final long DOUBLE_MS = 600;
-	/** A timing this close to the one the song has now is left alone: less than one press of the timing keys. */
-	static final long CLOSE_MS = 100;
+	/**
+	 * Taps this close to the timing the song has now leave it alone. Who taps on hearing a line reacts 0.1 to 0.2 s after it,
+	 * so honest taps on a song in time agree on about -150 ms: saved, the lines would lose the 150 ms they are shown ahead.
+	 * For finer steps there are the slider and the timing keys.
+	 */
+	static final long CLOSE_MS = 200;
 	/** What is saved is rounded to this, the step of the "This song" slider. */
 	static final int ROUND_MS = 50;
 	/** The time to read a line before it is due. The first one gets more, as it may be sung sooner than the lyrics say. */
