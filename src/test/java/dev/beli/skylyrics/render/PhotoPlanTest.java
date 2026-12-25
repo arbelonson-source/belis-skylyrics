@@ -91,6 +91,20 @@ class PhotoPlanTest {
 	}
 
 	@Test
+	void lyricsFadingInAtAFewFramesASecondAreNotCaughtHalfThere() {
+		// The lyrics' fade counts a slow frame as 0.1 s at most and takes a third of a second of those: four frames
+		for (long frame : new long[] {250_000_000L, 1_000_000_000L}) {
+			PhotoPlan plan = new PhotoPlan();
+			plan.press(0);
+			float shown = 0;
+			for (int i = 0; plan.next(true, false, i > 0 && shown < 1, i * frame) == Step.SETTLE; i++) {
+				shown = Math.min(1, shown + 0.1f * 3);
+			}
+			assertEquals(1, shown, frame / 1_000_000 + " ms a frame");
+		}
+	}
+
+	@Test
 	void pressingAgainWhileOneIsOnItsWayStillTakesOne() {
 		PhotoPlan plan = new PhotoPlan();
 		plan.press(0);

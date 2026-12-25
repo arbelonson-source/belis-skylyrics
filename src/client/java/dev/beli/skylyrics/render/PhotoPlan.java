@@ -15,7 +15,9 @@ final class PhotoPlan {
 	static final int SETTLE = 1;
 	/** With a shader pack: packs blend each frame with the ones before it, and the hand would still show as a ghost. */
 	static final int SETTLE_SHADERS = 10;
-	/** A slow game doesn't wait for all of those, nor for lyrics still fading in: the first frame this long after the first one is the picture. */
+	/** While the lyrics fade in: their fade counts a slow frame as 0.1 s at most, so it takes this many frames in a slow game. */
+	static final int SETTLE_FADE = 4;
+	/** A slow game doesn't wait for all of those, nor long for lyrics still fading in: the first frame this long after the first one is the picture. */
 	static final long SETTLE_NS = 500_000_000L;
 	/** A press no frame could act on for this long is forgotten: a picture that late would only surprise. */
 	static final long FORGET_NS = 2_000_000_000L;
@@ -59,7 +61,8 @@ final class PhotoPlan {
 		if (settled == 0) {
 			settleStart = now;
 		}
-		if (settled >= (shaders ? SETTLE_SHADERS : SETTLE) && !fadingIn || settled >= SETTLE && now - settleStart > SETTLE_NS) {
+		if (settled >= (shaders ? SETTLE_SHADERS : SETTLE) && !fadingIn
+				|| settled >= (fadingIn ? SETTLE_FADE : SETTLE) && now - settleStart > SETTLE_NS) {
 			asked = false;
 			return Step.SHOOT;
 		}

@@ -23,7 +23,8 @@ set recordCard true
 set hideWhenPaused false
 set hideWithF1 true
 set direction FOLLOW
-bind skylyrics.photo k
+# Not K: that is Iris's own key for shaders on and off
+bind skylyrics.photo u
 set placement FLOATING
 set layout LINES
 look 0 -8
