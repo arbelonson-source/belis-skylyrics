@@ -10,6 +10,8 @@
 
 ### Changed
 
+- **An equaliser that tells the truth.** The little bars at the end of the top bar used to jump at random. SkyLyrics can't hear your music, but it knows where the song is: for songs with word times the bars now rise as each word is sung and sink until the next one, slowly over a held note. For lines without word times, and songs without timed lyrics, they are a slow wave; between lines and in breaks they lie low, and while the music is paused they rest. They never flash more than three times a second, and Minecraft's **Distortion Effects** and **Hide Lightning Flashes** calm them down. *(tested only)*
+
 ### Fixed
 
 - **A radio station can no longer freeze the song reader on a Mac.** A station that sends a very long line of spaces held it up for seconds. *(tested only)*

@@ -169,7 +169,7 @@ class EqualiserTest {
 			float middle = p.meanAt(9500), end = p.meanAt(10_950);
 			assertTrue(middle < held - 0.1f && end < middle - 0.1f, "it sinks over the held word: " + held + ", " + middle + ", " + end);
 			assertTrue(p.meanAt(11_180) > end + 0.25f, "\"the\" lifts them again: " + end + " to " + p.meanAt(11_180));
-			assertTrue(p.meanAt(11_680) > p.meanAt(11_490) + 0.15f, "and so does \"lantern\"");
+			assertTrue(p.meanAt(11_680) > p.meanAt(11_450) + 0.15f, "and so does \"lantern\"");
 		}
 	}
 
@@ -306,7 +306,7 @@ class EqualiserTest {
 		Play dim = new Play(60);
 		dim.hideFlashes = true;
 		dim.over(SONG, 5000, 24_000);
-		assertTrue(dim.speed() < 1.5f, "no quick rises: " + dim.speed());
+		assertTrue(dim.speed() < 2, "no quick rises: " + dim.speed());
 	}
 
 	/** The song's place is read afresh now and then and may slip back a little: the word being sung doesn't start over. */

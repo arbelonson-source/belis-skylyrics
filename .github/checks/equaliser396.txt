@@ -1,0 +1,83 @@
+# The top bar's equaliser (Q-G396): it rises with the sung words where the lyrics have word times, is a slow wave where
+# they don't, lies low when nobody sings, and rests while the music is paused.
+#   gh workflow run screenshots.yml --ref main -f version=1.21.11 -f mod_ref=<commit> -f script=.github/checks/equaliser396.txt -f strict_log=true
+#
+# Made-up lines. The first holds "Hold" for 3 s (8 to 11 s), then sings "the lantern high" quickly. A break at 14 s, a line
+# without word times from 18 s, a long gap from 24 s.
+# What to look for, at the right end of the bar (a slow machine moves the times a little: the "where" lines log them):
+#  1. eq-hold_00 .. _09: from just before 8 s, every 0.15 s: low bars, then up at once as "Hold" lights, then slowly sinking.
+#     eq-held: near the end of "Hold", much lower than in eq-hold_04, with "Hold" still the only word lit.
+#  2. eq-next_00 .. _07: from about 10.8 s: up again with "the", never up and down in one shot after the other.
+#  3. eq-break_00 .. _04: in the break: all bars low, nearly level, in every shot.
+#  4. eq-plain_00 .. _07: every 0.4 s in the line without word times: a wave that passes along the bars, no jumps.
+#  5. eq-paused_00 .. _03: paused inside that line: four round dots, the same in every shot, the line still there.
+#  6. eq-none_00 .. _03: a song with untimed lyrics: the slow wave.
+#  7. eq-setting: the Display tab's Equaliser row, its text whole (and in German at 320 wide: eq-setting-de).
+
+cmd weather clear
+cmd time set midnight
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+set karaoke true
+set nowPlayingHud true
+set barEqualiser true
+set hudOnlyOnChange false
+set layout LINES
+guiscale 4
+look 0 -22
+lrc [00:08.00]<00:08.00>Hold <00:11.00>the <00:11.40>lantern <00:11.80>high<00:12.60> | [00:14.00] | [00:18.00]Neon rivers over the sleeping town tonight | [00:24.00] | [00:50.00]End of the made up song
+sleep 6
+
+seek 7.7
+where
+burst eq-hold 10 150
+sleep 1.6
+where
+shot eq-held
+
+seek 10.6
+where
+burst eq-next 8 150
+sleep 2
+
+seek 15
+sleep 0.6
+where
+burst eq-break 5 300
+sleep 2
+
+seek 18.6
+where
+burst eq-plain 8 400
+sleep 4
+
+seek 19.5
+sleep 0.4
+music pause
+sleep 1.5
+where
+burst eq-paused 4 300
+sleep 2
+music play
+
+plain a made-up line | another made-up line | and a third | and a fourth
+sleep 1
+burst eq-none 4 700
+sleep 4
+
+gui 3
+search Equaliser
+sleep 2
+shot eq-setting
+close
+lang de_de
+# reloading the game's resources takes a while on a software screen
+sleep 15
+resize 1280x960
+guiscale 4
+gui 3
+search Equalizer
+sleep 2
+shot eq-setting-de
+close
+quit
