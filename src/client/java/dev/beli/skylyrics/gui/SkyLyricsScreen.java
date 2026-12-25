@@ -400,7 +400,7 @@ public final class SkyLyricsScreen extends Screen {
 				.when(() -> cfg.layout == Layout.WORLD);
 		Row rise = new Slider(Tr.t("Float up"), Tr.t("How far the words drift up, 0 keeps them still"), 0, 2, 0.05,
 				() -> cfg.worldRise, v -> cfg.worldRise = (float) v, SkyLyricsScreen::percent)
-				.when(() -> cfg.layout == Layout.WORLD);
+				.when(() -> cfg.layout == Layout.WORLD && !cfg.calmMotion);
 		Row flow = new Toggle(Tr.t("Flowing line"), Tr.t("Words read left to right instead of scattering"),
 				() -> cfg.worldFlow, v -> cfg.worldFlow = v)
 				.when(() -> cfg.layout == Layout.WORLD);
@@ -421,7 +421,7 @@ public final class SkyLyricsScreen extends Screen {
 				.when(() -> cfg.layout == Layout.WORLD);
 		Row knock = new Toggle(Tr.t("Hit to knock"), Tr.t("Hitting a word knocks it away and it springs back"),
 				() -> cfg.worldKnock, v -> cfg.worldKnock = v)
-				.when(() -> cfg.layout == Layout.WORLD);
+				.when(() -> cfg.layout == Layout.WORLD && !cfg.calmMotion);
 		Row tint = new Toggle(Tr.t("Sky tint"), Tr.t("Words take on a little of the sky colour"),
 				() -> cfg.worldTint, v -> cfg.worldTint = v)
 				.when(() -> cfg.layout == Layout.WORLD);
@@ -446,11 +446,11 @@ public final class SkyLyricsScreen extends Screen {
 				.when(() -> karaokeApplies(cfg));
 		Row grow = new Toggle(Tr.t("Bigger current word"), Tr.t("The word being sung grows a little"),
 				() -> cfg.growWord, v -> cfg.growWord = v)
-				.when(() -> flatLayout(cfg.layout) && cfg.karaoke);
+				.when(() -> flatLayout(cfg.layout) && cfg.karaoke && !cfg.calmMotion);
 		Row animation = new Segmented(Tr.t("Animation"), Tr.t("How lines come in"),
 				new String[] {Tr.t("Words"), Tr.t("Fade"), Tr.t("Rise"), Tr.t("Pop"), Tr.t("Type"), Tr.t("Slide")}, () -> cfg.animation.ordinal(),
 				i -> cfg.animation = Animation.values()[i])
-				.when(() -> cfg.layout == Layout.LINES); // the arc and World words have their own way of coming in
+				.when(() -> cfg.layout == Layout.LINES && !cfg.calmMotion); // the arc and World words have their own way of coming in
 		// World words don't come in as lines; this says how each word shows up instead
 		Row arrival = new Segmented(Tr.t("Arrival"), null,
 				new String[] {Tr.t("Pop"), Tr.t("Drop"), Tr.t("Zoom"), Tr.t("Fade"), Tr.t("Type")}, () -> cfg.worldArrival.ordinal(),
@@ -462,7 +462,7 @@ public final class SkyLyricsScreen extends Screen {
 					case FADE -> Tr.t("Each word slowly fades in");
 					case TYPE -> Tr.t("Each word's letters appear one by one, as if typed");
 				})
-				.when(() -> cfg.layout == Layout.WORLD);
+				.when(() -> cfg.layout == Layout.WORLD && !cfg.calmMotion);
 		Row leaving = new Segmented(Tr.t("Leaving"), null,
 				new String[] {Tr.t("Shrink"), Tr.t("Float"), Tr.t("Blow"), Tr.t("Sink"), Tr.t("Dissolve")}, () -> cfg.worldLeave.ordinal(),
 				i -> cfg.worldLeave = WorldLeave.values()[i])
@@ -473,7 +473,7 @@ public final class SkyLyricsScreen extends Screen {
 					case SINK -> Tr.t("Each sung word sinks down as it fades");
 					case DISSOLVE -> Tr.t("Each sung word comes apart letter by letter");
 				})
-				.when(() -> cfg.layout == Layout.WORLD);
+				.when(() -> cfg.layout == Layout.WORLD && !cfg.calmMotion);
 		Row soft = new Toggle(Tr.t("Soft edges"), Tr.t("Only a glow round the letters, no dark shadow or outline"),
 				() -> cfg.worldSoft, v -> cfg.worldSoft = v)
 				.when(() -> cfg.layout == Layout.WORLD);
@@ -482,7 +482,7 @@ public final class SkyLyricsScreen extends Screen {
 				.when(() -> cfg.layout == Layout.WORLD);
 		Row pulse = new Toggle(Tr.t("Pulse"), Tr.t("The glow flares up as each new line starts"),
 				() -> cfg.pulse, v -> cfg.pulse = v)
-				.when(() -> flatLayout(cfg.layout));
+				.when(() -> flatLayout(cfg.layout) && !cfg.calmMotion);
 		Row capitals = new Toggle(Tr.t("CAPITALS"), Tr.t("Write every lyric in capital letters"),
 				() -> cfg.uppercase, v -> cfg.uppercase = v);
 		// The World layout draws its own words and has no second line
@@ -565,11 +565,15 @@ public final class SkyLyricsScreen extends Screen {
 				})
 				.when(() -> flatLayout(cfg.layout));
 
+		// Rows that set a motion or a flash hide while it is on. It sits below none of them on this tab, so it stays under the mouse
+		Row calm = new Toggle(Tr.t("Calm motion"), Tr.t("No sway, drift, pops, flashes or shooting stars"),
+				() -> cfg.calmMotion, v -> cfg.calmMotion = v);
+
 		Row night = new Cycle(Tr.t("Night sky"), Tr.t("Shows at night with music"), skyNames(),
 				() -> cfg.sky.ordinal(), i -> cfg.sky = SkyEffect.values()[i]);
 		BooleanSupplier anySky = () -> anySkyEffect(cfg);
 		Row shootingStars = new Toggle(Tr.t("Shooting stars"), Tr.t("Now and then, more when the lyrics are busy"),
-				() -> cfg.shootingStars, v -> cfg.shootingStars = v);
+				() -> cfg.shootingStars, v -> cfg.shootingStars = v).when(() -> !cfg.calmMotion);
 		Row twinkle = new Toggle(Tr.t("Twinkling stars"), Tr.t("Soft sparkles around the lyrics"),
 				() -> cfg.twinkle, v -> cfg.twinkle = v);
 		Row skyColors = new Segmented(Tr.t("Sky colours"), null,
@@ -577,12 +581,12 @@ public final class SkyLyricsScreen extends Screen {
 				i -> cfg.skyColors = SkyColors.values()[i]).when(anySky);
 		Row skySpeed = new Segmented(Tr.t("Sky speed"), null,
 				new String[] {Tr.t("Slow"), Tr.t("Normal"), Tr.t("Fast")}, () -> cfg.skySpeed.ordinal(),
-				i -> cfg.skySpeed = SkySpeed.values()[i]).when(() -> skySpeedApplies(cfg));
+				i -> cfg.skySpeed = SkySpeed.values()[i]).when(() -> skySpeedApplies(cfg) && !cfg.calmMotion);
 		Row skyStrength = new Slider(Tr.t("Strength"), null, 0.1, 1, 0.05,
 				() -> cfg.skyStrength, v -> cfg.skyStrength = (float) v, SkyLyricsScreen::percent)
 				.when(anySky);
 		Row skyPulse = new Toggle(Tr.t("Pulse with the lyrics"), Tr.t("Brightens as each new line starts"),
-				() -> cfg.skyPulse, v -> cfg.skyPulse = v).when(anySky);
+				() -> cfg.skyPulse, v -> cfg.skyPulse = v).when(() -> anySkyEffect(cfg) && !cfg.calmMotion);
 		Row constellations = new Toggle(Tr.t("Constellations"), Tr.t("Star patterns joined by thin lines"),
 				() -> cfg.constellations, v -> cfg.constellations = v);
 		Row hat = new Cycle(Tr.t("Hat"), Tr.t("See it in third person (F5). Only you can see it"),
@@ -592,20 +596,20 @@ public final class SkyLyricsScreen extends Screen {
 						Tr.t("Propeller cap")),
 				() -> cfg.hat.ordinal(), i -> cfg.hat = Hat.values()[i]);
 		Row hatPulse = new Toggle(Tr.t("Glow with the lyrics"), Tr.t("Flares up with each new line"),
-				() -> cfg.hatPulse, v -> cfg.hatPulse = v).when(() -> cfg.hat != Hat.NONE);
+				() -> cfg.hatPulse, v -> cfg.hatPulse = v).when(() -> cfg.hat != Hat.NONE && !cfg.calmMotion);
 		Row crosshair = new Cycle(Tr.t("Crosshair"), Tr.t("Drawn in your lyrics colour"),
 				List.of(Tr.t("Normal"), Tr.t("Dot"), Tr.t("Cross"), Tr.t("Circle"), Tr.t("Corners"),
 						Tr.t("Note"), Tr.t("Heart"), Tr.t("Diamond")),
 				() -> cfg.crosshair.ordinal(), i -> cfg.crosshair = Crosshair.values()[i]);
 		Row crosshairPulse = new Toggle(Tr.t("Flash with the lyrics"), Tr.t("Brightens as each new line starts"),
-				() -> cfg.crosshairPulse, v -> cfg.crosshairPulse = v).when(() -> cfg.crosshair != Crosshair.NORMAL);
+				() -> cfg.crosshairPulse, v -> cfg.crosshairPulse = v).when(() -> cfg.crosshair != Crosshair.NORMAL && !cfg.calmMotion);
 
 		Row[] share = new LookShare(cfg, () -> minecraft.keyboardHandler.getClipboard(),
 				code -> minecraft.keyboardHandler.setClipboard(code), this::tell).rows();
 		return List.of(
 				new Card(Tr.t("Themes"), new ThemePicker(cfg), share[0], share[1]),
 				new Card(Tr.t("Colour"), mode, swatches, albumColor, twoTone, toneSwatches),
-				new Card(Tr.t("Style"), font, depth, glow, glowMode, glowSwatches, shadow, opacity, seeThrough, layer),
+				new Card(Tr.t("Style"), font, depth, glow, glowMode, glowSwatches, shadow, opacity, seeThrough, layer, calm),
 				new Card(Tr.t("Sky"), night, constellations, shootingStars, twinkle, skyColors, skySpeed, skyStrength, skyPulse),
 				new Card(Tr.t("Hat"), hat, hatPulse),
 				new Card(Tr.t("Crosshair"), crosshair, crosshairPulse));
@@ -852,7 +856,7 @@ public final class SkyLyricsScreen extends Screen {
 		Row barArt = new Toggle(Tr.t("Album cover"), Tr.t("The round album cover on the left"),
 				() -> cfg.barArt, v -> cfg.barArt = v).when(() -> cfg.nowPlayingHud);
 		Row barSpin = new Toggle(Tr.t("Spin like a record"), Tr.t("The album cover turns slowly while the song plays"),
-				() -> cfg.barSpin, v -> cfg.barSpin = v).when(() -> cfg.nowPlayingHud && cfg.barArt);
+				() -> cfg.barSpin, v -> cfg.barSpin = v).when(() -> cfg.nowPlayingHud && cfg.barArt && !cfg.calmMotion);
 		Row barEq = new Toggle(Tr.t("Equaliser"), Tr.t("Bars that move with the music"),
 				() -> cfg.barEqualiser, v -> cfg.barEqualiser = v).when(() -> cfg.nowPlayingHud);
 		Row barProgress = new Toggle(Tr.t("Song progress"), Tr.t("A line that fills up as the song plays"),

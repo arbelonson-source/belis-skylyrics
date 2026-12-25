@@ -340,6 +340,11 @@ public final class SkyLyricsConfig {
 	public float opacity = 1f;
 	/** How much glow to draw: lighter costs fewer frames. */
 	public Effects effects = Effects.AUTO;
+	/**
+	 * Everything the mod moves holds still and nothing flashes: words only fade in and out where they stand, the night sky stops
+	 * drifting. Read through {@code render/Calm}, which also follows Minecraft's own Distortion Effects and Hide Lightning Flashes.
+	 */
+	public boolean calmMotion = false;
 	public SkyEffect sky = SkyEffect.AURORA;
 	public float skyStrength = 0.7f;
 	/** Star patterns joined by thin lines in the night sky. */

@@ -483,7 +483,7 @@ public final class NowPlayingHud {
 		}
 		float k = 1 - (float) Math.exp(-dt * 12);
 		top = top < 0 ? topTarget : top + (topTarget - top) * k;
-		float y = top - (1 - easeOut(alpha)) * 10;
+		float y = top - (1 - easeOut(alpha)) * 10 * Calm.drift();
 		boxesDrawn(cfg.barPosition == BarPosition.BOTTOM
 				? TopBarLayout.barBox(g.guiWidth(), cfg.barSize, fit.pill(), clockW, fit.clock(), statsW, fit.stats(), top) : null,
 				cfg.barPosition == BarPosition.BOTTOM

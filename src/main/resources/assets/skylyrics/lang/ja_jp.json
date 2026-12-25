@@ -312,6 +312,8 @@
   "skylyrics.ui.bold": "太字",
   "skylyrics.ui.long_lines_two_arcs": "長い行を2つのアークに",
   "skylyrics.ui.a_very_long_line_bends_as_two_even_arcs": "とても長い行を、そろった2つのアークに分けて表示します",
+  "skylyrics.ui.calm_motion": "動きをおだやかに",
+  "skylyrics.ui.no_sway_drift_pops_flashes_or_shooting_stars": "揺れ、漂い、はずみ、点滅、流れ星をなくします",
   "skylyrics.ui.depth": "奥行き",
   "skylyrics.ui.a_solid_edge_that_makes_the_letters_look_3d": "文字が立体的に見える厚みのある縁を付けます",
   "skylyrics.ui.synthwave": "シンセウェーブ",

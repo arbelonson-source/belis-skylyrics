@@ -572,7 +572,7 @@ public final class SkyEffects {
 			hideSky();
 			return;
 		}
-		clock += dt * cfg.skySpeed.factor;
+		clock += dt * cfg.skySpeed.factor * Calm.drift(); // with Calm motion the sky holds still where it is
 		patternShow = patternsStep(patternShow, cfg.constellations, dt);
 		starPatterns = patternShow > 0;
 		radius = radius(mc.options.getEffectiveRenderDistance());
@@ -818,7 +818,7 @@ public final class SkyEffects {
 		}
 		// Roll against the busiest rate first, so the lyrics are only looked at on the rare frames that might launch
 		float busiest = 3 * METEOR_RATE;
-		if (free >= 0 && cfg.shootingStars && random.nextFloat() < busiest * dt
+		if (free >= 0 && cfg.shootingStars && !cfg.calmMotion && random.nextFloat() < busiest * dt
 				&& random.nextFloat() * busiest < meteorRate(lineSeconds(cfg))) {
 			launch(free);
 			meteorsAlive++;
@@ -835,6 +835,9 @@ public final class SkyEffects {
 		}
 		if (!SkyLyricsConfig.get().shootingStars) {
 			return "no meteor (shootingStars is off)";
+		}
+		if (Calm.on()) {
+			return "no meteor (calmMotion is on)";
 		}
 		launch(meteorSlot(meteorAge, meteorLife), meteorAimYaw(yawDeg), meteorAimElev(elevDeg));
 		meteorsAlive++;

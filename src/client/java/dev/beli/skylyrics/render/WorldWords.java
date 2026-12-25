@@ -3153,8 +3153,9 @@ final class WorldWords {
 			swung = false;
 			knockAt(eye, look, now);
 		}
-		// Minecraft's Distortion Effects scale the motion and Hide Lightning Flashes takes the word flashes out
+		// Minecraft's Distortion Effects scale the motion and Hide Lightning Flashes takes the word flashes out; Calm motion does both
 		float still = Calm.motion();
+		boolean settles = Calm.drift() > 0;
 		boolean noFlash = Calm.hideFlashes();
 		Card sung = null;
 		for (Card c : cards) {
@@ -3201,7 +3202,7 @@ final class WorldWords {
 			float enter = Calm.around(arrival == WorldArrival.ZOOM ? zoomIn(age) : popping && !flow ? pop(age) : 1, 1, still);
 			float replaced = i + 1 < cards.size() ? (now - cards.get(i + 1).born) / 1e9f : -1;
 			float since = c == sung || c.title ? -1 : replaced >= 0 ? replaced : c.goneAt >= 0 ? gone : -1;
-			float grow = c.size * scale * enter * settled(since)
+			float grow = c.size * scale * enter * (settles ? settled(since) : 1)
 					* (c.goneAt < 0 || leave != WorldLeave.SHRINK ? 1 : leaveSize(gone, fade, still)) * squash;
 			a *= settledAlpha(since);
 			Vector3f centre = CENTRE.set(x, y, z);

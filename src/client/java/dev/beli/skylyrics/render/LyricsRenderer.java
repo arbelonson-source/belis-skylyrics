@@ -1017,14 +1017,14 @@ public final class LyricsRenderer {
 		worldWords.glowColour(cfg.glowPick ? cfg.glowColor : -1);
 		worldWords.tone(cfg.twoTone ? cfg.toneColor : -1);
 		worldWords.nudge(cfg.worldNudge);
-		worldWords.arrival(cfg.worldArrival);
-		worldWords.leave(cfg.worldLeave);
+		worldWords.arrival(Calm.arrival(cfg.calmMotion, cfg.worldArrival));
+		worldWords.leave(Calm.leave(cfg.calmMotion, cfg.worldLeave));
 		worldWords.soft(cfg.worldSoft);
 		worldWords.big(cfg.worldBig);
 		worldWords.players(cfg.worldAvoidPlayers, cfg.worldKnock);
 		worldWords.clearMiddle(cfg.worldClearMiddle);
 		worldWords.curve(cfg.worldCurve);
-		worldWords.tune(cfg.worldWords, cfg.worldFade, cfg.worldDistance, cfg.worldTilt, cfg.worldRise, cfg.worldFlow, cfg.worldHold, cfg.uppercase, cfg.size);
+		worldWords.tune(cfg.worldWords, cfg.worldFade, cfg.worldDistance, cfg.worldTilt, cfg.worldRise * Calm.drift(), cfg.worldFlow, cfg.worldHold, cfg.uppercase, cfg.size);
 		worldWords.travel(cfg.worldGlide);
 		worldWords.notices(dev.beli.skylyrics.gui.ToastTime.multiplier());
 		worldWords.glide(camera.position(), camera.yRot(), camera.xRot(), mc.player != null
@@ -1499,9 +1499,10 @@ public final class LyricsRenderer {
 		float p = changeProgress(now - clock.changedAt(), untilNextMs(shown, index, time), ANIM_NS);
 		boolean stepForward = index == clock.previous() + 1;
 		// Lines that change places in one spot: the old romaji goes before the new one comes (a stack that moves keeps each with its line)
-		float romajiOut = romajiChange(cfg.animation, stepForward, true, p), romajiIn = romajiChange(cfg.animation, stepForward, false, p);
+		Animation animation = Calm.animation(cfg.calmMotion, cfg.animation);
+		float romajiOut = romajiChange(animation, stepForward, true, p), romajiIn = romajiChange(animation, stepForward, false, p);
 
-		switch (cfg.animation) {
+		switch (animation) {
 			case RISE -> {
 				if (stepForward) {
 					arrangement(draw, cfg, index, time, riseShift(p), visibility, 1, now);
@@ -1723,7 +1724,8 @@ public final class LyricsRenderer {
 			float highlight = Mth.clamp(1 - Math.abs(r), 0, 1);
 			float scale = Mth.lerp(highlight, SECONDARY, 1f) * (i == center ? popScale : 1);
 			int maxChars = -1;
-			if (cfg.animation == Animation.TYPEWRITER && i == center && clock.last() == center) {
+			Animation animation = Calm.animation(cfg.calmMotion, cfg.animation);
+			if (animation == Animation.TYPEWRITER && i == center && clock.last() == center) {
 				// How far the singing has got through the line (synced words only; breaks and the wait before the first line have none)
 				int letters = text.codePointCount(0, text.length());
 				float singing = i >= 0 && !shown.get(i).isBreak() && shown.synced()
@@ -1737,7 +1739,7 @@ public final class LyricsRenderer {
 				// A quick line brings its words in quicker, so they are all in before it leaves (it leaves drawn whole)
 				float lineSeconds = Float.POSITIVE_INFINITY;
 				int words = 0;
-				if (cfg.animation == Animation.WORDS) {
+				if (animation == Animation.WORDS) {
 					long until = untilNextMs(shown, i, time);
 					lineSeconds = until == Long.MAX_VALUE ? Float.POSITIVE_INFINITY : until / 1e3f + since;
 					words = draw.info(text, draw.rows(text)).words;
@@ -1747,7 +1749,7 @@ public final class LyricsRenderer {
 					// The flash follows the flash clock (at most three starts a second) and is left out when flashes are hidden
 					float flash = Calm.flashSince(Calm.hideFlashes(), clock.flashSince(now));
 					// Each word flares as it comes in, at the same pace
-					flareT = cfg.animation == Animation.WORDS ? wordsClock(flash, words, lineSeconds) : flash;
+					flareT = animation == Animation.WORDS ? wordsClock(flash, words, lineSeconds) : flash;
 				}
 			}
 			float stale = slotFade(shown, center, i, time);
@@ -2354,6 +2356,7 @@ public final class LyricsRenderer {
 				slots.add(new ArcSlot(index, arc));
 			}
 			boolean leaving = shot.leave() >= 0;
+			float drift = Calm.drift();
 			float leave = leaving ? shot.leave() : 0;
 			float alpha = visibility * cfg.opacity * (1 - leave) * shot.arrive() * (leaving ? 1 : staleFade(shown, index, time));
 			if (alpha <= 0.01f) {
@@ -2386,7 +2389,7 @@ public final class LyricsRenderer {
 			// A giant line has hundreds of rows, nearly all far outside the view: leave those out
 			float angular = (cfg.placement == Placement.SKY ? 3.4f : 2.6f) * cfg.size;
 			float reach = ArcLayout.reach(ARC_SIZE * (float) Math.tan(angular * DEG) / ROW_H);
-			canvas.push(0, -ARC_LEAVE_RISE * easeOutCubic(leave), ARC_SIZE, 0);
+			canvas.push(0, -ARC_LEAVE_RISE * drift * easeOutCubic(leave), ARC_SIZE, 0);
 			// A line of hundreds of words is many rows tall and comes out from its top row: scroll it to the words being sung
 			float sungWord = 0;
 			if (leaving) {
@@ -2435,9 +2438,9 @@ public final class LyricsRenderer {
 						continue;
 					}
 					float cx = g.wordX()[w - g.from()];
-					float y = -GLYPH_MIDDLE + (1 - e) * ARC_APPEAR_RISE;
-					// A waiting word is smaller and flat; it grows to full size and gets its depth as it's sung
-					float size = ahead > 0 ? Mth.lerp(e, NEXT_SCALE, 1) : 1;
+					float y = -GLYPH_MIDDLE + (1 - e) * ARC_APPEAR_RISE * drift;
+					// A waiting word is smaller and flat; it grows to full size and gets its depth as it's sung (with Calm motion only the depth)
+					float size = ahead > 0 && drift > 0 ? Mth.lerp(e, NEXT_SCALE, 1) : 1;
 					canvas.push(cx, 0, size, 0);
 					int count = arc.words().length;
 					word(arc.words()[w], rtl, -arc.widths()[w] / 2, y, alpha * Math.max(ahead, e),
@@ -2588,7 +2591,7 @@ public final class LyricsRenderer {
 			// The darkened sung letters go without the drop shadow; the pale ones still to come keep it
 			boolean bare = noon >= NOON_BARE && highlight > 0.5f;
 
-			boolean growing = cfg.growWord && cfg.karaoke && shown.synced() && highlight > 0.01f && sung > 0;
+			boolean growing = cfg.growWord && !cfg.calmMotion && cfg.karaoke && shown.synced() && highlight > 0.01f && sung > 0;
 
 			canvas.push(0, y, scale, 0);
 			float top = -rows.size() * ROW_H / 2;
