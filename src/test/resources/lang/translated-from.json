@@ -87,5 +87,10 @@
   "skylyrics.ui.if_spotify_shows_invalid_client_check_the_client": "If Spotify shows INVALID_CLIENT, check the Client ID and that your app has the Redirect URI above, exactly as shown",
   "skylyrics.ui.couldn_t_reach_the_lyrics_sites_keeping_these_ly": "Couldn't reach the lyrics sites. Keeping these lyrics.",
   "skylyrics.ui.latin_letters_under_japanese_korean_and_chinese": "Latin letters under Japanese, Korean and Chinese lines, if any",
-  "skylyrics.ui.your_launcher_or_the_mod_page_tells_you_about_ne": "Your launcher or the mod page tells you about new versions."
+  "skylyrics.ui.your_launcher_or_the_mod_page_tells_you_about_ne": "Your launcher or the mod page tells you about new versions.",
+  "skylyrics.ui.heard_it_already_an_arrow_key_shows_the_next_lin": "Heard it already? An arrow key shows the next line",
+  "skylyrics.ui.no_more_lines_to_come_start_the_song_over_or_wai": "No more lines to come. Start the song over, or wait for the next one",
+  "skylyrics.ui.this_song_has_too_few_timed_lines_to_tap_along_t": "This song has too few timed lines to tap along to",
+  "skylyrics.ui.this_player_doesn_t_say_how_far_into_the_song_it": "This player doesn't say how far into the song it is, so taps can't set the timing",
+  "skylyrics.ui.these_lyrics_are_more_than_5_seconds_off_they_ma": "These lyrics are more than 5 seconds off. They may be for another version of the song"
 }

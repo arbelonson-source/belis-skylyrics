@@ -89,7 +89,7 @@ public final class MediaTracker {
 	 * This song has read 0 while playing for more than {@link #ZERO_POLLS_TRUSTED} polls: the player never says where it
 	 * is, so a 0 says nothing (not even when paused) until the song changes or something else is read.
 	 */
-	private boolean noPosition;
+	private volatile boolean noPosition;
 	private @Nullable MediaSource lastSource;
 	private @Nullable Track pending;
 	private int pendingCount;
@@ -503,6 +503,14 @@ public final class MediaTracker {
 	/** Song position right now of a reading taken with {@link #snapshot()}. */
 	public long positionMs(Snapshot reading) {
 		return positionAt(reading, System.nanoTime());
+	}
+
+	/**
+	 * Whether the player says how far into the song it is. Some never do (it reads 0 for ever), and the clock then only counts
+	 * from when the song appeared: good enough to follow along, but no place to measure a timing from.
+	 */
+	public boolean knowsPosition() {
+		return !noPosition;
 	}
 
 	public Track track() {

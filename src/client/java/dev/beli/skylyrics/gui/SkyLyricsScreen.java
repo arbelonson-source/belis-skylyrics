@@ -662,6 +662,13 @@ public final class SkyLyricsScreen extends Screen {
 		Row songTiming = new Slider(Tr.t("This song"), Tr.t("Added to Timing, for this song only"), -5000, 5000, 50,
 				() -> cfg.songOffset(tracker.track()), v -> cfg.setSongOffset(tracker.track(), (int) Math.round(v)),
 				SkyLyricsScreen::seconds).when(() -> tracker.track() != Track.NONE).searchOnlyWhenShown();
+		Row tapSync = new Buttons(Tr.t("Tap to sync"), Tr.t("Tap along to put this song in time"),
+				//? if >=26.2 {
+				/*new Button(Tr.t("Start"), () -> minecraft.gui.setScreen(new TapSyncScreen(this))))
+				*///?} else {
+				new Button(Tr.t("Start"), () -> minecraft.setScreen(new TapSyncScreen(this))))
+				//?}
+				.when(() -> tracker.track() != Track.NONE).searchOnlyWhenShown();
 		Row demo = new Toggle(Tr.t("Demo song"), Tr.t("A built-in song for trying things out"),
 				() -> cfg.demoMode, v -> {
 					cfg.demoMode = v;
@@ -685,7 +692,7 @@ public final class SkyLyricsScreen extends Screen {
 
 		return List.of(
 				new Card(Tr.t("Now playing"), new NowPlayingRow(), status, library, recent, forget),
-				new Card(Tr.t("Player"), player, connection, connectionHelp, timing, songTiming, demo, plain),
+				new Card(Tr.t("Player"), player, connection, connectionHelp, timing, songTiming, tapSync, demo, plain),
 				spotifyCard());
 	}
 
