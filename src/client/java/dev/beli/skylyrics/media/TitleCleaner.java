@@ -138,6 +138,14 @@ public final class TitleCleaner {
 	/** Another recording or another singer, named after the bar. */
 	private static final Pattern OTHER_AFTER_BAR = Pattern.compile("(?i)\\b(?:remix|mix|cover|karaoke|instrumental|mashup|acapella|part|pt|vol)\\b");
 
+	/** Words after the song in those languages for another recording: {@link #OTHER_RECORDING}'s, "without a voice", "only music", a mix, played faster or slower. */
+	private static final Pattern OTHER_AFTER_SONG = Pattern.compile("(?iu)" + OTHER_RECORDING
+			+ "|(?<![\\p{L}\\p{M}])(?:микс|ميكس|מיקס|عزف)(?![\\p{L}\\p{M}])|ускорен|замедлен|بدون\\s+صوت|موسيقى\\s+فقط");
+	/** What a title that names its song twice has between its two sides: a bar (also typed as "\u2502" or "I"), a slash or a dash. */
+	private static final Pattern SIDE_GAP = Pattern.compile("\\s*([|\uFF5C\u2502])\\s*|\\s+(I)\\s+|\\s*/\\s*|\\s+[" + DASHES + "]\\s+");
+	/** A year in brackets ending a title's first side: "Song (2024) / ...", "Song [2020] | ...". */
+	private static final Pattern YEAR_END = Pattern.compile("\\s*[(\\[]\\s*\\d{4}\\s*[)\\]]$");
+
 	/**
 	 * " / THE FIRST TAKE" after the song in "Artist - Song / THE FIRST TAKE", the show's name, as are " / THE FIRST TAKE FES" and
 	 * " / THE HOME TAKE": not part of the song's name. Only after a slash: "Band - The First Take" is a song.
@@ -355,7 +363,7 @@ public final class TitleCleaner {
 			String raw = capped(title).trim();
 			Matcher again = NAME_AFTER_CLIP.matcher(raw);
 			title = again.find() && DASH.matcher(raw.substring(0, again.start())).find()
-					? raw.substring(0, again.start()) + " | " + again.group(1) : raw;
+					? raw.substring(0, again.start()) + " | " + again.group(1) : withBarAfterTag(raw);
 			title = withoutNoise(title).trim();
 			title = NOISE_TAIL.matcher(title).replaceFirst("").trim();
 			// video words in brackets or after a "|" ("Artist 'Song' (Official Video)") say a quoted song is the video's
@@ -1041,10 +1049,11 @@ public final class TitleCleaner {
 		String t = withoutNoise(capped(title));
 		t = NOISE_TAIL.matcher(t.trim()).replaceFirst("");
 		Matcher bar = LATIN_AFTER_BAR.matcher(t);
-		if (bar.find() && !NO_VOCALS.matcher(bar.group()).find() && !retimed(bar.group()) && !OTHER_AFTER_BAR.matcher(bar.group()).find()) {
+		if (bar.find() && !otherRecording(bar.group())) {
 			// "Song - הקליפ הרשמי | Name": the tag in front of the bar is at the end now
 			t = NOISE_TAIL.matcher(t.substring(0, bar.start())).replaceFirst("");
 		}
+		t = firstSide(t);
 		Matcher version = DASH_VERSION.matcher(t);
 		if (version.find() && !noVocals(version.group())) {
 			t = t.substring(0, version.start());
@@ -1056,6 +1065,87 @@ public final class TitleCleaner {
 		// after "feat", so a title like "A Feat Of Strength" does too.
 		t = GUEST_TAIL.matcher(t.trim()).replaceFirst("");
 		return t.trim();
+	}
+
+	/** Whether what a title has after its song says it is another recording, whose words or times are not the song's. */
+	private static boolean otherRecording(String after) {
+		return NO_VOCALS.matcher(after).find() || retimed(after) || OTHER_AFTER_BAR.matcher(after).find() || OTHER_AFTER_SONG.matcher(after).find();
+	}
+
+	/** A letter's side in a title that names its song twice: 1 for Latin, 2 for Hebrew, Arabic and Cyrillic, 0 for anything else. */
+	private static int side(int c) {
+		if (!Character.isLetter(c)) {
+			return 0;
+		}
+		return switch (Character.UnicodeScript.of(c)) {
+			case LATIN -> 1;
+			case HEBREW, ARABIC, CYRILLIC -> 2;
+			default -> 0;
+		};
+	}
+
+	private static boolean has(String s, int side) {
+		return s.codePoints().anyMatch(c -> side(c) == side);
+	}
+
+	/** Whether the text is "Name - Name" with letters of that side in both. */
+	private static boolean twoNames(String s, int side) {
+		Matcher dash = SPACED_DASH.matcher(s);
+		return dash.find() && has(s.substring(0, dash.start()), side) && has(s.substring(dash.end()), side);
+	}
+
+	/**
+	 * A title that names its song twice, in Latin letters and in Hebrew, Arabic or Cyrillic ones, cut to the side it starts with:
+	 * "Drama | بلقيس - دراما" is "Drama". The artist was read from that side too, and it is the one the song is released under. After a
+	 * bar the other letters are enough; after a slash or a dash it must be "Artist - Song" once more, as "Love / Любовь" may be one
+	 * name. What stands between the two after a bar ("| Official Music Video 2024 |") goes too, but nothing does when any of it
+	 * names another recording.
+	 */
+	private static String firstSide(String t) {
+		if (!has(t, 1) || !has(t, 2)) {
+			return t;
+		}
+		int firstBar = -1;
+		Matcher gap = SIDE_GAP.matcher(t);
+		while (gap.find()) {
+			String first = t.substring(0, gap.start());
+			boolean bar = gap.group(1) != null;
+			if (bar && firstBar < 0 && !first.isBlank()) {
+				firstBar = gap.start();
+			}
+			int own = has(first, 1) ? 1 : 2;
+			int other = 3 - own;
+			if (has(first, other) || !has(first, own)) {
+				continue;
+			}
+			String second = t.substring(gap.end());
+			if (second.codePoints().map(TitleCleaner::side).filter(side -> side != 0).findFirst().orElse(0) != other
+					|| other == 1 && has(second, own) || !(bar || gap.group(2) != null) && !twoNames(second, other)) {
+				continue;
+			}
+			int end = firstBar >= 0 ? firstBar : gap.start();
+			return otherRecording(t.substring(end)) ? t : NOISE_TAIL.matcher(YEAR_END.matcher(t.substring(0, end)).replaceFirst("")).replaceFirst("");
+		}
+		return t;
+	}
+
+	/**
+	 * "Artist - Song (Official Music Video) الفنان - الأغنية" with a bar after the tag, as other channels write it: without the tag nothing would
+	 * part the song's name from the second side ({@link #firstSide}).
+	 */
+	private static String withBarAfterTag(String title) {
+		Matcher tag = NOISE.matcher(title);
+		while (tag.find()) {
+			String first = title.substring(0, tag.start());
+			String second = title.substring(tag.end()).strip();
+			if (has(first, 2)) {
+				return title;
+			}
+			if (!second.isEmpty() && side(second.codePointAt(0)) == 2 && twoNames(second, 2) && DASH.matcher(first).find()) {
+				return title.substring(0, tag.end()) + " | " + second;
+			}
+		}
+		return title;
 	}
 
 	/** "(Remastered)", "[Live]", "(Radio Edit)", "(from X)" …: a version of the same song. "remix" and "part N" are not. */
