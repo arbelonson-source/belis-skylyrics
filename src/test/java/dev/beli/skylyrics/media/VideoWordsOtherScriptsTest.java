@@ -155,6 +155,11 @@ class VideoWordsOtherScriptsTest {
 		video("نصرت البدر ورعد الناصري - كشاخ المدينة ( حصريا 2024 ) Video Clip", "نصرت البدر ورعد الناصري", "كشاخ المدينة");
 		video("Navai, MONA - Есенин (текст) 2024", "Navai, MONA", "Есенин | 2024", "Есенин");
 		video("Татьяна Куртукова - Матушка (Официальный клип) Премьера 2024", "Татьяна Куртукова", "Матушка");
+		// more than one such part
+		video("איתי לוי - ניו יורק סיטי | NYC (קליפ רשמי) Itay Levi", "איתי לוי", "ניו יורק סיטי | NYC | Itay Levi", "ניו יורק סיטי");
+		video("قصي حاتم - اليوم أنت (فيديو كليب حصري) | 2020 | Qusai Hatem - Alyoum Anta (Exclusive Video Clip)", "قصي حاتم",
+				"اليوم أنت | 2020 | Qusai Hatem - Alyoum Anta", "اليوم أنت");
+		assertEquals("Песня | Name | Karaoke", TitleCleaner.forSearch("Песня | Name | Karaoke"));
 		// a guest, another recording, or no artist in front: as before
 		video("Группа - Песня (клип) feat. Guest", "Группа", "Песня feat. Guest", "Песня");
 		video("Группа - Песня (клип) Remix", "Группа", "Песня | Remix");
