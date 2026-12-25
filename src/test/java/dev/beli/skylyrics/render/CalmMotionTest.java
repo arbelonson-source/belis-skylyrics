@@ -96,6 +96,13 @@ class CalmMotionTest {
 			return most;
 		}
 
+		@Override
+		public String toString() {
+			StringBuilder out = new StringBuilder();
+			range.forEach((what, r) -> out.append('"').append(what).append("\" ").append(java.util.Arrays.toString(r)).append(' '));
+			return out.toString();
+		}
+
 		float grew() {
 			float most = 0;
 			for (float[] r : range.values()) {
@@ -182,7 +189,7 @@ class CalmMotionTest {
 			cfg.animation = animation;
 			Seen calm = lines(cfg).seen;
 			assertFalse(calm.range.isEmpty(), animation + " drew nothing");
-			assertEquals(0f, calm.moved(), 1e-4f, animation + " moved");
+			assertEquals(0f, calm.moved(), 1e-4f, animation + " moved: " + calm);
 			assertEquals(0f, calm.grew(), 1e-5f, animation + " grew");
 			cfg = flat(Layout.LINES, false);
 			cfg.animation = animation;
@@ -267,6 +274,7 @@ class CalmMotionTest {
 		words.seed(12345);
 		words.players(false, false);
 		words.nudge(false);
+		words.soft(true); // the letters only: the shadow is the same letters a little lower
 		LyricsRenderer.tuneWorld(words, cfg);
 		String first = "Neon skyline keep it spinning through the night", second = "Paper lanterns over silver water";
 		Seen seen = new Seen();
@@ -297,7 +305,6 @@ class CalmMotionTest {
 					cfg.worldArrival = arrival;
 					cfg.worldLeave = leave;
 					cfg.worldFlow = flow;
-					cfg.worldSoft = true; // the letters only: the shadow is the same letters a little lower
 					String what = arrival + ", " + leave + (flow ? ", flowing" : "");
 					Seen usual = world(cfg);
 					assertTrue(usual.moved() > 0.1f, what + " moves without the switch: " + usual.moved());
