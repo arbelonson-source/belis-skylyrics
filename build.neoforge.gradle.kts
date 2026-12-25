@@ -123,7 +123,7 @@ java {
 }
 
 tasks.withType<ProcessResources>().configureEach {
-	val props = mapOf("version" to project.version.toString(), "java" to "21", "neoforge" to project.property("deps.neoforge").toString())
+	val props = mapOf("version" to project.version.toString(), "java" to "21", "neoforge" to project.property("mod.neoforge_min").toString())
 	inputs.properties(props)
 	filesMatching("META-INF/neoforge.mods.toml") { expand(props) }
 	filesMatching("*.mixins.json") { expand(props) }

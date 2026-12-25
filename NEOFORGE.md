@@ -51,9 +51,16 @@ names, which the code already uses), the licence. No access transformers.
 ### Before a beta can go out
 
 1. The owner's go (D35).
+   Also one test game on NeoForge 21.11.42, the oldest the jar now accepts (`mod.neoforge_min`): a throwaway branch with
+   `deps.neoforge = "21.11.42"` plays it. Every game so far was on 21.11.48. By the sources nothing the mod uses differs: the same
+   mod loader (10.0.36), the same bundled libraries, and only two patched Minecraft classes changed (ServerPlayer, TooltipFlag),
+   neither of which the mod touches.
 2. A release step: release.yml neither builds nor attaches the NeoForge jar (its count of ten Fabric jars is not disturbed by
    the extra node), the store pages and the README say Fabric and Quilt only, and there are no release notes for it.
+   Its `./gradlew build` does build and test the NeoForge node, so a failure there stops the Fabric release too.
 3. Windows and macOS: the tests run there, but no NeoForge game has been played on either.
+4. A real song, and quitting the game: every test game so far played the demo song and was stopped from outside, so no lyrics
+   lookup on the internet and no normal exit have been seen on NeoForge.
 
 ### Known limits, none of which stops a beta
 
@@ -64,6 +71,8 @@ names, which the code already uses), the licence. No access transformers.
    neoforge.mods.toml and a swap proven on Windows.
 2. Attack key: `InteractionKeyMappingTriggered` also fires every tick while a block is being mined. `AttackPress` acts once per
    press, however many clicks a held key brings, so mining does not knock a World word again and again.
+   Unlike Fabric's, it stays silent while the game itself ignores the click: for half a second after a swing at nothing (not in
+   creative) and while rowing a boat, so quick second clicks at a World word do nothing then.
 3. Tests that start Minecraft's registries are picked for the loader by the words `Bootstrap.bootStrap()` in their source. A
    test that needs the loader some other way fails in `plainTest` with "There is no current FML Loader".
 4. src/neoforge is not run through Stonecutter. For more versions its code must move to where `//?` comments work.
