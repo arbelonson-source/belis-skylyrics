@@ -211,19 +211,23 @@ public final class TitleCleaner {
 	 * or a leading 0; a station plays bands called "311" or "112", so three digits are a name.
 	 */
 	private static final Pattern TRACK_NUMBER = Pattern.compile("0\\d{0,2}|\\d{1,2}");
+	/** A dash or an underscore that touches a file's number or its name: "001-Song", "01_Song", "01- Song". A digit after it makes one number: "01-02". */
+	private static final String TOUCHING = "\\s*[_" + DASHES + "]\\s*(?=[^\\s\\d_" + DASHES + "])";
 	/**
-	 * A track number in front of a song file's name: "01 - ", "3. ", or "03 " with a leading 0. Up to two digits or a leading 0,
+	 * A track number in front of a song file's name: "01 - ", "3. ", or "03 " or "03-" with a leading 0. Up to two digits or a leading 0,
 	 * as {@link #TRACK_NUMBER}: "311 - Amber" is by the band 311. A number followed by a space alone, with no leading 0, is the
-	 * title's own ("99 Balloons"), and so is a lone "0" ("0 to 100").
+	 * title's own ("99 Balloons"), and so is a lone "0" ("0 to 100"), and one a dash joins to the name ("99-Problems", "50-50").
 	 */
 	private static final Pattern FILE_TRACK_NUMBER = Pattern.compile("(?:0\\d{0,2}|\\d{1,2})(?:\\.\\s+|\\s+[" + DASHES + "]\\s+)"
-			+ "|0\\d{1,2}\\s+");
+			+ "|0\\d{1,2}" + TOUCHING + "|0\\d{1,2}\\s+");
 	/**
 	 * A multi-disc album's disc and track number in front of a song file's name: "101 - " is disc 1, track 01, and "311. " disc 3,
 	 * track 11. Only where a reader can tell the file is on such an album ({@link #fileSong(String, String, boolean)}): alone,
-	 * "311 - Amber" is by the band 311.
+	 * "311 - Amber" is by the band 311, and "100-Year Winter" is a song.
 	 */
-	private static final Pattern FILE_DISC_TRACK = Pattern.compile("[1-9]\\d{2}(?:\\.\\s+|\\s+[" + DASHES + "]\\s+)");
+	private static final Pattern FILE_DISC_TRACK = Pattern.compile("[1-9]\\d{2}(?:\\.\\s+|\\s+[" + DASHES + "]\\s+|" + TOUCHING + ")");
+	/** {@link #FILE_DISC_TRACK} with its dash touching the number or the name. */
+	private static final Pattern FILE_DISC_TRACK_TOUCHING = Pattern.compile("[1-9]\\d{2}(?!\\s+[" + DASHES + "]\\s)" + TOUCHING);
 
 	/**
 	 * The {artist, title} of a song named after its file, {@code name} being the file's name without its ending and
@@ -258,7 +262,15 @@ public final class TitleCleaner {
 	}
 
 	/**
-	 * The three digits a song file's name starts with as a disc and track number would ("101" in "101 - Song.mp3"), or null.
+	 * Whether three digits in front of a song file's name touch it ("100-Year Winter", "100-Last Song"). Only the file's folder
+	 * tells a track from a song's own name then, so a reader that doesn't know the folder leaves the name whole.
+	 */
+	static boolean touchingDiscTrack(String name) {
+		return FILE_DISC_TRACK_TOUCHING.matcher(name.strip()).lookingAt();
+	}
+
+	/**
+	 * The three digits a song file's name starts with as a disc and track number would ("101" in "101 - Song.mp3" or "101-Song.mp3"), or null.
 	 * A reader that knows the file's folder compares them with its other files' to tell a disc's numbering from a band's name.
 	 */
 	static @Nullable String discTrack(String fileName) {
