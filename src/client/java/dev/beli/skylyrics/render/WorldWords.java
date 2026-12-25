@@ -1657,8 +1657,9 @@ final class WorldWords {
 		float meant = flow ? sentence.distance : SECOND_DISTANCE, size = secondSize(meant), halfH = halfAngle(5 * size * wordScale, meant);
 		float row = 2 * halfH + SECOND_GAP / 2, tall = (rows - 1) * row + 2 * halfH, yaw, top;
 		if (flow) {
-			yaw = sentence.middle((float) Math.toDegrees(lineWidth * SIZE * wordScale * LINE_SPREAD / sentence.distance));
-			top = lineFoot(sentence, flowRows(sentence.width, sentence.distance), flowRow(sentence.distance)) + SECOND_GAP;
+			float wide = flowWide(sentence);
+			yaw = sentence.middle(wide);
+			top = lineFoot(sentence, Math.max(1, Mth.ceil(wide / (sentence.width * ROW_FILL))), flowRow(sentence.distance)) + SECOND_GAP;
 			sentence.roof = top;
 			sentence.foot = top + tall;
 		} else {
@@ -1808,10 +1809,10 @@ final class WorldWords {
 		return box;
 	}
 
-	/** How many rows the line being written takes, at most, on rows {@code width} degrees wide at {@code distance}. */
-	private int flowRows(float width, float distance) {
-		float wide = (float) Math.toDegrees(lineWidth * SIZE * wordScale * LINE_SPREAD / distance);
-		return Math.max(1, Mth.ceil(wide / (width * ROW_FILL)));
+	/** About how wide, in degrees, the line being written gets: all of it, or what was left of it when it started over. */
+	private float flowWide(Sentence line) {
+		float left = line.from <= 0 || line.from >= lineChunks.size() ? 1 : 1 - lineChunks.get(line.from)[0] / (float) lineCps.length;
+		return (float) Math.toDegrees(lineWidth * left * SIZE * wordScale * LINE_SPREAD / line.distance);
 	}
 
 	/** How deep a row of the line being written is, in degrees, at most. */
@@ -2380,6 +2381,7 @@ final class WorldWords {
 			}
 			sentence.width = width;
 			sentence.rest = wide;
+			sentence.from = Math.max(0, placing);
 		}
 		int run = placing >= 0 && placing < lineRuns.length ? lineRuns[placing] : RUN_NONE;
 		float depth = (next() * 2 - 1) * SENTENCE_DEPTH;
@@ -2817,6 +2819,8 @@ final class WorldWords {
 		/** Where along its row the first piece began, and whether that was already a new row (a line written under another one). */
 		float begin;
 		boolean under;
+		/** Which piece of the line it began with: not the first when the line started over. */
+		int from;
 		/** How many rows have been started after the first. */
 		int rows;
 		/** How many pieces have been written. */
@@ -3215,6 +3219,7 @@ final class WorldWords {
 		// who is in sight: someone walking through the words would otherwise cost 65 to 175 lookups a word, every frame.
 		// A word pushed again later in the same step waits for the next one, at most a tick later.
 		long step = Math.floorDiv(now, LOOK_STEP_NS);
+		float[] kept = nudge ? secondBox(eye) : null;
 		// Words still being sung go first, so a fading word glides out of a new one's way instead of shoving it up the sky
 		List<Card> order = nudgeOrder;
 		order.clear();
@@ -3286,6 +3291,13 @@ final class WorldWords {
 					mine[0] += move[0];
 					mine[1] += move[1];
 				}
+			}
+			if (kept != null && c.goneAt < 0 && !c.title && Math.abs(Mth.wrapDegrees(mine[0] - kept[0])) < mine[2] + kept[2]
+					&& Math.abs(mine[1] - kept[1]) < mine[3] + kept[3]) {
+				// Other words pushed it onto the line's translation, which stays readable: it goes over the top of that
+				float to = kept[1] - kept[3] - mine[3] - CLEAR_PAD;
+				c.slide = c.slide.add(0, Math.sqrt(tx * tx + tz * tz) * (Math.tan(-to * DEG) - Math.tan(-mine[1] * DEG)), 0);
+				mine[1] = to;
 			}
 			if (nudge) {
 				avoid.add(mine);

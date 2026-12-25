@@ -57,7 +57,7 @@ class LookCodeTest {
 	/** Every other setting: a code never holds it. A new setting goes here or in {@link #MAY_TRAVEL}, so that nobody forgets to choose. */
 	private static final java.util.Set<String> STAYS = java.util.Set.of(
 			"enabled", "direction", "lazyFollow", "viewLock", "worldClearMiddle", "worldAvoidPlayers", "worldKnock", "worldGlide",
-			"worldDeath", "worldTitle", "syncOffsetMs", "songOffsets", "showPlainLyrics", "showRomaji", "effects", "hat", "hatPulse",
+			"worldDeath", "worldTitle", "worldSecond", "syncOffsetMs", "songOffsets", "showPlainLyrics", "showRomaji", "effects", "hat", "hatPulse",
 			"crosshair", "crosshairPulse", "height", "distance", "seeThroughBlocks", "layer", "hideInMenus", "titleScreenLyrics",
 			"hideWhenPaused", "hideWithF1", "hideInNether", "hideInEnd", "hideUnderwater", "hideInCaves", "showUnderground",
 			"hideInMultiplayer", "nowPlayingHud", "hudOnlyOnChange", "barLyrics", "barClock", "barStats", "barPing", "barShow",

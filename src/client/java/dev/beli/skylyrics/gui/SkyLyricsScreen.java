@@ -434,7 +434,7 @@ public final class SkyLyricsScreen extends Screen {
 		Row songTitle = new Toggle(Tr.t("Song title"), Tr.t("A new song's name floats up in the sky"),
 				() -> cfg.worldTitle, v -> cfg.worldTitle = v)
 				.when(() -> cfg.layout == Layout.WORLD);
-		Row second = new Toggle(Tr.t("Translation line"), Tr.t("A line's translation, small and still under its words, if any"),
+		Row second = new Toggle(Tr.t("Translation line"), Tr.t("A line's translation, small under its words, if any"),
 				() -> cfg.worldSecond, v -> cfg.worldSecond = v)
 				.when(() -> cfg.layout == Layout.WORLD);
 

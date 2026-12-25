@@ -312,6 +312,8 @@
   "skylyrics.ui.bold": "Жирний",
   "skylyrics.ui.long_lines_two_arcs": "Довгі рядки: дві дуги",
   "skylyrics.ui.a_very_long_line_bends_as_two_even_arcs": "Дуже довгий рядок лягає двома рівними дугами",
+  "skylyrics.ui.translation_line": "Переклад",
+  "skylyrics.ui.a_line_s_translation_small_under_its_words_if_any": "Переклад рядка дрібно під словами, якщо він є",
   "skylyrics.ui.depth": "Об’єм",
   "skylyrics.ui.a_solid_edge_that_makes_the_letters_look_3d": "Щільна грань робить літери об’ємними",
   "skylyrics.ui.synthwave": "Синтвейв",

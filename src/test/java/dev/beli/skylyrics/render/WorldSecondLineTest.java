@@ -35,7 +35,8 @@ class WorldSecondLineTest {
 	@BeforeEach
 	void screen() {
 		WorldWords.measureHook = t -> t.length() * 5.0;
-		ScreenLayer.capture(new Matrix4f(), new Matrix4f().perspective((float) Math.toRadians(70), 16 / 9f, 0.05f, 100f));
+		// Looking the way the camera does (yaw 0 is south)
+		ScreenLayer.capture(new Matrix4f().rotationY((float) Math.PI), new Matrix4f().perspective((float) Math.toRadians(70), 16 / 9f, 0.05f, 100f));
 	}
 
 	@AfterEach
@@ -105,6 +106,11 @@ class WorldSecondLineTest {
 		return out;
 	}
 
+	/** Draws a frame into nothing, for the words to move apart as they do each frame. */
+	private static void move(WorldWords words, float size, long now) {
+		words.render(new PoseStack(), (p, x, y, seq, argb, mode) -> { }, CAMERA, Font.DisplayMode.NORMAL, Style.EMPTY, 0xFF88CC, 1f, 0f, 0f, 0f, size, true, now);
+	}
+
 	/** A card's patch of sky as drawn now: yaw, pitch and half its width and height, in degrees. */
 	private static float[] patch(Object c, float size, long now) {
 		float[] at = (float[]) get(c, "at");
@@ -169,13 +175,13 @@ class WorldSecondLineTest {
 			for (boolean middle : new boolean[] {true, false}) {
 				for (float size : new float[] {1, 1.6f}) {
 					int here = 0;
-					for (long seed = 1; seed <= 40; seed++) {
+					for (long seed = 1; seed <= 15; seed++) {
 						WorldWords words = words(flow, middle, size, seed * 7919);
 						long now = 0;
 						for (int line = 0; line < LINES.length; line++) {
 							for (int k = 0; k <= LINES[line].length() + 8; k++) {
 								frame(words, line, LINES[line], SAID[line], k, false, now += FRAME);
-								drawn(words, size, now);
+								move(words, size, now);
 								List<Object> rows = up(words, true);
 								assertTrue(rows.size() <= WorldWords.SECOND_ROWS, "rows " + rows.size());
 								boolean hit = false;

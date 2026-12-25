@@ -312,6 +312,8 @@
   "skylyrics.ui.bold": "Negrito",
   "skylyrics.ui.long_lines_two_arcs": "Linhas longas: dois arcos",
   "skylyrics.ui.a_very_long_line_bends_as_two_even_arcs": "Uma linha muito longa forma dois arcos uniformes",
+  "skylyrics.ui.translation_line": "Tradução",
+  "skylyrics.ui.a_line_s_translation_small_under_its_words_if_any": "A tradução, pequena sob as palavras, se houver",
   "skylyrics.ui.depth": "Relevo",
   "skylyrics.ui.a_solid_edge_that_makes_the_letters_look_3d": "Uma borda sólida que dá às letras um aspeto 3D",
   "skylyrics.ui.synthwave": "Synthwave",

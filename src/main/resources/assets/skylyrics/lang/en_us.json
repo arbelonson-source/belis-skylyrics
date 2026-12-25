@@ -312,6 +312,8 @@
   "skylyrics.ui.bold": "Bold",
   "skylyrics.ui.long_lines_two_arcs": "Long lines: two arcs",
   "skylyrics.ui.a_very_long_line_bends_as_two_even_arcs": "A very long line bends as two even arcs",
+  "skylyrics.ui.translation_line": "Translation line",
+  "skylyrics.ui.a_line_s_translation_small_under_its_words_if_any": "A line's translation, small under its words, if any",
   "skylyrics.ui.depth": "Depth",
   "skylyrics.ui.a_solid_edge_that_makes_the_letters_look_3d": "A solid edge that makes the letters look 3D",
   "skylyrics.ui.synthwave": "Synthwave",

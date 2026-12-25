@@ -46,7 +46,7 @@ class Every090SettingTest {
 	private static final Set<String> NOT_COMPARED = Set.of("songOffsets");
 
 	/** The settings that came after 0.9.0: its file can't name them. A new setting goes here. */
-	private static final Set<String> SINCE_090 = Set.of("arcSplitLong");
+	private static final Set<String> SINCE_090 = Set.of("arcSplitLong", "worldSecond");
 
 	private static String resource(String name) throws Exception {
 		try (InputStream in = Every090SettingTest.class.getResourceAsStream("/upgrade/" + name)) {
