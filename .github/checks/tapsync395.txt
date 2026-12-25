@@ -1,0 +1,198 @@
+# Tap to sync (the Music tab's row and its screen): the demo song with every line stamped 1.2 s late comes back in time.
+#   gh workflow run screenshots.yml --ref main -f version=1.21.11 -f mod_ref=<commit> -f script=.github/checks/tapsync395.txt -f strict_log=true
+#
+# The lines are the demo's own (written for this mod) with 1.2 s added, so each is "sung" 1.2 s before its stamp.
+# Before the taps the line at 24.5 s is the one before the right one; after them it is the right one, after Undo the wrong
+# one again, and after tapping once more the right one (the "where" lines below: the check fails by itself otherwise).
+#
+# What to look for:
+#  1. tapsync-row: the search finds "Tap to sync" with a Start button.
+#  2. tapsync-ask: "Tap when you hear this line:", the line in a card, three empty dots, two hints, Skip this line and Cancel.
+#  3. tapsync-one: one dot lit, another line. (The second tap is a click on the panel.)
+#  4. tapsync-done: "In time now", "This song: +1.20 s" (give or take 0.2: the taps are the script's), Undo and Done.
+#  5. tapsync-undone: "The old timing is back", "This song: 0 s", Try again and Done.
+#  6. tapsync-slider: tapped once more and closed, the Music tab's "This song" slider shows about +1.20 s.
+#  7. tapsync-skip: after a click on Skip this line: another line, still no dot lit.
+#  8. tapsync-paused: "The music is paused". tapsync-cant: why untimed lyrics can't be tapped along to.
+#  9. tapsync-de-*, tapsync-he-*: the row, the lines, "in time already" (the timing is saved by then) in German and Hebrew at GUI scale 4 in a 320x240 window: no text cut or on top of
+#     another, the hints above the buttons, Hebrew the right way round.
+
+cmd time set midnight
+cmd weather clear
+look 0 -30
+guiscale 3
+lrc [00:03.20]Lights come on above the trees | [00:07.20]Every block is glowing softly | [00:11.20]Hold the beat and follow me | [00:15.20]Up where the clouds are slowly drifting | [00:19.70] | [00:21.20]Neon skyline, can you hear it | [00:25.20]Every word is written in the stars | [00:29.20]Neon skyline, keep it spinning | [00:33.20]Sing it back to me from where you are | [00:37.70] | [00:40.20]Torches flicker down below | [00:44.20]Rivers carry all the echoes | [00:48.20]Build it up and let it go | [00:52.20]Paint the night in purple shadows
+sleep 2
+seek 23.5
+sleep 1
+where
+expect line 5 'Neon skyline, can you hear it'
+
+gui 2
+search Tap to sync
+sleep 2
+shot tapsync-row
+key enter
+sleep 1
+key enter
+sleep 2
+seek 1
+sleep 1
+shot tapsync-ask
+seek 5
+sleep 1
+key space
+expect sent key space to TapSyncScreen
+shot tapsync-one
+seek 9
+sleep 1
+click 213 100
+seek 13
+sleep 1
+key space
+sleep 2
+shot tapsync-done
+seek 23.5
+sleep 1
+where
+expect line 6 'Every word is written in the stars'
+key left
+sleep 0.5
+key enter
+sleep 1
+shot tapsync-undone
+seek 23.5
+sleep 1
+where
+expect line 5 'Neon skyline, can you hear it'
+
+# The right button is on again: Try again is one step to the left
+key left
+sleep 0.5
+key enter
+sleep 1
+seek 5
+sleep 1
+key space
+seek 9
+sleep 1
+key space
+seek 13
+sleep 1
+key space
+sleep 2
+close
+seek 23.5
+sleep 1
+where
+expect line 6 'Every word is written in the stars'
+
+gui 2
+search This song
+sleep 2
+shot tapsync-slider
+close
+
+screen dev.beli.skylyrics.gui.TapSyncScreen
+sleep 2
+seek 1
+sleep 1
+click 100 195
+sleep 1
+shot tapsync-skip
+music pause
+sleep 1
+key space
+sleep 1
+shot tapsync-paused
+music play
+sleep 1
+close
+
+plain a made-up line | another made-up line | and a third | and a fourth
+sleep 1
+screen dev.beli.skylyrics.gui.TapSyncScreen
+sleep 2
+shot tapsync-cant
+close
+
+lang de_de
+# reloading the game's resources takes a while on a software screen
+sleep 15
+resize 1280x960
+guiscale 4
+lrc [00:03.20]Lights come on above the trees | [00:07.20]Every block is glowing softly | [00:11.20]Hold the beat and follow me | [00:15.20]Up where the clouds are slowly drifting | [00:19.70] | [00:21.20]Neon skyline, can you hear it | [00:25.20]Every word is written in the stars | [00:29.20]Neon skyline, keep it spinning | [00:33.20]Sing it back to me from where you are | [00:37.70] | [00:40.20]Torches flicker down below | [00:44.20]Rivers carry all the echoes | [00:48.20]Build it up and let it go | [00:52.20]Paint the night in purple shadows
+sleep 2
+gui 2
+sleep 2
+shot tapsync-de-music
+close
+screen dev.beli.skylyrics.gui.TapSyncScreen
+sleep 2
+seek 1
+sleep 1
+shot tapsync-de-ask
+seek 5
+sleep 1
+key space
+seek 9
+sleep 1
+key space
+seek 13
+sleep 1
+key space
+sleep 2
+shot tapsync-de-already
+key left
+sleep 0.5
+key enter
+sleep 1
+seek 1
+sleep 1
+key space
+sleep 1
+shot tapsync-de-again
+close
+
+lang he_il
+# reloading the game's resources takes a while on a software screen
+sleep 15
+resize 1280x960
+guiscale 4
+lrc [00:03.20]Lights come on above the trees | [00:07.20]Every block is glowing softly | [00:11.20]Hold the beat and follow me | [00:15.20]Up where the clouds are slowly drifting | [00:19.70] | [00:21.20]Neon skyline, can you hear it | [00:25.20]Every word is written in the stars | [00:29.20]Neon skyline, keep it spinning | [00:33.20]Sing it back to me from where you are | [00:37.70] | [00:40.20]Torches flicker down below | [00:44.20]Rivers carry all the echoes | [00:48.20]Build it up and let it go | [00:52.20]Paint the night in purple shadows
+sleep 2
+gui 2
+sleep 2
+shot tapsync-he-music
+close
+screen dev.beli.skylyrics.gui.TapSyncScreen
+sleep 2
+seek 1
+sleep 1
+shot tapsync-he-ask
+seek 5
+sleep 1
+key space
+seek 9
+sleep 1
+key space
+seek 13
+sleep 1
+key space
+sleep 2
+shot tapsync-he-already
+key left
+sleep 0.5
+key enter
+sleep 1
+seek 1
+sleep 1
+key space
+sleep 1
+shot tapsync-he-again
+close
+
+lang en_us
+sleep 15
+resize 1280x720
+guiscale 3
