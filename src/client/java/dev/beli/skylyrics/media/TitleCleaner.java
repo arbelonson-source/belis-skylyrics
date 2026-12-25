@@ -67,8 +67,8 @@ public final class TitleCleaner {
 	 */
 	private static final String OTHER_RECORDING = "(?:קריוקי|פלייבק|רמיקס|קאבר|אינסטרומנטל|(?:בלי|ללא)\\s+מילים|караоке|минус|ремикс|кавер"
 			+ "|инструментал|без\\s+слов|كاريوكي|كاروكي|كايروكي|ريمكس|ريميكس|كوفر|(?:بدون|بلا)\\s+كلمات)";
-	/** A bracket with such a word for a video in it, and none for another recording. */
-	private static final String CLIP_BRACKET = "\\s*[(\\[](?![^)\\]]*" + OTHER_RECORDING + ")[^)\\]]*?" + CLIP_WORDS + "[^)\\]]*[)\\]]";
+	/** A bracket with such a word for a video in it, and none for another recording; no other bracket inside, as an open one in front is the song's. */
+	private static final String CLIP_BRACKET = "\\s*[(\\[](?![^()\\[\\]]*" + OTHER_RECORDING + ")[^()\\[\\]]*?" + CLIP_WORDS + "[^()\\[\\]]*[)\\]]";
 	/**
 	 * "Artist - Song (קליפ רשמי) Artist Song": Latin letters after the bracket are the artist or the song once more, as after a
 	 * "|"; so is a year ("(текст) 2024", "(Официальный клип) Премьера 2024"). Not a guest: "(клип) feat. X".
