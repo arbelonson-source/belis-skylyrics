@@ -853,7 +853,7 @@ public final class SkyLyricsScreen extends Screen {
 				() -> cfg.barArt, v -> cfg.barArt = v).when(() -> cfg.nowPlayingHud);
 		Row barSpin = new Toggle(Tr.t("Spin like a record"), Tr.t("The album cover turns slowly while the song plays"),
 				() -> cfg.barSpin, v -> cfg.barSpin = v).when(() -> cfg.nowPlayingHud && cfg.barArt);
-		Row barEq = new Toggle(Tr.t("Equaliser"), Tr.t("Bars that move with the music"),
+		Row barEq = new Toggle(Tr.t("Equaliser"), Tr.t("Bars that rise with sung words, or wave slowly"),
 				() -> cfg.barEqualiser, v -> cfg.barEqualiser = v).when(() -> cfg.nowPlayingHud);
 		Row barProgress = new Toggle(Tr.t("Song progress"), Tr.t("A line that fills up as the song plays"),
 				() -> cfg.barProgress, v -> cfg.barProgress = v).when(() -> cfg.nowPlayingHud);

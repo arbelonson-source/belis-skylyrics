@@ -256,6 +256,21 @@ class EqualiserTest {
 		}
 	}
 
+	/** A quick run is one swell after the other, not a rise that is cut off as its word ends and lies low until the next may come. */
+	@Test
+	void quickWordsShareARise() {
+		StringBuilder run = new StringBuilder("[00:01.00]");
+		for (int w = 0; w < 40; w++) {
+			run.append(stamp('<', 1000 + w * 90, '>')).append("la").append(w).append(' ');
+		}
+		Play p = new Play(60).over(LrcParser.parseSynced(run.toString()), 500, 1200).forget().over(LrcParser.parseSynced(run.toString()), 1200, 4500);
+		float sum = 0;
+		for (int f = 0; f < p.h.size(); f++) {
+			sum += p.mean(f);
+		}
+		assertTrue(sum / p.h.size() > 0.4f, "a quick run keeps them up: " + sum / p.h.size());
+	}
+
 	private static String stamp(char open, long ms, char close) {
 		return String.format(java.util.Locale.ROOT, "%c%02d:%05.2f%c", open, ms / 60_000, ms % 60_000 / 1000.0, close);
 	}
@@ -274,6 +289,11 @@ class EqualiserTest {
 		Play full = new Play(60).over(SONG, 7000, 13_000);
 		half.over(SONG, 7000, 13_000);
 		assertTrue(half.travel(0) < full.travel(0) * 0.7f, half.travel(0) + " of " + full.travel(0));
+		Play halfWave = new Play(60);
+		halfWave.motion = 0.5f;
+		halfWave.over(SONG, 17_000, 18_700).forget().over(SONG, 18_700, 22_900);
+		Play fullWave = new Play(60).over(SONG, 17_000, 18_700).forget().over(SONG, 18_700, 22_900);
+		assertTrue(halfWave.travel(0) < fullWave.travel(0) * 0.7f, "the wave: " + halfWave.travel(0) + " of " + fullWave.travel(0));
 		// Hide Lightning Flashes: no quick rises, word times or not
 		Play dim = new Play(60);
 		dim.hideFlashes = true;
