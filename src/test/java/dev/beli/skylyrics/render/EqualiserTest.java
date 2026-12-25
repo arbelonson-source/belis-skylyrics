@@ -169,7 +169,7 @@ class EqualiserTest {
 					assertTrue(p.mean(f) <= p.mean(f - 1) + 1e-4f, "no rise while the word is held, at " + p.ms.get(f) + " at " + fps);
 				}
 			}
-			float middle = p.meanAt(9500), end = p.meanAt(10_980);
+			float middle = p.meanAt(9500), end = p.meanAt(10_950);
 			assertTrue(middle < held - 0.1f && end < middle - 0.1f, "it sinks over the held word: " + held + ", " + middle + ", " + end);
 			assertTrue(p.meanAt(11_180) > end + 0.25f, "\"the\" lifts them again: " + end + " to " + p.meanAt(11_180));
 			assertTrue(p.meanAt(11_680) > p.meanAt(11_490) + 0.15f, "and so does \"lantern\"");
@@ -291,6 +291,9 @@ class EqualiserTest {
 		// Back over the start of "the", and on
 		p.over(SONG, 10_960, 11_300);
 		assertTrue(p.flashesASecond() <= 1, p.flashesASecond() + " rises for one word");
+		// Nor does a longer way back inside a held word lift them again without a new word
+		p.over(SONG, 13_500, 15_000).over(SONG, 8000, 10_500).forget().over(SONG, 8300, 10_900);
+		assertEquals(0, p.flashesASecond(), "rises without a word");
 	}
 
 	/** A line joined with its translation has to cut its text to count the sung letters: once a line, not once a frame. */

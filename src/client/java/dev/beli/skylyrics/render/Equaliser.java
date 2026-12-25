@@ -54,6 +54,8 @@ final class Equaliser {
 	/** The word the bars rose for last, while it lasts: when it starts and is over in the song, and how high each bar goes. */
 	private boolean onWord;
 	private long wordAt, wordEnd;
+	/** How much of the word's height is left, sinking from 1 while it is sung. */
+	private float left;
 	private final float[] peak = new float[TopBarLayout.BARS];
 	/** When (on the frames' clock) the last rise began. */
 	private long roseAt;
@@ -114,7 +116,8 @@ final class Equaliser {
 		if (onWord) {
 			swell = 0;
 			float through = Math.clamp((sungMs - wordAt) / (float) (wordEnd - wordAt), 0f, 1f);
-			float left = 1 - (1 - SUNK) * through;
+			// Only ever down: the song going back inside the word is no new word
+			left = Math.min(left, 1 - (1 - SUNK) * through);
 			float k = ease(WORD_RATE, dt);
 			for (int i = 0; i < height.length; i++) {
 				height[i] += (Calm.around(peak[i] * left, STILL, motion) - height[i]) * k;
@@ -170,6 +173,7 @@ final class Equaliser {
 		for (int i = 0; i < peak.length; i++) {
 			peak[i] = LEAST_PEAK + (1 - LEAST_PEAK) * hash01((line * 1009L + k) * 31 + i * 7919L);
 		}
+		left = 1;
 		onWord = true;
 		rose = true;
 		roseAt = now;
