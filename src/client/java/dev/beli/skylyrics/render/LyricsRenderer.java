@@ -15,7 +15,9 @@ import com.ibm.icu.lang.UCharacter;
 import com.ibm.icu.text.ArabicShaping;
 import com.ibm.icu.text.ArabicShapingException;
 import com.mojang.blaze3d.vertex.PoseStack;
-//? if >=26.1 {
+//? if neoforge {
+/*import dev.beli.skylyrics.neoforge.WorldRenderContext;
+*///?} else if >=26.1 {
 /*import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 *///?} else {
 import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;

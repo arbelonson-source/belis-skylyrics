@@ -15,7 +15,9 @@ import dev.beli.skylyrics.util.Guard;
 import java.util.Objects;
 import java.util.Random;
 import java.util.function.BiConsumer;
-//? if >=26.1 {
+//? if neoforge {
+/*import dev.beli.skylyrics.neoforge.WorldRenderContext;
+*///?} else if >=26.1 {
 /*import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 *///?} else {
 import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
