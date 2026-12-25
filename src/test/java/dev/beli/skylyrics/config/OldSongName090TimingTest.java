@@ -293,4 +293,14 @@ class OldSongName090TimingTest {
 		assertEquals("Paper Moon | " + russian, now.title());
 		findsBoth(now, "Paper Moon " + russian, "Nova Lane");
 	}
+
+	@Test
+	void aTrackNumberTouchingTheNameFindsItsOldTiming() {
+		Track now = AsRead.linux("org.mpris.MediaPlayer2.vlc", "", "", "", "file:///m/001-First%20Song.mp3");
+		assertEquals("First Song", now.title());
+		findsBoth(now, "001-First Song", "");
+		now = AsRead.windows("vlc.exe", "001-First Song.mp3", "", "");
+		assertEquals("First Song", now.title());
+		findsBoth(now, "001-First Song", "");
+	}
 }
