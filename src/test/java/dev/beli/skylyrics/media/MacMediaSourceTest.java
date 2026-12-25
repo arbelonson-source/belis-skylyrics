@@ -341,6 +341,10 @@ class MacMediaSourceTest {
 		String line = "Nova Lane" + " ".repeat(60_000) + "x";
 		org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(java.time.Duration.ofSeconds(2),
 				() -> TitleCleaner.stationStreamSplit(line, "North Wave FM"));
+		// nor when the run of spaces comes after the dash, in the song's name
+		String late = "Nova Lane - Paper" + " ".repeat(60_000) + "Moon";
+		assertEquals("Nova Lane", org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(java.time.Duration.ofSeconds(2),
+				() -> TitleCleaner.stationStreamSplit(late, "North Wave FM"))[0]);
 		// a long song name after the dash is still whole
 		String song = "Silver Docks " + "la ".repeat(100) + "end";
 		assertEquals(song, TitleCleaner.stationStreamSplit("Nova Lane - " + song, "North Wave FM")[1]);
