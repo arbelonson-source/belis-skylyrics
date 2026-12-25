@@ -17,10 +17,10 @@ public final class TapSync {
 	public static final int NEEDED = 3;
 	/** Taps agree when they lie within this of each other: a hand is off by some 0.1 s, and so are the lines' stamps. */
 	static final long AGREE_MS = 400;
-	/** After this many taps with no {@link #NEEDED} of them agreeing it gives up. */
+	/** After this many taps (the early ones too) with no {@link #NEEDED} of them agreeing it gives up. */
 	static final int MOST_TAPS = 6;
 	/** A tap this soon after another is the same one again (a finger that bounced), not the next line. */
-	static final long DOUBLE_MS = 400;
+	static final long DOUBLE_MS = 600;
 	/** A timing this close to the one the song has now is left alone: less than one press of the timing keys. */
 	static final long CLOSE_MS = 100;
 	/** What is saved is rounded to this, the step of the "This song" slider. */
@@ -53,7 +53,7 @@ public final class TapSync {
 		COUNTED,
 		/** Right after another tap: left out. */
 		DOUBLE,
-		/** Longer before the line than the lyrics can be off: left out. */
+		/** Longer before the line than the lyrics can be off, so a tap to something else: left out, and the taps start over. */
 		EARLY,
 		/** There is nothing to tap on now. */
 		NOTHING
@@ -65,6 +65,8 @@ public final class TapSync {
 	private final long most;
 	private final long[] taps = new long[MOST_TAPS];
 	private int count;
+	/** Every tap there has been, the ones left out as too early with them. */
+	private int all;
 	private int line = -1;
 	/** The line that was waited for last, so the next one is picked after it; -1 for none. */
 	private int after = -1;
@@ -104,7 +106,8 @@ public final class TapSync {
 		if (last != Long.MIN_VALUE && positionMs < last - SEEK_BACK_MS) {
 			after = -1; // the lines before are to come again
 			pick(positionMs);
-		} else if (line < 0 || positionMs > last + SEEK_ON_MS || positionMs > waitUntil(line)) {
+		} else if (line < 0 || positionMs > waitUntil(line)
+				|| positionMs > last + SEEK_ON_MS && positionMs > stamp(line) - latestOff()) {
 			pick(positionMs);
 		}
 		last = positionMs;
@@ -124,11 +127,15 @@ public final class TapSync {
 			return Tap.NOTHING;
 		}
 		long off = stamp(line) - positionMs;
-		if (off > general + most + BEYOND_MS) {
-			return Tap.EARLY;
-		}
 		tapped = true;
 		lastTap = positionMs;
+		all++;
+		if (off > general + most + BEYOND_MS) {
+			// Taps to the beat would else agree with each other: each first one that isn't too early for its line
+			count = 0;
+			settle();
+			return Tap.EARLY;
+		}
 		taps[count++] = off;
 		settle();
 		if (step == Step.WAITING) {
@@ -148,7 +155,7 @@ public final class TapSync {
 	/** Ends it when enough taps agree, or when there have been too many that don't. */
 	private void settle() {
 		if (agreed() < NEEDED) {
-			step = count == MOST_TAPS ? Step.MIXED : Step.WAITING;
+			step = all >= MOST_TAPS ? Step.MIXED : Step.WAITING;
 			return;
 		}
 		found = middle();
@@ -180,17 +187,17 @@ public final class TapSync {
 
 	/** Until where in the song line {@code i} is waited for: never longer than a timing that can be saved explains. */
 	private long waitUntil(int i) {
-		long most = stamp(i) - general + this.most + BEYOND_MS;
+		long longest = stamp(i) - general + most + BEYOND_MS;
 		if (count == 0) {
-			return most;
+			return longest;
 		}
-		return agreed() > 1 ? Math.min(most, stamp(i) - middle() + WAIT_AGREED_MS)
-				: Math.min(most, stamp(i) - Arrays.stream(taps, 0, count).min().getAsLong() + WAIT_MS);
+		return agreed() > 1 ? Math.min(longest, stamp(i) - middle() + WAIT_AGREED_MS)
+				: Math.min(longest, stamp(i) - Arrays.stream(taps, 0, count).min().getAsLong() + WAIT_MS);
 	}
 
 	/** Where in the taps, put in order, the most that agree start, and how many they are; the closest together of equals. */
 	private int[] group(long[] sorted) {
-		int from = 0, most = 0;
+		int from = 0, many = 0;
 		long spread = 0;
 		for (int i = 0; i < sorted.length; i++) {
 			int n = 1;
@@ -198,13 +205,13 @@ public final class TapSync {
 				n++;
 			}
 			long wide = sorted[i + n - 1] - sorted[i];
-			if (n > most || n == most && wide < spread) {
+			if (n > many || n == many && wide < spread) {
 				from = i;
-				most = n;
+				many = n;
 				spread = wide;
 			}
 		}
-		return new int[] {from, most};
+		return new int[] {from, many};
 	}
 
 	private long[] sorted() {

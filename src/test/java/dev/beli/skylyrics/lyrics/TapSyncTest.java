@@ -129,8 +129,8 @@ class TapSyncTest {
 	@Test
 	void tapsAllOverThePlaceChangeNothing() {
 		Listener l = play(0, 0, 0, 0L, 900L, -900L, 1_800L, -1_800L, 2_700L);
-		assertEquals(TapSync.Step.MIXED, l.sync.step());
-		assertEquals(TapSync.MOST_TAPS, l.taps.size());
+		assertEquals(TapSync.Step.MIXED, l.sync.step(), "taps " + l.taps + " on lines " + l.shown);
+		assertEquals(TapSync.MOST_TAPS, l.taps.size(), "taps " + l.taps + " on lines " + l.shown);
 		assertNotEquals(3, l.sync.agreed());
 	}
 
@@ -185,7 +185,8 @@ class TapSyncTest {
 		assertEquals(TapSync.Tap.EARLY, sync.tap(2_000));
 		assertEquals(0, sync.agreed());
 		assertEquals(0, sync.line());
-		assertEquals(TapSync.Tap.COUNTED, sync.tap(18_800), "a real tap right after counts");
+		assertEquals(TapSync.Tap.COUNTED, sync.tap(18_800), "a real tap after it counts");
+		assertEquals(1, sync.agreed());
 	}
 
 	@Test
@@ -228,6 +229,15 @@ class TapSyncTest {
 	}
 
 	@Test
+	void aLongHitchDoesNotSkipALineStillToCome() {
+		TapSync sync = new TapSync(song(10, 9_000, 4_000), 0, 0, MOST);
+		sync.at(0);
+		assertEquals(0, sync.line());
+		sync.at(4_500); // the game stood still for 4.5 s
+		assertEquals(0, sync.line(), "it is still 4.5 s off");
+	}
+
+	@Test
 	void skippingShowsTheNextLineAndCountsNothing() {
 		TapSync sync = new TapSync(song(10, 5_000, 4_000), 0, 0, MOST);
 		sync.at(0);
@@ -264,8 +274,8 @@ class TapSyncTest {
 		}
 		Lyrics lyrics = new Lyrics(lines, true, false);
 		TapSync sync = new TapSync(lyrics, 0, 0, MOST);
+		sync.at(0);
 		for (int i = 0; i < 3; i++) {
-			sync.at(i * 4_000);
 			sync.tap(lines.get(sync.line()).timeMs() + 600);
 		}
 		assertEquals(TapSync.Step.ALREADY, sync.step(), "tapped on the first word's own stamp, 0.6 s after the line's");
@@ -302,14 +312,15 @@ class TapSyncTest {
 	@Test
 	void aBeatTappedAlongToNeverChangesAnything() {
 		// Someone who taps to the beat, not to the words: no three taps agree by themselves
-		for (long beat = 430; beat <= 900; beat += 10) {
+		for (long beat = 250; beat <= 2_400; beat += 10) {
 			Lyrics lyrics = song(40, 5_000, 4_000);
 			TapSync sync = new TapSync(lyrics, 0, 0, MOST);
 			for (long p = 0; p < 160_000 && sync.step() == TapSync.Step.WAITING; p += beat) {
 				sync.at(p);
 				sync.tap(p);
 			}
-			assertEquals(TapSync.Step.MIXED, sync.step(), "a beat every " + beat + " ms");
+			assertTrue(sync.step() == TapSync.Step.MIXED || beat <= TapSync.DOUBLE_MS && sync.step() == TapSync.Step.WAITING,
+					"a beat every " + beat + " ms: " + sync.step());
 		}
 	}
 
