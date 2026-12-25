@@ -44,6 +44,9 @@ class ColonTitleTest {
 		reads("Paper Moon 3:16 (Official Video)", "Made Up Records", "Made Up Records", "Paper Moon 3:16");
 		reads("Paper Moon (Act II: Dawn)", "Made Up Records", "Made Up Records", "Paper Moon (Act II: Dawn)");
 		reads("Making of Paper Moon: Part 2", "Made Up Records", "Made Up Records", "Making of Paper Moon: Part 2"); // no video's tag: any video of the label's
+		// the colon is inside the quoted song
+		reads("Nova Lane 'Act II: Dawn' Special Clip Teaser (Official Video)", "Made Up Entertainment", "Made Up Entertainment", "Nova Lane 'Act II: Dawn' Special Clip Teaser");
+		reads("Don't Stop Band: Paper Moon (Official Video)", "Made Up Records", "Don't Stop Band", "Paper Moon"); // an apostrophe opens no quote
 		// a music site names an album, and its titles are releases
 		assertEquals("Nova Lane: Paper Moon", TitleCleaner.clean(new Track("Nova Lane: Paper Moon", "Nova Lane", "Some Album", 0, "", "firefox")).title());
 		assertEquals("Nova Lane: Paper Moon", TitleCleaner.clean(new Track("Nova Lane: Paper Moon", "Nova Lane", "", 0, "", "spotify")).title());
