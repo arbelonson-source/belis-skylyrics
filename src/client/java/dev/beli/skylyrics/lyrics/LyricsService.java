@@ -222,8 +222,12 @@ public final class LyricsService {
 	private record Waiting(long gen, Runnable start) {
 	}
 
-	/** Better lyrics to show instead of {@code shown} as soon as no line is cut short by it. */
-	private record Swap(long gen, Lyrics shown, Lyrics better, long sincePlayedNanos) {
+	/**
+	 * Better lyrics to show instead of {@code shown} as soon as no line is cut short by it. {@code fitsOwnTiming}: whether a
+	 * timing the player gives the song meanwhile (tap to sync, made on the lines on show) fits the better ones too; when not,
+	 * {@code keep} puts the saved lyrics back into the song's file.
+	 */
+	private record Swap(long gen, Lyrics shown, Lyrics better, long sincePlayedNanos, boolean fitsOwnTiming, Runnable keep) {
 	}
 
 	/** Whether the player gave this song a timing of its own (asked on the game's thread, where it changes). */
@@ -497,6 +501,15 @@ public final class LyricsService {
 				Runnable start = waiting.start;
 				waiting = null;
 				start.run();
+			}
+			// The song got its own timing after it was asked about: that was made on the lines on show, so they stay
+			if (swap != null && !swap.fitsOwnTiming && ownTiming.test(s.track)) {
+				try {
+					executor.execute(swap.keep);
+				} catch (RejectedExecutionException ignored) {
+					// shutting down
+				}
+				swap = null;
 			}
 			if (swap != null && s.lyrics.betweenLinesAt(songTimeMs) && (swap.better.betweenLinesAt(songTimeMs)
 					|| playedNanos - swap.sincePlayedNanos >= TimeUnit.MILLISECONDS.toNanos(SWAP_PATIENCE_MS))) {
@@ -875,18 +888,21 @@ public final class LyricsService {
 
 	/**
 	 * Shows what a second look at a song saved by an older version brought: between two lines ({@link #played}), since the
-	 * song has been playing for a while; at once where no play is counted.
+	 * song has been playing for a while; at once where no play is counted. {@code kept} is the saved answer as the file
+	 * would hold it had nothing better come: it goes back there when the player gives the song a timing of its own before
+	 * the better lyrics are on show and they don't fit it ({@link #fitsTiming}).
 	 */
-	private void applyBetweenLines(Track t, long gen, LrclibClient.Result result) {
+	private void applyBetweenLines(Track t, long gen, LrclibClient.Result result, Path file, CacheEntry kept) {
 		if (recheckAfterPlayMs <= 0) {
 			apply(t, gen, result);
 			return;
 		}
 		Lyrics better = parse(result, t.lengthMs());
+		boolean fitsOwnTiming = fitsTiming(true, kept, result, t);
 		beforePublish.run();
 		synchronized (fetchLock) {
 			if (generation.get() == gen && !better.sameAs(current.lyrics)) {
-				swap = new Swap(gen, current.lyrics, better, playedNanos);
+				swap = new Swap(gen, current.lyrics, better, playedNanos, fitsOwnTiming, () -> writeCache(file, kept));
 			}
 		}
 	}
@@ -909,7 +925,7 @@ public final class LyricsService {
 			}
 			if (wordTimedLines(result, t) > wordTimedLines(old.result(), t) && fitsTiming(own, old, result, t)) {
 				writeCache(file, CacheEntry.of(result));
-				applyBetweenLines(t, gen, result);
+				applyBetweenLines(t, gen, result, file, old.stamped(old.savedAt));
 			} else {
 				writeCache(file, old.stamped(old.savedAt));
 			}
@@ -969,7 +985,7 @@ public final class LyricsService {
 			// The same lyrics again (most songs) aren't applied again, which would start the shown line over
 			if (!same && found(parse(result, t.lengthMs())) && fitsTiming(own, old, result, t)) {
 				writeCache(file, CacheEntry.of(result));
-				applyBetweenLines(t, gen, result);
+				applyBetweenLines(t, gen, result, file, old.stamped(old.weak() ? System.currentTimeMillis() : old.savedAt));
 			} else {
 				// A weak answer was just asked about, so its week starts now (no second ask on the next play)
 				writeCache(file, old.stamped(old.weak() ? System.currentTimeMillis() : old.savedAt));
