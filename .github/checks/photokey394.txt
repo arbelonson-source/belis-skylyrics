@@ -1,0 +1,82 @@
+# The photo key (Q-G394): one press saves one picture without hand, HUD, chat and crosshair but with the lyrics.
+#   gh workflow run screenshots.yml --ref main -f version=1.21.11 -f mod_ref=<full commit> -f script=.github/checks/photokey394.txt -f strict_log=true
+#   and the same with -f shaderpack=complementary-reimagined
+# The key's own pictures are named by the game (2026-12-25_03.30.00.png); the photo394-* ones are the test hook's, of the
+# screen as the player sees it. Look for:
+# - photo394-before-*: hand with an item, hotbar, hearts, boss bar, chat, song bar and card, and the lyrics.
+# - the 1st to 4th dated pictures (floating Lines, sky Arc, World, sky Lines on the screen layer): the lyrics and the
+#   night sky, bright as in -before, and none of the rest, no ghost of the hand either.
+# - photo394-after-*: the same as -before, with "Saved screenshot as ..." in chat.
+# - photo394-f1: the HUD and the lyrics hidden (F1, Hide with F1 on). The 5th dated picture has the lyrics all the same.
+# - photo394-f1-after: hidden again, as before the press.
+# - the key held for 3 s saved ONE picture (the 6th), and in the inventory it saved none: six dated pictures in all.
+cmd weather clear
+cmd time set midnight
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+cmd item replace entity @p weapon.mainhand with minecraft:diamond_sword
+cmd bossbar add photo394 "A boss bar"
+cmd bossbar set photo394 players @a
+set nowPlayingHud true
+set hudOnlyOnChange false
+set recordCard true
+set hideWhenPaused false
+set hideWithF1 true
+set direction FOLLOW
+bind skylyrics.photo k
+set placement FLOATING
+set layout LINES
+look 0 -8
+seek 21
+sleep 6
+cmd say a line in chat
+sleep 1
+shot photo394-before-floating
+hold skylyrics.photo 100
+sleep 3
+shot photo394-after-floating
+set placement SKY
+set layout ARC
+look 0 -25
+seek 21
+sleep 3
+shot photo394-before-arc
+hold skylyrics.photo 100
+sleep 3
+set layout WORLD
+look 0 -5
+seek 24
+sleep 3
+shot photo394-before-world
+hold skylyrics.photo 100
+sleep 3
+set layout LINES
+set layer SCREEN
+look 0 -25
+seek 21
+sleep 3
+shot photo394-before-screen
+hold skylyrics.photo 100
+sleep 3
+shot photo394-after-screen
+set layer AUTO
+hud off
+seek 21
+sleep 2
+shot photo394-f1
+hold skylyrics.photo 100
+sleep 3
+shot photo394-f1-after
+hud on
+seek 21
+sleep 2
+hold skylyrics.photo 3000
+sleep 5
+shot photo394-held-after
+inventory
+sleep 1
+hold skylyrics.photo 100
+sleep 2
+close
+sleep 1
+shot photo394-end
