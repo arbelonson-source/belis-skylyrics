@@ -252,7 +252,7 @@ class TapSessionTest {
 
 	@Test
 	void lyricsOfAnotherRecordingAreSaidToBeSo() {
-		tapAlong(5_600, 3);
+		tapAlong(-5_600, 3);
 		assertEquals(Page.TOO_FAR, tap.page());
 		assertTrue(cfg.songOffsets.isEmpty());
 	}
