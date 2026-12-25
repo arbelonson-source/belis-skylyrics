@@ -140,6 +140,8 @@ class VideoWordsOtherScriptsTest {
 		video("فرقة وهمية - أغنية مخترعة فيديو كليب الرسمي", "فرقة وهمية", "أغنية مخترعة");
 		video("Andrey Allright - Альфонс. Премьера клипа", "Andrey Allright", "Альфонс");
 		video("Бахтавар, Ильсия Бадретдинова - Моя Татарка Премьера клипа", "Бахтавар, Ильсия Бадретдинова", "Моя Татарка");
+		// a bracket nobody closed doesn't take the song with it
+		video("להקת הדגמה - (שיר בדוי (קליפ רשמי)", "להקת הדגמה", "(שיר בדוי");
 		// the tag in front of the Latin name after the bar
 		assertEquals("אם ירצה השם", TitleCleaner.forSearch("אם ירצה השם - הקליפ הרשמי | Simche Friedman - Im Yirtzeh Hashem"));
 		assertEquals("יש לי טאטע", TitleCleaner.forSearch("יש לי טאטע הקליפ הרשמי | Ruli Dikman - Yesh Li Tatte"));
