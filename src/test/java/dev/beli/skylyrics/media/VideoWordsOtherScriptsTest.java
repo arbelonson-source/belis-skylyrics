@@ -110,6 +110,57 @@ class VideoWordsOtherScriptsTest {
 		assertEquals("שיר (קליפ רשמי)", TitleCleaner.clean(new Track("שיר (קליפ רשמי)", "זמר", "", 0, "", "spotify")).title());
 	}
 
+	/** One of these words with a year may be the song itself ("كلمات", "Премьера"), as "Madonna - Music 2000" is: only two of them are a tag. */
+	@Test
+	void aSongNamedLikeATagKeepsItsNameWithAYear() {
+		video("ماجدة الرومي - كلمات 1991", "ماجدة الرومي", "كلمات 1991");
+		video("Группа - Премьера 2024", "Группа", "Премьера 2024");
+		video("זמר בדוי - מילים 2024", "זמר בדוי", "מילים 2024");
+		video("Группа - Песня | Клип 2026", "Группа", "Песня"); // after a "|" the song has been named already
+		video("להקת הדגמה - הקליפ הרשמי 2024", "Some Uploads", "להקת הדגמה");
+	}
+
+	/** "Without words" and the like say nobody sings: the sung song's lyrics don't belong to it. */
+	@Test
+	void aTrackWithoutTheSingingKeepsItsMark() {
+		for (String tag : List.of("(בלי מילים)", "(ללא מילים)", "(אינסטרומנטלי, אודיו רשמי)", "(موسيقى بدون كلمات)", "(كاروكي مع الكلمات)", "(ريميكس - فيديو كليب)",
+				"(инструментал, видео)", "(видео без слов)")) {
+			video("Some Band - Song Name " + tag, "Some Band", "Song Name " + tag);
+		}
+		for (String other : List.of("Песня | Inst.", "Песня | Acappella", "שיר בדוי | Backing Track", "أغنية | Off Vocal")) {
+			assertEquals(other, TitleCleaner.forSearch(other), other);
+		}
+	}
+
+	/** Real titles whose tag has a sign in front of it, is longer, or is followed by the singer's name: no part of the tag is left. */
+	@Test
+	void aWholeTagGoesWithWhatJoinsItToTheSong() {
+		video("ג׳ירפות - יש לי חור בלב בצורה שלך / קליפ רשמי", "ג׳ירפות", "יש לי חור בלב בצורה שלך");
+		video("להקת הדגמה - שיר בדוי וידאו קליפ רשמי", "להקת הדגמה", "שיר בדוי");
+		video("فرقة وهمية - أغنية مخترعة فيديو كليب الرسمي", "فرقة وهمية", "أغنية مخترعة");
+		video("Andrey Allright - Альфонс. Премьера клипа", "Andrey Allright", "Альфонс");
+		video("Бахтавар, Ильсия Бадретдинова - Моя Татарка Премьера клипа", "Бахтавар, Ильсия Бадретдинова", "Моя Татарка");
+		// the tag in front of the Latin name after the bar
+		assertEquals("אם ירצה השם", TitleCleaner.forSearch("אם ירצה השם - הקליפ הרשמי | Simche Friedman - Im Yirtzeh Hashem"));
+		assertEquals("יש לי טאטע", TitleCleaner.forSearch("יש לי טאטע הקליפ הרשמי | Ruli Dikman - Yesh Li Tatte"));
+	}
+
+	/** Real titles with the singer or the song once more in Latin letters, or a year, right after the tag's bracket: as after a "|". */
+	@Test
+	void theLatinNameAfterATagIsNotLookedUp() {
+		video("חנן בן ארי - אם תרצי (קליפ רשמי) Hanan Ben Ari", "חנן בן ארי", "אם תרצי | Hanan Ben Ari", "אם תרצי");
+		video("אבי אילסון - ארץ ישראל (קליפ רשמי) Avi Ilson - Eretz Israel Official Music Video", "אבי אילסון",
+				"ארץ ישראל | Avi Ilson - Eretz Israel Official Music Video", "ארץ ישראל");
+		video("لؤي - رضا أمي (فيديو كليب 2024) Luay - Rida Emmi", "لؤي", "رضا أمي | Luay - Rida Emmi", "رضا أمي");
+		video("نصرت البدر ورعد الناصري - كشاخ المدينة ( حصريا 2024 ) Video Clip", "نصرت البدر ورعد الناصري", "كشاخ المدينة");
+		video("Navai, MONA - Есенин (текст) 2024", "Navai, MONA", "Есенин | 2024", "Есенин");
+		video("Татьяна Куртукова - Матушка (Официальный клип) Премьера 2024", "Татьяна Куртукова", "Матушка");
+		// a guest, another recording, or no artist in front: as before
+		video("Группа - Песня (клип) feat. Guest", "Группа", "Песня feat. Guest", "Песня");
+		video("Группа - Песня (клип) Remix", "Группа", "Песня | Remix");
+		video("שיר בדוי (קליפ רשמי) Made Up", "Some Uploads", "שיר בדוי Made Up");
+	}
+
 	@Test
 	void aLongTitleOfTheseWordsIsReadAtOnce() {
 		for (String word : List.of("קליפ ", "премьера ", "فيديو ", "(קליפ ", "| клипа ", "при уч. ")) {
