@@ -98,7 +98,8 @@ final class Lyricsfile {
 
 	/**
 	 * The share of the lines whose words have their own times, of those that have words to time: not a line of one word, nor
-	 * one the file knows as one phrase (a stamp and no space in it; Japanese files often time each phrase of a line).
+	 * one the file knows as one phrase (a stamp and no space in it; Japanese files often time each phrase of a line). A
+	 * translation under a line is not sung, so its words don't count.
 	 */
 	private static double timedShare(Lyrics lyrics) {
 		int lines = 0, timed = 0;
@@ -107,7 +108,7 @@ final class Lyricsfile {
 			if (line.wordStamps() > 1) {
 				lines++;
 				timed += lyrics.wordTimed(i) ? 1 : 0;
-			} else if (line.text().indexOf(' ') >= 0 || line.wordStamps() == 0 && LineBreaks.hasCjk(line.text())) {
+			} else if (line.sungText().indexOf(' ') >= 0 || line.wordStamps() == 0 && LineBreaks.hasCjk(line.sungText())) {
 				lines++;
 			}
 		}
@@ -334,7 +335,8 @@ final class Lyricsfile {
 	 * The file's lines as enhanced LRC ({@code [mm:ss.xxx]<mm:ss.xxx>word <mm:ss.xxx>word<mm:ss.xxx>}).
 	 *
 	 * @param breaks when the synced lyrics have a break, rising: each goes into the gap it falls in here, but not before the
-	 *               line in front of it is sung, so a long gap still shows as one
+	 *               line in front of it is sung, so a long gap still shows as one (also where the file holds the last word
+	 *               right up to the next line: its last word then ends at the break)
 	 */
 	private String write(long[] breaks) {
 		StringBuilder out = new StringBuilder();
@@ -346,9 +348,15 @@ final class Lyricsfile {
 				Line line = lines.get(i);
 				long end = sungEnd(line, next);
 				write(out, line, end);
-				over = end != NO_TIME ? end : Math.max(line.startMs(), line.words().isEmpty() ? 0 : line.words().getLast().startMs()) + SHORTEST_BREAK_MS;
+				long started = Math.max(line.startMs(), line.words().isEmpty() ? 0 : line.words().getLast().startMs()) + SHORTEST_BREAK_MS;
+				over = end != NO_TIME ? end : started;
 				while (b < breaks.length && breaks[b] < line.startMs()) {
 					b++;
+				}
+				// Some files end the last word where the next line starts, also over a pause: a break marked before that line
+				// ends this one, as it does in the synced lyrics' own lines, when that leaves more than a flash of it
+				if (b < breaks.length && breaks[b] < next && next - over < SHORTEST_BREAK_MS && next - started >= 2 * SHORTEST_BREAK_MS) {
+					over = started;
 				}
 			}
 			// A gap too short for one leaves the break to the next gap

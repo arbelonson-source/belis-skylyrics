@@ -523,6 +523,33 @@ class LyricsfileTest {
 		assertEquals("0 ", shown(LrcParser.parseSynced(intro)).getFirst());
 	}
 
+	/**
+	 * Some files end a line's last word where the next line starts, also over a pause: the file has no gap there, but the break
+	 * the synced lyrics mark still shows, as it does when the lines are their own.
+	 */
+	@Test
+	void aBreakStaysWhereTheFileHoldsTheLastWordUpToTheNextLine() {
+		String held = song(FILE_LINES).replace("end_ms: 20400", "end_ms: 39990");
+		Lyrics lyrics = LrcParser.parseSynced(Lyricsfile.withWordTimes(OTHER_LINES, held));
+		assertEquals(List.of("18000 till the river takes them all", "21500 ", "40000 oh oh oh"), shown(lyrics).subList(3, 6));
+		assertEquals(21500, lyrics.sungEnd(3), "the last word isn't held through the pause");
+		// A word held for a moment up to the next line is no pause: no break that would only flash by
+		String tight = song(FILE_LINES).replace("end_ms: 14500", "end_ms: 15490");
+		String synced = OTHER_LINES.replace("[00:21.50]", "[00:14.20]").replace("\n[00:51.00]", "");
+		Lyrics sung = LrcParser.parseSynced(Lyricsfile.withWordTimes(synced, tight));
+		assertEquals(8, sung.lines().size());
+		assertTrue(sung.lines().stream().noneMatch(LyricLine::isBreak));
+	}
+
+	/** A translation under each line is not sung: a line of one phrase has nothing more to time with one either. */
+	@Test
+	void aJapaneseSongWithATranslationUnderEachLine() {
+		String synced = "[00:01.00]紙の舟が\n[00:01.00]A paper boat\n[00:03.00]揺れる 夜の川\n[00:03.00]Rocking on the river\n[00:06.00]星を\n[00:06.00]The stars\n[00:08.00]数えて\n[00:08.00]Counting them";
+		Lyrics lyrics = with(synced, song("1000 紙の舟が", "3000 揺れる 夜の川", "6000 星を", "8000 数えて"));
+		assertEquals("揺れる 夜の川 / Rocking on the river", lyrics.get(1).text());
+		assertEquals("0@3000 4@3400 end 3800", stamps(lyrics.get(1)));
+	}
+
 	@Test
 	void sameWordsMayHaveMoreButNotLess() {
 		String song = "paperboatsaredriftingslowlypasttheharbourwalleverylanternturnstofollowtilltherivertakesthemallholdtherope";
