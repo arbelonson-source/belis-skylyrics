@@ -135,6 +135,9 @@ public final class TitleCleaner {
 					// with a year ("ماجدة الرومي - كلمات 1991"); after a "|" the song has mostly been named ("- Song | Клип 2026")
 					+ "|(?iu)\\s+[|\uFF5C" + DASHES + "]\\s+" + CLIP_WORDS + "(?:\\s+(?:" + CLIP_WORDS + "|песни|трека))+(?:\\s+\\d{4})?[!.]*$"
 					+ "|(?iu)\\s+[|\uFF5C]\\s+" + CLIP_WORDS + "\\s+\\d{4}[!.]*$"
+					// "Song / Artist\uFF1AMUSIC VIDEO", "Artist\u300ESong\u300F -MUSiC CLiP-"
+					+ "|(?i)(?<=\\S)\\s*[:\uFF1A]\\s*(?:" + NOISE_WORD + "(?:\\s+" + NOISE_WORD + ")+|" + NOISE_ALONE + ")$"
+					+ "|(?i)\\s+-" + NOISE_WORD + "(?:\\s+" + NOISE_WORD + ")+-$"
 					// "official clip" with no spaced dash or bar in front of it: no song's name ends so. A sign before it goes too ("Song / קליפ
 					// רשמי", "Song. Премьера клипа")
 					+ "|(?iu)(?<=\\S)\\s*[/\\\\:.\u00B7\u2022" + DASHES + "]?\\s+(?:(?:ה?(?:ווידאו|וידאו|וידיאו)\\s+)?ה?קליפ\\s+ה?רשמי"
@@ -172,6 +175,11 @@ public final class TitleCleaner {
 	private static final Pattern GUEST_TAIL = Pattern.compile(
 			"(?<=\\S)\\s+(?:(?:feat|ft)\\.\\s*|(?:ft|featuring)\\s+)\\S.*?(?=\\s+[(\\[\uFF08\uFF3B\u3010\u3014]|\\s+[" + DASHES + "]\\s|$)",
 			Pattern.CASE_INSENSITIVE);
+
+	/** A record label's channel by its name: it is never the singer. */
+	private static final Pattern LABEL_CHANNEL = Pattern.compile("(?i)\\b(?:records|recordings|entertainment|fueled by ramen)\\b");
+	/** "Band: Song", with no bracket in front of the colon. */
+	private static final Pattern BAND_COLON = Pattern.compile("([^:\uFF1A()\\[\\]\u3010\u3011]*[^\\s:\uFF1A()\\[\\]\u3010\u3011])\\s*(?::\\s|\uFF1A)\\s*(\\S.*)");
 
 	private TitleCleaner() {
 	}
@@ -433,6 +441,9 @@ public final class TitleCleaner {
 				// "Song / Artist" from a video only: a music site names an album, and its "Love / Hate" is a song's own name
 				if (quoted == null && track.album().isBlank()) {
 					quoted = slashSong(title, channel);
+				}
+				if (quoted == null && track.album().isBlank()) {
+					quoted = colonSong(title, channel, artist, videoTag);
 				}
 				if (quoted != null) {
 					artist = quoted[0];
@@ -901,6 +912,19 @@ public final class TitleCleaner {
 			return new String[] {first, unquoted(second)};
 		}
 		return secondIsChannel || !wide && hanOrKana(title) ? new String[] {second, unquoted(first)} : null;
+	}
+
+	/**
+	 * A video title "Band: Song" as {artist, song}, or null. Many a song has a colon in its own name ("Act II: Date"), so only on the
+	 * band's own channel, or for a video ({@code videoTag}) on a record label's, which can't be the singer.
+	 */
+	private static String @Nullable [] colonSong(String title, String channel, String channelName, boolean videoTag) {
+		Matcher m = BAND_COLON.matcher(title);
+		if (!m.matches() || !isChannel(m.group(1), channel, channelName) && !(videoTag && LABEL_CHANNEL.matcher(capped(channelName)).find())) {
+			return null;
+		}
+		String song = m.group(2).strip();
+		return VERSION_TAG.matcher(song).matches() || versionEnd(song) ? null : new String[] {m.group(1).strip(), unquoted(song)};
 	}
 
 	/**
