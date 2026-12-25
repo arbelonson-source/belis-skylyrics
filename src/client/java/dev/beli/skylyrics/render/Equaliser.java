@@ -21,10 +21,10 @@ import dev.beli.skylyrics.lyrics.Lyrics;
  */
 final class Equaliser {
 	/**
-	 * Words sung quicker than this share one rise, so the bars never flash more than three times a second
-	 * ({@link Calm#FLASH_GAP_NS}, rounded up to whole song milliseconds).
+	 * Rises begin at least this far apart: {@link Calm#FLASH_GAP_NS}, so the bars never flash more than three times a second,
+	 * and a little more, as one rise can show a frame or two later than another. Words sung quicker than that share a rise.
 	 */
-	private static final long SHARE_MS = Calm.FLASH_GAP_NS / 1_000_000 + 1;
+	private static final long RISE_GAP_NS = Calm.FLASH_GAP_NS + 30_000_000L, SHARE_MS = RISE_GAP_NS / 1_000_000 + 1;
 	/** A rise that starts this much after its word (after a seek, or a word that had to wait) counts its time from then. */
 	private static final long LATE_MS = 50;
 	/** The song's clock may slip back this far before a word's start without the word being over. */
@@ -151,7 +151,7 @@ final class Equaliser {
 	 * the word waits, and rises (as far as there is still something of it to come) once it may.
 	 */
 	private void rise(Lyrics song, long sungMs, long now) {
-		if (rose && !Calm.flashDue(roseAt, now)) {
+		if (rose && now - roseAt < RISE_GAP_NS) {
 			return;
 		}
 		LyricLine words = song.get(line);
