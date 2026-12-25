@@ -196,6 +196,8 @@ Lyrics without timing are spread evenly over the song, as long as **Untimed lyri
 
 ## The lyrics come too early or too late. Can I fix it?
 
+The quickest way: play the song, open the **Music** tab and press **Start** next to **Tap to sync**. It shows the line that comes next; press Space, click, or press A on a controller when you hear it. After three taps that agree, this song is in time and stays so. **Undo** puts the old timing back.
+
 Yes, and the fix is remembered for that song. See "Lyrics come early or late" in [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
 
 ## What can I change about the look?
