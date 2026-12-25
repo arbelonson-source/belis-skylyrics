@@ -90,6 +90,14 @@ public final class TitleCleaner {
 			Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 	private static final Pattern ARTIST_NOISE = Pattern.compile("(?i)(\\s*-\\s*topic|vevo|\\s+official)$");
 	/**
+	 * "The official channel" or "official page" after a singer's name in Hebrew, Arabic and Russian, as {@link #ARTIST_NOISE}'s "Official": "שם -
+	 * הערוץ הרשמי", "اسم | القناة الرسمية", "Имя (официальный канал)". Also before the name's Latin spelling. In front of a name it stays: "Официальный канал
+	 * группы ..." goes on in another case.
+	 */
+	private static final Pattern CHANNEL_NOISE = Pattern.compile("(?iu)(?<=[\\p{L}\\p{M}\\p{N}\\p{Po})\\]])\\s*(?:[(\\[|\uFF5C:\u00B7\u2022\\-\u2010\u2012\u2013\u2014]\\s*){0,3}"
+			+ "(?<![\\p{L}\\p{M}\\p{N}])(?:ה?(?:ערוץ|עמוד)\\s+ה?רשמי|(?:ال)?(?:قنا|صفح)[ةه]\\s+(?:ال)?رسمي[ةه]|официальн(?:ый\\s+канал|ая\\s+страница))"
+			+ "(?![\\p{L}\\p{M}\\p{N}])\\s*[)\\]]?\\s*");
+	/**
 	 * What a title may use for a spaced dash: a hyphen, the en and em dashes, and the look-alikes other scripts' keyboards and
 	 * uploads use (hyphen U+2010, figure dash, horizontal bar, minus sign, full-width hyphen).
 	 */
@@ -184,13 +192,14 @@ public final class TitleCleaner {
 	}
 
 	/**
-	 * The artist without a channel's "- Topic", "VEVO" or " Official" at its end. The pattern reads only the last
+	 * The artist without a channel's "- Topic", "VEVO" or " Official" at its end, nor "the official channel" in {@link #CHANNEL_NOISE}'s languages. The pattern reads only the last
 	 * {@link #MAX_TEXT} chars, but a longer credit (a charity single's dozen names) is kept whole: it is what the player
 	 * says, and a song's saved timing is keyed by it.
 	 */
 	private static String withoutArtistNoise(String artist) {
 		int head = Math.max(0, artist.length() - MAX_TEXT);
-		return (artist.substring(0, head) + ARTIST_NOISE.matcher(artist.substring(head)).replaceAll("")).trim();
+		String end = ARTIST_NOISE.matcher(artist.substring(head)).replaceAll("");
+		return (artist.substring(0, head) + CHANNEL_NOISE.matcher(end).replaceAll(" ")).trim();
 	}
 
 	/** A web stream's address (a radio station's), not a file's ("file://"), a music app's ("spotify:") or none. */
@@ -383,7 +392,7 @@ public final class TitleCleaner {
 			String channel = key(artist);
 			// On the artist's own channel "Artist - Live" is a song called "Live", not Spotify's "Song - Live" in a browser. A video
 			// names no album; a music site does, and there "Band - 2015 Remaster" by that band is the band's song called "Band"
-			boolean channelFirst = parts.length == 2 && track.album().isBlank() && !channel.isEmpty() && key(parts[0]).equals(channel);
+			boolean channelFirst = parts.length == 2 && track.album().isBlank() && isChannel(parts[0], channel, artist);
 			// A cover's singer is not the song's artist: a video only, as a music site's or a Topic channel's cover is a release
 			String[] cover = topic || !track.album().isBlank() ? null : coverSong(title, channel);
 			if (cover != null) {
@@ -400,8 +409,10 @@ public final class TitleCleaner {
 				// "《Song》 - Artist" on any channel: the marks say the first part is the song (when the second has none)
 				boolean markedFirst = track.album().isBlank() && !channelFirst && marksSong(parts[0].trim(), channel)
 						&& !marksSong(parts[1].trim(), channel);
-				boolean songFirst = markedFirst || !channel.isEmpty() && key(parts[1]).equals(channel) && !key(parts[0]).equals(channel);
-				artist = parts[songFirst ? 1 : 0].trim();
+				// "Song - Artist | Artist's Latin name": the side in front is the one the song is in too
+				String second = firstSide(parts[1].trim());
+				boolean songFirst = markedFirst || isChannel(second, channel, artist) && !isChannel(parts[0], channel, artist);
+				artist = markedFirst ? parts[1].trim() : songFirst ? second : parts[0].trim();
 				String song = unquoted(parts[songFirst ? 0 : 1].trim());
 				// a video's "Artist - 《Song》": the marks go as quotes do; a music site's release keeps the name it gives
 				title = track.album().isBlank() ? unmarked(song, channel) : song;
@@ -971,6 +982,25 @@ public final class TitleCleaner {
 			}
 		}
 		return false;
+	}
+
+	/**
+	 * Whether a title's part is the channel's name: the same {@link #key}, or on a channel named in Latin letters and in Hebrew, Arabic or
+	 * Cyrillic ones ("بلقيس | Balqees") the name in either.
+	 */
+	private static boolean isChannel(String part, String channel, String channelName) {
+		String k = key(part);
+		if (channel.isEmpty() || k.equals(channel)) {
+			return !channel.isEmpty();
+		}
+		return !k.isEmpty() && has(channelName, 1) && has(channelName, 2) && (k.equals(sideKey(channelName, 1)) || k.equals(sideKey(channelName, 2)));
+	}
+
+	/** The {@link #key} of a name without its letters of the other side. */
+	private static String sideKey(String name, int side) {
+		StringBuilder own = new StringBuilder();
+		capped(name).codePoints().filter(c -> side(c) == 0 || side(c) == side).forEach(own::appendCodePoint);
+		return key(own.toString());
 	}
 
 	/** Whether the channel's {@link #key} is the part's, or one holds the other ("Ayase / YOASOBI" holds "YOASOBI"). */
