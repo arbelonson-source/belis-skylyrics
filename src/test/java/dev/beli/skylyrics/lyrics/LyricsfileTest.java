@@ -516,6 +516,16 @@ class LyricsfileTest {
 		assertEquals(List.of("15500 灯りはみんなついてゆく / Akari wa minna tsuite yuku", "15700 ああ"), shown(lyrics).subList(2, 4));
 	}
 
+	/** A line spelled a little differently in the file: its second row stays there, and doesn't go to a verse a minute later that starts alike. */
+	@Test
+	void theSecondRowNeverGoesToAnotherPartOfTheSong() {
+		String[] lines = java.util.Arrays.copyOf(JAPANESE_FILE, 7);
+		lines[6] = "95000 無くした 夢も 抱いて";
+		String synced = JAPANESE_AND_LATIN.replace("失くした", "無くした") + "\n[01:35.10]無くした夢も抱いて\n[01:35.10]Nakushita yume mo daite";
+		Lyrics lyrics = LrcParser.parseSynced(Lyricsfile.withWordTimes(synced, song(lines).replace(" '\n", "'\n")));
+		assertEquals(List.of("33500 失くした光の数だけ / Nakushita hikari no kazu dake", "95000 無くした夢も抱いて / Nakushita yume mo daite"), shown(lyrics).subList(6, 8));
+	}
+
 	/** With parts missing or other words in the sung rows the lines stay as they are, whatever the second rows say. */
 	@Test
 	void aSecondLanguageDoesNotHideThatWordsAreMissing() {

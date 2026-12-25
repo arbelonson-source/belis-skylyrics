@@ -285,10 +285,12 @@ final class Lyricsfile {
 
 	/** How many letters of a line are enough to find it by in the file, whose lines may start and end elsewhere. */
 	private static final int START_LETTERS = 4;
+	/** How much further away than the nearest line one with the same words may start: past that it is another part of the song. */
+	private static final long SAME_PART_MS = 5_000;
 
 	/**
 	 * The second rows of {@code shown} (a translation, say), by the file's line each belongs to: the nearest that has the
-	 * start of its sung row's words, else the nearest. Two that come to one line are put one after the other.
+	 * start of its sung row's words, else (or when that is in another part of the song) the nearest. Two that come to one line are put one after the other.
 	 */
 	private Map<Integer, String> secondRows(Lyrics shown) {
 		List<String> mine = lines.stream().map(l -> letters(l.allWords())).toList();
@@ -302,7 +304,7 @@ final class Lyricsfile {
 			int best = -1;
 			long bestApart = 0;
 			for (int i = 0; i < mine.size(); i++) {
-				long apart = Math.abs(lines.get(i).startMs() - line.timeMs()) + (mine.get(i).contains(start) ? 0 : MAX_MS);
+				long apart = Math.abs(lines.get(i).startMs() - line.timeMs()) + (mine.get(i).contains(start) ? 0 : SAME_PART_MS);
 				if (best < 0 || apart < bestApart) {
 					best = i;
 					bestApart = apart;
