@@ -1,0 +1,59 @@
+# Arc, "Long lines: two arcs" (arcSplitLong) at Size 2, and with a translation that is longer or shorter than its line. Made-up lines only.
+# Run: gh workflow run screenshots.yml --ref main -f version=1.21.11 -f mod_ref=<branch or commit> -f script=.github/checks/arcsplit-size.txt -f strict_log=true
+#   (and once with -f version=26.4)
+# 1 (size1-on, size2-off, size2-on, size2-he-on): a long line whose commas sit in uneven places. On: every word has one size, at Size 2
+#   clearly bigger than at Size 1 (before 5c65edf3 such a comma could shrink all words to about half), nothing past the screen's edges.
+# 2 (longer-off, longer-on, shorter-on): "line / translation". On: the original is alone on the upper arc and the translation
+#   on the lower one; the translation's first word doesn't hang at the end of the upper arc.
+# 3 (size3-on): Size 3, the biggest: still inside the screen, words not tiny.
+
+cmd weather clear
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+cmd time set midnight
+set placement SKY
+set showRomaji false
+set showPrevious false
+set showNext false
+set layout ARC
+set arcSplitLong true
+set size 1
+look 0 -15
+sleep 6
+fastlines 8000 Before the morning came, I set a little paper boat on the water in a quiet street and the face you made when you laughed, is one I still remember now | לפני שהבוקר הגיע, הנחתי סירת נייר קטנה על המים ברחוב שקט ואת הפנים שלך כשצחקת, אני זוכר גם היום | the end
+music pause
+
+# 1: Size 1 and 2
+seek 7.8
+sleep 5
+shot size1-on
+set size 2
+sleep 3
+shot size2-on
+set arcSplitLong false
+sleep 2
+shot size2-off
+set arcSplitLong true
+seek 15.8
+sleep 5
+shot size2-he-on
+
+# 3: Size 3
+seek 7.8
+set size 3
+sleep 5
+shot size3-on
+set size 1
+
+# 2: a translation longer, then shorter than its line
+set arcSplitLong false
+lrc [00:08.00]All of the paper lanterns drift on the river | [00:08.00]Todas las linternas de papel cruzan flotando despacio sobre el río durante la noche | [00:16.00]All of the little paper lanterns drift slowly along the river in the quiet night | [00:16.00]Las linternas cruzan el río en la noche | [00:24.00]End of the made up song
+seek 15.8
+sleep 5
+shot longer-off
+set arcSplitLong true
+sleep 2
+shot longer-on
+seek 23.8
+sleep 5
+shot shorter-on
