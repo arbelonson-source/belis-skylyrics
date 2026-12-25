@@ -165,7 +165,7 @@
   "skylyrics.ui.nothing_was_changed": "아무것도 바뀌지 않았습니다",
   "skylyrics.ui.these_lyrics_are_more_than_5_seconds_off_they_ma": "이 가사는 5초 넘게 어긋납니다. 다른 버전의 가사일 수 있습니다",
   "skylyrics.ui.the_old_timing_is_back": "이전 싱크로 되돌렸습니다",
-  "skylyrics.ui.undo": "실행 취소",
+  "skylyrics.ui.undo": "되돌리기",
   "skylyrics.ui.demo_song": "데모 곡",
   "skylyrics.ui.a_built_in_song_for_trying_things_out": "시험해 보기 위한 내장 곡",
   "skylyrics.ui.untimed_lyrics": "싱크 없는 가사",
