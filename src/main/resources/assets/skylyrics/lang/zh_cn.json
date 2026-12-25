@@ -147,7 +147,7 @@
   "skylyrics.ui.this_song": "这首歌",
   "skylyrics.ui.added_to_timing_for_this_song_only": "仅为这首歌加入时间偏移",
   "skylyrics.ui.tap_to_sync": "听歌校准",
-  "skylyrics.ui.tap_along_to_a_few_lines_to_put_this_song_in_tim": "听到几行歌词时按一下，就能对准这首歌",
+  "skylyrics.ui.tap_along_to_put_this_song_in_time": "边听边按，对准这首歌",
   "skylyrics.ui.start": "开始",
   "skylyrics.ui.tap_when_you_hear_this_line": "听到这一行时按一下：",
   "skylyrics.ui.press_space_click_or_press_a_on_a_controller": "按空格键、点击鼠标或按手柄 A 键",

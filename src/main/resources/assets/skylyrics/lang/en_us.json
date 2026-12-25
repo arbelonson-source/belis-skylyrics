@@ -147,7 +147,7 @@
   "skylyrics.ui.this_song": "This song",
   "skylyrics.ui.added_to_timing_for_this_song_only": "Added to Timing, for this song only",
   "skylyrics.ui.tap_to_sync": "Tap to sync",
-  "skylyrics.ui.tap_along_to_a_few_lines_to_put_this_song_in_tim": "Tap along to a few lines to put this song in time",
+  "skylyrics.ui.tap_along_to_put_this_song_in_time": "Tap along to put this song in time",
   "skylyrics.ui.start": "Start",
   "skylyrics.ui.tap_when_you_hear_this_line": "Tap when you hear this line:",
   "skylyrics.ui.press_space_click_or_press_a_on_a_controller": "Press Space, click, or press A on a controller",

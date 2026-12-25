@@ -657,7 +657,7 @@ public final class SkyLyricsScreen extends Screen {
 		Row songTiming = new Slider(Tr.t("This song"), Tr.t("Added to Timing, for this song only"), -5000, 5000, 50,
 				() -> cfg.songOffset(tracker.track()), v -> cfg.setSongOffset(tracker.track(), (int) Math.round(v)),
 				SkyLyricsScreen::seconds).when(() -> tracker.track() != Track.NONE).searchOnlyWhenShown();
-		Row tapSync = new Buttons(Tr.t("Tap to sync"), Tr.t("Tap along to a few lines to put this song in time"),
+		Row tapSync = new Buttons(Tr.t("Tap to sync"), Tr.t("Tap along to put this song in time"),
 				//? if >=26.2 {
 				/*new Button(Tr.t("Start"), () -> minecraft.gui.setScreen(new TapSyncScreen(this))))
 				*///?} else {

@@ -146,7 +146,7 @@
   "skylyrics.ui.this_song": "Esta canción",
   "skylyrics.ui.added_to_timing_for_this_song_only": "Se suma a Sincronización, solo para esta canción",
   "skylyrics.ui.tap_to_sync": "Sincronizar al oído",
-  "skylyrics.ui.tap_along_to_a_few_lines_to_put_this_song_in_tim": "Marca unas líneas al oírlas para sincronizar esta canción",
+  "skylyrics.ui.tap_along_to_put_this_song_in_time": "Ajusta esta canción mientras suena",
   "skylyrics.ui.start": "Empezar",
   "skylyrics.ui.tap_when_you_hear_this_line": "Marca cuando oigas esta línea:",
   "skylyrics.ui.press_space_click_or_press_a_on_a_controller": "Pulsa Espacio, haz clic o pulsa A en un mando",

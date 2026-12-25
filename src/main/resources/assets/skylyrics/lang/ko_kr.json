@@ -147,7 +147,7 @@
   "skylyrics.ui.this_song": "이 곡",
   "skylyrics.ui.added_to_timing_for_this_song_only": "이 곡에만 싱크에 더해집니다",
   "skylyrics.ui.tap_to_sync": "탭으로 싱크 맞추기",
-  "skylyrics.ui.tap_along_to_a_few_lines_to_put_this_song_in_tim": "몇 줄을 들으며 탭하면 이 곡의 싱크가 맞춰집니다",
+  "skylyrics.ui.tap_along_to_put_this_song_in_time": "들으며 눌러서 싱크를 맞춥니다",
   "skylyrics.ui.start": "시작",
   "skylyrics.ui.tap_when_you_hear_this_line": "이 줄이 들리면 누르세요:",
   "skylyrics.ui.press_space_click_or_press_a_on_a_controller": "스페이스바, 클릭 또는 컨트롤러의 A",

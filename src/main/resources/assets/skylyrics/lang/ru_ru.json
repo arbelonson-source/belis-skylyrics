@@ -147,7 +147,7 @@
   "skylyrics.ui.this_song": "Эта песня",
   "skylyrics.ui.added_to_timing_for_this_song_only": "Только для этой песни, сверх общей",
   "skylyrics.ui.tap_to_sync": "Синхронизация на слух",
-  "skylyrics.ui.tap_along_to_a_few_lines_to_put_this_song_in_tim": "Отметьте на слух несколько строк, и песня совпадёт с текстом",
+  "skylyrics.ui.tap_along_to_put_this_song_in_time": "Настройте песню, пока она играет",
   "skylyrics.ui.start": "Начать",
   "skylyrics.ui.tap_when_you_hear_this_line": "Нажмите, когда услышите эту строку:",
   "skylyrics.ui.press_space_click_or_press_a_on_a_controller": "Пробел, щелчок мыши или A на геймпаде",

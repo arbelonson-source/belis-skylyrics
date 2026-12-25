@@ -147,7 +147,7 @@
   "skylyrics.ui.this_song": "Cette chanson",
   "skylyrics.ui.added_to_timing_for_this_song_only": "En plus de « Synchro », pour cette chanson seulement",
   "skylyrics.ui.tap_to_sync": "Synchro au clic",
-  "skylyrics.ui.tap_along_to_a_few_lines_to_put_this_song_in_tim": "Marquez quelques lignes en écoutant pour caler cette chanson",
+  "skylyrics.ui.tap_along_to_put_this_song_in_time": "Calez cette chanson en l'écoutant",
   "skylyrics.ui.start": "Démarrer",
   "skylyrics.ui.tap_when_you_hear_this_line": "Appuyez quand vous entendez cette ligne :",
   "skylyrics.ui.press_space_click_or_press_a_on_a_controller": "Espace, clic ou A sur une manette",
