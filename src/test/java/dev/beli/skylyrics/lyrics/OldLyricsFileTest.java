@@ -62,7 +62,7 @@ class OldLyricsFileTest {
 			// asked once more, the same lyrics: the file is kept, now stamped as checked
 			waitFor(() -> {
 				try {
-					return Files.readString(file).contains("\"v\":3");
+					return Files.readString(file).contains("\"v\":4");
 				} catch (Exception e) {
 					return false;
 				}

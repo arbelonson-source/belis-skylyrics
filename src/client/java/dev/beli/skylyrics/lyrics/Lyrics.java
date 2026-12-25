@@ -95,6 +95,19 @@ public final class Lyrics {
 		return line == null || line.isBreak() || timeMs > lineEnd(i) + STALE_MS ? -1 : i;
 	}
 
+	/** Lines show this long before they are sung ({@link dev.beli.skylyrics.render.LyricsRenderer#LEAD_MS}). */
+	private static final long SHOWN_EARLY_MS = dev.beli.skylyrics.render.LyricsRenderer.LEAD_MS;
+
+	/**
+	 * Whether other lyrics can take over without cutting a word short, for lyrics shown at {@code timeMs}: no line is on, the
+	 * one on show has only just come up and isn't sung yet, or it is sung to its end.
+	 */
+	boolean betweenLinesAt(long timeMs) {
+		int i = indexAt(timeMs);
+		LyricLine line = get(i);
+		return line == null || line.isBreak() || timeMs - line.timeMs() <= SHOWN_EARLY_MS || timeMs - SHOWN_EARLY_MS >= sungEnd(i);
+	}
+
 	/** The first line with words that comes after the time {@code timeMs} (or the line sung then), or null when none does. */
 	public LyricLine nextLineAfter(long timeMs) {
 		for (int i = indexAt(timeMs) + 1; i < lines.size(); i++) {

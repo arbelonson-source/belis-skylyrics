@@ -146,10 +146,11 @@ class RomajiCacheTest {
 	void anOldFileThatIsNotNeteasesIsNeverAskedForRomaji() throws Exception {
 		saveOld(false);
 		AtomicInteger asks = new AtomicInteger();
-		LyricsService s = play(t -> {
+		// LRCLIB itself is asked once, for its word times
+		LyricsService s = play(new FallbackSource(t -> LrclibClient.Result.NOT_FOUND, t -> {
 			asks.incrementAndGet();
 			return neteaseWith(ROMAJI);
-		}, true);
+		}), true);
 		drain(s);
 		assertEquals(0, asks.get(), "an LRCLIB answer has no romaji to ask for");
 	}

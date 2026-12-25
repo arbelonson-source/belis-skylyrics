@@ -345,8 +345,8 @@ class LyricsServiceTest {
 			file = files.filter(f -> f.toString().endsWith(".json")).findFirst().orElseThrow();
 		}
 		String json = Files.readString(file);
-		assertTrue(json.contains(",\"v\":3"), json);
-		Files.writeString(file, json.replace(",\"v\":3", versionText));
+		assertTrue(json.contains(",\"v\":4"), json);
+		Files.writeString(file, json.replace(",\"v\":4", versionText));
 		service.shutdown();
 		return file;
 	}
@@ -362,7 +362,7 @@ class LyricsServiceTest {
 		service.load(OLD_SONG);
 		waitFor(() -> service.state() == LyricsService.State.READY);
 		try (var files = Files.list(cache)) {
-			assertTrue(Files.readString(files.filter(f -> f.toString().endsWith(".json")).findFirst().orElseThrow()).contains("\"v\":3"));
+			assertTrue(Files.readString(files.filter(f -> f.toString().endsWith(".json")).findFirst().orElseThrow()).contains("\"v\":4"));
 		}
 	}
 
@@ -379,7 +379,7 @@ class LyricsServiceTest {
 		waitFor(() -> service.lyrics().lines().get(0).text().contains("Main version"));
 		assertEquals(1, asks.get());
 		assertTrue(Files.readString(file).contains("Main version"));
-		assertTrue(Files.readString(file).contains("\"v\":3"));
+		assertTrue(Files.readString(file).contains("\"v\":4"));
 	}
 
 	@Test
@@ -414,7 +414,7 @@ class LyricsServiceTest {
 		waitFor(() -> service.state() == LyricsService.State.READY && !service.lyrics().isEmpty());
 		assertTrue(service.lyrics().lines().get(0).text().contains("Main version"));
 		waitFor(() -> readFile(file).contains("Main version"));
-		assertTrue(readFile(file).contains("\"v\":3"));
+		assertTrue(readFile(file).contains("\"v\":4"));
 	}
 
 	@Test
@@ -611,7 +611,7 @@ class LyricsServiceTest {
 		assertEquals(1, asks.get());
 		assertTrue(savedAt(file) > System.currentTimeMillis() - 60_000, "its week starts now");
 		assertTrue(readFile(file).contains("\"backup\":true"), "still the backup's lyrics");
-		assertTrue(readFile(file).contains("\"v\":3"));
+		assertTrue(readFile(file).contains("\"v\":4"));
 	}
 
 	@Test
@@ -624,7 +624,7 @@ class LyricsServiceTest {
 			return BETTER;
 		}, cache);
 		service.load(OLD_SONG);
-		waitFor(() -> readFile(file).contains("\"v\":3"));
+		waitFor(() -> readFile(file).contains("\"v\":4"));
 		service.shutdownAndWait(5, TimeUnit.SECONDS);
 		assertEquals(1, asks.get());
 		assertEquals(1000, savedAt(file), "not weak, so no new week");
@@ -700,7 +700,7 @@ class LyricsServiceTest {
 
 	@Test
 	void currentVersionLyricsAreNotAskedAgain() throws Exception {
-		saveOldVersionFile(OLD_SONG, STANDIN, ",\"v\":3");
+		saveOldVersionFile(OLD_SONG, STANDIN, ",\"v\":4");
 		AtomicInteger asks = new AtomicInteger();
 		service = new LyricsService(x -> {
 			asks.incrementAndGet();
@@ -735,7 +735,7 @@ class LyricsServiceTest {
 		service.load(OLD_SONG);
 		waitFor(() -> service.state() == LyricsService.State.READY);
 		Lyrics shown = service.lyrics();
-		waitFor(() -> readFile(file).contains("\"v\":3"));
+		waitFor(() -> readFile(file).contains("\"v\":4"));
 		settle();
 		assertTrue(shown == service.lyrics(), "the same lyrics were applied again");
 	}

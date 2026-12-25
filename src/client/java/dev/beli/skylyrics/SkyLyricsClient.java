@@ -484,6 +484,9 @@ public final class SkyLyricsClient implements ClientModInitializer {
 		lyrics.wake();
 		// A .lrc saved beside a local song while it plays (LRCGET, Picard) replaces the site's lyrics within a few seconds
 		lyrics.checkLocalFile();
+		// Songs whose lyrics an older version saved are asked about again once, after 10 s of them were played
+		dev.beli.skylyrics.media.Snapshot now = tracker.snapshot();
+		lyrics.played(now.track(), now.playing(), LyricsRenderer.songTime(tracker.positionMs(now), SkyLyricsConfig.get(), now.track()));
 		art.wake();
 		art.upload();
 	}
