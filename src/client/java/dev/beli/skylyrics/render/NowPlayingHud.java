@@ -130,8 +130,6 @@ public final class NowPlayingHud {
 	private static final float PROGRESS_UP = 7 / 3f, PROGRESS_H = 2 / 3f;
 	/** The unplayed part of the progress line, as a share of the accent's brightness. */
 	private static final float PROGRESS_TRACK = 0.25f;
-	/** The equaliser picks new heights a few times a second, like the reference's, not every frame. */
-	private static final float EQ_STEPS_PER_S = 4;
 	/** Signal bars: their heights, bottoms level a bit below the pill's middle, and the gap to the fps text. */
 	private static final float[] SIGNAL_H = {5 / 3f, 11 / 3f, 17 / 3f, 23 / 3f};
 	private static final float SIGNAL_BOTTOM = 3.8f;
@@ -180,7 +178,7 @@ public final class NowPlayingHud {
 	private float hlLeft, hlRight = -1;
 	/** How far a long line is scrolled, and the old line's while it fades. */
 	private float scroll, oldScroll;
-	private final float[] eq = new float[BARS];
+	private final Equaliser equaliser = new Equaliser();
 	/** The spinning cover's angle (radians) and speed (0 to 1, see {@link TopBarLayout#spinSpeed}). */
 	private float spin, spinSpeed;
 	/** The minute since 1970 the clock's text was made for. */
@@ -373,6 +371,7 @@ public final class NowPlayingHud {
 		width = -1;
 		widthSpeed = 0;
 		top = -1;
+		equaliser.reset();
 	}
 
 	public void render(GuiGraphics g, DeltaTracker delta) {
@@ -1200,22 +1199,18 @@ public final class NowPlayingHud {
 				roundRect(g, artX, artY, artPx, artPx, artPx / 2f, ARGB.color(Math.round(a * dim * 255), NO_ART));
 			}
 
-			// Equaliser: four bars that hop to new heights while the music plays and rest when it's paused
-			float barW = BAR_W * s, barGap = BAR_GAP * s;
-			float eqX = px + pw - (EQ_INSET + EQ_W) * s;
-			for (int i = 0; i < eq.length; i++) {
-				float target = 0;
-				if (tracker.playing()) {
-					// Each bar changes on its own beat, a quarter step after the one before
-					long n = (long) (now / 1e9 * EQ_STEPS_PER_S + i * 0.25f);
-					target = 0.15f + 0.85f * hash01(n * 31 + i * 7919);
-				}
-				eq[i] += (target - eq[i]) * Math.min(1, dt * 16);
-				float bh = Math.round(Math.max(barW, (EQ_MIN + (EQ_MAX - EQ_MIN) * eq[i]) * s));
-				if (cfg.barEqualiser) {
+			// Equaliser: four bars that move with the sung words and rest when the music is paused
+			if (cfg.barEqualiser) {
+				float barW = BAR_W * s, barGap = BAR_GAP * s;
+				float eqX = px + pw - (EQ_INSET + EQ_W) * s;
+				equaliser.frame(lyricsNow(), lyricsTime(cfg) - LyricsRenderer.LEAD_MS, tracker.playing(), Calm.motion(), Calm.hideFlashes(), now, dt);
+				for (int i = 0; i < BARS; i++) {
+					float bh = Math.round(Math.max(barW, (EQ_MIN + (EQ_MAX - EQ_MIN) * equaliser.height(i)) * s));
 					roundRect(g, Math.round(eqX + i * (barW + barGap)), Math.round(py + (ph - bh) / 2), barW, bh, barW / 2,
 							ARGB.color(Math.round(a * dim * 255), accent(cfg)));
 				}
+			} else {
+				equaliser.reset();
 			}
 
 			// Song progress: a thin line under the words that fills as the song plays
@@ -1270,13 +1265,6 @@ public final class NowPlayingHud {
 	 */
 	static int noteColor(float a) {
 		return ARGB.color(Math.max(4, Math.round(a * 230)), 0xFFFFFF);
-	}
-
-	/** A number from 0 to 1 that looks random but is the same for the same seed. */
-	private static float hash01(long seed) {
-		long z = seed * 0x9E3779B97F4A7C15L;
-		z = (z ^ (z >>> 31)) * 0xBF58476D1CE4E5B9L;
-		return ((z ^ (z >>> 29)) >>> 40) / (float) (1L << 24);
 	}
 
 	/** Room for the signal bars and the frame rate, whichever are on; 0 when neither is. */
