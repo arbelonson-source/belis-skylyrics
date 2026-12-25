@@ -265,4 +265,32 @@ class OldSongName090TimingTest {
 		// the singer's Latin name after the tag is now behind a "|"
 		readerFindsIt(AsRead.linux(firefox, "חנן בן ארי - אם תרצי (קליפ רשמי) Hanan Ben Ari", "Some Uploads", "", ""), "אם תרצי (קליפ רשמי) Hanan Ben Ari", "חנן בן ארי");
 	}
+
+	/** Names today's version gives otherwise than v0.9.0 and v0.8.0, which both named them alike: either one's timing is found. */
+	private static void findsBoth(Track now, String title090, String artist090) {
+		assertNotEquals(SkyLyricsConfig.makeKey(new Track(title090, artist090, "", 0, "", "")), SkyLyricsConfig.songKey(now), "the name changed");
+		assertEquals(700, by090(title090, artist090, 700).songOffset(now), now.artist() + " - " + now.title());
+	}
+
+	@Test
+	void anOfficialChannelInHebrewFindsItsOldTiming() {
+		String channel = "זמר בדוי - הערוץ הרשמי"; // "Made Up Singer - the official channel"
+		Track now = AsRead.linux(FIREFOX, "שיר בדוי", channel, "", "");
+		assertEquals("זמר בדוי", now.artist());
+		findsBoth(now, "שיר בדוי", channel);
+		// the song in front of the singer, now read the right way round
+		String title = "שיר בדוי - זמר בדוי";
+		now = AsRead.windows("chrome.exe", title, channel, "");
+		assertEquals("זמר בדוי", now.artist());
+		findsBoth(now, "זמר בדוי", "שיר בדוי");
+	}
+
+	@Test
+	void aSecondNameRightAfterTheTagFindsItsOldTiming() {
+		// "Nova Lane - Paper Moon (Official Music Video) <band> - <song>" in Russian letters: today with a "|" where the tag was
+		String russian = "Группа - Луна";
+		Track now = AsRead.linux(FIREFOX, "Nova Lane - Paper Moon (Official Music Video) " + russian, "Some Uploads", "", "");
+		assertEquals("Paper Moon | " + russian, now.title());
+		findsBoth(now, "Paper Moon " + russian, "Nova Lane");
+	}
 }
