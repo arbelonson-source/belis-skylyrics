@@ -34,7 +34,7 @@ public final class PhotoMode {
 	}
 
 	/** Whether the frame being drawn is one without the HUD for the photo key's picture. */
-	static boolean framing() {
+	public static boolean framing() {
 		return step != PhotoPlan.Step.NONE;
 	}
 

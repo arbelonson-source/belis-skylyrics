@@ -853,7 +853,7 @@ public final class SkyLyricsClient implements ClientModInitializer {
 	public void drawBarLayer(GuiGraphics g, DeltaTracker delta) {
 		if (hud != null && card != null) {
 			// This runs with the HUD hidden too: a photo key's frame must not start the bar and the card fading out
-			if (!PhotoMode.waiting()) {
+			if (!PhotoMode.framing()) {
 				hud.render(g, delta);
 				card.render(g, delta);
 			}

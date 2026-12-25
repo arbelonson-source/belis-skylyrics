@@ -21,7 +21,9 @@ final class PhotoPlan {
 	static final long FORGET_NS = 2_000_000_000L;
 
 	private boolean asked;
-	private long askedAt, settleStart;
+	/** When the key was pressed or, once under way, when the last frame for the picture began. */
+	private long lastAt;
+	private long settleStart;
 	private int settled;
 	/** Whether the HUD is hidden by us right now, not by the player. */
 	private boolean holding;
@@ -30,7 +32,7 @@ final class PhotoPlan {
 	void press(long now) {
 		if (!asked) {
 			asked = true;
-			askedAt = now;
+			lastAt = now;
 			settled = 0;
 		}
 	}
@@ -49,10 +51,11 @@ final class PhotoPlan {
 		if (!asked) {
 			return Step.NONE;
 		}
-		if (!ready || settled == 0 && now - askedAt > FORGET_NS) {
+		if (!ready || now - lastAt > FORGET_NS) {
 			asked = false;
 			return Step.NONE;
 		}
+		lastAt = now;
 		if (settled == 0) {
 			settleStart = now;
 		}

@@ -109,17 +109,23 @@ abstract class GuiMixin {
 	//? if >=26.4 {
 	/*@Inject(method = "extractRenderState", at = @At("HEAD"), require = 0)
 	private void skylyrics$photoLyrics(GuiGraphics g, CallbackInfo ci) {
-		Guard.run("photo key lyrics", () -> PhotoMode.lyrics(g, g.deltaTracker()));
+		if (PhotoMode.framing()) {
+			Guard.run("photo key lyrics", () -> PhotoMode.lyrics(g, g.deltaTracker()));
+		}
 	}
 	*///?} else if >=26.1 {
 	/*@Inject(method = "extractRenderState", at = @At("HEAD"), require = 0)
 	private void skylyrics$photoLyrics(GuiGraphics g, DeltaTracker delta, CallbackInfo ci) {
-		Guard.run("photo key lyrics", () -> PhotoMode.lyrics(g, delta));
+		if (PhotoMode.framing()) {
+			Guard.run("photo key lyrics", () -> PhotoMode.lyrics(g, delta));
+		}
 	}
 	*///?} else {
 	@Inject(method = "render", at = @At("HEAD"), require = 0)
 	private void skylyrics$photoLyrics(GuiGraphics g, DeltaTracker delta, CallbackInfo ci) {
-		Guard.run("photo key lyrics", () -> PhotoMode.lyrics(g, delta));
+		if (PhotoMode.framing()) {
+			Guard.run("photo key lyrics", () -> PhotoMode.lyrics(g, delta));
+		}
 	}
 	//?}
 	//?}

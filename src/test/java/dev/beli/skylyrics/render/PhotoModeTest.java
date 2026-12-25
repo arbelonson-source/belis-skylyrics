@@ -129,6 +129,22 @@ class PhotoModeTest {
 		}
 	}
 
+	/** 1.21.1 runs the song bar's place with the HUD hidden too, and leaves it alone while a picture's frame is drawn. */
+	@Test
+	void everyFrameWithoutTheHudCountsAsOneThePictureItselfToo() throws IOException {
+		PhotoMode.press(mc);
+		for (int i = 0; i <= PhotoPlan.SETTLE; i++) {
+			assertFalse(PhotoMode.framing());
+			PhotoMode.before(mc, true);
+			assertTrue(PhotoMode.framing(), "frame " + i);
+			PhotoMode.after(mc, true);
+		}
+		assertFalse(PhotoMode.framing());
+		String client = Files.readString(Path.of("src/client/java/dev/beli/skylyrics/SkyLyricsClient.java"));
+		assertTrue(client.contains("if (!PhotoMode.framing()) {") && !client.contains("PhotoMode.waiting()"),
+				"waiting() is over by the picture's own frame, and the bar and the card would start to fade out in it");
+	}
+
 	@Test
 	void aFrameThatFailedIsNoPictureAndF1IsStillGivenBack() {
 		PhotoMode.press(mc);

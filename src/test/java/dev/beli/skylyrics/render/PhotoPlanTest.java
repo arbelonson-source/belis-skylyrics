@@ -128,6 +128,16 @@ class PhotoPlanTest {
 	}
 
 	@Test
+	void aPictureCutShortHalfWayIsForgottenToo() {
+		// An error elsewhere can keep the photo key from its frames for seconds: no picture out of nowhere afterwards
+		PhotoPlan plan = new PhotoPlan();
+		plan.press(0);
+		assertEquals(Step.SETTLE, plan.next(true, true, false, 0));
+		assertEquals(Step.NONE, plan.next(true, true, false, 5_000_000_000L));
+		assertFalse(plan.waiting());
+	}
+
+	@Test
 	void theClockMayStartAnywhere() {
 		// System.nanoTime may be negative, or roll over
 		PhotoPlan plan = new PhotoPlan();
