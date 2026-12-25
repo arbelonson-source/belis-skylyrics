@@ -36,7 +36,7 @@ import dev.beli.skylyrics.config.SkyLyricsConfig;
  */
 class ScreenErrorsTest {
 	private static final Path SOURCES = Path.of("src/client/java");
-	private static final List<Class<? extends Screen>> SCREENS = List.of(SkyLyricsScreen.class, LibraryScreen.class, IntroScreen.class);
+	private static final List<Class<? extends Screen>> SCREENS = List.of(SkyLyricsScreen.class, LibraryScreen.class, IntroScreen.class, TapSyncScreen.class);
 
 	/** The methods of a screen that the game calls by itself, by every name they have had from 1.21.1 to 26.3. */
 	private static final Set<String> GAME_CALLS = Set.of("render", "renderBackground", "extractRenderState", "extractBackground",
@@ -238,7 +238,7 @@ class ScreenErrorsTest {
 				}
 			}
 		}
-		assertTrue(screens.containsAll(List.of("SkyLyricsScreen.java", "LibraryScreen.java", "IntroScreen.java")), "screens found: " + screens);
+		assertTrue(screens.containsAll(List.of("SkyLyricsScreen.java", "LibraryScreen.java", "IntroScreen.java", "TapSyncScreen.java")), "screens found: " + screens);
 		assertTrue(checked >= 40, "only " + checked + " screen methods found");
 		assertEquals(List.of(), bare, "screen methods the game calls that let an error out (it ends the game)");
 	}

@@ -912,7 +912,7 @@ public final class SkyLyricsConfig {
 		return FabricLoader.getInstance().getConfigDir().resolve("skylyrics.json");
 	}
 
-	private static final int MAX_SONG_OFFSET = 5000;
+	public static final int MAX_SONG_OFFSET = 5000;
 	private static final int MAX_SONGS = 500;
 
 	/** The same song from a different player or app still finds its timing. */

@@ -751,7 +751,8 @@ public final class SkyLyricsClient implements ClientModInitializer {
 	}
 
 	private static boolean isSongScreen(@org.jspecify.annotations.Nullable Screen screen) {
-		return screen instanceof SkyLyricsScreen || screen instanceof LibraryScreen || screen instanceof IntroScreen;
+		return screen instanceof SkyLyricsScreen || screen instanceof LibraryScreen || screen instanceof IntroScreen
+				|| screen instanceof dev.beli.skylyrics.gui.TapSyncScreen;
 	}
 
 	public SpotifyWebSource spotify() {
