@@ -342,6 +342,41 @@ class SavedSongWordTimesTest {
 		}
 	}
 
+	/**
+	 * Tap to sync gives a song its timing in the middle of a play: after LRCLIB was asked, while its answer is on its way or
+	 * waits for a gap between two lines. That timing was made on the lines on show.
+	 */
+	@Test
+	void aTimingGivenWhileTheNewLinesWaitKeepsTheLinesItWasMadeOn() throws Exception {
+		save(SONG);
+		start(t -> later(400));
+		Lyrics shown = load(SONG);
+		play(SONG, WAIT_MS + 1_000); // asked and answered; in the middle of a line the new lines wait
+		assertEquals(1, asked.size());
+		assertSame(shown, service.lyrics());
+		ownTiming.add(SONG.title()); // the taps agree
+		ticks(SONG, 100, true, 9_050); // between two lines
+		assertSame(shown, service.lyrics(), "the timing was made on these lines");
+		assertTrue(file(SONG).contains("[00:01.00]Paper boats go by") && file(SONG).contains("\"v\":4"), file(SONG));
+		// The next game shows the same lines and asks nothing
+		start(t -> later(400));
+		load(SONG);
+		play(SONG, 60_000);
+		ticks(SONG, 100, true, 9_050);
+		assertEquals(1, asked.size());
+		assertEquals(0, timedLines());
+
+		// Word times for the very same lines still come in
+		ownTiming.clear();
+		save(SONG);
+		start(t -> WORD_TIMES);
+		load(SONG);
+		play(SONG, WAIT_MS + 1_000);
+		ownTiming.add(SONG.title());
+		ticks(SONG, 100, true, 9_050);
+		assertEquals(4, timedLines());
+	}
+
 	@Test
 	void aSongWithoutItsOwnTimingTakesTheNewLines() throws Exception {
 		ownTiming.add("Another song");

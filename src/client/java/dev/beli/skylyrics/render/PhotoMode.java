@@ -18,6 +18,8 @@ import net.minecraft.network.chat.Component;
 public final class PhotoMode {
 	private static final PhotoPlan plan = new PhotoPlan();
 	private static PhotoPlan.Step step = PhotoPlan.Step.NONE;
+	/** Whether the frame being drawn has its lyrics already: NeoForge's own layer asks for them too. */
+	private static boolean lyricsDrawn;
 
 	private PhotoMode() {}
 
@@ -42,6 +44,7 @@ public final class PhotoMode {
 	public static void before(Minecraft mc, boolean world) {
 		LyricsRenderer lyrics = lyricsRenderer();
 		step = plan.next(world && ready(mc), ScreenLayer.shadersOn(), lyrics != null && lyrics.fadingIn(), System.nanoTime());
+		lyricsDrawn = false;
 		if (framing() && plan.hides(ScreenLayer.gameHudHidden())) {
 			hideHud(mc, true);
 		}
@@ -73,11 +76,13 @@ public final class PhotoMode {
 
 	/**
 	 * Called as the game starts its HUD: with the HUD hidden the lyrics' own place on it isn't drawn (they go there with a
-	 * shader pack, in rain, or when they show through blocks), so a picture's frame draws them here.
+	 * shader pack, in rain, or when they show through blocks), so a picture's frame draws them here. Once a frame: on
+	 * NeoForge the lyrics' own place is drawn with the HUD hidden too, and asks here as well.
 	 */
 	public static void lyrics(GuiGraphics g, DeltaTracker delta) {
-		LyricsRenderer lyrics = framing() ? lyricsRenderer() : null;
+		LyricsRenderer lyrics = framing() && !lyricsDrawn ? lyricsRenderer() : null;
 		if (lyrics != null) {
+			lyricsDrawn = true;
 			lyrics.renderHud(g, delta);
 		}
 	}

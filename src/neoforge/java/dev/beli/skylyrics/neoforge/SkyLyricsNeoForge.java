@@ -5,6 +5,7 @@ import dev.beli.skylyrics.SkyLyricsClient;
 import dev.beli.skylyrics.dev.DevTestHook;
 import dev.beli.skylyrics.gui.SkyLyricsScreen;
 import dev.beli.skylyrics.render.HatLayer;
+import dev.beli.skylyrics.render.PhotoMode;
 import dev.beli.skylyrics.util.Guard;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.TitleScreen;
@@ -57,10 +58,26 @@ public final class SkyLyricsNeoForge {
 				SkyLyricsClient.LOG.warn("Could not give Controlify SkyLyrics' keys", e);
 			}
 		})));
+		// NeoForge draws a mod's layers with the HUD hidden too, and the photo key hides it for its picture's frames: the
+		// lyrics are drawn once in those (here, or by GuiMixin before), and the bar and the card stay out and don't fade
 		modBus.addListener(RegisterGuiLayersEvent.class, event -> {
-			event.registerBelowAll(SkyLyricsClient.id("lyrics"), (g, delta) -> mod.renderer().renderHud(g, delta));
-			event.registerAbove(VanillaGuiLayers.BOSS_OVERLAY, SkyLyricsClient.id("now_playing"), (g, delta) -> mod.hud().render(g, delta));
-			event.registerAbove(SkyLyricsClient.id("now_playing"), SkyLyricsClient.id("record_card"), (g, delta) -> mod.card().render(g, delta));
+			event.registerBelowAll(SkyLyricsClient.id("lyrics"), (g, delta) -> {
+				if (PhotoMode.framing()) {
+					PhotoMode.lyrics(g, delta);
+				} else {
+					mod.renderer().renderHud(g, delta);
+				}
+			});
+			event.registerAbove(VanillaGuiLayers.BOSS_OVERLAY, SkyLyricsClient.id("now_playing"), (g, delta) -> {
+				if (!PhotoMode.framing()) {
+					mod.hud().render(g, delta);
+				}
+			});
+			event.registerAbove(SkyLyricsClient.id("now_playing"), SkyLyricsClient.id("record_card"), (g, delta) -> {
+				if (!PhotoMode.framing()) {
+					mod.card().render(g, delta);
+				}
+			});
 		});
 		modBus.addListener(EntityRenderersEvent.AddLayers.class, event -> {
 			for (var skin : event.getSkins()) {
