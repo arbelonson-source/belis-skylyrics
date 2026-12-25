@@ -133,6 +133,17 @@ class TapSyncScreenTest {
 		noErrors();
 	}
 
+	/** Enter on a button, without the click sound that needs a running game. */
+	private void press(String tag) throws ReflectiveOperationException {
+		Button b = buttons().get(tag);
+		//? if >=1.21.9 {
+		b.onPress(new KeyEvent(InputConstants.KEY_RETURN, 0, 0));
+		//?} else {
+		/*b.onPress();
+		*///?}
+		noErrors();
+	}
+
 	private long stamp() {
 		return lyrics.lines().stream().filter(l -> l.text().equals(session.line())).findFirst().orElseThrow().timeMs();
 	}
@@ -197,10 +208,10 @@ class TapSyncScreenTest {
 	}
 
 	@Test
-	void aClickOnSkipIsNoTapAndTheNextSpaceStillTaps() throws Exception {
+	void skippingALineIsNoTapAndTheNextSpaceStillTaps() throws Exception {
 		String first = session.line();
-		Button skip = buttons().get("left");
-		click(skip.getX() + 5, skip.getY() + 5);
+		assertEquals("Skip this line", buttons().get("left").getMessage().getString());
+		press("left");
 		assertNotEquals(first, session.line());
 		assertEquals(0, session.agreed());
 		assertNull(screen.getFocused());
@@ -213,9 +224,7 @@ class TapSyncScreenTest {
 		finish();
 		assertSame(buttons().get("right"), screen.getFocused(), "Done has the keyboard");
 		assertEquals("Undo", buttons().get("left").getMessage().getString());
-		screen.setFocused(buttons().get("left"));
-		clock += 2_000 * MS;
-		key(InputConstants.KEY_RETURN);
+		press("left");
 		assertEquals(Page.UNDONE, session.page());
 		assertEquals(0, cfg.songOffset(SONG));
 		assertEquals("Try again", buttons().get("left").getMessage().getString(), "there is no second Undo");
