@@ -2302,6 +2302,7 @@ public final class LyricsRenderer {
 			int n = words.size();
 			float[] widths = new float[n];
 			boolean[] pause = new boolean[n];
+			boolean[] part = new boolean[n];
 			int[] firstChar = new int[n];
 			boolean rtl = WorldWords.rightToLeft(text);
 			List<TopBarWords.Piece> pieces = new ArrayList<>(n);
@@ -2310,13 +2311,14 @@ public final class LyricsRenderer {
 				// Measured as drawn: the shaped, mirrored letters, which can be a different width than the word as written
 				widths[w] = LyricsFont.width(font, base, drawn(word, rtl));
 				pause[w] = endsWithPause(word);
+				part[w] = word.equals("/"); // between a line and its translation (LrcParser.joinSameStamp)
 				firstChar[w] = split.first()[w];
 				pieces.add(new TopBarWords.Piece(word, w == 0 || split.tight() == null || !split.tight()[w - 1]));
 			}
 			float space = LyricsFont.width(font, base, " ");
 			// Cut into more rows when the usual ones would run off the sides of the view
-			List<ArcLayout.Group> groups = ArcLayout.layout(cfg.arcSplitLong, widths, pause, split.tight(), space, ArcLayout.seed(index, text),
-					TopBarWords.visualRanks(pieces), arcFitRoom);
+			List<ArcLayout.Group> groups = ArcLayout.layout(cfg.arcSplitLong, widths, pause, part, split.tight(), space,
+					ArcLayout.seed(index, text), TopBarWords.visualRanks(pieces), arcFitRoom);
 			return new ArcText(words.toArray(String[]::new), widths, firstChar, phraseEnds(split.tight(), pause), Math.max(1, Math.min(sungCps, cps.length)), groups, rtl, space);
 		}
 

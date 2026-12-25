@@ -19,7 +19,7 @@ class ArcTwoArcsTest {
 	private static final String JAPANESE = "夜明け前の静かな街角で、小さな紙の舟を水に浮かべたら、「また会えるよね」と笑った君の横顔を、今もずっと覚えている。";
 	private static final String CHINESE = "在天亮之前安静的街角，我把一只小小的纸船放进水里，你笑着说「我们一定还会再见面的」，那张侧脸我到现在也一直记得。";
 
-	private record Line(LyricsRenderer.ArcWords split, float[] widths, boolean[] pause) {
+	private record Line(LyricsRenderer.ArcWords split, float[] widths, boolean[] pause, boolean[] part) {
 		static Line of(String text) {
 			LyricsRenderer.ArcWords split = LyricsRenderer.arcWords(text);
 			List<String> words = split.words();
@@ -29,11 +29,11 @@ class ArcTwoArcsTest {
 				widths[i] = (float) words.get(i).codePoints().mapToDouble(c -> c < 0x2E80 ? LETTER : WIDE).sum();
 				pause[i] = LyricsRenderer.endsWithPause(words.get(i));
 			}
-			return new Line(split, widths, pause);
+			return new Line(split, widths, pause, new boolean[widths.length]);
 		}
 
 		int middle() {
-			return ArcLayout.splitPoint(widths, pause, split.tight(), SPACE, 0, widths.length, 1, Float.POSITIVE_INFINITY);
+			return ArcLayout.splitPoint(widths, pause, part, split.tight(), SPACE, 0, widths.length, 1, Float.POSITIVE_INFINITY);
 		}
 
 		String upTo(int word) {
@@ -48,7 +48,7 @@ class ArcTwoArcsTest {
 		}
 
 		List<ArcLayout.Group> layout(boolean two, float room) {
-			return ArcLayout.layout(two, widths, pause, split.tight(), SPACE, 42, ArcLayout.straight(widths.length, false), room);
+			return ArcLayout.layout(two, widths, pause, part, split.tight(), SPACE, 42, ArcLayout.straight(widths.length, false), room);
 		}
 	}
 
@@ -142,7 +142,7 @@ class ArcTwoArcsTest {
 					continue;
 				}
 				longOnes++;
-				List<ArcLayout.Group> groups = ArcLayout.twoArcs(line.widths(), line.pause(), line.split().tight(), SPACE, ArcLayout.straight(line.widths().length, false), room);
+				List<ArcLayout.Group> groups = ArcLayout.twoArcs(line.widths(), line.pause(), line.part(), line.split().tight(), SPACE, ArcLayout.straight(line.widths().length, false), room);
 				if (groups == null) {
 					continue;
 				}
@@ -158,7 +158,7 @@ class ArcTwoArcsTest {
 	@Test
 	void aParagraphKeepsTheUsualLayout() {
 		Line line = Line.of((ENGLISH + " ").repeat(20).trim());
-		assertNull(ArcLayout.twoArcs(line.widths(), line.pause(), line.split().tight(), SPACE, ArcLayout.straight(line.widths().length, false), 218));
+		assertNull(ArcLayout.twoArcs(line.widths(), line.pause(), line.part(), line.split().tight(), SPACE, ArcLayout.straight(line.widths().length, false), 218));
 	}
 
 	@Test
@@ -173,7 +173,7 @@ class ArcTwoArcsTest {
 			same(line.layout(false, 218), line.layout(true, 218));
 		}
 		Line line = Line.of(ENGLISH);
-		assertNotNull(ArcLayout.twoArcs(line.widths(), line.pause(), line.split().tight(), SPACE, ArcLayout.straight(line.widths().length, false), 218));
+		assertNotNull(ArcLayout.twoArcs(line.widths(), line.pause(), line.part(), line.split().tight(), SPACE, ArcLayout.straight(line.widths().length, false), 218));
 	}
 
 	private static void same(List<ArcLayout.Group> want, List<ArcLayout.Group> got) {

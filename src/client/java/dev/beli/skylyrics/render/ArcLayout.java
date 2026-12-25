@@ -342,25 +342,26 @@ final class ArcLayout {
 
 	/**
 	 * The line as the arc layout draws it: {@link #fit}, or with {@code split} on, {@link #twoArcs} for a line too long
-	 * to sit well on one arc.
+	 * to sit well on one arc. {@code part[i]}: word i is the "/" between a line and its translation.
 	 */
-	static List<Group> layout(boolean split, float[] widths, boolean[] pause, boolean @Nullable [] tight, float space,
-			long seed, int[] rank, float room) {
-		List<Group> arcs = split ? twoArcs(widths, pause, tight, space, rank, room) : null;
+	static List<Group> layout(boolean split, float[] widths, boolean[] pause, boolean[] part, boolean @Nullable [] tight,
+			float space, long seed, int[] rank, float room) {
+		List<Group> arcs = split ? twoArcs(widths, pause, part, tight, space, rank, room) : null;
 		return arcs != null ? arcs : fit(widths, pause, tight, space, seed, rank, room);
 	}
 
 	/**
 	 * Where to cut words {@code from..to-1} into a first piece and {@code after} more like it: the index of the first word
-	 * after the cut. A comma or full stop near the even place wins, else a space near it, else the nearest place a row may
-	 * break at all (between the characters of a Chinese or Japanese run, by the rules the words were cut with). A cut that
-	 * leaves a piece wider than {@code widest} is only taken when there is no other.
+	 * after the cut. Near the even place the start of a translation wins ({@code part}), else a comma or full stop, else a
+	 * space, else the nearest place a row may break at all (between the characters of a Chinese or Japanese run, by the
+	 * rules the words were cut with). A cut that leaves a piece wider than {@code widest} is only taken when there is no
+	 * other.
 	 */
-	static int splitPoint(float[] widths, boolean[] pause, boolean @Nullable [] tight, float space, int from, int to,
-			int after, float widest) {
+	static int splitPoint(float[] widths, boolean[] pause, boolean[] part, boolean @Nullable [] tight, float space,
+			int from, int to, int after, float widest) {
 		float total = width(widths, tight, from, to, space);
 		float share = 1f / (after + 1), near = NEAR * Math.min(share, 1 - share);
-		int best = from + 1, bestRank = 4;
+		int best = from + 1, bestRank = 5;
 		float bestOff = Float.MAX_VALUE, before = 0;
 		for (int c = from + 1; c <= to - after; c++) {
 			boolean joined = tight != null && tight[c - 1];
@@ -371,7 +372,7 @@ final class ArcLayout {
 				before += space;
 			}
 			fits &= total - before <= after * widest;
-			int kind = !fits ? 3 : off > near ? 2 : pause[c - 1] ? 0 : joined ? 2 : 1;
+			int kind = !fits ? 4 : off > near ? 3 : part[c - 1] ? 0 : pause[c - 1] ? 1 : joined ? 3 : 2;
 			if (kind < bestRank || kind == bestRank && off < bestOff) {
 				best = c;
 				bestRank = kind;
@@ -388,8 +389,8 @@ final class ArcLayout {
 	 * ({@link #halfRows}). Null when the line isn't long (the usual cut has two rows at most) or is too long for this to
 	 * help: its words would be smaller than {@link #ARC_MIN_SCALE}.
 	 */
-	static @Nullable List<Group> twoArcs(float[] widths, boolean[] pause, boolean @Nullable [] tight, float space,
-			int[] rank, float room) {
+	static @Nullable List<Group> twoArcs(float[] widths, boolean[] pause, boolean[] part, boolean @Nullable [] tight,
+			float space, int[] rank, float room) {
 		int n = widths.length;
 		if (n < 2) {
 			return null;
@@ -400,8 +401,9 @@ final class ArcLayout {
 		if (width(widths, tight, 0, n, space) > 2 * ARC_MAX_ROWS * wide || rows(widths, pause, tight).length <= 2) {
 			return null;
 		}
-		int middle = splitPoint(widths, pause, tight, space, 0, n, 1, ARC_MAX_ROWS * wide);
-		int[] upper = halfRows(widths, pause, tight, space, 0, middle, wide), lower = halfRows(widths, pause, tight, space, middle, n, wide);
+		int middle = splitPoint(widths, pause, part, tight, space, 0, n, 1, ARC_MAX_ROWS * wide);
+		int[] upper = halfRows(widths, pause, part, tight, space, 0, middle, wide),
+				lower = halfRows(widths, pause, part, tight, space, middle, n, wide);
 		if (upper == null || lower == null) {
 			return null;
 		}
@@ -468,15 +470,15 @@ final class ArcLayout {
 	 * Where the rows of one half, words {@code from..to-1}, start: as few rows as it takes for each to be {@code wide} at
 	 * most, or null when {@link #ARC_MAX_ROWS} rows can't do it.
 	 */
-	private static int @Nullable [] halfRows(float[] widths, boolean[] pause, boolean @Nullable [] tight, float space,
-			int from, int to, float wide) {
+	private static int @Nullable [] halfRows(float[] widths, boolean[] pause, boolean[] part, boolean @Nullable [] tight,
+			float space, int from, int to, float wide) {
 		int k = Math.max(1, (int) Math.ceil(width(widths, tight, from, to, space) / wide));
 		for (; k <= Math.min(ARC_MAX_ROWS, to - from); k++) {
 			int[] starts = new int[k];
 			boolean fits = true;
 			for (int r = 0, at = from; r < k && fits; r++) {
 				starts[r] = at;
-				int end = r + 1 < k ? splitPoint(widths, pause, tight, space, at, to, k - r - 1, wide) : to;
+				int end = r + 1 < k ? splitPoint(widths, pause, part, tight, space, at, to, k - r - 1, wide) : to;
 				fits = width(widths, tight, at, end, space) <= wide;
 				at = end;
 			}

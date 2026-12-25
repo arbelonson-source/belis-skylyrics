@@ -226,4 +226,39 @@ class ArcTwoArcsWordStampsTest {
 			}
 		}
 	}
+
+	/** A line joined with its translation is cut where the translation starts, not at the space nearest the middle. */
+	@Test
+	void aTranslationHasTheLowerArcToItself() throws Exception {
+		String[][] joined = {
+				{"When the night comes down my lamp still burns here", "Cuando cae otra noche yo sigo aquí esperando junto al viejo puerto"},
+				{"Paper boats, drifting slowly, down that silver river", "Bateaux de papier qui dérivent lentement sur cette rivière"},
+				{"שורה ארוכה שמחכה לך בלילה ליד הנמל הישן", "Someone still waits for you tonight beside that old harbour wall"}};
+		for (String[] line : joined) {
+			try (RendererRig rig = new RendererRig(twoArcs(), dir)) {
+				Words canvas = new Words();
+				rig.canvas = canvas;
+				rig.daylight(0);
+				rig.show(LrcParser.parseSynced("[00:10.00]" + line[0] + "\n[00:10.00]" + line[1] + "\n[00:20.00]Done\n"));
+				for (long t = 10_000; t < 19_990; t += 16) {
+					rig.frame(t);
+				}
+				canvas.drawn.clear();
+				rig.frame(19_999); // the translation comes in once the original is sung
+				String[] sung = line[0].split(" "), translated = line[1].split(" ");
+				for (int side = 0; side < 2; side++) { // the ends of an arc rise, so its two halves are compared with those below them
+					Drawn above = canvas.of(side == 0 ? sung[0] : sung[sung.length - 1]);
+					for (String word : translated) {
+						Drawn d = canvas.of(word);
+						assertNotNull(d, word);
+						if (Math.abs(d.x - above.x) < 25) {
+							assertTrue(d.y > above.y + 8, "\"" + word + "\" is on the lower arc: " + d + " under " + above + " in " + String.join(" / ", line));
+						}
+					}
+				}
+				assertTrue(canvas.of(translated[0]).x * canvas.of(translated[translated.length - 1]).x < 0, "the translation is one arc, from one side to the other");
+				assertTrue(canvas.of(sung[0]).x * canvas.of(sung[sung.length - 1]).x < 0, "the original is one arc too");
+			}
+		}
+	}
 }
