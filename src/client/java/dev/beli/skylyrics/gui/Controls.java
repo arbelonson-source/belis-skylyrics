@@ -41,6 +41,7 @@ final class Controls {
 		@Nullable Supplier<String> desc;
 		int x, y, w;
 		private BooleanSupplier shownIf = () -> true;
+		private @Nullable Row heir;
 		private boolean searchWhenHidden = true;
 		private @Nullable String narratedName;
 		private boolean narrateHint;
@@ -122,6 +123,16 @@ final class Controls {
 		Row when(BooleanSupplier condition) {
 			this.shownIf = condition;
 			return this;
+		}
+
+		/** The row that gets the keyboard when this one hides under it; without one, the next row that shows. */
+		Row handsTo(Row row) {
+			this.heir = row;
+			return this;
+		}
+
+		@Nullable Row heir() {
+			return heir;
 		}
 
 		boolean shown() {

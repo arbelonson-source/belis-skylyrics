@@ -1155,8 +1155,9 @@ public final class SkyLyricsScreen extends Screen {
 	}
 
 	/**
-	 * Keeps the focus on a row that can still be reached: a row hidden under the keyboard hands it to the next row that
-	 * shows (see {@link Focus#afterHidden}), which the Narrator names; a row of another tab drops it.
+	 * Keeps the focus on a row that can still be reached: a row hidden under the keyboard hands it to the row it names
+	 * ({@link Row#handsTo}) or else the next one that shows (see {@link Focus#afterHidden}), which the Narrator names; a
+	 * row of another tab drops it.
 	 */
 	private void validateFocus() {
 		if (pillLost() && focusVisible) {
@@ -1172,7 +1173,8 @@ public final class SkyLyricsScreen extends Screen {
 			focusAt = at;
 			return;
 		}
-		int to = at < 0 ? -1 : Focus.afterHidden(rowsThatShow(ring), ring.available(), at);
+		int heir = at < 0 || row.heir() == null ? -1 : ring.stops().indexOf(row.heir());
+		int to = at < 0 ? -1 : heir >= 0 && ring.available()[heir] ? heir : Focus.afterHidden(rowsThatShow(ring), ring.available(), at);
 		focus = to < 0 ? null : ring.stops().get(to);
 		focusAt = Math.max(to, 0);
 		if (focus instanceof Row now && now != masterToggle) {

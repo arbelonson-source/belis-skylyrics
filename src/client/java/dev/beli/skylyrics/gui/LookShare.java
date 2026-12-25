@@ -45,7 +45,7 @@ final class LookShare {
 		Controls.Row code = new CodeRow(new Button(Tr.t("Copy look"), this::copy), new Button(Tr.t("Paste look"), this::paste))
 				.describe(() -> saidOf != null && LookCode.same(saidOf, cfg) ? said : invite());
 		Controls.Row undo = new Buttons(Tr.t("Undo paste"), Tr.t("Back to your old look"), new Button(Tr.t("Undo"), this::undo))
-				.when(() -> before != null);
+				.when(() -> before != null).handsTo(code); // not on to the Colour card, where a second Enter changes a setting
 		return new Controls.Row[] {code, undo};
 	}
 
