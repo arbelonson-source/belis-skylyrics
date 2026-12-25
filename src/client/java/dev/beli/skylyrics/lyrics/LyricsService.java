@@ -218,14 +218,16 @@ public final class LyricsService {
 	 */
 	private long askAfterNanos = NO_WAIT;
 
-	/** A song saved by an older version, to be asked about again ({@code look}) once enough of it was played. */
-	private record Waiting(long gen, Runnable look) {
+	/** A song saved by an older version, to be asked about again ({@code start}) once enough of it was played. */
+	private record Waiting(long gen, Runnable start) {
 	}
 
 	/** Better lyrics to show instead of {@code shown} as soon as no line is cut short by it. */
 	private record Swap(long gen, Lyrics shown, Lyrics better, long sincePlayedNanos) {
 	}
 
+	/** Whether the player gave this song a timing of its own (asked on the game's thread, where it changes). */
+	private final java.util.function.Predicate<Track> ownTiming;
 	private final long recheckAfterPlayMs;
 	private final java.util.function.LongSupplier nanos;
 	// Guarded by fetchLock:
@@ -247,10 +249,11 @@ public final class LyricsService {
 	 *
 	 * @param lookUp false while the player has Lyrics turned off: then no song is looked up (see {@link #wake})
 	 * @param romajiWanted true while the player has Romaji on: songs saved without it by an older version get NetEase's romaji
+	 * @param ownTiming whether the player gave this song a timing of its own, which fits the saved lines; asked on the game's thread
 	 */
 	public LyricsService(LyricsSource client, Path cacheDir, java.util.function.BooleanSupplier lookUp,
-			java.util.function.BooleanSupplier romajiWanted) {
-		this(client, cacheDir, LyricsService::retryDelayMs, lookUp, LOOKUP_WAIT_MS, romajiWanted, RECHECK_AFTER_PLAY_MS, System::nanoTime);
+			java.util.function.BooleanSupplier romajiWanted, java.util.function.Predicate<Track> ownTiming) {
+		this(client, cacheDir, LyricsService::retryDelayMs, lookUp, LOOKUP_WAIT_MS, romajiWanted, ownTiming, RECHECK_AFTER_PLAY_MS, System::nanoTime);
 	}
 
 	LyricsService(LyricsSource client, Path cacheDir, IntToLongFunction retryDelayMs) {
@@ -269,7 +272,7 @@ public final class LyricsService {
 
 	LyricsService(LyricsSource client, Path cacheDir, IntToLongFunction retryDelayMs, java.util.function.BooleanSupplier lookUp, long lookupWaitMs,
 			java.util.function.BooleanSupplier romajiWanted) {
-		this(client, cacheDir, retryDelayMs, lookUp, lookupWaitMs, romajiWanted, 0, System::nanoTime);
+		this(client, cacheDir, retryDelayMs, lookUp, lookupWaitMs, romajiWanted, t -> false, 0, System::nanoTime);
 	}
 
 	/**
@@ -279,9 +282,11 @@ public final class LyricsService {
 	 * @param nanos the clock the play is counted by
 	 */
 	LyricsService(LyricsSource client, Path cacheDir, IntToLongFunction retryDelayMs, java.util.function.BooleanSupplier lookUp, long lookupWaitMs,
-			java.util.function.BooleanSupplier romajiWanted, long recheckAfterPlayMs, java.util.function.LongSupplier nanos) {
+			java.util.function.BooleanSupplier romajiWanted, java.util.function.Predicate<Track> ownTiming, long recheckAfterPlayMs,
+			java.util.function.LongSupplier nanos) {
 		this.client = client;
 		this.romajiWanted = romajiWanted;
+		this.ownTiming = ownTiming;
 		this.recheckAfterPlayMs = recheckAfterPlayMs;
 		this.nanos = nanos;
 		this.lookupWaitMs = lookupWaitMs;
@@ -489,9 +494,9 @@ public final class LyricsService {
 				return;
 			}
 			if (waiting != null && playedNanos >= TimeUnit.MILLISECONDS.toNanos(recheckAfterPlayMs) && lookUp.getAsBoolean()) {
-				Runnable look = waiting.look;
+				Runnable start = waiting.start;
 				waiting = null;
-				lookNow(look);
+				start.run();
 			}
 			if (swap != null && s.lyrics.betweenLinesAt(songTimeMs) && (swap.better.betweenLinesAt(songTimeMs)
 					|| playedNanos - swap.sincePlayedNanos >= TimeUnit.MILLISECONDS.toNanos(SWAP_PATIENCE_MS))) {
@@ -821,20 +826,41 @@ public final class LyricsService {
 			if (generation.get() != gen) {
 				return; // a new song's load() came in meanwhile and owns pendingFetch now
 			}
-			Runnable look = () -> {
-				switch (why) {
-					case AGED -> recheckAged(t, gen, file, old);
-					case ROMAJI -> recheckRomaji(t, gen, file, old);
-					case OLDER_VERSION -> recheck(t, gen, file, old);
-					case WORD_TIMES -> recheckWordTimes(t, gen, file, old);
+			switch (why) {
+				case AGED -> lookNow(() -> recheckAged(t, gen, file, old));
+				case ROMAJI -> lookNow(() -> recheckRomaji(t, gen, file, old));
+				case OLDER_VERSION, WORD_TIMES -> {
+					Runnable start = () -> {
+						boolean own = ownTiming.test(t);
+						lookNow(() -> {
+							if (why == Recheck.WORD_TIMES) {
+								recheckWordTimes(t, gen, file, old, own);
+							} else {
+								recheck(t, gen, file, old, own);
+							}
+						});
+					};
+					if (recheckAfterPlayMs > 0) {
+						waiting = new Waiting(gen, start); // played() starts it, on the game's thread
+					} else {
+						start.run();
+					}
 				}
-			};
-			if (recheckAfterPlayMs > 0 && (why == Recheck.OLDER_VERSION || why == Recheck.WORD_TIMES)) {
-				waiting = new Waiting(gen, look); // played() starts it
-			} else {
-				lookNow(look);
 			}
 		}
+	}
+
+	/** How far from the saved line the same line may start for the player's own timing of the song to still fit it. */
+	private static final long SAME_TIMING_MS = 300;
+
+	/**
+	 * Whether {@code fresh} may take the place of the saved lyrics as far as the player's {@code own} timing for the song goes:
+	 * that corrects the saved lines, so over lines that start at other times it would put the song off. Plain words have no
+	 * times it could fit.
+	 */
+	private static boolean fitsTiming(boolean own, CacheEntry old, LrclibClient.Result fresh, Track t) {
+		return !own || !old.result().hasTimedLines()
+				|| Lyricsfile.startTogether(parse(old.result(), t.lengthMs()), parse(fresh, t.lengthMs()), SAME_TIMING_MS);
 	}
 
 	/** Sends a second look at a saved answer to the lyrics worker. Called with {@link #fetchLock} held. */
@@ -868,10 +894,11 @@ public final class LyricsService {
 	/**
 	 * Asks LRCLIB (only: the backup site has no word times) once more about a song whose synced lyrics were saved before its
 	 * word times were read. Lyrics with more lines timed by word replace the file and the shown lyrics; any other answer, "no
-	 * lyrics" too, keeps the saved ones and stamps the file, so the song isn't asked about again. A failure leaves the
-	 * file as it is, so a later play tries once more.
+	 * lyrics" too, keeps the saved ones and stamps the file, so the song isn't asked about again, and so do lines that don't
+	 * fit the player's {@code own} timing for the song ({@link #fitsTiming}). A failure leaves the file as it is, so a later
+	 * play tries once more.
 	 */
-	private void recheckWordTimes(Track t, long gen, Path file, CacheEntry old) {
+	private void recheckWordTimes(Track t, long gen, Path file, CacheEntry old, boolean own) {
 		if (generation.get() != gen || !lookUp.getAsBoolean()) {
 			return; // the file stays as it is, so a later play asks
 		}
@@ -880,7 +907,7 @@ public final class LyricsService {
 			if (result.stopgap()) {
 				return;
 			}
-			if (wordTimedLines(result, t) > wordTimedLines(old.result(), t)) {
+			if (wordTimedLines(result, t) > wordTimedLines(old.result(), t) && fitsTiming(own, old, result, t)) {
 				writeCache(file, CacheEntry.of(result));
 				applyBetweenLines(t, gen, result);
 			} else {
@@ -915,9 +942,10 @@ public final class LyricsService {
 	 * stand-in. Other lyrics replace the file (and the shown lyrics, if the song is still playing); the same lyrics keep the
 	 * old ones and stamp the file so it isn't asked again. Nothing found keeps the shown lyrics for this play and deletes
 	 * the file, so the next play looks the song up fresh. Another stand-in means the main site is down
-	 * again, so that, like a failure, leaves the file as it is and the next play tries again.
+	 * again, so that, like a failure, leaves the file as it is and the next play tries again. Lyrics that don't fit the
+	 * player's {@code own} timing for the song ({@link #fitsTiming}) count as the same.
 	 */
-	private void recheck(Track t, long gen, Path file, CacheEntry old) {
+	private void recheck(Track t, long gen, Path file, CacheEntry old, boolean own) {
 		if (generation.get() != gen || !lookUp.getAsBoolean()) {
 			return; // the file stays as it is, so the next play asks
 		}
@@ -939,7 +967,7 @@ public final class LyricsService {
 			boolean same = java.util.Objects.equals(result.synced(), old.synced) && java.util.Objects.equals(result.plain(), old.plain)
 					&& result.instrumental() == old.instrumental;
 			// The same lyrics again (most songs) aren't applied again, which would start the shown line over
-			if (!same && found(parse(result, t.lengthMs()))) {
+			if (!same && found(parse(result, t.lengthMs())) && fitsTiming(own, old, result, t)) {
 				writeCache(file, CacheEntry.of(result));
 				applyBetweenLines(t, gen, result);
 			} else {

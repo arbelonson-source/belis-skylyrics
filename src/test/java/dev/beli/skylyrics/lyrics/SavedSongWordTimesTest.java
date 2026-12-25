@@ -10,14 +10,17 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
+import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BooleanSupplier;
+import java.util.regex.Pattern;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -49,6 +52,8 @@ class SavedSongWordTimesTest {
 	private final AtomicLong clock = new AtomicLong(-5_000_000_000L); // the real one can be below zero too
 	private final AtomicBoolean on = new AtomicBoolean(true);
 	private final List<String> asked = new CopyOnWriteArrayList<>();
+	/** The songs the player gave a timing of their own. */
+	private final Set<String> ownTiming = new HashSet<>();
 	private LyricsService service;
 
 	@AfterEach
@@ -71,7 +76,7 @@ class SavedSongWordTimesTest {
 				asked.add(t.title());
 				return source.find(t);
 			}
-		}, cache, n -> 1, on::get, 0, () -> false, WAIT_MS, clock::get);
+		}, cache, n -> 1, on::get, 0, () -> false, t -> ownTiming.contains(t.title()), WAIT_MS, clock::get);
 	}
 
 	private Path fileOf(Track t) throws Exception {
@@ -287,6 +292,89 @@ class SavedSongWordTimesTest {
 		assertEquals(4, timedLines(), "after a while the line change on show is enough");
 	}
 
+	/** {@link #TIMED} from an upload whose lines and words all come this much later. */
+	private static LrclibClient.Result later(int ms) {
+		return new LrclibClient.Result(Pattern.compile("(\\d\\d)\\.(\\d\\d)(?=[]>])").matcher(TIMED).replaceAll(m -> {
+			int at = Integer.parseInt(m.group(1)) * 1000 + Integer.parseInt(m.group(2)) * 10 + ms;
+			return String.format(Locale.ROOT, "%02d.%03d", at / 1000, at % 1000);
+		}), null, false);
+	}
+
+	/** The player's own timing for a song corrects the saved lines: over lines that start elsewhere it would put the song off. */
+	@Test
+	void aSongWithItsOwnTimingKeepsTheLinesThatTimingFits() throws Exception {
+		ownTiming.add(SONG.title());
+		save(SONG);
+		for (int play = 0; play < 2; play++) {
+			start(t -> later(400));
+			Lyrics shown = load(SONG);
+			play(SONG, 60_000);
+			ticks(SONG, 100, true, 9_050);
+			assertSame(shown, service.lyrics(), "play " + play);
+			assertEquals(1, asked.size(), "asked once, not on every play");
+			assertTrue(file(SONG).contains("[00:01.00]Paper boats go by") && file(SONG).contains("\"v\":4"), file(SONG));
+		}
+		service.retry(); // Look again
+		settle();
+		assertEquals(4, timedLines(), "asked for by the player, the new ones come");
+	}
+
+	@Test
+	void aSongWithItsOwnTimingGetsWordTimesForTheSameLines() throws Exception {
+		ownTiming.add(SONG.title());
+		for (LrclibClient.Result answer : List.of(WORD_TIMES, later(250))) {
+			save(SONG);
+			start(t -> answer);
+			load(SONG);
+			play(SONG, 60_000);
+			ticks(SONG, 100, true, 9_050);
+			assertEquals(4, timedLines());
+		}
+		// One line of four elsewhere is still the same timing; three of four are not
+		for (int moved : new int[] {1, 3}) {
+			String[] rows = TIMED.split("\n"), late = later(900).synced().split("\n");
+			System.arraycopy(late, 0, rows, 0, moved);
+			save(SONG);
+			start(t -> new LrclibClient.Result(String.join("\n", rows), null, false));
+			load(SONG);
+			play(SONG, 60_000);
+			assertEquals(moved == 1, file(SONG).contains("<00:14.00>"), moved + " lines moved");
+		}
+	}
+
+	@Test
+	void aSongWithoutItsOwnTimingTakesTheNewLines() throws Exception {
+		ownTiming.add("Another song");
+		save(SONG);
+		start(t -> later(400));
+		load(SONG);
+		play(SONG, 60_000);
+		assertTrue(file(SONG).contains("<00:02.400>"), file(SONG));
+	}
+
+	/** The same for a file from before version 3, whose whole answer is looked up again. */
+	@Test
+	void anEvenOlderFileKeepsTheLinesItsOwnTimingFitsToo() throws Exception {
+		String synced = "\"synced\":\"" + SAVED.replace("\n", "\\n") + "\",\"instrumental\":false", plain = "\"plain\":\"Paper boats go by\",\"instrumental\":false";
+		for (boolean own : new boolean[] {true, false}) {
+			ownTiming.clear();
+			if (own) {
+				ownTiming.add(SONG.title());
+			}
+			for (String saved : List.of(synced, plain)) {
+				Files.writeString(fileOf(SONG), "{" + saved + ",\"savedAt\":1731650000000,\"v\":2}");
+				start(t -> later(400));
+				load(SONG);
+				asked.clear();
+				play(SONG, 60_000);
+				assertEquals(1, asked.size());
+				boolean kept = own && saved.equals(synced); // plain words have no times a correction could fit
+				assertEquals(kept, !file(SONG).contains("<00:02.400>"), own + " " + file(SONG));
+				assertTrue(file(SONG).contains("\"v\":4"), "and isn't asked about again");
+			}
+		}
+	}
+
 	@Test
 	void anotherSongOrALookAgainDropsTheWaitingOnes() throws Exception {
 		Track other = song("Other", 200_000);
@@ -367,7 +455,7 @@ class SavedSongWordTimesTest {
 			return new LrclibClient.Result("[00:01.00]Another site's words", null, false);
 		}, now::get);
 		stop();
-		service = new LyricsService(sites, cache, n -> 1, on::get, 0, () -> false, WAIT_MS, clock::get);
+		service = new LyricsService(sites, cache, n -> 1, on::get, 0, () -> false, t -> false, WAIT_MS, clock::get);
 		Track second = song("Second", 200_000), third = song("Third", 200_000);
 		save(SONG);
 		save(second);

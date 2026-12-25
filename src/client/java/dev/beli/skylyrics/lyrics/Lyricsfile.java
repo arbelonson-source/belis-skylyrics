@@ -315,6 +315,24 @@ final class Lyricsfile {
 		return rows;
 	}
 
+	/** Whether the lines two texts share (the same letters) mostly start within {@code apartMs} of each other. Not when they share none. */
+	static boolean startTogether(Lyrics one, Lyrics other, long apartMs) {
+		Map<String, TreeSet<Long>> starts = new HashMap<>();
+		for (LyricLine line : other.lines()) {
+			starts.computeIfAbsent(letters(line.sungText()), t -> new TreeSet<>()).add(line.timeMs());
+		}
+		int shared = 0, together = 0;
+		for (LyricLine line : one.lines()) {
+			String letters = letters(line.sungText());
+			TreeSet<Long> same = letters.isEmpty() ? null : starts.get(letters);
+			if (same != null) {
+				shared++;
+				together += same.subSet(line.timeMs() - apartMs, true, line.timeMs() + apartMs, true).isEmpty() ? 0 : 1;
+			}
+		}
+		return together * 2 > shared;
+	}
+
 	/** Whether the lines with the same letters mostly start together ({@link #SAME_RECORDING_MS}), and there are some to tell by. */
 	private boolean sameRecording(Lyrics shown) {
 		Map<String, TreeSet<Long>> mine = new HashMap<>();

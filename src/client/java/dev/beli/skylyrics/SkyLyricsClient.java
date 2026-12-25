@@ -193,7 +193,7 @@ public final class SkyLyricsClient implements ClientModInitializer {
 		// SitesDown passes every call on; only a test check's "sitesdown on" makes the sites unreachable
 		lyrics = new LyricsService(new FallbackSource(new SitesDown(new LrclibClient(version), "LRCLIB"),
 				new SitesDown(new NeteaseClient(version), "NetEase")), cache,
-				() -> SkyLyricsConfig.get().enabled, () -> SkyLyricsConfig.get().showRomaji);
+				() -> SkyLyricsConfig.get().enabled, () -> SkyLyricsConfig.get().showRomaji, track -> SkyLyricsConfig.get().songOffset(track) != 0);
 		art = new AlbumArt(() -> SkyLyricsConfig.get().enabled);
 		covers = new CoverCache(cache.resolve("covers"));
 		renderer = new LyricsRenderer(tracker, lyrics, art);

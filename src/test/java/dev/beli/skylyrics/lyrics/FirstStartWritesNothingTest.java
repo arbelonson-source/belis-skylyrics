@@ -32,7 +32,7 @@ class FirstStartWritesNothingTest {
 		try (LogCapture log = new LogCapture()) {
 			SpotifyWebSource spotify = new SpotifyWebSource(() -> "", cache.resolve("spotify-login.json"), () -> false);
 			HeardLibrary heard = new HeardLibrary(cache.resolve("heard.json"), () -> true, HeardLibrary.NO_OPENER);
-			LyricsService lyrics = new LyricsService((track) -> LrclibClient.Result.NOT_FOUND, cache, () -> true, () -> false);
+			LyricsService lyrics = new LyricsService((track) -> LrclibClient.Result.NOT_FOUND, cache, () -> true, () -> false, t -> false);
 			CoverCache covers = new CoverCache(cache.resolve("covers"));
 			// The cache tidy-up queued at start has run before anything is judged
 			assertTrue(lyrics.shutdownAndWait(5, TimeUnit.SECONDS), "the lyrics worker stopped");
