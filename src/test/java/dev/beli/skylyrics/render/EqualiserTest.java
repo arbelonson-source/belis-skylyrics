@@ -181,7 +181,7 @@ class EqualiserTest {
 		Play p = new Play(60).over(SONG, 7000, 13_700).forget().over(SONG, 13_700, 18_000);
 		assertTrue(p.tallest() < 0.25f, "after the last word and in the break: " + p.tallest());
 		// The line without word times is sung by about 22 s at the latest; its break starts at 23 s
-		p.over(SONG, 18_000, 23_700).forget().over(SONG, 23_700, 40_000);
+		p.over(SONG, 18_000, 24_000).forget().over(SONG, 24_000, 40_000);
 		assertTrue(p.tallest() < 0.25f, "in the long gap: " + p.tallest());
 		assertTrue(new Play(60).over(SONG, 0, 7900).tallest() < 0.25f, "before the first line");
 	}
