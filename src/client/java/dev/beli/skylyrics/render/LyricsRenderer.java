@@ -996,6 +996,13 @@ public final class LyricsRenderer {
 		return clean.isEmpty() ? title : clean;
 	}
 
+	/** How the World words come, stay and go by the settings; with Calm motion they fade in and out where they stand, and don't float up. */
+	static void tuneWorld(WorldWords words, SkyLyricsConfig cfg) {
+		words.arrival(Calm.arrival(cfg.calmMotion, cfg.worldArrival));
+		words.leave(Calm.leave(cfg.calmMotion, cfg.worldLeave));
+		words.tune(cfg.worldWords, cfg.worldFade, cfg.worldDistance, cfg.worldTilt, cfg.worldRise * Calm.drift(), cfg.worldFlow, cfg.worldHold, cfg.uppercase, cfg.size);
+	}
+
 	/** The WORLD layout: cards in the world pass, even when the rest goes on screen, so each keeps its own perspective. */
 	//? if >=26.1 {
 	/*private void renderWorldWords(LevelRenderContext context, Minecraft mc, SkyLyricsConfig cfg, Camera camera, long time,
@@ -1017,14 +1024,12 @@ public final class LyricsRenderer {
 		worldWords.glowColour(cfg.glowPick ? cfg.glowColor : -1);
 		worldWords.tone(cfg.twoTone ? cfg.toneColor : -1);
 		worldWords.nudge(cfg.worldNudge);
-		worldWords.arrival(Calm.arrival(cfg.calmMotion, cfg.worldArrival));
-		worldWords.leave(Calm.leave(cfg.calmMotion, cfg.worldLeave));
 		worldWords.soft(cfg.worldSoft);
 		worldWords.big(cfg.worldBig);
 		worldWords.players(cfg.worldAvoidPlayers, cfg.worldKnock);
 		worldWords.clearMiddle(cfg.worldClearMiddle);
 		worldWords.curve(cfg.worldCurve);
-		worldWords.tune(cfg.worldWords, cfg.worldFade, cfg.worldDistance, cfg.worldTilt, cfg.worldRise * Calm.drift(), cfg.worldFlow, cfg.worldHold, cfg.uppercase, cfg.size);
+		tuneWorld(worldWords, cfg);
 		worldWords.travel(cfg.worldGlide);
 		worldWords.notices(dev.beli.skylyrics.gui.ToastTime.multiplier());
 		worldWords.glide(camera.position(), camera.yRot(), camera.xRot(), mc.player != null

@@ -330,6 +330,14 @@ public final class SkyEffects {
 		return presence <= 0 || !open;
 	}
 
+	/**
+	 * How far the sky's clock moves in {@code dt} seconds at the Sky speed setting: everything that drifts, turns or twinkles up
+	 * there runs on it. With Calm motion it stops, so the sky holds still as it was, without a jump.
+	 */
+	static float skyStep(float dt, SkyLyricsConfig.SkySpeed speed) {
+		return dt * speed.factor * Calm.drift();
+	}
+
 	/** Whether the sparkles have just come back from off, so their anchor must snap to where the lyrics are now. */
 	static boolean sparklesStarting(float before, float after) {
 		return before <= 0 && after > 0;
@@ -572,7 +580,7 @@ public final class SkyEffects {
 			hideSky();
 			return;
 		}
-		clock += dt * cfg.skySpeed.factor * Calm.drift(); // with Calm motion the sky holds still where it is
+		clock += skyStep(dt, cfg.skySpeed);
 		patternShow = patternsStep(patternShow, cfg.constellations, dt);
 		starPatterns = patternShow > 0;
 		radius = radius(mc.options.getEffectiveRenderDistance());

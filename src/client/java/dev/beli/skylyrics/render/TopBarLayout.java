@@ -469,6 +469,14 @@ final class TopBarLayout {
 		return speed + (target - speed) * Math.min(1, dt * SPIN_EASE);
 	}
 
+	/**
+	 * How far above its place the bar still is while it fades in or out, {@code shown} (0 to 1, eased) of the way: it comes down
+	 * as it appears. {@code drift} is 0 with Calm motion, when it only fades, and 1 without.
+	 */
+	static float arriveUp(float shown, float drift) {
+		return (1 - shown) * 10 * drift;
+	}
+
 	/** The record's angle after one frame, in radians: {@code motion} is Distortion Effects (0 stands still, 1 turns fully). */
 	static float spinStep(float spin, float speed, float turnsPerSecond, float dt, float motion) {
 		return (spin + speed * turnsPerSecond * (float) (2 * Math.PI) * dt * motion) % (float) (2 * Math.PI);
