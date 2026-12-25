@@ -9,7 +9,10 @@
 # - photo394-after-*: the same as -before, with "Saved screenshot as ..." in chat.
 # - photo394-f1: the HUD and the lyrics hidden (F1, Hide with F1 on). The 5th dated picture has the lyrics all the same.
 # - photo394-f1-after: hidden again, as before the press.
-# - the key held for 3 s saved ONE picture (the 6th), and in the inventory it saved none: six dated pictures in all.
+# - the key held for 3 s saved ONE picture (the 6th), and in the inventory it saved none.
+# - photo394-before-world-screen and the 7th and last dated picture: World words on the screen layer (as when they show through
+#   blocks), each drawn once (twice they look bolder than before), the song bar and the card not in it; photo394-end: both back, not dimmed.
+#   For NeoForge, whose own layers are drawn with the HUD hidden too: --ref next/0.10 -f loader=neoforge.
 cmd weather clear
 cmd time set midnight
 cmd gamerule doDaylightCycle false
@@ -79,5 +82,12 @@ sleep 1
 hold skylyrics.photo 100
 sleep 2
 close
+set layout WORLD
+set layer SCREEN
+look 0 -5
+seek 24
+sleep 3
+shot photo394-before-world-screen
+hold skylyrics.photo 100
 sleep 1
 shot photo394-end
