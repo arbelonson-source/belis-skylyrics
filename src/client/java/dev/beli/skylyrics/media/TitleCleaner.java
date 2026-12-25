@@ -181,6 +181,9 @@ public final class TitleCleaner {
 	/** "Band: Song", with no bracket in front of the colon. */
 	private static final Pattern BAND_COLON = Pattern.compile("([^:\uFF1A()\\[\\]\u3010\u3011]*[^\\s:\uFF1A()\\[\\]\u3010\u3011])\\s*(?::\\s|\uFF1A)\\s*(\\S.*)");
 
+	/** A quote mark that opens a quote, in front of a word: what follows it is the song's name, a colon in it too. */
+	private static final Pattern OPENED_QUOTE = Pattern.compile("[\u300C\u300E\u2018\u201C]|(?:^|\\s)['\"]");
+
 	private TitleCleaner() {
 	}
 
@@ -921,7 +924,8 @@ public final class TitleCleaner {
 	 */
 	private static String @Nullable [] colonSong(String title, String channel, String channelName, boolean videoTag) {
 		Matcher m = BAND_COLON.matcher(title);
-		if (!m.matches() || !isChannel(m.group(1), channel, channelName) && !(videoTag && LABEL_CHANNEL.matcher(capped(channelName)).find())) {
+		if (!m.matches() || OPENED_QUOTE.matcher(m.group(1)).find()
+				|| !isChannel(m.group(1), channel, channelName) && !(videoTag && LABEL_CHANNEL.matcher(capped(channelName)).find())) {
 			return null;
 		}
 		String song = m.group(2).strip();
