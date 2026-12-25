@@ -250,8 +250,8 @@ public final class TitleCleaner {
 		return number.lookingAt() && !name.substring(number.end()).isBlank() ? name.substring(0, 3) : null;
 	}
 
-	/** A song file's track number written with three digits and a 0 in front: "001 - Song.mp3", "012. Song.mp3", "099 Song.mp3". */
-	private static final Pattern FILE_PADDED_TRACK = Pattern.compile("0\\d{2}(?:\\.\\s|\\s)\\s*\\S");
+	/** A song file's track number written with three digits and a 0 in front: "001 - Song.mp3", "012. Song.mp3", "099 Song.mp3", "001-Song.mp3". */
+	private static final Pattern FILE_PADDED_TRACK = Pattern.compile("0\\d{2}(?:\\.\\s|[\\s_" + DASHES + "])\\s*\\S");
 
 	/** Whether a file is numbered with three digits and a 0 in front, so that "100 - Song.mp3" beside it is track 100. */
 	static boolean paddedTrack(String fileName) {
@@ -330,9 +330,14 @@ public final class TitleCleaner {
 	}
 
 	private static String @Nullable [] streamSplit(String line, Predicate<String> stationsOwn) {
-		String[] parts = SPACED_DASH.split(line, 2);
-		if (parts.length != 2 || parts[0].isBlank() || parts[1].isBlank() || VERSION_TAG.matcher(parts[1].strip()).matches()
-				|| versionEnd(parts[1].strip())) {
+		// Looked for in the first MAX_TEXT letters only, as every pattern here: over a long run of spaces it takes time in the square
+		Matcher dash = SPACED_DASH.matcher(line).region(0, capped(line).length());
+		String[] parts = dash.find() ? new String[] {line.substring(0, dash.start()), line.substring(dash.end())} : new String[0];
+		if (parts.length != 2 || parts[0].isBlank() || parts[1].isBlank()) {
+			return null;
+		}
+		String tag = capped(parts[1].strip()); // the same for the song's part, which is still all of the line
+		if (VERSION_TAG.matcher(tag).matches() || versionEnd(tag)) {
 			return null;
 		}
 		// a track number goes, as from the Linux reader's file names, and names no artist

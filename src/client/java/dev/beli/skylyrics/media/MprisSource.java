@@ -774,12 +774,12 @@ public final class MprisSource implements MediaSource {
 
 	/**
 	 * Whether {@code dir} holds another song file numbered for the disc of {@code number} ("102" for "101"), or two that are
-	 * numbered with three digits from 001 on (one alone, "007 - Theme.mp3", may be a name).
+	 * numbered differently with three digits from 001 on (one number alone, "007 - Theme.mp3", may be a name).
 	 */
 	private static boolean sameDiscFile(java.nio.file.Path dir, String number) throws java.io.IOException {
 		try (java.nio.file.DirectoryStream<java.nio.file.Path> files = java.nio.file.Files.newDirectoryStream(dir)) {
 			int seen = 0;
-			int padded = 0;
+			Set<String> padded = new HashSet<>();
 			for (java.nio.file.Path file : files) {
 				if (++seen > SIBLINGS_LOOKED_AT) {
 					break;
@@ -789,7 +789,7 @@ public final class MprisSource implements MediaSource {
 				if (other != null && other.charAt(0) == number.charAt(0) && !other.equals(number) && MEDIA_ENDING.matcher(name).find()) {
 					return true;
 				}
-				if (TitleCleaner.paddedTrack(name) && MEDIA_ENDING.matcher(name).find() && ++padded == 2) {
+				if (TitleCleaner.paddedTrack(name) && MEDIA_ENDING.matcher(name).find() && padded.add(name.strip().substring(0, 3)) && padded.size() == 2) {
 					return true;
 				}
 			}

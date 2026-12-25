@@ -9,4 +9,5 @@
 
 ### Fixed
 
+- **A radio station can no longer freeze the song reader on a Mac.** A station that sends a very long line of spaces held it up for seconds. *(tested only)*
 - **Lyrics for Hebrew, Arabic and Russian videos.** A video in your browser whose title says "official clip" in Hebrew, Arabic or Russian, like "(קליפ רשמי)", "(فيديو كليب)" or "| Премьера клипа", is now looked up by the song's name alone, as English ones with "(Official Video)" already were, instead of finding no lyrics; so is one with the singer's name once more in Latin letters after those words or a "|". Karaoke, remix and cover videos keep their mark, and timings you saved for such a video are still found. *(tested only)*
