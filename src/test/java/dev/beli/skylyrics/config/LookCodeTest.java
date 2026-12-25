@@ -40,7 +40,7 @@ class LookCodeTest {
 	 * game plays. A value already here must stay as it is: codes people have sent leave it out and mean this value.
 	 */
 	private static final Map<String, String> MAY_TRAVEL = new TreeMap<>(Map.ofEntries(
-			Map.entry("layout", "WORLD"), Map.entry("placement", "SKY"), Map.entry("size", "1.0"),
+			Map.entry("layout", "WORLD"), Map.entry("arcSplitLong", "false"), Map.entry("placement", "SKY"), Map.entry("size", "1.0"),
 			Map.entry("colorMode", "FIXED"), Map.entry("color", "13095156"), Map.entry("twoTone", "false"), Map.entry("toneColor", "16740039"),
 			Map.entry("smoothFont", "true"), Map.entry("scriptFont", "false"), Map.entry("boldFont", "true"), Map.entry("roundFont", "false"),
 			Map.entry("depth", "true"), Map.entry("shadow", "true"), Map.entry("opacity", "1.0"), Map.entry("uppercase", "false"),
@@ -53,6 +53,17 @@ class LookCodeTest {
 			Map.entry("worldRise", "1.0"), Map.entry("worldFlow", "false"), Map.entry("worldCurve", "1.0"), Map.entry("worldHold", "true"),
 			Map.entry("worldNudge", "true"), Map.entry("worldArrival", "POP"), Map.entry("worldLeave", "SHRINK"), Map.entry("worldSoft", "false"),
 			Map.entry("worldBig", "true"), Map.entry("worldTint", "true")));
+
+	/** Every other setting: a code never holds it. A new setting goes here or in {@link #MAY_TRAVEL}, so that nobody forgets to choose. */
+	private static final java.util.Set<String> STAYS = java.util.Set.of(
+			"enabled", "direction", "lazyFollow", "viewLock", "worldClearMiddle", "worldAvoidPlayers", "worldKnock", "worldGlide",
+			"worldDeath", "worldTitle", "syncOffsetMs", "songOffsets", "showPlainLyrics", "showRomaji", "effects", "hat", "hatPulse",
+			"crosshair", "crosshairPulse", "height", "distance", "seeThroughBlocks", "layer", "hideInMenus", "titleScreenLyrics",
+			"hideWhenPaused", "hideWithF1", "hideInNether", "hideInEnd", "hideUnderwater", "hideInCaves", "showUnderground",
+			"hideInMultiplayer", "nowPlayingHud", "hudOnlyOnChange", "barLyrics", "barClock", "barStats", "barPing", "barShow",
+			"barPosition", "barSize", "barBackground", "barAccent", "barAccentColor", "barArt", "barSpin", "barEqualiser",
+			"barProgress", "recordCard", "cardCorner", "cardLyrics", "cardLines", "preferredPlayer", "spotifyClientId", "demoMode",
+			"introSeen", "keysMigrated", "libraryView", "recentSongs", "recentSearches", "updates");
 
 	/** Every setting that is saved. */
 	private static List<Field> settings() {
@@ -133,6 +144,15 @@ class LookCodeTest {
 				"the settings a look code holds changed. A code is sent to strangers: read MAY_TRAVEL's comment in this test before you add one");
 		assertEquals(MAY_TRAVEL, values(LookCode.usual(), true), "codes already sent would turn into another look");
 		assertEquals(LookCode.names().size(), new java.util.HashSet<>(LookCode.names()).size());
+	}
+
+	@Test
+	void everySettingWasPutOnOneOfTheTwoLists() {
+		java.util.Set<String> all = new java.util.TreeSet<>(settings().stream().map(Field::getName).toList());
+		java.util.Set<String> listed = new java.util.TreeSet<>(STAYS);
+		listed.addAll(MAY_TRAVEL.keySet());
+		assertEquals(all, listed, "does a look code hold the new setting? Yes: LookCode's list and MAY_TRAVEL. No: STAYS");
+		assertTrue(java.util.Collections.disjoint(STAYS, MAY_TRAVEL.keySet()));
 	}
 
 	@Test

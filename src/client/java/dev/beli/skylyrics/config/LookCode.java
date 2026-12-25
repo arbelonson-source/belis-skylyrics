@@ -40,7 +40,7 @@ public final class LookCode {
 	 */
 	private static final String USUAL = """
 			{
-				"layout": "WORLD", "placement": "SKY", "size": 1,
+				"layout": "WORLD", "arcSplitLong": false, "placement": "SKY", "size": 1,
 				"colorMode": "FIXED", "color": 13095156, "twoTone": false, "toneColor": 16740039,
 				"smoothFont": true, "scriptFont": false, "boldFont": true, "roundFont": false,
 				"depth": true, "shadow": true, "opacity": 1, "uppercase": false,
