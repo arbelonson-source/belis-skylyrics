@@ -32,7 +32,8 @@ jobs:
         # Keeps downloaded libraries between runs, so a slow download server can't fail the build
         uses: gradle/actions/setup-gradle@v6
       - name: build
-        run: chmod +x ./gradlew && ./gradlew build
+        # Without the NeoForge beta: its jar isn't published yet (NEOFORGE.md), so its tests can't hold up the Fabric jars
+        run: chmod +x ./gradlew && ./gradlew build -x :1.21.11-neoforge:build
       - name: work out the tag
         run: |
           version=$(sed -n 's/^mod.version = "\(.*\)"$/\1/p' stonecutter.properties.toml)
