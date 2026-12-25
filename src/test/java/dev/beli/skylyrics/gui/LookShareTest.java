@@ -285,6 +285,29 @@ class LookShareTest {
 		}
 	}
 
+	/** The Undo row hides itself when it's pressed. The keyboard went on to the Colour card, and a second Enter changed a setting there. */
+	@Test
+	void aSecondEnterAfterUndoChangesNoOtherSetting() throws Exception {
+		try (Settings s = new Settings(RETRO)) {
+			s.clipboard[0] = LookCode.encode(applied(DREAMY));
+			s.press(TAB);
+			s.press(RIGHT);
+			s.press(ENTER);
+			s.press(DOWN);
+			assertSame(s.undo, s.s.focus());
+			s.press(ENTER);
+			assertTrue(looksLike(s.cfg, RETRO));
+			s.s.call("validateFocus"); // as the next frame does
+			assertSame(s.code, s.s.focus(), "back to the row that says what Undo did");
+			s.press(ENTER);
+			assertTrue(looksLike(s.cfg, DREAMY), "at most the same look comes back");
+			assertTrue(s.undo.shown(), "and it can be undone again");
+			s.press(DOWN);
+			s.press(ENTER);
+			assertTrue(looksLike(s.cfg, RETRO));
+		}
+	}
+
 	@Test
 	void enterHeldDownPastesOnce() throws Exception {
 		try (Settings s = new Settings(RETRO)) {
