@@ -60,9 +60,21 @@ public final class TitleCleaner {
 	private static final String CLIP_WORDS = "(?<![\\p{L}\\p{M}\\p{N}])(?:"
 			+ "ה?(?:קליפ|ווידאו|וידאו|וידיאו|אודיו|רשמי|רשמית|מילים)"
 			+ "|клип[аы]?|видео|видеоклип[аы]?|аудио|официальн(?:ый|ое|ая)|премьера|текст"
-			+ "|(?:ال)?(?:فيديو|كليب|رسمي|كلمات)|حصري(?:ا|\u064B\u0627|\u0627\u064B)?)(?![\\p{L}\\p{M}\\p{N}])";
-	/** What says a video in those languages is another recording (karaoke, backing track, remix, cover): its bracket stays whole. */
-	private static final String OTHER_RECORDING = "(?:קריוקי|פלייבק|רמיקס|קאבר|караоке|минус|ремикс|кавер|كاريوكي|ريمكس|كوفر)";
+			+ "|(?:ال)?(?:[فڤ]يديو|كليب|رسم[يى]|كلمات)|حصر[يى](?:ا|\u064B\u0627|\u0627\u064B)?)(?![\\p{L}\\p{M}\\p{N}])";
+	/**
+	 * What says a video in those languages is another recording (karaoke, backing track, "without words", remix, cover): its
+	 * bracket stays whole.
+	 */
+	private static final String OTHER_RECORDING = "(?:קריוקי|פלייבק|רמיקס|קאבר|אינסטרומנטל|(?:בלי|ללא)\\s+מילים|караоке|минус|ремикс|кавер"
+			+ "|инструментал|без\\s+слов|كاريوكي|كاروكي|كايروكي|ريمكس|ريميكس|كوفر|(?:بدون|بلا)\\s+كلمات)";
+	/** A bracket with such a word for a video in it, and none for another recording. */
+	private static final String CLIP_BRACKET = "\\s*[(\\[](?![^)\\]]*" + OTHER_RECORDING + ")[^)\\]]*?" + CLIP_WORDS + "[^)\\]]*[)\\]]";
+	/**
+	 * "Artist - Song (קליפ רשמי) Artist Song": Latin letters after the bracket are the artist or the song once more, as after a
+	 * "|"; so is a year ("(текст) 2024", "(Официальный клип) Премьера 2024"). Not a guest: "(клип) feat. X".
+	 */
+	private static final Pattern NAME_AFTER_CLIP = Pattern.compile("(?iu)" + CLIP_BRACKET
+			+ "\\s+(?!(?:feat|ft)\\b)(?=[\\p{L}\\p{N}])([^\\p{IsHebrew}\\p{IsArabic}\\p{IsCyrillic}|\uFF5C]+|" + CLIP_WORDS + "\\s+\\d{4})$");
 
 	/**
 	 * "(Official Video)", "[Lyrics]", "(4K Remaster)", "(PV)" …, also in the full-width brackets and 【】 of Japanese, Chinese and
@@ -74,7 +86,7 @@ public final class TitleCleaner {
 			"\\s*[(\\[（［【〔][^)\\]）］】〕]*"
 					+ "(?:\\b(official|oficial|video|v[iíÍ]deo|videoclipe?|clipe|lyrics?|audio|visuali[sz]er|hd|hq|4k|mv|m/v|pv|clip|explicit|dance\\s+practice|relay\\s+dance|choreography)\\b|公式|官方|歌詞|歌词|字幕|中字|高音質|高音质|뮤직비디오|(?<![가-힣])가사)"
 					+ "[^)\\]）］】〕]*[)\\]）］】〕]"
-					+ "|\\s*[(\\[](?![^)\\]]*" + OTHER_RECORDING + ")[^)\\]]*?" + CLIP_WORDS + "[^)\\]]*[)\\]]",
+					+ "|" + CLIP_BRACKET,
 			Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 	private static final Pattern ARTIST_NOISE = Pattern.compile("(?i)(\\s*-\\s*topic|vevo|\\s+official)$");
 	/**
@@ -111,10 +123,15 @@ public final class TitleCleaner {
 	 */
 	private static final Pattern NOISE_TAIL = Pattern.compile(
 			"(?i)\\s+[|\uFF5C" + DASHES + "]\\s+(?:" + NOISE_WORD + "(?:\\s+" + NOISE_WORD + ")+|" + NOISE_ALONE + ")$"
-					// "| Премьера клипа 2021", "- הקליפ הרשמי!", "| فيديو كليب": two such words or more, as one alone may be the song
-					+ "|(?iu)\\s+[|\uFF5C" + DASHES + "]\\s+" + CLIP_WORDS + "(?:\\s+(?:" + CLIP_WORDS + "|песни|трека|\\d{4}))+[!.]*$"
-					// "official clip" with nothing in front of it: no song's name ends so
-					+ "|(?iu)(?<=\\S)\\s+(?:ה?קליפ\\s+ה?רשמי|официальн(?:ый\\s+(?:видео)?клип|ое\\s+видео)|(?:ال)?فيديو\\s+كليب|(?:ال)?كليب\\s+(?:ال)?رسمي)[!.]*$");
+					// "| Премьера клипа 2021", "- הקליפ הרשמי!", "| فيديو كليب": two such words or more, as one alone may be the song, also
+					// with a year ("ماجدة الرومي - كلمات 1991"); after a "|" the song has mostly been named ("- Song | Клип 2026")
+					+ "|(?iu)\\s+[|\uFF5C" + DASHES + "]\\s+" + CLIP_WORDS + "(?:\\s+(?:" + CLIP_WORDS + "|песни|трека))+(?:\\s+\\d{4})?[!.]*$"
+					+ "|(?iu)\\s+[|\uFF5C]\\s+" + CLIP_WORDS + "\\s+\\d{4}[!.]*$"
+					// "official clip" with no spaced dash or bar in front of it: no song's name ends so. A sign before it goes too ("Song / קליפ
+					// רשמי", "Song. Премьера клипа")
+					+ "|(?iu)(?<=\\S)\\s*[/\\\\:.\u00B7\u2022" + DASHES + "]?\\s+(?:(?:ה?(?:ווידאו|וידאו|וידיאו)\\s+)?ה?קליפ\\s+ה?רשמי"
+					+ "|официальн(?:ый\\s+(?:видео)?клип|ое\\s+видео)|премьера\\s+(?:видео)?клипа"
+					+ "|(?:ال)?[فڤ]يديو\\s+(?:ال)?كليب(?:\\s+(?:(?:ال)?رسم[يى]|حصر[يى]))?|(?:ال)?كليب\\s+(?:ال)?رسم[يى])(?:\\s+\\d{4})?[!.]*$");
 	/** "Song | Name" with a song in Hebrew, Arabic or Cyrillic letters: Latin letters after the bar are the artist or the song once more. */
 	private static final Pattern LATIN_AFTER_BAR = Pattern.compile(
 			"(?<=[\\p{IsHebrew}\\p{IsArabic}\\p{IsCyrillic}][)\\]!?.\"'\u201D]{0,3})\\s+[|\uFF5C]\\s+[^\\p{IsHebrew}\\p{IsArabic}\\p{IsCyrillic}|\uFF5C]*$");
@@ -331,7 +348,10 @@ public final class TitleCleaner {
 
 		if (browser(track.player())) {
 			String raw = capped(title).trim();
-			title = withoutNoise(raw).trim();
+			Matcher again = NAME_AFTER_CLIP.matcher(raw);
+			title = again.find() && DASH.matcher(raw.substring(0, again.start())).find()
+					? raw.substring(0, again.start()) + " | " + again.group(1) : raw;
+			title = withoutNoise(title).trim();
 			title = NOISE_TAIL.matcher(title).replaceFirst("").trim();
 			// video words in brackets or after a "|" ("Artist 'Song' (Official Video)") say a quoted song is the video's
 			boolean videoTag = !title.equals(raw);
@@ -1016,8 +1036,9 @@ public final class TitleCleaner {
 		String t = withoutNoise(capped(title));
 		t = NOISE_TAIL.matcher(t.trim()).replaceFirst("");
 		Matcher bar = LATIN_AFTER_BAR.matcher(t);
-		if (bar.find() && !noVocals(bar.group()) && !retimed(bar.group()) && !OTHER_AFTER_BAR.matcher(bar.group()).find()) {
-			t = t.substring(0, bar.start());
+		if (bar.find() && !NO_VOCALS.matcher(bar.group()).find() && !retimed(bar.group()) && !OTHER_AFTER_BAR.matcher(bar.group()).find()) {
+			// "Song - הקליפ הרשמי | Name": the tag in front of the bar is at the end now
+			t = NOISE_TAIL.matcher(t.substring(0, bar.start())).replaceFirst("");
 		}
 		Matcher version = DASH_VERSION.matcher(t);
 		if (version.find() && !noVocals(version.group())) {
