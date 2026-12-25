@@ -138,6 +138,10 @@ With the **Arc** and **Lines** layouts, the lyrics stay visible underground at f
 
 The **World** layout puts its words in the world around you, so with **See through blocks** off, blocks can hide them (except with a shader pack on and **Draw on top** on **Auto**, which draws the words on top). It is on at first; keep it on (Look tab) to see them through walls.
 
+## Can the World layout show the translation of a line too?
+
+Yes, when the lyrics file has one (it then shows as "line / translation" in the other layouts). Turn on **Translation line** under **Lyrics → Lines**; the row is there while the layout is World, and it is off at first. The translation stands still, small and a little dimmer, on one or two rows: under a flowing line, or in the middle just above the part of your view that is kept clear. The words go round it, and it leaves with its line. While a new song's title is up (**Song title**), scattered words wait with it until the title has gone.
+
 ## In the World layout, a long line keeps starting over at the top. Is that a bug?
 
 No. With **Flowing line** on (World layout, Lyrics tab), a long line is written in rows. It starts over at the top, and its old words fade out, when it runs into a hillside, when a word finds no clear spot, or when its next row would run off the bottom of the screen. That last check follows where you look and your field of view, and keeps clear of the hotbar. If you look steeply down (bridging, digging), the line starts a little above where you look, so it stays in view. In a tunnel or right by a wall it carries on instead, lifted out of the rock where there is room. After a teleport in the middle of a line (an ender pearl, a /tp), the rest of the line starts on a fresh row where you are. For fewer restarts, turn **Size** down.

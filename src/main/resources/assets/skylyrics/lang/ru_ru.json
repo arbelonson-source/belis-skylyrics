@@ -313,7 +313,7 @@
   "skylyrics.ui.long_lines_two_arcs": "Длинные строки: 2 дуги",
   "skylyrics.ui.a_very_long_line_bends_as_two_even_arcs": "Очень длинная строка идёт двумя ровными дугами",
   "skylyrics.ui.translation_line": "Перевод",
-  "skylyrics.ui.a_line_s_translation_small_under_its_words_if_any": "Перевод строки мелко под словами, если он есть",
+  "skylyrics.ui.the_translation_small_under_the_words_if_any": "Перевод строки мелко под словами, если он есть",
   "skylyrics.ui.depth": "Объём",
   "skylyrics.ui.a_solid_edge_that_makes_the_letters_look_3d": "Плотная грань делает буквы объёмными",
   "skylyrics.ui.synthwave": "Синтвейв",
