@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
+import java.util.Random;
 import org.junit.jupiter.api.Test;
 
 /** "Long lines: two arcs": where a long Arc line is cut in two, and how the two halves are placed. */
@@ -32,7 +33,7 @@ class ArcTwoArcsTest {
 		}
 
 		int middle() {
-			return ArcLayout.splitPoint(widths, pause, split.tight(), SPACE, 0, widths.length, 0.5f);
+			return ArcLayout.splitPoint(widths, pause, split.tight(), SPACE, 0, widths.length, 1, Float.POSITIVE_INFINITY);
 		}
 
 		String upTo(int word) {
@@ -118,6 +119,39 @@ class ArcTwoArcsTest {
 		for (ArcLayout.Group g : groups) {
 			assertTrue(Math.abs(g.x()) + line.widths()[g.from()] * g.scale() / 2 <= 120, "on screen: " + g.x());
 			assertEquals(groups.get(0).scale(), g.scale(), 1e-6f);
+		}
+	}
+
+	/**
+	 * With a bigger Size (less room) or commas in uneven places, a row was cut so wide that every word shrank to about half
+	 * its size: a word is never smaller than {@link ArcLayout#ARC_MIN_SCALE}, the half takes one more row instead.
+	 */
+	@Test
+	void theWordsNeverShrinkBelowTheSmallestSize() {
+		String[] some = "the a river lantern of paper morning and still I you we quietly drifting along under silver evening harbour windows slowly".split(" ");
+		Random random = new Random(7);
+		for (float room : new float[] {206, 137, 103, 68}) { // Size 1, 1.5, 2 and 3 at FOV 70 on a wide screen
+			int longOnes = 0, two = 0;
+			for (int t = 0; t < 500; t++) {
+				StringBuilder text = new StringBuilder();
+				for (int i = 14 + random.nextInt(18); i > 0; i--) {
+					text.append(some[random.nextInt(some.length)]).append(random.nextInt(7) == 0 ? ", " : " ");
+				}
+				Line line = Line.of(text.toString().trim());
+				if (ArcLayout.rows(line.widths(), line.pause(), line.split().tight()).length <= 2) {
+					continue;
+				}
+				longOnes++;
+				List<ArcLayout.Group> groups = ArcLayout.twoArcs(line.widths(), line.pause(), line.split().tight(), SPACE, ArcLayout.straight(line.widths().length, false), room);
+				if (groups == null) {
+					continue;
+				}
+				two++;
+				for (ArcLayout.Group g : groups) {
+					assertTrue(g.scale() >= ArcLayout.ARC_MIN_SCALE - 1e-4f, "room " + room + ": size " + g.scale() + " in \"" + text + "\"");
+				}
+			}
+			assertTrue(two >= (room > 100 ? 0.95 : 0.5) * longOnes, "room " + room + ": only " + two + " of " + longOnes + " long lines are two arcs");
 		}
 	}
 

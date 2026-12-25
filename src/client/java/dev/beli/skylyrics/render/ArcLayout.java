@@ -351,24 +351,27 @@ final class ArcLayout {
 	}
 
 	/**
-	 * Where to cut words {@code from..to-1} so that about {@code share} of their width comes first: the index of the first
-	 * word after the cut. A comma or full stop near that place wins, else a space near it, else the nearest place a row
-	 * may break at all (between the characters of a Chinese or Japanese run, by the rules the words were cut with).
+	 * Where to cut words {@code from..to-1} into a first piece and {@code after} more like it: the index of the first word
+	 * after the cut. A comma or full stop near the even place wins, else a space near it, else the nearest place a row may
+	 * break at all (between the characters of a Chinese or Japanese run, by the rules the words were cut with). A cut that
+	 * leaves a piece wider than {@code widest} is only taken when there is no other.
 	 */
 	static int splitPoint(float[] widths, boolean[] pause, boolean @Nullable [] tight, float space, int from, int to,
-			float share) {
+			int after, float widest) {
 		float total = width(widths, tight, from, to, space);
-		float near = NEAR * Math.min(share, 1 - share);
-		int best = from + 1, bestRank = 3;
+		float share = 1f / (after + 1), near = NEAR * Math.min(share, 1 - share);
+		int best = from + 1, bestRank = 4;
 		float bestOff = Float.MAX_VALUE, before = 0;
-		for (int c = from + 1; c < to; c++) {
+		for (int c = from + 1; c <= to - after; c++) {
 			boolean joined = tight != null && tight[c - 1];
 			before += widths[c - 1];
 			float off = Math.abs(before / total - share);
+			boolean fits = before <= widest;
 			if (!joined) {
 				before += space;
 			}
-			int kind = off > near ? 2 : pause[c - 1] ? 0 : joined ? 2 : 1;
+			fits &= total - before <= after * widest;
+			int kind = !fits ? 3 : off > near ? 2 : pause[c - 1] ? 0 : joined ? 2 : 1;
 			if (kind < bestRank || kind == bestRank && off < bestOff) {
 				best = c;
 				bestRank = kind;
@@ -381,49 +384,42 @@ final class ArcLayout {
 	/**
 	 * A long line as two calm arcs, one above the other: the line is cut in two balanced halves at a natural break
 	 * ({@link #splitPoint}) and each half bends along its own curve, every word at the same size, turned with the curve
-	 * and with no tilt or step of its own. A half too wide for the screen even a little smaller takes more rows. Null
-	 * when the line isn't long (the usual cut has two rows at most) or is too long for this to help.
+	 * and with no tilt or step of its own. A half too wide for the screen even a little smaller takes more rows
+	 * ({@link #halfRows}). Null when the line isn't long (the usual cut has two rows at most) or is too long for this to
+	 * help: its words would be smaller than {@link #ARC_MIN_SCALE}.
 	 */
 	static @Nullable List<Group> twoArcs(float[] widths, boolean[] pause, boolean @Nullable [] tight, float space,
 			int[] rank, float room) {
 		int n = widths.length;
-		if (n < 2 || rows(widths, pause, tight).length <= 2) {
+		if (n < 2) {
 			return null;
 		}
 		float most = Float.isNaN(room) ? ARC_WIDTH : Math.min(ARC_WIDTH, 2 * room * 0.95f);
-		// A paragraph: not even looked at word by word
-		if (width(widths, tight, 0, n, space) * ARC_MIN_SCALE > 2 * ARC_MAX_ROWS * most) {
+		float wide = most / ARC_MIN_SCALE; // a row this wide just fits at the smallest size
+		// A paragraph is left out first: the exact cut into the usual rows is slow for one, and it is made again to draw it
+		if (width(widths, tight, 0, n, space) > 2 * ARC_MAX_ROWS * wide || rows(widths, pause, tight).length <= 2) {
 			return null;
 		}
-		int middle = splitPoint(widths, pause, tight, space, 0, n, 0.5f);
-		List<Integer> starts = new ArrayList<>();
-		int second = 0;
-		float widest = 0;
-		for (int half = 0; half < 2; half++) {
-			int from = half == 0 ? 0 : middle, to = half == 0 ? middle : n;
-			int k = Math.max(1, (int) Math.ceil(width(widths, tight, from, to, space) * ARC_MIN_SCALE / most));
-			k = Math.min(k, to - from);
-			if (k > ARC_MAX_ROWS) {
-				return null;
-			}
-			if (half == 1) {
-				second = starts.size();
-			}
-			for (int r = 0; r < k; r++) {
-				int end = r + 1 < k ? splitPoint(widths, pause, tight, space, from, to - (k - r - 2), 1f / (k - r)) : to;
-				starts.add(from);
-				widest = Math.max(widest, width(widths, tight, from, end, space));
-				from = end;
-			}
+		int middle = splitPoint(widths, pause, tight, space, 0, n, 1, ARC_MAX_ROWS * wide);
+		int[] upper = halfRows(widths, pause, tight, space, 0, middle, wide), lower = halfRows(widths, pause, tight, space, middle, n, wide);
+		if (upper == null || lower == null) {
+			return null;
 		}
-		float scale = Math.min(1, most / Math.max(1, widest));
+		int second = upper.length;
+		int[] starts = Arrays.copyOf(upper, second + lower.length);
+		System.arraycopy(lower, 0, starts, second, lower.length);
+		float widest = 1;
+		for (int r = 0; r < starts.length; r++) {
+			widest = Math.max(widest, width(widths, tight, starts[r], r + 1 < starts.length ? starts[r + 1] : n, space));
+		}
+		float scale = Math.min(1, most / widest);
 
 		List<Group> out = new ArrayList<>(n);
 		List<Float> reach = new ArrayList<>(n);
 		float rowY = 0;
 		int above = 0; // where the row above starts in out
-		for (int r = 0; r < starts.size(); r++) {
-			int from = starts.get(r), to = r + 1 < starts.size() ? starts.get(r + 1) : n;
+		for (int r = 0; r < starts.length; r++) {
+			int from = starts[r], to = r + 1 < starts.length ? starts[r + 1] : n;
 			Integer[] seen = new Integer[to - from];
 			for (int i = 0; i < seen.length; i++) {
 				seen[i] = from + i;
@@ -466,6 +462,29 @@ final class ArcLayout {
 			above = rowStart;
 		}
 		return shrunk(centred(out), widths, tight, space, Float.isNaN(room) ? Float.POSITIVE_INFINITY : room);
+	}
+
+	/**
+	 * Where the rows of one half, words {@code from..to-1}, start: as few rows as it takes for each to be {@code wide} at
+	 * most, or null when {@link #ARC_MAX_ROWS} rows can't do it.
+	 */
+	private static int @Nullable [] halfRows(float[] widths, boolean[] pause, boolean @Nullable [] tight, float space,
+			int from, int to, float wide) {
+		int k = Math.max(1, (int) Math.ceil(width(widths, tight, from, to, space) / wide));
+		for (; k <= Math.min(ARC_MAX_ROWS, to - from); k++) {
+			int[] starts = new int[k];
+			boolean fits = true;
+			for (int r = 0, at = from; r < k && fits; r++) {
+				starts[r] = at;
+				int end = r + 1 < k ? splitPoint(widths, pause, tight, space, at, to, k - r - 1, wide) : to;
+				fits = width(widths, tight, at, end, space) <= wide;
+				at = end;
+			}
+			if (fits) {
+				return starts;
+			}
+		}
+		return null;
 	}
 
 	/** The block moved up or down so its middle is at 0: the raised ends would otherwise push it up. */
