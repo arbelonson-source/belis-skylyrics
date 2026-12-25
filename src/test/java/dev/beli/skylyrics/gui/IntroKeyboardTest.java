@@ -198,6 +198,36 @@ class IntroKeyboardTest {
 		assertTrue(back.contains("Where the songs come from") && back.contains("Page 4 of 5"), back);
 	}
 
+	/** Calm motion on the looks page: Enter turns it on and off again, the keyboard stays on it, and the look stays as it is. */
+	@Test
+	void calmMotionCanBeTurnedOnOnTheLooksPage() throws Exception {
+		SkyLyricsConfig cfg = (SkyLyricsConfig) get("cfg");
+		Object look = get("theme");
+		show(1);
+		tabTo("calm");
+		assertEquals("Calm motion: off", focused());
+		enter();
+		noErrors();
+		assertTrue(cfg.calmMotion);
+		assertEquals(true, get("unsaved"), "kept when the tour is done");
+		assertSame(button("calm"), tour.getFocused(), "on \"" + focused() + "\"");
+		assertEquals("Calm motion: on", focused());
+		assertEquals(look, get("theme"));
+		assertEquals(look, IntroScreen.startLook(cfg), "still the same look");
+		enter();
+		assertFalse(cfg.calmMotion);
+		// A window too short for it goes without: 854x480 at GUI scale 4
+		resize(213, 120);
+		noErrors();
+		assertFalse(((Map<?, ?>) get("buttons")).containsKey("calm"));
+	}
+
+	private Object get(String field) throws ReflectiveOperationException {
+		Field f = IntroScreen.class.getDeclaredField(field);
+		f.setAccessible(true);
+		return f.get(tour);
+	}
+
 	@Test
 	void pickingALookSaysOnlyTheLook() throws Exception {
 		ScreenNarrationCollector narration = new ScreenNarrationCollector();

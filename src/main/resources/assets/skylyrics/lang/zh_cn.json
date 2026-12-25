@@ -314,6 +314,8 @@
   "skylyrics.ui.a_very_long_line_bends_as_two_even_arcs": "很长的一行会排成两道匀称的弧线",
   "skylyrics.ui.calm_motion": "平缓动态",
   "skylyrics.ui.no_sway_drift_pops_flashes_or_shooting_stars": "没有摇摆、飘移、弹跳、闪光和流星",
+  "skylyrics.ui.calm_motion_on": "平缓动态：开",
+  "skylyrics.ui.calm_motion_off": "平缓动态：关",
   "skylyrics.ui.depth": "立体",
   "skylyrics.ui.a_solid_edge_that_makes_the_letters_look_3d": "实心的边缘，让字母看起来像3D",
   "skylyrics.ui.synthwave": "合成波",

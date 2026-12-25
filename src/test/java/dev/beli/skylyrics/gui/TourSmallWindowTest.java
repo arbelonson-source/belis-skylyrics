@@ -94,6 +94,18 @@ class TourSmallWindowTest {
 		assertTrue(bad.isEmpty(), "at 320 x 240 the tour cuts or overlaps: " + bad);
 	}
 
+	// Catches: the Calm motion button moved, or made to show, where it covers the look's arrows and name or the page dots.
+	@Test
+	void theCalmMotionButtonHasItsOwnRoomOrIsLeftOut() {
+		assertTrue(IntroScreen.calmFits(IntroScreen.fit(H, 190)), "it shows at 320 x 240");
+		for (int ph = 100; ph <= 190; ph++) {
+			if (IntroScreen.calmFits(ph)) {
+				assertTrue(IntroScreen.CALM_Y > IntroScreen.vy(100, ph) + 20 && IntroScreen.CALM_Y > IntroScreen.vy(106, ph) + 9, "covers the look at " + ph);
+				assertTrue(IntroScreen.CALM_Y + 20 < ph - 40, "covers the page dots at " + ph);
+			}
+		}
+	}
+
 	/** Vanilla buttons keep 2 clear on each side of their label and scroll (cut) the label when it is wider. */
 	private static final int BUTTON_ROOM = 4;
 
@@ -118,11 +130,11 @@ class TourSmallWindowTest {
 					bad.add(lang.replace(".json", "") + " \"" + label + "\" is " + w(label) + " wide in a button with room for " + room);
 				}
 			}
-			// the demo button is pw - 140 wide on the songs page
-			for (String demo : List.of("Demo song: on", "Demo song: off")) {
+			// the demo button is pw - 140 wide on the songs page, and so is Calm motion's on the looks page
+			for (String demo : List.of("Demo song: on", "Demo song: off", "Calm motion: on", "Calm motion: off")) {
 				int room = pw - 2 * IntroScreen.DEMO_MARGIN * pw / 300 - BUTTON_ROOM;
 				if (w(t(all, lang, demo)) > room) {
-					bad.add(lang.replace(".json", "") + " \"" + t(all, lang, demo) + "\" is cut in the demo button");
+					bad.add(lang.replace(".json", "") + " \"" + t(all, lang, demo) + "\" is cut in its button");
 				}
 			}
 		}

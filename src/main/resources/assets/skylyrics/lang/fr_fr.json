@@ -314,6 +314,8 @@
   "skylyrics.ui.a_very_long_line_bends_as_two_even_arcs": "Une ligne très longue forme deux arcs réguliers",
   "skylyrics.ui.calm_motion": "Mouvements calmes",
   "skylyrics.ui.no_sway_drift_pops_flashes_or_shooting_stars": "Ni balancement, ni sauts, ni éclats, ni étoiles filantes",
+  "skylyrics.ui.calm_motion_on": "Mouvements calmes : oui",
+  "skylyrics.ui.calm_motion_off": "Mouvements calmes : non",
   "skylyrics.ui.depth": "Relief",
   "skylyrics.ui.a_solid_edge_that_makes_the_letters_look_3d": "Un bord plein qui donne aux lettres un effet 3D",
   "skylyrics.ui.synthwave": "Synthwave",

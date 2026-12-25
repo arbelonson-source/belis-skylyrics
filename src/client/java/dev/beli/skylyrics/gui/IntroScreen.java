@@ -123,6 +123,14 @@ public final class IntroScreen extends Screen {
 		return py + Math.min(vy(100, ph) + 28, ph - 28 - 24);
 	}
 
+	/** Where the Calm motion button starts on the looks page, from the panel's top: just under the look's name and arrows. */
+	static final int CALM_Y = 126;
+
+	/** Whether a panel this tall has room for the Calm motion button above the page dots; a shorter one goes without (it is in the settings). */
+	static boolean calmFits(int ph) {
+		return vy(100, ph) + 20 < CALM_Y && CALM_Y + 20 < ph - 40;
+	}
+
 	/** The lowest y the text of a page may reach: above the page dots, and on the demo page above its button too. */
 	static int textLimit(int page, int py, int ph) {
 		int limit = py + ph - 46;
@@ -251,6 +259,13 @@ public final class IntroScreen extends Screen {
 				boolean rtlGame = net.minecraft.locale.Language.getInstance().isDefaultRightToLeft();
 				add("look-", arrow(-1, rtlGame), Tr.t("Previous look"), px + 40, mid, 20, () -> pickTheme(-1));
 				add("look+", arrow(1, rtlGame), Tr.t("Next look"), px + pw - 60, mid, 20, () -> pickTheme(1));
+				if (calmFits(ph)) {
+					add("calm", cfg.calmMotion ? Tr.t("Calm motion: on") : Tr.t("Calm motion: off"), null, px + DEMO_MARGIN * pw / PANEL_W, py + CALM_Y, pw - 2 * DEMO_MARGIN * pw / PANEL_W, () -> {
+						cfg.calmMotion = !cfg.calmMotion;
+						unsaved = true;
+						rebuild();
+					});
+				}
 			}
 			case 2 -> {
 				Layout[] layouts = {Layout.WORLD, Layout.ARC, Layout.LINES};

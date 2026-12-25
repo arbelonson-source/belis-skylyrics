@@ -314,6 +314,8 @@
   "skylyrics.ui.a_very_long_line_bends_as_two_even_arcs": "Дуже довгий рядок лягає двома рівними дугами",
   "skylyrics.ui.calm_motion": "Спокійний рух",
   "skylyrics.ui.no_sway_drift_pops_flashes_or_shooting_stars": "Без гойдання, стрибків, спалахів і падаючих зірок",
+  "skylyrics.ui.calm_motion_on": "Спокійний рух: увімк.",
+  "skylyrics.ui.calm_motion_off": "Спокійний рух: вимк.",
   "skylyrics.ui.depth": "Об’єм",
   "skylyrics.ui.a_solid_edge_that_makes_the_letters_look_3d": "Щільна грань робить літери об’ємними",
   "skylyrics.ui.synthwave": "Синтвейв",
