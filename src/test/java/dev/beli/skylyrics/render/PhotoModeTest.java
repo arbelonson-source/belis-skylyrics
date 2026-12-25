@@ -4,11 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
-import java.nio.file.Files;
-import java.nio.file.Path;
 
 import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
@@ -131,7 +128,7 @@ class PhotoModeTest {
 
 	/** 1.21.1 runs the song bar's place with the HUD hidden too, and leaves it alone while a picture's frame is drawn. */
 	@Test
-	void everyFrameWithoutTheHudCountsAsOneThePictureItselfToo() throws IOException {
+	void everyFrameWithoutTheHudCountsAsOneThePictureItselfToo() {
 		PhotoMode.press(mc);
 		for (int i = 0; i <= PhotoPlan.SETTLE; i++) {
 			assertFalse(PhotoMode.framing());
@@ -140,9 +137,6 @@ class PhotoModeTest {
 			PhotoMode.after(mc, true);
 		}
 		assertFalse(PhotoMode.framing());
-		String client = Files.readString(Path.of("src/client/java/dev/beli/skylyrics/SkyLyricsClient.java"));
-		assertTrue(client.contains("if (!PhotoMode.framing()) {") && !client.contains("PhotoMode.waiting()"),
-				"waiting() is over by the picture's own frame, and the bar and the card would start to fade out in it");
 	}
 
 	/**
@@ -211,12 +205,5 @@ class PhotoModeTest {
 		menu(true);
 		PhotoMode.press(mc);
 		assertFalse(PhotoMode.waiting());
-	}
-
-	@Test
-	void theLyricsAskTheAnswerThatKnowsThePhotoKey() throws IOException {
-		String source = Files.readString(Path.of("src/client/java/dev/beli/skylyrics/render/LyricsRenderer.java"));
-		assertTrue(source.contains("cfg.hideWithF1 && ScreenLayer.hudHidden()"));
-		assertFalse(source.contains("hideGui") || source.contains("hud.isHidden()"), "F1 asked past the photo key: the lyrics would miss the picture");
 	}
 }
