@@ -80,6 +80,9 @@ key left
 sleep 0.5
 key enter
 sleep 1
+# from the start, as the first time: at 5 s the line shown would be a later one (there has to be time to read it)
+seek 1
+sleep 1
 seek 5
 sleep 0.5
 key space
