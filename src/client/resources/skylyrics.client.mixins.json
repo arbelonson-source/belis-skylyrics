@@ -16,6 +16,7 @@
 		"LevelRendererMixin",
 		"MinecraftFrameMixin",
 		"NowPlayingToastMixin",
+		"PhotoFrameMixin",
 		"SubmitTextMixin",
 		"SubtitleOverlayAccessor",
 		"SubtitleTextAccessor",

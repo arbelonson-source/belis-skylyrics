@@ -11,6 +11,7 @@
   "key.skylyrics.lock_view": "Songtext hier fixieren",
   "key.skylyrics.library": "Bibliothek öffnen",
   "key.skylyrics.say_line": "Aktuelle Zeile vorlesen",
+  "key.skylyrics.photo": "Bild ohne HUD aufnehmen",
   "skylyrics.timing.song": "Timing für diesen Song: %s",
   "skylyrics.timing.none": "Es läuft kein Song",
   "skylyrics.format.seconds": "%s s",

@@ -85,8 +85,16 @@ public final class ScreenLayer {
 		return captured;
 	}
 
-	/** F1: the HUD, and with it the screen layer, isn't drawn. */
+	/**
+	 * F1: the HUD, and with it the screen layer, isn't drawn. Not so in a photo key's picture: it hides the HUD too, but
+	 * draws the screen layer itself ({@link PhotoMode#lyrics}), so the lyrics are where they always are.
+	 */
 	static boolean hudHidden() {
+		return !PhotoMode.framing() && gameHudHidden();
+	}
+
+	/** The game's own F1 switch, a photo key's picture or not. */
+	static boolean gameHudHidden() {
 		//? if >=26.2 {
 		/*return Minecraft.getInstance().gui.hud.isHidden();
 		*///?} else {

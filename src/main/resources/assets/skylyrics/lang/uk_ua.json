@@ -11,6 +11,7 @@
   "key.skylyrics.lock_view": "Закріпити текст тут",
   "key.skylyrics.library": "Відкрити медіатеку",
   "key.skylyrics.say_line": "Прочитати вголос поточний рядок",
+  "key.skylyrics.photo": "Зробити знімок без інтерфейсу",
   "skylyrics.timing.song": "Синхронізація цієї пісні: %s",
   "skylyrics.timing.none": "Зараз нічого не грає",
   "skylyrics.format.seconds": "%s с",

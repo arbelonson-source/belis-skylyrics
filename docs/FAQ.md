@@ -166,6 +166,10 @@ Yes. With Minecraft's **Narrator** on (**Narrates All** or **Narrates System**),
 
 It also reads what the mod writes above the hotbar when you press one of its keys (lyrics on or off, a song's timing, the view lock; a timing is said with the word for seconds, "+0.10 seconds"), its pop-ups (a new version, that it can't read your music player, or that something went wrong in one of its screens) and its line in chat about a new version. The key **Read out the current line** (no key until you pick one, under **Options → Controls → Key Binds → Beli's SkyLyrics**) has the Narrator say the line being sung with the song and its artist. Between lines it says the next line ("Next line: …") or "No words right now", and it says "No song playing" or "Lyrics off" when that is so. It follows the song's timing setting, says it once per press however long you hold the key, and says nothing while Minecraft's Narrator is off.
 
+## How do I take a picture with just the lyrics and the sky?
+
+Give a key to **Take a picture without the HUD** (**Options → Controls → Key Binds → Beli's SkyLyrics**; it has no key until you pick one) and press it in a world. It saves one picture without your hand, the hotbar, the chat, the crosshair and everything else F1 hides, but with the lyrics, whatever **Hide with F1** says. The screen shows the same for a moment (a little longer with a shader pack, so that no ghost of your hand is left in the picture) and is then as you had it, F1 included. The picture is an ordinary Minecraft screenshot: it goes to the same folder as F2's, and the chat says "Saved screenshot as ..." with a link to it. Lyrics you have turned off or hidden in another way (in caves, when the music is paused) are not in it. With a menu open the key does nothing.
+
 ## Can I change the keys?
 
 Yes. In Minecraft go to **Options → Controls → Key Binds** and scroll to **Beli's SkyLyrics**. Only **Open settings** (J) and **Open song library** (N) have a key at first. These have no key until you pick one:
@@ -179,6 +183,7 @@ Yes. In Minecraft go to **Options → Controls → Key Binds** and scroll to **B
 - Lyrics are late (this song)
 - Lyrics are early (this song)
 - Read out the current line (for the Narrator, see "Does it work with the Narrator?")
+- Take a picture without the HUD (see "How do I take a picture with just the lyrics and the sky?")
 
 Each key acts once per press, except the two timing keys, which keep stepping while you hold them. If your song library key was on the same key as Iris's shader toggle (K), 0.9.0 moved it back to its own key (N) once, the first time you started after the update; if you had taken it off every key, it stays off.
 
