@@ -12,6 +12,7 @@ import org.jspecify.annotations.Nullable;
  * made from the line: a line keeps the same shape every frame and the next line gets a different one.
  * Chinese and Japanese runs are the exception: they are one piece of text, so each of their characters sits right
  * beside the next, at one size, turned with the row's curve, with no tilt or step of its own.
+ * With "Long lines: two arcs" on, a long line is drawn as two plain arcs instead ({@link #twoArcs}).
  * Pure arithmetic in text units (the font's em is about 10.5 units), so it can be tested without a game.
  */
 final class ArcLayout {
@@ -328,6 +329,178 @@ final class ArcLayout {
 		return out;
 	}
 
+	/** The widest one of the two arcs may be, however much room the screen has, in layout units. */
+	static final float ARC_WIDTH = 420f;
+	/** The words of the two arcs are drawn down to this size so a half stays on one arc; wider halves take more rows. */
+	static final float ARC_MIN_SCALE = 0.8f;
+	/** The most rows one half may take; a longer line (a whole paragraph, a huge Size) keeps the usual layout. */
+	private static final int ARC_MAX_ROWS = 3;
+	/** Extra air between the two halves, so they read as two arcs. */
+	static final float HALF_AIR = 8f;
+	/** A break counts as near where it is wanted when it is this share of the way off at most (0.5 wanted: 30% to 70%). */
+	private static final float NEAR = 0.4f;
+
+	/**
+	 * The line as the arc layout draws it: {@link #fit}, or with {@code split} on, {@link #twoArcs} for a line too long
+	 * to sit well on one arc. {@code part[i]}: word i is the "/" between a line and its translation.
+	 */
+	static List<Group> layout(boolean split, float[] widths, boolean[] pause, boolean[] part, boolean @Nullable [] tight,
+			float space, long seed, int[] rank, float room) {
+		List<Group> arcs = split ? twoArcs(widths, pause, part, tight, space, rank, room) : null;
+		return arcs != null ? arcs : fit(widths, pause, tight, space, seed, rank, room);
+	}
+
+	/**
+	 * Where to cut words {@code from..to-1} into a first piece and {@code after} more like it: the index of the first word
+	 * after the cut. Near the even place the start of a translation wins ({@code part}), else a comma or full stop, else a
+	 * space, else the nearest place a row may break at all (between the characters of a Chinese or Japanese run, by the
+	 * rules the words were cut with). A cut that leaves a piece wider than {@code widest} is only taken when there is no
+	 * other.
+	 */
+	static int splitPoint(float[] widths, boolean[] pause, boolean[] part, boolean @Nullable [] tight, float space,
+			int from, int to, int after, float widest) {
+		float total = width(widths, tight, from, to, space);
+		float share = 1f / (after + 1), near = NEAR * Math.min(share, 1 - share);
+		int best = from + 1, bestRank = 5;
+		float bestOff = Float.MAX_VALUE, before = 0;
+		for (int c = from + 1; c <= to - after; c++) {
+			boolean joined = tight != null && tight[c - 1];
+			before += widths[c - 1];
+			float off = Math.abs(before / total - share);
+			boolean fits = before <= widest;
+			if (!joined) {
+				before += space;
+			}
+			fits &= total - before <= after * widest;
+			int kind = !fits ? 4 : off > near ? 3 : part[c - 1] ? 0 : pause[c - 1] ? 1 : joined ? 3 : 2;
+			if (kind < bestRank || kind == bestRank && off < bestOff) {
+				best = c;
+				bestRank = kind;
+				bestOff = off;
+			}
+		}
+		return best;
+	}
+
+	/**
+	 * A long line as two calm arcs, one above the other: the line is cut in two balanced halves at a natural break
+	 * ({@link #splitPoint}) and each half bends along its own curve, every word at the same size, turned with the curve
+	 * and with no tilt or step of its own. A half too wide for the screen even a little smaller takes more rows
+	 * ({@link #halfRows}). Null when the line isn't long (the usual cut has two rows at most) or is too long for this to
+	 * help: its words would be smaller than {@link #ARC_MIN_SCALE}.
+	 */
+	static @Nullable List<Group> twoArcs(float[] widths, boolean[] pause, boolean[] part, boolean @Nullable [] tight,
+			float space, int[] rank, float room) {
+		int n = widths.length;
+		if (n < 2) {
+			return null;
+		}
+		float most = Float.isNaN(room) ? ARC_WIDTH : Math.min(ARC_WIDTH, 2 * room * 0.95f);
+		float wide = most / ARC_MIN_SCALE; // a row this wide just fits at the smallest size
+		// A paragraph is left out first: the exact cut into the usual rows is slow for one, and it is made again to draw it
+		if (width(widths, tight, 0, n, space) > 2 * ARC_MAX_ROWS * wide || rows(widths, pause, tight).length <= 2) {
+			return null;
+		}
+		int middle = splitPoint(widths, pause, part, tight, space, 0, n, 1, ARC_MAX_ROWS * wide);
+		int[] upper = halfRows(widths, pause, part, tight, space, 0, middle, wide),
+				lower = halfRows(widths, pause, part, tight, space, middle, n, wide);
+		if (upper == null || lower == null) {
+			return null;
+		}
+		int second = upper.length;
+		int[] starts = Arrays.copyOf(upper, second + lower.length);
+		System.arraycopy(lower, 0, starts, second, lower.length);
+		float widest = 1;
+		for (int r = 0; r < starts.length; r++) {
+			widest = Math.max(widest, width(widths, tight, starts[r], r + 1 < starts.length ? starts[r + 1] : n, space));
+		}
+		float scale = Math.min(1, most / widest);
+
+		List<Group> out = new ArrayList<>(n);
+		List<Float> reach = new ArrayList<>(n);
+		float rowY = 0;
+		int above = 0; // where the row above starts in out
+		for (int r = 0; r < starts.length; r++) {
+			int from = starts[r], to = r + 1 < starts.length ? starts[r + 1] : n;
+			Integer[] seen = new Integer[to - from];
+			for (int i = 0; i < seen.length; i++) {
+				seen[i] = from + i;
+			}
+			Arrays.sort(seen, (a, b) -> Integer.compare(rank[a], rank[b]));
+			float[] centre = new float[to - from];
+			float x = 0;
+			for (int k = 0; k < seen.length; k++) {
+				int i = seen[k];
+				centre[i - from] = x + widths[i] * scale / 2;
+				x += widths[i] * scale;
+				if (k + 1 < seen.length) {
+					int next = seen[k + 1];
+					boolean joined = tight != null && Math.abs(next - i) == 1 && tight[Math.min(i, next)];
+					x += joined ? 0 : space * scale;
+				}
+			}
+			float rowWidth = x, half = Math.max(1, rowWidth / 2);
+			float curve = rise(rowWidth) / (half * half);
+			if (r > 0) {
+				rowY += ROW_PITCH + (r == second ? HALF_AIR : 0);
+			}
+			int rowStart = out.size();
+			for (int i = from; i < to; i++) {
+				float cx = centre[i - from] - rowWidth / 2;
+				float angle = Math.clamp((float) Math.toDegrees(Math.atan(-2 * curve * cx)), -ROLL_LIMIT, ROLL_LIMIT);
+				out.add(new Group(i, i + 1, cx, rowY - curve * cx * cx, angle, scale, new float[] {0}));
+				reach.add(widths[i] * scale / 2);
+			}
+			if (r > 0) {
+				float down = clearance(out, reach, above, rowStart);
+				if (down > 0) {
+					for (int i = rowStart; i < out.size(); i++) {
+						Group g = out.get(i);
+						out.set(i, new Group(g.from(), g.to(), g.x(), g.y() + down, g.angle(), g.scale(), g.wordX()));
+					}
+					rowY += down;
+				}
+			}
+			above = rowStart;
+		}
+		return shrunk(centred(out), widths, tight, space, Float.isNaN(room) ? Float.POSITIVE_INFINITY : room);
+	}
+
+	/**
+	 * Where the rows of one half, words {@code from..to-1}, start: as few rows as it takes for each to be {@code wide} at
+	 * most, or null when {@link #ARC_MAX_ROWS} rows can't do it.
+	 */
+	private static int @Nullable [] halfRows(float[] widths, boolean[] pause, boolean[] part, boolean @Nullable [] tight,
+			float space, int from, int to, float wide) {
+		int k = Math.max(1, (int) Math.ceil(width(widths, tight, from, to, space) / wide));
+		for (; k <= Math.min(ARC_MAX_ROWS, to - from); k++) {
+			int[] starts = new int[k];
+			boolean fits = true;
+			for (int r = 0, at = from; r < k && fits; r++) {
+				starts[r] = at;
+				int end = r + 1 < k ? splitPoint(widths, pause, part, tight, space, at, to, k - r - 1, wide) : to;
+				fits = width(widths, tight, at, end, space) <= wide;
+				at = end;
+			}
+			if (fits) {
+				return starts;
+			}
+		}
+		return null;
+	}
+
+	/** The block moved up or down so its middle is at 0: the raised ends would otherwise push it up. */
+	private static List<Group> centred(List<Group> out) {
+		float top = Float.MAX_VALUE, bottom = -Float.MAX_VALUE;
+		for (Group g : out) {
+			top = Math.min(top, g.y() - HALF_HEIGHT * g.scale());
+			bottom = Math.max(bottom, g.y() + HALF_HEIGHT * g.scale());
+		}
+		float shift = (top + bottom) / 2;
+		out.replaceAll(g -> new Group(g.from(), g.to(), g.x(), g.y() - shift, g.angle(), g.scale(), g.wordX()));
+		return out;
+	}
+
 	/** {@link #width(float[], boolean[], int, int, float)} with {@link #GAP} from prefix sums of the widths and the gaps. */
 	private static float span(double[] sum, int[] gaps, int from, int to) {
 		return (float) (sum[to] - sum[from] + GAP * (gaps[to - 1] - gaps[from]));
@@ -557,15 +730,7 @@ final class ArcLayout {
 			}
 			deepest[r] = r > 0 ? Math.max(deepest[r - 1], rowBottom) : rowBottom;
 		}
-		// Centre the block vertically: the raised ends would otherwise push it up
-		float top = Float.MAX_VALUE, bottom = -Float.MAX_VALUE;
-		for (Group g : out) {
-			top = Math.min(top, g.y() - HALF_HEIGHT * g.scale());
-			bottom = Math.max(bottom, g.y() + HALF_HEIGHT * g.scale());
-		}
-		float shift = (top + bottom) / 2;
-		out.replaceAll(g -> new Group(g.from(), g.to(), g.x(), g.y() - shift, g.angle(), g.scale(), g.wordX()));
-		return out;
+		return centred(out);
 	}
 
 	/** Whether word {@code i} is joined to a neighbour with no gap: part of a Chinese or Japanese run. */
