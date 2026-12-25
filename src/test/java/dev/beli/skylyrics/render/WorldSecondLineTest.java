@@ -169,7 +169,7 @@ class WorldSecondLineTest {
 
 	@Test
 	void noWordCoversItWhileItsLineIsSung() {
-		int frames = 0, covered = 0;
+		int frames = 0, covered = 0, shown = 0;
 		StringBuilder where = new StringBuilder();
 		for (boolean flow : new boolean[] {false, true}) {
 			for (boolean middle : new boolean[] {true, false}) {
@@ -184,6 +184,7 @@ class WorldSecondLineTest {
 								move(words, size, now);
 								List<Object> rows = up(words, true);
 								assertTrue(rows.size() <= WorldWords.SECOND_ROWS, "rows " + rows.size());
+								shown += rows.isEmpty() ? 0 : 1;
 								boolean hit = false;
 								for (Object row : rows) {
 									float[] r = patch(row, size, now);
@@ -205,6 +206,7 @@ class WorldSecondLineTest {
 			}
 		}
 		assertTrue(frames > 10_000, "frames " + frames);
+		assertEquals(frames, shown, "frames with the translation up");
 		// No word is ever put on it or stays on it; in the fullest sky one gliding out of another's way may brush past
 		assertTrue(covered <= frames / 2000, covered + " frames with a word on the translation, of " + frames + ":" + where);
 	}
@@ -219,6 +221,7 @@ class WorldSecondLineTest {
 					frame(words, 0, LINES[0], SAID[0], k, false, now += FRAME);
 				}
 				List<Object> sung = up(words, false), rows = up(words, true);
+				assertFalse(rows.isEmpty(), "seed " + seed + ", flow " + flow + ": the translation is up");
 				float left = 999, right = -999, foot = -999;
 				for (Object w : sung) {
 					float[] p = patch(w, 1, now);
