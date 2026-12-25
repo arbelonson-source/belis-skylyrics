@@ -371,6 +371,15 @@ class CalmMotionTest {
 		assertEquals(0f, TopBarLayout.arriveUp(0.25f, Calm.drift()), 0f);
 	}
 
+	/** Asked before the settings are read (a test, or a frame drawn very early), it is off, and asking doesn't read them. */
+	@Test
+	void offWhileNoSettingsAreRead() throws Exception {
+		RendererRig.forgetConfig();
+		assertFalse(Calm.on() || Calm.hideFlashes());
+		assertEquals(1f, Calm.motion(), 0f);
+		assertEquals(1f, Calm.drift(), 0f);
+	}
+
 	@Test
 	void offLeavesEveryChoiceAsPicked() throws Exception {
 		use(new SkyLyricsConfig());

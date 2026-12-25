@@ -455,6 +455,11 @@ public final class SkyLyricsConfig {
 		return instance;
 	}
 
+	/** Whether Calm motion is on, asked many times a frame: no until the settings are read, and asking never reads them. */
+	public static boolean calm() {
+		return instance != null && instance.calmMotion;
+	}
+
 	/** Set when the settings file exists but couldn't be read: save() then leaves it alone, so the player's real settings aren't overwritten by defaults. */
 	transient boolean saveBlocked;
 	transient boolean blockedLogged;

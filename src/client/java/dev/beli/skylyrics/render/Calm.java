@@ -22,7 +22,7 @@ final class Calm {
 
 	/** Whether the mod's own Calm motion is on. */
 	static boolean on() {
-		return SkyLyricsConfig.get().calmMotion;
+		return SkyLyricsConfig.calm();
 	}
 
 	/** Whether nothing may flash: Hide Lightning Flashes, or Calm motion. */
