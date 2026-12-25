@@ -484,6 +484,70 @@ class LyricsfileTest {
 		}
 	}
 
+	private static final String[] JAPANESE_FILE = {"10000 紙の 舟が 揺れている", "12500 港の 壁を ゆっくり 過ぎて", "15500 灯りは みんな ついてゆく", "18000 川が すべてを 抱くまで",
+			"30000 綱を 握って 波を 数えて", "33500 失くした 光の 数だけ"};
+	/** The same words cut into other lines, each with its Latin letters on the same stamp. */
+	private static final String JAPANESE_AND_LATIN = "[00:10.20]紙の舟が揺れている 港の壁をゆっくり過ぎて\n[00:10.20]Kami no fune ga yurete iru, minato no kabe o yukkuri sugite\n"
+			+ "[00:15.60]灯りはみんなついてゆく\n[00:15.60]Akari wa minna tsuite yuku\n[00:18.10]川がすべてを抱くまで\n[00:18.10]Kawa ga subete o daku made\n[00:21.50]\n"
+			+ "[00:30.10]綱を握って\n[00:30.10]Tsuna o nigitte\n[00:31.20]波を数えて\n[00:31.20]Nami o kazoete\n[00:33.60]失くした光の数だけ\n[00:33.60]Nakushita hikari no kazu dake";
+
+	/** Only the first row of a stamp is sung: the second one isn't missing from the file, and stays under its line. */
+	@Test
+	void aSecondLanguageOnEachStampStaysUnderTheFilesLines() {
+		String file = song(JAPANESE_FILE).replace(" '\n", "'\n");
+		Lyrics lyrics = LrcParser.parseSynced(Lyricsfile.withWordTimes(JAPANESE_AND_LATIN, file));
+		assertEquals(List.of("10000 紙の舟が揺れている / Kami no fune ga yurete iru, minato no kabe o yukkuri sugite", "12500 港の壁をゆっくり過ぎて",
+				"15500 灯りはみんなついてゆく / Akari wa minna tsuite yuku", "18000 川がすべてを抱くまで / Kawa ga subete o daku made", "21500 ",
+				"30000 綱を握って波を数えて / Tsuna o nigitte Nami o kazoete", "33500 失くした光の数だけ / Nakushita hikari no kazu dake"), shown(lyrics));
+		for (int i = 0; i < lyrics.lines().size(); i++) {
+			assertTrue(lyrics.get(i).isBreak() || lyrics.wordTimed(i), "line " + i);
+		}
+		assertEquals("紙の舟が揺れている", lyrics.get(0).sungText());
+		assertEquals("0@10000 2@10400 4@10800 end 11200", stamps(lyrics.get(0)));
+	}
+
+	/** A short "ah" the file has beside a line starts nearer to the second row's stamp, but isn't the line it belongs to. */
+	@Test
+	void theSecondRowGoesToTheLineWithItsWords() {
+		String[] lines = java.util.Arrays.copyOf(JAPANESE_FILE, 7);
+		System.arraycopy(JAPANESE_FILE, 3, lines, 4, 3);
+		lines[3] = "15700 ああ";
+		Lyrics lyrics = LrcParser.parseSynced(Lyricsfile.withWordTimes(JAPANESE_AND_LATIN.replace("[00:15.60]", "[00:15.80]"), song(lines).replace(" '\n", "'\n")));
+		assertEquals(List.of("15500 灯りはみんなついてゆく / Akari wa minna tsuite yuku", "15700 ああ"), shown(lyrics).subList(2, 4));
+	}
+
+	/** A line spelled a little differently in the file: its second row stays there, and doesn't go to a verse a minute later that starts alike. */
+	@Test
+	void theSecondRowNeverGoesToAnotherPartOfTheSong() {
+		String[] lines = java.util.Arrays.copyOf(JAPANESE_FILE, 7);
+		lines[6] = "95000 無くした 夢も 抱いて";
+		String synced = JAPANESE_AND_LATIN.replace("失くした", "無くした") + "\n[01:35.10]無くした夢も抱いて\n[01:35.10]Nakushita yume mo daite";
+		Lyrics lyrics = LrcParser.parseSynced(Lyricsfile.withWordTimes(synced, song(lines).replace(" '\n", "'\n")));
+		assertEquals(List.of("33500 失くした光の数だけ / Nakushita hikari no kazu dake", "95000 無くした夢も抱いて / Nakushita yume mo daite"), shown(lyrics).subList(6, 8));
+	}
+
+	/** With parts missing or other words in the sung rows the lines stay as they are, whatever the second rows say. */
+	@Test
+	void aSecondLanguageDoesNotHideThatWordsAreMissing() {
+		String[] noVerse = java.util.Arrays.copyOf(JAPANESE_FILE, 5), otherWords = JAPANESE_FILE.clone();
+		otherWords[1] = "12500 七つの 山を 急いで 越えて";
+		for (String[] lines : new String[][] {noVerse, otherWords}) {
+			with(JAPANESE_AND_LATIN, song(lines).replace(" '\n", "'\n"));
+		}
+	}
+
+	/** Two singers on one stamp, both in the file: each row is a line of its own there, and none comes twice. */
+	@Test
+	void twoSungRowsOnOneStampAreNotShownTwice() {
+		String synced = OTHER_LINES + "\n[00:55.70]Where the river runs\n[00:55.70]Carry me along with you";
+		String[] lines = java.util.Arrays.copyOf(FILE_LINES, 10);
+		lines[8] = "55000 where the river runs";
+		lines[9] = "57500 carry me along with you";
+		Lyrics lyrics = LrcParser.parseSynced(Lyricsfile.withWordTimes(synced, song(lines)));
+		assertEquals(List.of("55000 where the river runs", "57500 carry me along with you"), shown(lyrics).subList(10, 12));
+		assertEquals(12, lyrics.lines().size());
+	}
+
 	/** Nothing the player sees today may go missing, or come at the time of another recording. */
 	@Test
 	void aFileThatIsNotClearlyTheSameSongInFullIsNot() {

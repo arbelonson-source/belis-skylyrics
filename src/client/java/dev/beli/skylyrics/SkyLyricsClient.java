@@ -200,7 +200,7 @@ public final class SkyLyricsClient implements ClientModInitializer {
 		// SitesDown passes every call on; only a test check's "sitesdown on" makes the sites unreachable
 		lyrics = new LyricsService(new FallbackSource(new SitesDown(new LrclibClient(version), "LRCLIB"),
 				new SitesDown(new NeteaseClient(version), "NetEase")), cache,
-				() -> SkyLyricsConfig.get().enabled, () -> SkyLyricsConfig.get().showRomaji);
+				() -> SkyLyricsConfig.get().enabled, () -> SkyLyricsConfig.get().showRomaji, track -> SkyLyricsConfig.get().songOffset(track) != 0);
 		art = new AlbumArt(() -> SkyLyricsConfig.get().enabled);
 		covers = new CoverCache(cache.resolve("covers"));
 		renderer = new LyricsRenderer(tracker, lyrics, art);
@@ -549,6 +549,9 @@ public final class SkyLyricsClient implements ClientModInitializer {
 		lyrics.wake();
 		// A .lrc saved beside a local song while it plays (LRCGET, Picard) replaces the site's lyrics within a few seconds
 		lyrics.checkLocalFile();
+		// Songs whose lyrics an older version saved are asked about again once, after 10 s of them were played
+		dev.beli.skylyrics.media.Snapshot now = tracker.snapshot();
+		lyrics.played(now.track(), now.playing(), LyricsRenderer.songTime(tracker.positionMs(now), SkyLyricsConfig.get(), now.track()));
 		art.wake();
 		art.upload();
 	}

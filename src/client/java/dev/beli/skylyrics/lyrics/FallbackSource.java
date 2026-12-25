@@ -67,6 +67,25 @@ public final class FallbackSource implements LyricsSource {
 	}
 
 	/**
+	 * Asks only the main site, for what no other site has: not while it is being skipped, and its failure is thrown (and starts
+	 * a skip) instead of sending the song to the backup.
+	 */
+	public LrclibClient.Result findMain(Track track, BooleanSupplier wanted) throws IOException, InterruptedException {
+		if (skipping && clockMs.getAsLong() - skipMainUntil < 0) {
+			throw new IOException("The main lyrics site was down a moment ago");
+		}
+		try {
+			return ask(main, track, wanted);
+		} catch (IOException | RuntimeException mainDown) {
+			cancelledOrThrow(mainDown);
+			if (saysSiteIsDown(mainDown)) {
+				startSkip();
+			}
+			throw mainDown;
+		}
+	}
+
+	/**
 	 * Asks one site, unless the lookup was stopped: by a song skip or Lyrics turned off (both interrupt it), or as
 	 * {@code wanted} says. A site whose answer was already in when it was stopped still returns it, so this check is what
 	 * keeps the song from going on to the next site.
