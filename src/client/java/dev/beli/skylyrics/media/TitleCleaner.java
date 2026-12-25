@@ -294,8 +294,11 @@ public final class TitleCleaner {
 		// Looked for in the first MAX_TEXT letters only, as every pattern here: over a long run of spaces it takes time in the square
 		Matcher dash = SPACED_DASH.matcher(line).region(0, capped(line).length());
 		String[] parts = dash.find() ? new String[] {line.substring(0, dash.start()), line.substring(dash.end())} : new String[0];
-		if (parts.length != 2 || parts[0].isBlank() || parts[1].isBlank() || VERSION_TAG.matcher(parts[1].strip()).matches()
-				|| versionEnd(parts[1].strip())) {
+		if (parts.length != 2 || parts[0].isBlank() || parts[1].isBlank()) {
+			return null;
+		}
+		String tag = capped(parts[1].strip()); // the same for the song's part, which is still all of the line
+		if (VERSION_TAG.matcher(tag).matches() || versionEnd(tag)) {
 			return null;
 		}
 		// a track number goes, as from the Linux reader's file names, and names no artist
