@@ -11,7 +11,7 @@
   "key.skylyrics.lock_view": "Fixar a letra aqui",
   "key.skylyrics.library": "Abrir biblioteca de músicas",
   "key.skylyrics.say_line": "Ler em voz alta a linha atual",
-  "key.skylyrics.photo": "Tirar uma foto sem a interface",
+  "key.skylyrics.photo": "Tirar uma foto sem a HUD",
   "skylyrics.timing.song": "Sincronia desta música: %s",
   "skylyrics.timing.none": "Nenhuma música tocando",
   "skylyrics.format.seconds": "%s s",
