@@ -105,6 +105,17 @@ class UntaggedFileNameTest {
 		file(top, "003 Third Song.ogg");
 		assertEquals(" | Last Song", linuxAt(file(top, "100 - Last Song.mp3")));
 		assertEquals("Nova Lane | Last Song", linuxAt(file(top, "200 - Nova Lane - Last Song.mp3")));
+		// numbered with no spaces round the dash
+		Path tight = dir.resolve("Tight");
+		file(tight, "001-First Song.mp3");
+		file(tight, "002_Second Song.mp3");
+		assertEquals(" | Last Song", linuxAt(file(tight, "100 - Last Song.mp3")));
+		// one number twice (the same song in two formats, two versions of a theme) is no numbered folder
+		Path twice = dir.resolve("Twice");
+		file(twice, "007 - Theme.mp3");
+		file(twice, "007 - Theme.flac");
+		file(twice, "007 - Finale.mp3");
+		assertEquals("311 | Amber", linuxAt(file(twice, "311 - Amber.mp3")));
 		Path mixed = dir.resolve("Downloads");
 		file(mixed, "007 - Theme.mp3");
 		file(mixed, "001 - cover.jpg");

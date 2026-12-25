@@ -336,6 +336,17 @@ class MacMediaSourceTest {
 	}
 
 	@Test
+	void aRadioLineOfThousandsOfSpacesIsReadAtOnce() {
+		// a station can send anything: the time went up with the square of a long run of spaces
+		String line = "Nova Lane" + " ".repeat(60_000) + "x";
+		org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(java.time.Duration.ofSeconds(2),
+				() -> TitleCleaner.stationStreamSplit(line, "North Wave FM"));
+		// a long song name after the dash is still whole
+		String song = "Silver Docks " + "la ".repeat(100) + "end";
+		assertEquals(song, TitleCleaner.stationStreamSplit("Nova Lane - " + song, "North Wave FM")[1]);
+	}
+
+	@Test
 	void aStationNamedAfterABandWithARadioWordStillSplitsTheBandsSongs() {
 		// "Nova Lane Radio" plays Nova Lane: only a first part with a radio word of its own is the station's name. A number may be
 		// the band's ("Sum 41"), so it is no radio word there, a frequency is
