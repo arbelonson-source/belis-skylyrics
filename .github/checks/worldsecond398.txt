@@ -1,0 +1,126 @@
+# The World layout's small second line (Q-G398, the Translation line setting, off at first): made-up lines, each with a
+# made-up translation, every 4 s: a long Spanish one at 0 s, a Hebrew one at 4 s, a Japanese one at 8 s, and at 12 s a
+# Japanese line whose translation is English.
+#   gh workflow run screenshots.yml --ref main -f version=1.21.11 -f mod_ref=<full commit> -f script=.github/checks/worldsecond398.txt -f strict_log=true
+#   and the same with -f version=26.4, and with -f shaderpack=complementary-reimagined
+# Look for, in every "second398-" picture but -off and -none:
+# - the translation small and dimmer than the words, level, on one or two rows, with no word on it, and no second one near it.
+# - scattered words (-s1-*, -s16-*): it is in the middle, just over the crosshair's clear part, the words above and beside it.
+# - a flowing line (-flow1-*, -flow16-*): it is under the line's rows, under their middle.
+# - Hebrew reads right to left, its comma and full stop at the left ends; Japanese has no empty boxes.
+# - -still_00 to _04 (over 2 s of one line): it is at the same place in all five while words come and float up.
+# - -off (the setting off) and -none (a line without a translation, the setting on): words only.
+# - -noon: readable against the day sky. -settings: the row "Translation line" with its text, not cut.
+cmd weather clear
+cmd time set midnight
+cmd gamerule doDaylightCycle false
+cmd gamerule advance_time false
+set recordCard false
+set nowPlayingHud false
+set layout WORLD
+set worldTitle false
+set worldFlow false
+set worldSecond true
+set size 1
+set direction FOLLOW
+look 0 -14
+translated Paper boats keep sailing down the silver river tonight / Los barcos de papel siguen bajando esta noche por el río plateado hasta el viejo molino | Lanterns drift over the sleepy town / פנסים מרחפים מעל העיר הישנה, לאט לאט. | Every window hums along / どの窓も小さな声で一緒に歌っている | 静かな水の上を紙の灯りが流れていく / Paper lights drift over quiet water
+sleep 6
+
+# Scattered words, size 1
+seek 15.5
+sleep 3.6
+shot second398-s1-es
+seek 3.5
+sleep 3.6
+shot second398-s1-he
+seek 7.5
+sleep 3.6
+shot second398-s1-ja
+seek 11.5
+sleep 3.6
+shot second398-s1-en
+
+# It stands still
+seek 15.5
+sleep 1.6
+burst second398-still 5 400
+sleep 3
+
+# Size 1.6
+set size 1.6
+seek 15.5
+sleep 3.6
+shot second398-s16-es
+seek 3.5
+sleep 3.6
+shot second398-s16-he
+seek 7.5
+sleep 3.6
+shot second398-s16-ja
+
+# A flowing line
+set size 1
+set worldFlow true
+seek 15.5
+sleep 3.6
+shot second398-flow1-es
+seek 3.5
+sleep 3.6
+shot second398-flow1-he
+seek 7.5
+sleep 3.6
+shot second398-flow1-ja
+set size 1.6
+seek 15.5
+sleep 3.6
+shot second398-flow16-es
+seek 3.5
+sleep 3.6
+shot second398-flow16-he
+
+# By day, and with the setting off
+set size 1
+set worldFlow false
+cmd time set noon
+seek 15.5
+sleep 3.6
+shot second398-noon
+set worldSecond false
+seek 15.5
+sleep 3.6
+shot second398-off
+
+# A line without a translation, the setting on
+set worldSecond true
+cmd time set midnight
+lines Paper boats keep sailing down the silver river tonight | Glow on
+seek 15.5
+sleep 3.6
+shot second398-none
+
+# The settings row, in English, Hebrew and Japanese
+guiscale 3
+gui 0
+sleep 3
+search translation
+sleep 2
+shot second398-settings-en
+close
+lang he_il
+sleep 15
+gui 0
+sleep 3
+search תרגום
+sleep 2
+shot second398-settings-he
+close
+lang ja_jp
+sleep 15
+gui 0
+sleep 3
+search 翻訳
+sleep 2
+shot second398-settings-ja
+close
+quit
