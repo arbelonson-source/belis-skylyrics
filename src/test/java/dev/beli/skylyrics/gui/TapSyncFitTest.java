@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import dev.beli.skylyrics.Tr;
@@ -16,10 +17,25 @@ import dev.beli.skylyrics.Tr;
 class TapSyncFitTest {
 	private static final int PW = IntroScreen.fit(320, 300);
 
+	@BeforeAll
+	static void readTheGameFont() throws IOException {
+		TranslationFitTest.readTheGameFont();
+		// Without the game's font every letter would count as one it hasn't got
+		assertTrue(px("i") == 2 && px("Я") < 9 && px("א") < 9 && px("歌") == 9, "the game's font isn't read: i is " + px("i"));
+	}
+
 	private static String text(Map<String, Map<String, String>> all, String lang, String english) {
 		String shown = all.get(lang).get(Tr.key(english));
 		assertTrue(shown != null, lang + " has no \"" + english + "\"");
 		return shown;
+	}
+
+	/** As wide as the game draws it; a letter outside its bitmap fonts (kana, Hangul, Chinese) is 8 wide and 1 apart. */
+	private static int px(String text) {
+		return text.codePoints().map(cp -> {
+			int w = TranslationFitTest.width(Character.toString(cp));
+			return w < 0 ? 9 : w;
+		}).sum();
 	}
 
 	private static String joined(List<IntroScreen.Row> rows) {
@@ -40,7 +56,7 @@ class TapSyncFitTest {
 			}
 			// Drawn on one line over the card (TapSyncScreen.drawScreen)
 			String prompt = text(all, lang, "Tap when you hear this line:");
-			int w = TranslationFitTest.width(prompt);
+			int w = px(prompt);
 			if (w > PW - 24) {
 				wrong.add(lang + " \"" + prompt + "\" " + w + " for " + (PW - 24));
 			}
@@ -73,7 +89,7 @@ class TapSyncFitTest {
 	}
 
 	private static int button(List<String> wrong, String lang, String label, int width) {
-		int w = TranslationFitTest.width(label);
+		int w = px(label);
 		int room = IntroScreen.bw(width, PW) - 4; // the game scrolls a label wider than its button less 2 on each side
 		if (w > room) {
 			wrong.add(lang + " button \"" + label + "\" " + w + " for " + room);
@@ -83,7 +99,7 @@ class TapSyncFitTest {
 
 	/** Wraps {@code words} as the screen does; returns the y under them. */
 	private static int wrapped(List<String> wrong, String lang, String words, int y, int limit) {
-		List<IntroScreen.Row> rows = IntroScreen.rows(List.of(words), PW - 32, y, limit, TranslationFitTest::width);
+		List<IntroScreen.Row> rows = IntroScreen.rows(List.of(words), PW - 32, y, limit, TapSyncFitTest::px);
 		if (!joined(rows).equals(words.replaceAll("\\s", ""))) {
 			wrong.add(lang + " cut: \"" + words + "\" from " + y + " to " + limit);
 		}
