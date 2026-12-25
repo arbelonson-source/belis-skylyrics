@@ -194,6 +194,14 @@ class EqualiserTest {
 	}
 
 	@Test
+	void theWaveIsNearlyASineAndHasNoSeam() {
+		for (float at = -0.9f; at < 1; at += 0.001f) {
+			assertEquals(Math.sin(at * 2 * Math.PI), Equaliser.wave(at), 0.061, "at " + at);
+		}
+		assertEquals(Equaliser.wave(0.99999f), Equaliser.wave(0), 1e-3f);
+	}
+
+	@Test
 	void aSongWithoutTimedLyricsIsASlowWaveToo() {
 		Lyrics plain = new Lyrics(SONG.lines(), false, false);
 		for (Lyrics none : new Lyrics[] {Lyrics.NONE, Lyrics.INSTRUMENTAL, plain}) {

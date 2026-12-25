@@ -498,7 +498,7 @@ public final class NowPlayingHud {
 			clipGuiWidth = g.guiWidth();
 			g.pose().translate((1 - barSize) * g.guiWidth() / 2f, (1 - barSize) * pivotY);
 			g.pose().scale(barSize, barSize);
-			drawPill(g, mc, x, y, now, dt);
+			drawPill(g, mc, snap.lyrics(), x, y, now, dt);
 			float midY = y + PILL_H / 2f;
 			if (fit.clock()) {
 				text(g, font, visual(clock, clockStyle), x - CLOCK_GAP - clockW, midY, clockScale, fade(alpha, CLOCK), ON_WORLD_SHADOW);
@@ -1157,7 +1157,7 @@ public final class NowPlayingHud {
 	}
 
 	/** The capsule, its border, the cover and the equaliser, drawn in real pixels so round edges stay smooth. */
-	private void drawPill(GuiGraphics g, Minecraft mc, float x, float y, long now, float dt) {
+	private void drawPill(GuiGraphics g, Minecraft mc, Lyrics lyrics, float x, float y, long now, float dt) {
 		float a = alpha;
 		float s = (float) mc.getWindow().getGuiScale();
 		// The cover and equaliser dim for a moment while the text crossfades
@@ -1203,11 +1203,11 @@ public final class NowPlayingHud {
 			if (cfg.barEqualiser) {
 				float barW = BAR_W * s, barGap = BAR_GAP * s;
 				float eqX = px + pw - (EQ_INSET + EQ_W) * s;
-				equaliser.frame(lyricsNow(), lyricsTime(cfg) - LyricsRenderer.LEAD_MS, tracker.playing(), Calm.motion(), Calm.hideFlashes(), now, dt);
+				equaliser.frame(lyrics, lyricsTime(cfg) - LyricsRenderer.LEAD_MS, tracker.playing(), Calm.motion(), Calm.hideFlashes(), now, dt);
+				int color = ARGB.color(Math.round(a * dim * 255), accent(cfg));
 				for (int i = 0; i < BARS; i++) {
 					float bh = Math.round(Math.max(barW, (EQ_MIN + (EQ_MAX - EQ_MIN) * equaliser.height(i)) * s));
-					roundRect(g, Math.round(eqX + i * (barW + barGap)), Math.round(py + (ph - bh) / 2), barW, bh, barW / 2,
-							ARGB.color(Math.round(a * dim * 255), accent(cfg)));
+					roundRect(g, Math.round(eqX + i * (barW + barGap)), Math.round(py + (ph - bh) / 2), barW, bh, barW / 2, color);
 				}
 			} else {
 				equaliser.reset();

@@ -31,9 +31,9 @@ final class Equaliser {
 	private static final long SLIP_MS = 300;
 	/** The lowest a bar rises to for a word, and how much of its height is left when the next word comes. */
 	private static final float LEAST_PEAK = 0.55f, SUNK = 0.25f;
-	/** The slow wave: how long one takes, and how far each bar is behind the one before it (radians). */
+	/** The slow wave: how long one takes, and how far each bar is behind the one before it, as a share of a wave. */
 	private static final long WAVE_NS = 3_000_000_000L;
-	private static final double WAVE_LAG = 0.9;
+	private static final float WAVE_LAG = 0.14f;
 	/** The wave's middle and how far it goes up and down from it, while nobody sings and while somebody does. */
 	private static final float QUIET = 0.12f, QUIET_SWING = 0.1f, SUNG = 0.42f, SUNG_SWING = 0.24f;
 	/** Where the bars stand with Distortion Effects at 0: up, so that playing doesn't look like paused. */
@@ -130,11 +130,11 @@ final class Equaliser {
 			return;
 		}
 		float middle = QUIET + (SUNG - QUIET) * swell, swing = QUIET_SWING + (SUNG_SWING - QUIET_SWING) * swell;
-		double phase = now % WAVE_NS * (2 * Math.PI / WAVE_NS);
+		float phase = Math.floorMod(now, WAVE_NS) / (float) WAVE_NS;
 		float k = ease(RATE, dt);
 		for (int i = 0; i < height.length; i++) {
-			float wave = middle + swing * (float) Math.sin(phase - i * WAVE_LAG);
-			height[i] += (Calm.around(wave, STILL, motion) - height[i]) * k;
+			float to = middle + swing * wave(phase - i * WAVE_LAG);
+			height[i] += (Calm.around(to, STILL, motion) - height[i]) * k;
 		}
 	}
 
@@ -188,7 +188,14 @@ final class Equaliser {
 
 	/** The share of the way to its target something moves in {@code dt} seconds at {@code rate} a second. */
 	private static float ease(float rate, float dt) {
-		return 1 - (float) Math.exp(-rate * dt);
+		return Math.min(1, rate * dt);
+	}
+
+	/** A sine from two parabolas, which is all a bar a few pixels tall needs: -1 to 1, one wave from {@code at} 0 to 1 ({@code at} above -1). */
+	static float wave(float at) {
+		float t = at + 1;
+		t = 2 * (t - (int) t) - 1;
+		return -4 * t * (1 - Math.abs(t));
 	}
 
 	/** A number from 0 to 1 that looks random but is the same for the same seed: each word gets its own shape. */
