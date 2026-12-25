@@ -612,3 +612,79 @@ same	說好不哭（with 五月天阿信）	说好不哭 (with 五月天阿信)	
 same	修煉愛情	修炼爱情 (Live)	true
 same	愛你	愛我	false
 same	浮誇	浮华	false
+# Real Hebrew video titles (2026-12-25): "official clip", "with lyrics", "premiere" and the like are no part of the song's name, and neither is the Latin name after them; karaoke, live and backing-track marks stay
+clean	firefox	באלישג - בליקישאג [קליפ רשמי]	Balishag			בליקישאג	באלישג	בליקישאג
+clean	firefox	עומר אדם - בן 32 (Prod. By Bleu) קליפ רשמי	עומר אדם - הערוץ הרשמי			בן 32 (Prod. By Bleu)	עומר אדם	בן 32
+clean	firefox	ג׳ירפות - יש לי חור בלב בצורה שלך / קליפ רשמי	Girafot ג'ירפות			יש לי חור בלב בצורה שלך	ג׳ירפות	יש לי חור בלב בצורה שלך
+clean	firefox	אברהם טל - שבוע טוב (קליפ רשמי) | Avraham Tal	אברהם טל Avraham Tal הערוץ הרשמי			שבוע טוב | Avraham Tal	אברהם טל	שבוע טוב
+clean	firefox	התקווה 6 - העברית החדשה (קליפ רשמי)	התקווה6 \ Hatikva6			העברית החדשה	התקווה 6	העברית החדשה
+clean	firefox	ג׳ימבו ג׳יי - מפרש לבן (קליפ רשמי)	Jimbo J ג'ימבו ג'יי			מפרש לבן	ג׳ימבו ג׳יי	מפרש לבן
+clean	firefox	אבי אילסון & איציק דדיה - שבילים (קליפ רשמי) Avi ilson X Itzik Dadya - Shvilim Official Music Video	אבי אילסון הערוץ הרשמי Avi Ilson Official Channel			שבילים | Avi ilson X Itzik Dadya - Shvilim Official Music Video	אבי אילסון & איציק דדיה	שבילים
+clean	firefox	איתי לוי - ניו יורק סיטי | NYC (קליפ רשמי) Itay Levi	איתי לוי - הערוץ הרשמי			ניו יורק סיטי | NYC | Itay Levi	איתי לוי	ניו יורק סיטי
+clean	firefox	רון חיון - פיט (הקליפ הרשמי)	רון חיון - הערוץ הרשמי			פיט	רון חיון	פיט
+clean	firefox	שמחה פרידמן - אם ירצה השם - הקליפ הרשמי | Simche Friedman - Im Yirtzeh Hashem - Official Music video	שמחה פרידמן | Simche Friedman			אם ירצה השם - הקליפ הרשמי | Simche Friedman - Im Yirtzeh Hashem	שמחה פרידמן	אם ירצה השם
+clean	firefox	האולטראס - ישראלה (הקליפ הרשמי) The Ultras - Israella	האולטראס הערוץ הרשמי The Ultras Official			ישראלה | The Ultras - Israella	האולטראס	ישראלה
+clean	firefox	רולי דיקמן - יש לי טאטע הקליפ הרשמי | Ruli Dikman - Yesh Li Tatte Official Music Video	רולי דיקמן הערוץ הרשמי Ruli Dikman			יש לי טאטע הקליפ הרשמי | Ruli Dikman - Yesh Li Tatte Official Music Video	רולי דיקמן	יש לי טאטע
+clean	firefox	דור מעוז ועדן מניווב - פאק על אהבה (הקליפ הרשמי)	Dor Maoz			פאק על אהבה	דור מעוז ועדן מניווב	פאק על אהבה
+clean	firefox	נרקיס - אותך (הקליפ הרשמי) | Prod. By Yinon Yahel	נרקיס Narkis			אותך | Prod. By Yinon Yahel	נרקיס	אותך
+clean	firefox	נרקיס ועטר מיינר - אמן (Prod. by Navi) (הקליפ הרשמי)	נרקיס Narkis			אמן (Prod. by Navi)	נרקיס ועטר מיינר	אמן
+clean	firefox	פאר טסי - כתבתי מילים | Peer Tasi - Catavti Milim	פאר טסי Peer Tasi			כתבתי מילים | Peer Tasi - Catavti Milim	פאר טסי	כתבתי מילים
+clean	firefox	ארי גולד - חיזוקים (קליפ רשמי) Ari Gold - Hizukim Official Music Video	ארי גולד Ari Gold			חיזוקים | Ari Gold - Hizukim Official Music Video	ארי גולד	חיזוקים
+clean	firefox	ג'ימבו ג'יי ולהקת ספא (קליפ רשמי) - עשיתי	Jimbo J ג'ימבו ג'יי			עשיתי	ג'ימבו ג'יי ולהקת ספא	עשיתי
+clean	firefox	בן זיני וטיילור - דייט ראשון | הקליפ הרשמי	בן זיני - הערוץ הרשמי			דייט ראשון	בן זיני וטיילור	דייט ראשון
+clean	firefox	רן שפירא - נדנדה (וידאו קליפ רשמי)	רן שפירא			נדנדה	רן שפירא	נדנדה
+clean	firefox	משה כורסיה - דגל על הגב הקליפ הרשמי	משה כורסיה - Moshe korsia			דגל על הגב	משה כורסיה	דגל על הגב
+clean	firefox	עומר אדם - וואי לי - הקליפ הרשמי!	עומר אדם - הערוץ הרשמי			וואי לי	עומר אדם	וואי לי
+clean	firefox	איתי לוי - מאוהב בגשם (לייב בארבי)	איתי לוי - הערוץ הרשמי			מאוהב בגשם (לייב בארבי)	איתי לוי	מאוהב בגשם (לייב בארבי)
+clean	firefox	שרית חדד - כשהלב בוכה (קריוקי פסנתר)	קריוקי פסנתר - הערוץ הרשמי			כשהלב בוכה (קריוקי פסנתר)	שרית חדד	כשהלב בוכה (קריוקי פסנתר)
+clean	firefox	נותי ליברמן - מילים | Nussi Liberman (Prod. By Yanky)	נותי ליברמן | Nussi Liberman			מילים | Nussi Liberman (Prod. By Yanky)	נותי ליברמן	מילים
+# Real Arabic video titles (2026-12-25): "official clip", "with lyrics", "premiere" and the like are no part of the song's name, and neither is the Latin name after them; karaoke, live and backing-track marks stay
+clean	firefox	باري - طول الليل (فيديو كليب حصري)	Barry | باري			طول الليل	باري	طول الليل
+clean	firefox	ابو حمدان - عوافي (فيديو كليب حصري) | 2017	ابو حمدان - Abu Hamdan			عوافي | 2017	ابو حمدان	عوافي
+clean	firefox	الخال - رسالتي للأوباش (الكليب الرسمي) | ElKhal - Resalaty Lel Awbash	القشاش برودكشن			رسالتي للأوباش | ElKhal - Resalaty Lel Awbash	الخال	رسالتي للأوباش
+clean	firefox	محمود التركي - خارطة روحي ( فيديو كليب ) | 2024	Mahmoud Alturki   l   محمود التركي			خارطة روحي | 2024	محمود التركي	خارطة روحي
+clean	firefox	نصرت البدر ورعد الناصري - كشاخ المدينة ( حصريا 2024 ) Video Clip	ستوديوهات نصرت البدر			كشاخ المدينة	نصرت البدر ورعد الناصري	كشاخ المدينة
+clean	firefox	لؤي - رضا أمي (فيديو كليب 2024) Luay - Rida Emmi	Talin tube family - عائلة تالين تيوب			رضا أمي | Luay - Rida Emmi	لؤي	رضا أمي
+clean	firefox	ماجدة الرومي - اعتزلت الغرام (كلمات الأغنية)	Good Sounds			اعتزلت الغرام	ماجدة الرومي	اعتزلت الغرام
+clean	firefox	آي شو سبيد - كأس العالم (الأبطال) [فيديو موسيقي رسمي]	IShowSpeed			كأس العالم (الأبطال)	آي شو سبيد	كأس العالم (الأبطال)
+clean	firefox	اسلام كابونجا - صعب اني اخاف [ الفيديو الرسمي للأغنية ] Eslam Kabonga - Official Music [ 2026 ]	‫L BOB واسلام كابونجا - الدبابه			صعب اني اخاف | Eslam Kabonga - Official Music [ 2026 ]	اسلام كابونجا	صعب اني اخاف
+clean	firefox	دايلر و ديبي جاد - اسف ( فيديو كليب حصري ) | 2019	Dyler | دايلر			اسف | 2019	دايلر و ديبي جاد	اسف
+clean	firefox	مسلم - كرهوك [ الفيديو كليب الرسمي ] 2026 MUSLIM - KARHOK [ Official Music Video ]	مسلم - Muslim			كرهوك | 2026 MUSLIM - KARHOK	مسلم	كرهوك
+clean	firefox	الفنان ثائر العلي | وطفة | فيديو كليب	آلُِآوُتآرٍ آلُِذَهـبَية🎻 Alawtar Alzahabia			وطفة	الفنان ثائر العلي	وطفة
+clean	firefox	جورج وسوف - كلام الناس فيديو كليب	GreatMagician | WassoufWorld			كلام الناس	جورج وسوف	كلام الناس
+clean	firefox	ماجدة الرومي - كلمات	Mahmoud Khairy			كلمات	ماجدة الرومي	كلمات
+clean	firefox	نور مار - حطيتك براسي ( فيديو كليب حصري ) 2020	Nour Mar5			حطيتك براسي | 2020	نور مار	حطيتك براسي
+clean	firefox	نصرت البدر - خابره | NASRAT ALBADER - KHAPRH | OFFICIAL VIDEO ( حصريا 2020 )	ديجي وحفلات الحان نصرت البدر			خابره | NASRAT ALBADER - KHAPRH	نصرت البدر	خابره
+clean	firefox	قصي حاتم - اليوم أنت (فيديو كليب حصري) | 2020 | Qusai Hatem - Alyoum Anta (Exclusive Video Clip)	Qusai Hatem | قصي حاتم			اليوم أنت | 2020 | Qusai Hatem - Alyoum Anta	قصي حاتم	اليوم أنت
+clean	firefox	علي صابر - معقوله ( حصريا ) | 2020 Ali Saber - Maaqoula	AlNojomia l النجومية			معقوله | 2020 Ali Saber - Maaqoula	علي صابر	معقوله
+clean	firefox	ادهم - بابا ( فيديو كليب حصري ) | 2020 |  Adham - Baba	Maher Ahmad Studios | استوديوهات ماهر احمد			بابا | 2020 | Adham - Baba	ادهم	بابا
+# Real Russian video titles (2026-12-25): "official clip", "with lyrics", "premiere" and the like are no part of the song's name, and neither is the Latin name after them; karaoke, live and backing-track marks stay
+clean	firefox	Мари Краймбрери - Красиво (премьера клипа)	Velvet Music и Мари Краймбрери			Красиво	Мари Краймбрери	Красиво
+clean	firefox	Andrey Allright - Альфонс. Премьера клипа	Andrey All Right			Альфонс	Andrey Allright	Альфонс
+clean	firefox	Бахтавар, Ильсия Бадретдинова - Моя Татарка Премьера клипа	БАХТАВАР			Моя Татарка	Бахтавар, Ильсия Бадретдинова	Моя Татарка
+clean	firefox	Ленинград — Папайя (Премьера клипа 2026)	Ленинград			Папайя	Ленинград	Папайя
+clean	firefox	Лиза Вертинская — «МЕЧТА» | Премьера клипа 2026	Лиза Вертинская			«МЕЧТА»	Лиза Вертинская	«МЕЧТА»
+clean	firefox	PIZZA - Силуэт (Премьера клипа, 2026)	Группа PIZZA/Пицца			Силуэт	PIZZA	Силуэт
+clean	firefox	Gidayyat, Gazan - КОРОНАМИНУС (Официальный клип)	Gazan			КОРОНАМИНУС	Gidayyat, Gazan	КОРОНАМИНУС
+clean	firefox	Джиган, Artik & Asti, NILETTO - Худи (ПРЕМЬЕРА КЛИПА 2024)	Джиган			Худи	Джиган, Artik & Asti, NILETTO	Худи
+clean	firefox	Татьяна Куртукова - Алёшенька (Официальный клип) Премьера 2026	Татьяна Куртукова			Алёшенька	Татьяна Куртукова	Алёшенька
+clean	firefox	Василий УРИЕВСКИЙ - ПЕСНЯ НИ О ЧЕМ (Официальный клип, февраль 2014)	Василий УРИЕВСКИЙ			ПЕСНЯ НИ О ЧЕМ	Василий УРИЕВСКИЙ	ПЕСНЯ НИ О ЧЕМ
+clean	firefox	LOBODA — Случайная [Официальное видео]	LOBODA			Случайная	LOBODA	Случайная
+clean	firefox	Леонид Агутин feat. Уилли Кей – Самба [Официальное видео]	Леонид Агутин			Самба	Леонид Агутин feat. Уилли Кей	Самба
+clean	firefox	Navai, MONA - Есенин (текст) 2024	Jawwa			Есенин | 2024	Navai, MONA	Есенин
+clean	firefox	Мот feat. Ани Лорак - Сопрано - текст песни	Yani Papi			Сопрано	Мот feat. Ани Лорак	Сопрано
+clean	firefox	Глюк’oZa - Снег идёт (текст песни)	BestBeat381			Снег идёт	Глюк’oZa	Снег идёт
+clean	firefox	Алла Пугачёва - Не отрекаются любя (Караоке)	Калинка Караоке			Не отрекаются любя (Караоке)	Алла Пугачёва	Не отрекаются любя (Караоке)
+clean	firefox	Вова Prime – Александр Липовой (При уч. БАСТА) [Новые Клипы 2015]	Классненький - Клипы			Александр Липовой (При уч. БАСТА)	Вова Prime	Александр Липовой
+clean	firefox	Кравц - Будь (при уч. Андрей Аверин) (клип)	•The Earth•			Будь (при уч. Андрей Аверин)	Кравц	Будь
+clean	firefox	Валентин Прадед - Батильда Бэгшот (КЛИП при уч. Мерлин)	Мерлин			Батильда Бэгшот	Валентин Прадед	Батильда Бэгшот
+clean	firefox	Oxxxymiron при уч. Луперкаль – Ultima Thule (Официальный клип)	Сергей «Psych» Иванов			Ultima Thule	Oxxxymiron при уч. Луперкаль	Ultima Thule
+clean	firefox	Валерий Меладзе - Салют, Вера! (текст песни)	BestBeat381			Салют, Вера!	Валерий Меладзе	Салют, Вера!
+clean	firefox	Татьяна Куртукова - Матушка (Официальный клип) Премьера 2024	Татьяна Куртукова			Матушка	Татьяна Куртукова	Матушка
+clean	firefox	Toxi$, Дора – ЗНАК | Клип 2026	AI EVGEN			ЗНАК	Toxi$, Дора	ЗНАК
+clean	firefox	CHEPIKK – Поворот (Премьера, 2026)	CHEPIKK			Поворот	CHEPIKK	Поворот
+clean	firefox	ЧБ - 2012 (Клип)	dimagrjaznyj			2012	ЧБ	2012
+clean	firefox	Хаски - Колобок (instrumental) (минус + текст)	pinksunrise			Колобок (instrumental) (минус + текст)	Хаски	Колобок (instrumental) (минус + текст)
+clean	firefox	Jah khalib - На параллельных Путях (минус+текст)	Bratik			На параллельных Путях (минус+текст)	Jah khalib	На параллельных Путях (минус+текст)
+clean	firefox	Hedo - Пари (Официальная премьера трека)	LOUD MUSIC			Пари	Hedo	Пари
+clean	firefox	RASA - Пчеловод  | ПРЕМЬЕРА КЛИПА 2019	RASA MUSIC			Пчеловод	RASA	Пчеловод

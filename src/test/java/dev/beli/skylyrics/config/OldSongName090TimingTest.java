@@ -254,4 +254,15 @@ class OldSongName090TimingTest {
 			assertEquals(700, by090(title, "Some Uploads", 700).songOffset(now), now.player());
 		}
 	}
+
+	/** A video whose Hebrew, Arabic or Russian "official clip" is now left out of its name: the timing saved with it on is still the song's. */
+	@Test
+	void aVideoWithItsClipWordsInTheNameKeepsItsTiming() {
+		String firefox = "org.mpris.MediaPlayer2.firefox.instance_1_10";
+		readerFindsIt(AsRead.linux(firefox, "עומר אדם - תל אביב (קליפ רשמי)", "Some Uploads", "", ""), "תל אביב (קליפ רשמי)", "עומר אדם");
+		readerFindsIt(AsRead.linux(firefox, "عمرو دياب - تملي معاك (فيديو كليب)", "Some Uploads", "", ""), "تملي معاك (فيديو كليب)", "عمرو دياب");
+		readerFindsIt(AsRead.linux(firefox, "Zivert - Эгоистка | Премьера клипа", "Some Uploads", "", ""), "Эгоистка | Премьера клипа", "Zivert");
+		// the singer's Latin name after the tag is now behind a "|"
+		readerFindsIt(AsRead.linux(firefox, "חנן בן ארי - אם תרצי (קליפ רשמי) Hanan Ben Ari", "Some Uploads", "", ""), "אם תרצי (קליפ רשמי) Hanan Ben Ari", "חנן בן ארי");
+	}
 }
