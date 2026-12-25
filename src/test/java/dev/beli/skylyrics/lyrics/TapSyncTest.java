@@ -128,7 +128,7 @@ class TapSyncTest {
 
 	@Test
 	void tapsAllOverThePlaceChangeNothing() {
-		Listener l = play(0, 0, 0, 0L, 900L, -900L, 1_800L, -1_800L, 2_700L);
+		Listener l = play(0, 0, 0, 0L, -900L, 900L, -1_800L, 1_800L, 2_700L);
 		assertEquals(TapSync.Step.MIXED, l.sync.step(), "taps " + l.taps + " on lines " + l.shown);
 		assertEquals(TapSync.MOST_TAPS, l.taps.size(), "taps " + l.taps + " on lines " + l.shown);
 		assertNotEquals(3, l.sync.agreed());
