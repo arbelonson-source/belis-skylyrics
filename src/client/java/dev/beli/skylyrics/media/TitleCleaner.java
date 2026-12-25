@@ -605,7 +605,8 @@ public final class TitleCleaner {
 			}
 			boolean videoWord = !ANY_BRACKET.matcher(rest).replaceAll(" ").isBlank();
 			if (!artist.isEmpty() && !song.isEmpty() && onlyVideoWords(rest) && (videoWord || mvBefore || videoTag)) {
-				return new String[] {artist, song};
+				// "Artist: 'Song'"
+				return new String[] {artist.endsWith(":") || artist.endsWith("\uFF1A") ? artist.substring(0, artist.length() - 1).strip() : artist, song};
 			}
 		}
 		return null;
