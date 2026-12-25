@@ -132,9 +132,9 @@ public final class TitleCleaner {
 					+ "|(?iu)(?<=\\S)\\s*[/\\\\:.\u00B7\u2022" + DASHES + "]?\\s+(?:(?:ה?(?:ווידאו|וידאו|וידיאו)\\s+)?ה?קליפ\\s+ה?רשמי"
 					+ "|официальн(?:ый\\s+(?:видео)?клип|ое\\s+видео)|премьера\\s+(?:видео)?клипа"
 					+ "|(?:ال)?[فڤ]يديو\\s+(?:ال)?كليب(?:\\s+(?:(?:ال)?رسم[يى]|حصر[يى]))?|(?:ال)?كليب\\s+(?:ال)?رسم[يى])(?:\\s+\\d{4})?[!.]*$");
-	/** "Song | Name" with a song in Hebrew, Arabic or Cyrillic letters: Latin letters after the bar are the artist or the song once more. */
+	/** "Song | Name" with a song in Hebrew, Arabic or Cyrillic letters: Latin letters after the bar ("| 2020 | Name" too) are the artist or the song once more. */
 	private static final Pattern LATIN_AFTER_BAR = Pattern.compile(
-			"(?<=[\\p{IsHebrew}\\p{IsArabic}\\p{IsCyrillic}][)\\]!?.\"'\u201D]{0,3})\\s+[|\uFF5C]\\s+[^\\p{IsHebrew}\\p{IsArabic}\\p{IsCyrillic}|\uFF5C]*$");
+			"(?<=[\\p{IsHebrew}\\p{IsArabic}\\p{IsCyrillic}][)\\]!?.\"'\u201D]{0,3})\\s+[|\uFF5C]\\s+[^\\p{IsHebrew}\\p{IsArabic}\\p{IsCyrillic}]*$");
 	/** Another recording or another singer, named after the bar. */
 	private static final Pattern OTHER_AFTER_BAR = Pattern.compile("(?i)\\b(?:remix|mix|cover|karaoke|instrumental|mashup|acapella|part|pt|vol)\\b");
 
