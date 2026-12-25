@@ -82,6 +82,7 @@ import dev.beli.skylyrics.render.HatLayer;
 import dev.beli.skylyrics.render.LyricsRenderer;
 import dev.beli.skylyrics.render.MenuRoom;
 import dev.beli.skylyrics.render.NowPlayingHud;
+import dev.beli.skylyrics.render.PhotoMode;
 import dev.beli.skylyrics.render.RecordCard;
 import dev.beli.skylyrics.render.SkyEffects;
 import dev.beli.skylyrics.update.Updater;
@@ -130,6 +131,7 @@ public final class SkyLyricsClient implements ClientModInitializer {
 	private KeyMapping lyricsEarly;
 	private KeyMapping lockView;
 	private KeyMapping sayLineKey;
+	private KeyMapping photo;
 	private SayLine sayLine;
 	/** Whether the library key has been checked against the shader toggle yet. */
 	private boolean keysChecked;
@@ -395,6 +397,7 @@ public final class SkyLyricsClient implements ClientModInitializer {
 		lockView = key("lock_view", InputConstants.UNKNOWN.getValue(), category);
 		sayLineKey = key("say_line", InputConstants.UNKNOWN.getValue(), category);
 		sayLine = new SayLine(presses.get(sayLineKey));
+		photo = key("photo", InputConstants.UNKNOWN.getValue(), category);
 	}
 
 	/**
@@ -465,6 +468,7 @@ public final class SkyLyricsClient implements ClientModInitializer {
 		Guard.run("tick: player keys", this::playerKeys);
 		Guard.run("tick: timing keys", () -> timingKeys(client));
 		Guard.run("tick: lock view key", () -> lockViewKey(client));
+		Guard.run("tick: photo key", () -> photoKey(client));
 	}
 
 	private void watchScreen(Minecraft client) {
@@ -508,16 +512,20 @@ public final class SkyLyricsClient implements ClientModInitializer {
 		if (client.player != null && updateLine != null) {
 			Component line = updateLine;
 			updateLine = null;
-			// Read out too, like Minecraft's own lines in chat (the F3 key messages, Open to LAN)
-			//? if >=26.2 {
-			/*client.gui.hud.getChat().addClientSystemMessage(line);
-			*///?} else if >=26.1 {
-			/*client.gui.getChat().addClientSystemMessage(line);
-			*///?} else {
-			client.gui.getChat().addMessage(line);
-			//?}
-			narrate(client, line, false);
+			sayInChat(client, line);
 		}
+	}
+
+	/** A line in chat, read out too, like Minecraft's own ones (the F3 key messages, Open to LAN). */
+	public static void sayInChat(Minecraft client, Component line) {
+		//? if >=26.2 {
+		/*client.gui.hud.getChat().addClientSystemMessage(line);
+		*///?} else if >=26.1 {
+		/*client.gui.getChat().addClientSystemMessage(line);
+		*///?} else {
+		client.gui.getChat().addMessage(line);
+		//?}
+		narrate(client, line, false);
 	}
 
 	private void playerNotice(Minecraft client) {
@@ -619,6 +627,12 @@ public final class SkyLyricsClient implements ClientModInitializer {
 			tell(client, Component.translatable(message));
 		}
 		sayLine.tick(drain(sayLineKey), sayLineKey.isDown(), this::lineToSay, words -> narrate(client, words, true));
+	}
+
+	private void photoKey(Minecraft client) {
+		if (acts(photo) > 0) {
+			PhotoMode.press(client);
+		}
 	}
 
 	/**
@@ -838,8 +852,11 @@ public final class SkyLyricsClient implements ClientModInitializer {
 	// From GuiMixin, just before the sleep fade, so the fade, the chat and the action bar text stay over the bar and the card
 	public void drawBarLayer(GuiGraphics g, DeltaTracker delta) {
 		if (hud != null && card != null) {
-			hud.render(g, delta);
-			card.render(g, delta);
+			// This runs with the HUD hidden too: a photo key's frame must not start the bar and the card fading out
+			if (!PhotoMode.waiting()) {
+				hud.render(g, delta);
+				card.render(g, delta);
+			}
 			barLayered = true;
 		}
 	}

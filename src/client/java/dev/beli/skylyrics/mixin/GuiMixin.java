@@ -16,6 +16,7 @@ import dev.beli.skylyrics.SkyLyricsClient;
 import dev.beli.skylyrics.config.SkyLyricsConfig;
 import dev.beli.skylyrics.config.SkyLyricsConfig.Crosshair;
 import dev.beli.skylyrics.render.CrosshairShape;
+import dev.beli.skylyrics.render.PhotoMode;
 import dev.beli.skylyrics.util.Guard;
 //? if <26.2 {
 import net.minecraft.client.gui.Gui;
@@ -27,11 +28,11 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.resources.Identifier;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-//? if <1.21.2 {
-/*import net.minecraft.client.DeltaTracker;
+//? if <26.4 {
+import net.minecraft.client.DeltaTracker;
+//?}
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-*///?}
 
 /** Swaps the crosshair picture for one of our shapes. Minecraft still decides when it shows, and the attack meter stays. */
 //? if >=26.2 {
@@ -101,6 +102,27 @@ abstract class GuiMixin {
 			*///?}
 		}
 	}
+
+	//? if >=1.21.2 {
+	// The lyrics' own place on the HUD is hidden along with it, so a frame for the photo key's picture draws them here.
+	// (1.21.1 needs no help: there the callback in SkyLyricsClient draws them after a hidden HUD too.)
+	//? if >=26.4 {
+	/*@Inject(method = "extractRenderState", at = @At("HEAD"), require = 0)
+	private void skylyrics$photoLyrics(GuiGraphics g, CallbackInfo ci) {
+		Guard.run("photo key lyrics", () -> PhotoMode.lyrics(g, g.deltaTracker()));
+	}
+	*///?} else if >=26.1 {
+	/*@Inject(method = "extractRenderState", at = @At("HEAD"), require = 0)
+	private void skylyrics$photoLyrics(GuiGraphics g, DeltaTracker delta, CallbackInfo ci) {
+		Guard.run("photo key lyrics", () -> PhotoMode.lyrics(g, delta));
+	}
+	*///?} else {
+	@Inject(method = "render", at = @At("HEAD"), require = 0)
+	private void skylyrics$photoLyrics(GuiGraphics g, DeltaTracker delta, CallbackInfo ci) {
+		Guard.run("photo key lyrics", () -> PhotoMode.lyrics(g, delta));
+	}
+	//?}
+	//?}
 
 	//? if <1.21.2 {
 	/*// 1.21.1's HUD is a stack of private layers that Fabric doesn't hook, and HudRenderCallback fires after the chat. So draw

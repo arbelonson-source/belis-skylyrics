@@ -15,7 +15,7 @@ final class PhotoPlan {
 	static final int SETTLE = 1;
 	/** With a shader pack: packs blend each frame with the ones before it, and the hand would still show as a ghost. */
 	static final int SETTLE_SHADERS = 10;
-	/** A slow game doesn't wait for all of those: the first frame this long after the first one is the picture. */
+	/** A slow game doesn't wait for all of those, nor for lyrics still fading in: the first frame this long after the first one is the picture. */
 	static final long SETTLE_NS = 500_000_000L;
 	/** A press no frame could act on for this long is forgotten: a picture that late would only surprise. */
 	static final long FORGET_NS = 2_000_000_000L;
@@ -42,9 +42,10 @@ final class PhotoPlan {
 
 	/**
 	 * What the frame about to be drawn is for. {@code ready}: a world is drawn and no menu is over it. When it isn't, the
-	 * picture is dropped, not kept for later.
+	 * picture is dropped, not kept for later. {@code fadingIn}: the lyrics are on their way in (the player's F1 had hidden
+	 * them until this picture), and a picture now would show them half there.
 	 */
-	Step next(boolean ready, boolean shaders, long now) {
+	Step next(boolean ready, boolean shaders, boolean fadingIn, long now) {
 		if (!asked) {
 			return Step.NONE;
 		}
@@ -55,7 +56,7 @@ final class PhotoPlan {
 		if (settled == 0) {
 			settleStart = now;
 		}
-		if (settled >= (shaders ? SETTLE_SHADERS : SETTLE) || settled >= SETTLE && now - settleStart > SETTLE_NS) {
+		if (settled >= (shaders ? SETTLE_SHADERS : SETTLE) && !fadingIn || settled >= SETTLE && now - settleStart > SETTLE_NS) {
 			asked = false;
 			return Step.SHOOT;
 		}

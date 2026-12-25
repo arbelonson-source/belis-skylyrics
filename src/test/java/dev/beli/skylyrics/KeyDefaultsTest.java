@@ -40,7 +40,7 @@ class KeyDefaultsTest {
 
 	@Test
 	void everyKeyBindingIsFound() throws IOException {
-		assertEquals(11, defaults().size(), "a key binding was added or removed: update this test and the clash table");
+		assertEquals(12, defaults().size(), "a key binding was added or removed: update this test and the clash table");
 	}
 
 	@Test

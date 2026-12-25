@@ -17,7 +17,7 @@ class PhotoPlanTest {
 	private static List<Step> play(PhotoPlan plan, int frames, long frameNs, boolean shaders) {
 		List<Step> steps = new ArrayList<>();
 		for (int i = 0; i < frames; i++) {
-			steps.add(plan.next(true, shaders, i * frameNs));
+			steps.add(plan.next(true, shaders, false, i * frameNs));
 		}
 		return steps;
 	}
@@ -73,14 +73,32 @@ class PhotoPlanTest {
 	}
 
 	@Test
+	void lyricsThatF1HadHiddenAreFadedInBeforeThePicture() {
+		PhotoPlan plan = new PhotoPlan();
+		plan.press(0);
+		assertEquals(Step.SETTLE, plan.next(true, false, false, 0), "F1 still hid them in the last frame");
+		for (int i = 1; i <= 20; i++) {
+			assertEquals(Step.SETTLE, plan.next(true, false, true, i * FRAME), "frame " + i);
+		}
+		assertEquals(Step.SHOOT, plan.next(true, false, false, 21 * FRAME));
+		// Lyrics that never get there (paused, a cave) don't hold the picture back for good
+		plan.press(0);
+		int frames = 0;
+		while (plan.next(true, false, true, frames * FRAME) == Step.SETTLE) {
+			frames++;
+		}
+		assertEquals(PhotoPlan.SETTLE_NS / FRAME + 1, frames);
+	}
+
+	@Test
 	void pressingAgainWhileOneIsOnItsWayStillTakesOne() {
 		PhotoPlan plan = new PhotoPlan();
 		plan.press(0);
-		plan.next(true, true, 0);
+		plan.next(true, true, false, 0);
 		plan.press(FRAME);
 		List<Step> steps = new ArrayList<>();
 		for (int i = 1; i < 40; i++) {
-			steps.add(plan.next(true, true, i * FRAME));
+			steps.add(plan.next(true, true, false, i * FRAME));
 		}
 		assertEquals(1, shots(steps));
 		assertEquals(PhotoPlan.SETTLE_SHADERS - 1, steps.indexOf(Step.SHOOT), "the second press must not start the wait again");
@@ -90,22 +108,22 @@ class PhotoPlanTest {
 	void aMenuOrALeftWorldInBetweenDropsThePicture() {
 		PhotoPlan plan = new PhotoPlan();
 		plan.press(0);
-		assertEquals(Step.SETTLE, plan.next(true, false, 0));
-		assertEquals(Step.NONE, plan.next(false, false, FRAME));
+		assertEquals(Step.SETTLE, plan.next(true, false, false, 0));
+		assertEquals(Step.NONE, plan.next(false, false, false, FRAME));
 		assertFalse(plan.waiting());
 		// Back in the world: no late picture
-		assertEquals(Step.NONE, plan.next(true, false, 2 * FRAME));
+		assertEquals(Step.NONE, plan.next(true, false, false, 2 * FRAME));
 		// The next press starts afresh
 		plan.press(3 * FRAME);
-		assertEquals(Step.SETTLE, plan.next(true, false, 3 * FRAME));
-		assertEquals(Step.SHOOT, plan.next(true, false, 4 * FRAME));
+		assertEquals(Step.SETTLE, plan.next(true, false, false, 3 * FRAME));
+		assertEquals(Step.SHOOT, plan.next(true, false, false, 4 * FRAME));
 	}
 
 	@Test
 	void aPressNobodyCouldActOnIsForgotten() {
 		PhotoPlan plan = new PhotoPlan();
 		plan.press(0);
-		assertEquals(Step.NONE, plan.next(true, false, PhotoPlan.FORGET_NS + 1), "a picture seconds after the press surprises");
+		assertEquals(Step.NONE, plan.next(true, false, false, PhotoPlan.FORGET_NS + 1), "a picture seconds after the press surprises");
 		assertFalse(plan.waiting());
 	}
 
@@ -115,8 +133,8 @@ class PhotoPlanTest {
 		PhotoPlan plan = new PhotoPlan();
 		long start = Long.MAX_VALUE - FRAME / 2;
 		plan.press(start);
-		assertEquals(Step.SETTLE, plan.next(true, false, start));
-		assertEquals(Step.SHOOT, plan.next(true, false, start + FRAME));
+		assertEquals(Step.SETTLE, plan.next(true, false, false, start));
+		assertEquals(Step.SHOOT, plan.next(true, false, false, start + FRAME));
 	}
 
 	/** One photo frame as the game runs it: the HUD's hidden flag before, while drawing, and after. */

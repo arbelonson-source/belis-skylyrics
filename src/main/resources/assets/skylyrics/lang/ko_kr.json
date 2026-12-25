@@ -11,6 +11,7 @@
   "key.skylyrics.lock_view": "가사 위치 고정",
   "key.skylyrics.library": "곡 보관함 열기",
   "key.skylyrics.say_line": "현재 가사 읽어주기",
+  "key.skylyrics.photo": "HUD 없이 사진 찍기",
   "skylyrics.timing.song": "이 곡의 싱크: %s",
   "skylyrics.timing.none": "재생 중인 곡 없음",
   "skylyrics.format.seconds": "%s s",

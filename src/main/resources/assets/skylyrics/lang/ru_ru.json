@@ -11,6 +11,7 @@
   "key.skylyrics.lock_view": "Закрепить текст здесь",
   "key.skylyrics.library": "Открыть медиатеку",
   "key.skylyrics.say_line": "Прочитать вслух текущую строку",
+  "key.skylyrics.photo": "Сделать снимок без интерфейса",
   "skylyrics.timing.song": "Синхронизация этой песни: %s",
   "skylyrics.timing.none": "Сейчас ничего не играет",
   "skylyrics.format.seconds": "%s сек.",

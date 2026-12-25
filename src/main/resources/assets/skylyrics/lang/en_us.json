@@ -11,6 +11,7 @@
   "key.skylyrics.lock_view": "Lock lyrics here",
   "key.skylyrics.library": "Open song library",
   "key.skylyrics.say_line": "Read out the current line",
+  "key.skylyrics.photo": "Take a picture without the HUD",
   "skylyrics.timing.song": "Timing for this song: %s",
   "skylyrics.timing.none": "No song playing",
   "skylyrics.format.seconds": "%s s",

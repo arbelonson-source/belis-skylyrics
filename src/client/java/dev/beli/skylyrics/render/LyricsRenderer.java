@@ -200,6 +200,8 @@ public final class LyricsRenderer {
 	/** Fewer glow copies this frame, because the settings ask for it or the game is slow. */
 	private boolean light;
 	private float visibility;
+	/** The lyrics are wanted but not fully there yet; the photo key waits for them. */
+	private boolean fadingIn;
 	private float daylight;
 	/**
 	 * How much of the open sky is behind the words (see {@link BehindWords}), 0 to 1, eased like the daylight so a doorway
@@ -507,13 +509,10 @@ public final class LyricsRenderer {
 		long time = takeLyrics(cfg);
 
 		boolean want = cfg.enabled && hasLyrics
-				//? if >=26.2 {
-				/*&& !(cfg.hideWithF1 && mc.gui.hud.isHidden())
-				*///?} else {
-				&& !(cfg.hideWithF1 && mc.options.hideGui)
-				//?}
+				&& !(cfg.hideWithF1 && ScreenLayer.hudHidden())
 				&& !Visibility.hiddenByChoice(mc, cfg, tracker.playing()) && !Visibility.hidden(mc, cfg);
 		visibility = approach(visibility, want ? 1 : 0, dt * 3f);
+		fadingIn = want && visibility < 1;
 		updateColor(cfg, dt, now, shown.indexAt(time));
 		updateDaylight(mc, cfg, camera, shown.indexAt(time), now, dt);
 		updateAnchor(cfg, camera, dt);
@@ -1435,6 +1434,11 @@ public final class LyricsRenderer {
 	}
 
 	/** HUD pass: draws what the world pass laid out, projected to where it sits in the sky. */
+	/** Whether the lyrics were still fading in when the world was last drawn. */
+	boolean fadingIn() {
+		return fadingIn;
+	}
+
 	public void renderHud(GuiGraphics g, DeltaTracker delta) {
 		Guard.run("lyrics on the HUD", () -> drawHud(g, delta));
 	}

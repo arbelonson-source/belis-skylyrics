@@ -11,6 +11,7 @@
   "key.skylyrics.lock_view": "歌詞をここに固定",
   "key.skylyrics.library": "曲ライブラリを開く",
   "key.skylyrics.say_line": "現在の行を読み上げる",
+  "key.skylyrics.photo": "HUDなしで写真を撮る",
   "skylyrics.timing.song": "この曲のタイミング: %s",
   "skylyrics.timing.none": "再生中の曲はありません",
   "skylyrics.format.seconds": "%s s",

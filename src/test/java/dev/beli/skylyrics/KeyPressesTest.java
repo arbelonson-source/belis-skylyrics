@@ -43,7 +43,7 @@ class KeyPressesTest {
 	@Test
 	void holdingAToggleKeyFlipsItOnceNotOnEveryRepeat() {
 		// Held past the repeat delay, the now-playing and lock keys flipped back and forth and landed anywhere
-		for (String name : new String[] {"toggle", "now_playing", "lock_view", "play_pause", "next", "previous"}) {
+		for (String name : new String[] {"toggle", "now_playing", "lock_view", "play_pause", "next", "previous", "photo"}) {
 			KeyPresses k = KeyPresses.of(name);
 			assertEquals(1, heldFor(k, 20), name);
 			assertEquals(1, heldFor(k, 3), name + ", pressed again");

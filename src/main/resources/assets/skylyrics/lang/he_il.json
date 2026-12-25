@@ -11,6 +11,7 @@
   "key.skylyrics.lock_view": "נעילת המילים כאן",
   "key.skylyrics.library": "פתיחת ספריית השירים",
   "key.skylyrics.say_line": "הקראת השורה הנוכחית",
+  "key.skylyrics.photo": "צילום תמונה בלי הממשק",
   "skylyrics.timing.song": "%s :תזמון לשיר הזה",
   "skylyrics.timing.none": "אין שיר מתנגן",
   "skylyrics.format.seconds": "%s s",

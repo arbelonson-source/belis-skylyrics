@@ -11,6 +11,7 @@
   "key.skylyrics.lock_view": "将歌词固定在此处",
   "key.skylyrics.library": "打开歌曲库",
   "key.skylyrics.say_line": "朗读当前这一行",
+  "key.skylyrics.photo": "拍一张不含界面的照片",
   "skylyrics.timing.song": "这首歌的时间偏移：%s",
   "skylyrics.timing.none": "没有正在播放的歌曲",
   "skylyrics.format.seconds": "%s s",
