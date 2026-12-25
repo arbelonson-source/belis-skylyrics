@@ -408,6 +408,15 @@ class SavedSongWordTimesTest {
 		}
 	}
 
+	/** Without the tick's call nothing above ever happens in the game. */
+	@Test
+	void theGamesTickCallsIt() throws Exception {
+		String client = Files.readString(Path.of("src/client/java/dev/beli/skylyrics/SkyLyricsClient.java"));
+		int upkeep = client.indexOf("private void upkeep() {");
+		String body = client.substring(upkeep, client.indexOf("\n\t}", upkeep));
+		assertTrue(body.contains("lyrics.played(now.track(), now.playing(), LyricsRenderer.songTime("), body);
+	}
+
 	@Test
 	void betweenLines() {
 		Lyrics l = LrcParser.parseSynced("[00:02.00]<00:02.00>One <00:03.00>two<00:04.00>\n[00:06.00]Three\n[00:07.00]\n[00:09.00]Four");

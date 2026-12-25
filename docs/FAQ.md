@@ -66,7 +66,7 @@ If Spotify says it blocked the app, open the app's **User Management** on the da
 
 ## Where do the lyrics come from?
 
-From [LRCLIB](https://lrclib.net), a free lyrics database run by volunteers. You don't need an account or any set-up. The mod sends the song's title, artist, album and length to LRCLIB to find a match. Lyrics it finds are saved on your computer, so the same song doesn't have to be looked up again.
+From [LRCLIB](https://lrclib.net), a free lyrics database run by volunteers. You don't need an account or any set-up. The mod sends the song's title, artist, album and length to LRCLIB to find a match. Lyrics it finds are saved on your computer, so the same song doesn't have to be looked up again. Songs saved by version 0.9.1 or older are looked up one more time, after about 10 seconds of the song, to get the time of each word.
 
 Since version 0.7.8, when LRCLIB is down, doesn't have a song or only has untimed lyrics for it, the mod asks [NetEase Cloud Music](https://music.163.com) instead, a big music service that also has timed lyrics, including for many songs that aren't in English. It sends NetEase only the song's title and artist. No account is needed for either. To avoid showing the wrong song's words, it only uses a NetEase match when the title matches exactly and the artist or the song length matches too. Since 0.9.0 LRCLIB is stricter as well: when it doesn't have the song, the mod doesn't show another song's lyrics, a copy more than 20 seconds off your song's length isn't used, and untimed lyrics are only taken when no timed copy exists.
 

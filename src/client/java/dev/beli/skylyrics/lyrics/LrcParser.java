@@ -553,6 +553,8 @@ public final class LrcParser {
 
 	/** At most this many different lines share one stamp as one line: an original, its romanization and a translation. */
 	static final int MAX_JOINED = 3;
+	/** What stands between the rows of one stamp once they are joined into a line. */
+	static final String JOINED = " / ";
 	/** How far apart lines are put when a file stamps many lines alike and nothing comes after them. */
 	static final long SPREAD_MS = 3500;
 
@@ -585,7 +587,7 @@ public final class LrcParser {
 			} else if (texts.size() <= MAX_JOINED) {
 				// Only the first (the original) is sung: the word timing is spread over it, not over its translation, and
 				// its word stamps are the line's
-				out.add(original.withText(String.join(" / ", texts), texts.getFirst().length()));
+				out.add(original.withText(String.join(JOINED, texts), texts.getFirst().length()));
 			} else {
 				long next = j < lines.size() ? lines.get(j).timeMs() : t + texts.size() * SPREAD_MS;
 				long step = Math.max(1, (next - t) / texts.size());

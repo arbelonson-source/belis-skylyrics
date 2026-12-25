@@ -93,7 +93,7 @@ final class Lyricsfile {
 	/** The file's lines alone as enhanced LRC, or null when it can't be read. */
 	static @Nullable String toEnhancedLrc(@Nullable String yaml) {
 		Lyricsfile file = read(yaml);
-		return file == null ? null : file.write(new long[0]);
+		return file == null ? null : file.write(new long[0], Map.of());
 	}
 
 	/**
@@ -147,7 +147,7 @@ final class Lyricsfile {
 	 */
 	private String merged(String synced) {
 		Map<String, List<LyricLine>> timed = new HashMap<>();
-		for (String row : write(new long[0]).split("\n")) {
+		for (String row : write(new long[0], Map.of()).split("\n")) {
 			LyricLine line = onlyLine(row);
 			if (line != null && line.wordStamps() > 0) {
 				timed.computeIfAbsent(letters(line.text()), t -> new ArrayList<>()).add(line);
@@ -259,18 +259,58 @@ final class Lyricsfile {
 		if (!complete) {
 			return null;
 		}
-		StringJoiner myText = new StringJoiner(" "), theirText = new StringJoiner(" ");
+		StringJoiner myText = new StringJoiner(" "), sung = new StringJoiner(" "), all = new StringJoiner(" ");
 		lines.forEach(l -> myText.add(l.allWords()));
-		shown.lines().forEach(l -> theirText.add(l.text()));
-		// Words that lost the spaces between them have the right letters, but can't be shown
-		if (words(myText) < MOST * words(theirText) || !sameWords(letters(myText.toString()), letters(theirText.toString())) || !sameRecording(shown)) {
+		shown.lines().forEach(l -> {
+			sung.add(l.sungText());
+			all.add(l.text());
+		});
+		// A second row on a stamp is mostly a translation, or the line in Latin letters, which the file doesn't have: it goes
+		// under the file's line then. The file of a song for two voices has both rows as lines of its own
+		boolean bothSung = sameSong(myText.toString(), all.toString());
+		if (!bothSung && (sung.length() == all.length() || !sameSong(myText.toString(), sung.toString())) || !sameRecording(shown)) {
 			return null;
 		}
-		return write(shown.lines().stream().filter(LyricLine::isBreak).mapToLong(LyricLine::timeMs).toArray());
+		return write(shown.lines().stream().filter(LyricLine::isBreak).mapToLong(LyricLine::timeMs).toArray(), bothSung ? Map.of() : secondRows(shown));
 	}
 
-	private static int words(StringJoiner text) {
-		return text.toString().strip().split("\\s+").length;
+	/** {@link #sameWords} for two songs' texts. Words that lost the spaces between them have the right letters, but can't be shown. */
+	private static boolean sameSong(String mine, String theirs) {
+		return words(mine) >= MOST * words(theirs) && sameWords(letters(mine), letters(theirs));
+	}
+
+	private static int words(String text) {
+		return text.strip().split("\\s+").length;
+	}
+
+	/** How many letters of a line are enough to find it by in the file, whose lines may start and end elsewhere. */
+	private static final int START_LETTERS = 4;
+
+	/**
+	 * The second rows of {@code shown} (a translation, say), by the file's line each belongs to: the nearest that has the
+	 * start of its sung row's words, else the nearest. Two that come to one line are put one after the other.
+	 */
+	private Map<Integer, String> secondRows(Lyrics shown) {
+		List<String> mine = lines.stream().map(l -> letters(l.allWords())).toList();
+		Map<Integer, String> rows = new HashMap<>();
+		for (LyricLine line : shown.lines()) {
+			if (line.sungLength() == line.text().length()) {
+				continue;
+			}
+			String words = letters(line.sungText());
+			String start = words.substring(0, Math.min(START_LETTERS, words.length()));
+			int best = -1;
+			long bestApart = 0;
+			for (int i = 0; i < mine.size(); i++) {
+				long apart = Math.abs(lines.get(i).startMs() - line.timeMs()) + (mine.get(i).contains(start) ? 0 : MAX_MS);
+				if (best < 0 || apart < bestApart) {
+					best = i;
+					bestApart = apart;
+				}
+			}
+			rows.merge(best, line.text().substring(line.sungLength() + LrcParser.JOINED.length()), (a, b) -> a + " " + b);
+		}
+		return rows;
 	}
 
 	/** Whether the lines with the same letters mostly start together ({@link #SAME_RECORDING_MS}), and there are some to tell by. */
@@ -281,7 +321,7 @@ final class Lyricsfile {
 		}
 		int sung = 0, same = 0, together = 0;
 		for (LyricLine line : shown.lines()) {
-			String letters = letters(line.text());
+			String letters = letters(line.sungText());
 			if (letters.isEmpty()) {
 				continue;
 			}
@@ -337,8 +377,9 @@ final class Lyricsfile {
 	 * @param breaks when the synced lyrics have a break, rising: each goes into the gap it falls in here, but not before the
 	 *               line in front of it is sung, so a long gap still shows as one (also where the file holds the last word
 	 *               right up to the next line: its last word then ends at the break)
+	 * @param secondRows what stands under a line, on its stamp, by the line's number (see {@link #secondRows})
 	 */
-	private String write(long[] breaks) {
+	private String write(long[] breaks, Map<Integer, String> secondRows) {
 		StringBuilder out = new StringBuilder();
 		int b = 0;
 		for (int i = -1; i < lines.size(); i++) {
@@ -348,6 +389,11 @@ final class Lyricsfile {
 				Line line = lines.get(i);
 				long end = sungEnd(line, next);
 				write(out, line, end);
+				if (secondRows.containsKey(i)) {
+					out.append('[');
+					stamp(out, line.startMs());
+					out.append(']').append(secondRows.get(i)).append('\n');
+				}
 				long started = Math.max(line.startMs(), line.words().isEmpty() ? 0 : line.words().getLast().startMs()) + SHORTEST_BREAK_MS;
 				over = end != NO_TIME ? end : started;
 				while (b < breaks.length && breaks[b] < line.startMs()) {
